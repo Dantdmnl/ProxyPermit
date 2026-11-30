@@ -10,6 +10,21 @@ def name(plan):
     return 'proxypermit-' + plan_hash(value)[:12]
 
 
+def standby_replacement(current, candidate):
+    """Describe a hardware replacement for the existing native standby slot."""
+    before, after = validate_plan(current), validate_plan(candidate)
+    previous, replacement = before['nodes'][1], after['nodes'][1]
+    if (before['platform'] != 'proxmox' or after['platform'] != 'proxmox'
+            or any(before[key] != after[key] for key in ('witness', 'fenceAddress'))
+            or before['nodes'][0] != after['nodes'][0]
+            or any(previous[key] != replacement[key] for key in ('name', 'address'))
+            or previous['target'] == replacement['target']):
+        raise ValueError('Change only the Proxmox VM ID for the existing standby B slot.')
+    return dict(currentPlanHash=plan_hash(before), replacementPlanHash=plan_hash(after),
+                currentCluster=name(before), initialSetupWouldUse=name(after),
+                retiredTarget=previous['target'], replacementTarget=replacement['target'])
+
+
 def corosync_config(plan):
     plan = validate_plan(plan)
     members = ''.join(f'''    node {{

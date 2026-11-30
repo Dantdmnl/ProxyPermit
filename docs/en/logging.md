@@ -45,12 +45,25 @@ The footer shows when your browser last fetched the results. If the connection
 drops or a refresh fails, the displayed records stay visible and are marked as
 potentially out of date. When the server is reachable again, live logs resume
 if automatic refresh is enabled. With refresh paused, use **Refresh now**.
+Automatic refresh also waits while you scroll back or open a log entry.
+Return to the top and close any expanded entry to follow the newest logs again.
+Between full reads, live refresh requests a short overlapping time window so
+repeated warnings still have the correct count. **Refresh now** reads the full
+recent page. Automatic refresh also uses a full read about once a minute, or
+sooner when an update is incomplete. Separate Tinyproxy file logs use full
+reads so rotation and gzip archives stay visible.
+On a node or signed-in user change, the browser reads the full page to avoid
+mixing records from different views.
 
 Open **Live logs → Date range**, enter local start/end times and apply.
 The browser sends UTC timestamps. History pauses automatic refresh; **Back to
 live** clears the date range. Source, severity and text filters combine with
 the date range. Numbered audit backups and archived journal segments are
 searched alongside active logs.
+After reading an audit archive, the server remembers its timestamp range in
+memory. Later queries can skip unchanged archives outside the requested period.
+When you select one source, the journal query also narrows to its systemd
+units before applying the scan limit.
 
 Pagination uses a fixed upper timestamp so newly arriving records do not push
 older pages around. Rotation is serialized with audit reads. Retention can
@@ -62,7 +75,9 @@ count is not the total size of all retained history.
 
 The viewer groups repeated client certificate-trust warnings within each minute
 and shows the count with a short explanation of client CA trust. Successful periodic cluster-status start/finish messages
-are hidden by default. Other TLS failures and failed status jobs remain visible.
+are hidden by default. Recognized TLS failures involving certificate validity,
+certificate rejection or negotiation are labeled individually. Their original
+redacted messages and severities stay visible, as do failed status jobs.
 Choose **Display and export → Show routine and repeated messages**, or search
 for text, to see individual records. This only changes the view: it does not
 delete journal entries or weaken certificate validation. Page downloads follow

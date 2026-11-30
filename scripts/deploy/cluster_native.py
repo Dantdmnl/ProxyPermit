@@ -502,15 +502,48 @@ def finalize(operation):
     return state
 
 
+def review_replacement(operation, candidate):
+    """Check the surviving primary and describe the replacement without mutating it."""
+    if operation is None:
+        operation = cluster_setup.protected(STATE, private=True)['operation']
+    plan, topology, _, state = load(operation)
+    if state['phase'] != 'active' or topology['node'] != 'a':
+        raise ValueError('Review standby replacement from the active native setup on node A.')
+    report = cluster_topology.standby_replacement(plan, cluster_setup.protected(candidate, private=True))
+    evidence = cluster_status.evidence()
+    report.update(state='blocked', protection=evidence['state'])
+    if evidence.get('waitingForAll'):
+        return {**report, 'reason': 'waiting-for-quorum'}
+    if evidence['state'] != 'protected':
+        return {**report, 'reason': 'protection-unconfirmed'}
+    if not ha_resource.owns_vip(ha_resource.profile()):
+        return {**report, 'reason': 'primary-not-serving-vip'}
+    cib = cluster_maintenance.query()
+    if cluster_lease.marker(cib) is not None:
+        return {**report, 'reason': 'maintenance-reserved'}
+    credential = cluster_setup.protected(Path('/etc/proxypermit/proxmox-fencing.json'), private=True)
+    if not configuration_matches(cib, plan, credential['host'], credential['pveNode'], 'Started'):
+        return {**report, 'reason': 'live-configuration-changed'}
+    return {**report, 'state': 'reviewed', 'next': 'verify-offline-peer-and-credential-revocation'}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--operation', help='Setup operation ID. Status can read it from the local checkpoint.')
     parser.add_argument('--phase', choices=('reserve', 'transport', 'start', 'pacemaker', 'seed',
-                                           'activate', 'retry-activation', 'finalize', 'status'), required=True)
+                                           'activate', 'retry-activation', 'finalize', 'status', 'replacement-review'), required=True)
+    parser.add_argument('--candidate-plan', type=Path, help='Root-only plan for read-only standby replacement review.')
     parser.add_argument('--experimental', action='store_true', help='Explicitly acknowledge the OS-prepared experimental workflow.')
     args = parser.parse_args(argv)
     try:
         install.require_linux_root('Native cluster setup')
+        if args.phase == 'replacement-review':
+            if args.candidate_plan is None:
+                parser.error('Replacement review requires --candidate-plan.')
+            print(json.dumps(review_replacement(args.operation, args.candidate_plan), indent=2))
+            return 0
+        if args.candidate_plan is not None:
+            parser.error('--candidate-plan is only for replacement review.')
         if args.phase == 'status':
             print(json.dumps(status(args.operation), indent=2))
             return 0
@@ -524,7 +557,10 @@ def main(argv=None):
         print(json.dumps({key: result[key] for key in (*REPORT_FIELDS, 'checked') if key in result}, indent=2))
         return 0
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
-        print('Native cluster setup could not proceed. Keep the reservation and inspect the setup with --phase status.')
+        if args.phase == 'replacement-review':
+            print('Replacement review could not read the active setup, candidate plan, or cluster state.')
+        else:
+            print('Native cluster setup could not proceed. Keep the reservation and inspect the setup with --phase status.')
         return 1
 
 

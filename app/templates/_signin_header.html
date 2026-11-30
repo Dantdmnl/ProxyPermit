@@ -1,0 +1,13 @@
+<header class="signin-header">
+    <div class="signin-brand">
+        <img src="{{ url_for('static', filename='logo.svg', v=app_version) }}" width="36" height="36" alt="">
+        <strong>ProxyPermit</strong>
+    </div>
+    <div class="signin-controls">
+        <nav class="signin-languages" aria-label="{{ _('Taal') }}">
+            <a href="?lang=nl" lang="nl" aria-label="Nederlands" {% if locale == 'nl' %}aria-current="true"{% endif %}>NL</a>
+            <a href="?lang=en" lang="en" aria-label="English" {% if locale == 'en' %}aria-current="true"{% endif %}>EN</a>
+        </nav>
+        {% include "_theme_toggle.html" %}
+    </div>
+</header>

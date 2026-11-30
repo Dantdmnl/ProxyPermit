@@ -27,6 +27,16 @@ Confirm quorum, fencing and which node actually has the VIP. Check the proxy
 from a client too. When quorum or fencing cannot be verified, leave VIP
 control with Pacemaker and recover access through the OS or fencing platform.
 
+If the console reports that Pacemaker controller status is unavailable, check
+Pacemaker separately from Corosync. Corosync may still supply a current quorum
+or startup-wait result while the controller cannot confirm resource ownership.
+Use the direct console or SSH and collect the two views before making changes.
+
+```bash
+sudo systemctl status pacemaker.service corosync.service corosync-qdevice.service --no-pager
+sudo journalctl --namespace=proxypermit -u pacemaker.service --since '30 minutes ago' --no-pager
+```
+
 ## Choose the matching recovery operation
 
 | Situation | Command or procedure |

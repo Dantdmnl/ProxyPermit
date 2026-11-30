@@ -2,6 +2,116 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 30 november 2026
+
+### Vervangende VM en quorumcontrole op Proxmox
+
+Om 21:55 UTC was VM 8108 via SSH bereikbaar op het adres van de stand-bynode.
+De vastgelegde hostsleutel kwam overeen, cloud-init was klaar en de guest
+agent draaide. Proxmox bevestigde dat VM's 8105 en 8107 uitstonden voordat
+8108 startte.
+
+De alleen-lezen vervangingscontrole op A gaf `waiting-for-quorum`. A had twee
+stemmen en verbinding met de witness, maar Corosync blokkeerde quorum door
+`WaitForAll`. A voerde het VIP niet. De controle bevestigde ook dat een nieuwe
+installatie met het vervangingsplan een andere clusteridentiteit zou krijgen
+bij de witness. VM 8108 bleef buiten het cluster. Het intrekken van de oude
+toegang, beleidssynchronisatie en VIP-overname door 8108 zijn nog onbeproefd.
+
+### Lokale proef met het releasearchief voor 1.4.0
+
+Een geïsoleerde releasekopie slaagde voor de versiecontrole van `v1.4.0`,
+de controle van de archiefinhoud, de zelfstandige HTTP- en HTTPS-plannen,
+het HA-plan voor twee nodes en alle 415 geïsoleerde Linux-tests als root.
+Het geteste archief had deze SHA-256-controlesom:
+
+```text
+2dc290c37e99437168d90c7b981e6c0ffd6e652d52b5eb43476046304b54d3ff
+```
+
+- Op de zelfstandige Ubuntu-VM is v1.3.0 hersteld, bijgewerkt naar 1.4.0,
+  teruggezet naar v1.3.0 en opnieuw bijgewerkt. Bij elke stap werkten
+  aanmelding, een toegestane bestemming en een geblokkeerde bestemming.
+  De controlesommen van de actieve configuratie en filterregels kwamen
+  overeen. Na uninstall bleven beide bestanden, SSH en de vaste
+  UFW-beheerregels beschikbaar en bleef Tinyproxy actief.
+- Op een schone Ubuntu QEMU-VM is hetzelfde archief geïnstalleerd met een
+  lokale CA en UFW ingeschakeld. Na herstart was SSH bereikbaar, werkte
+  HTTPS met de node-CA en was de sessiecookie beveiligd. Tinyproxy gaf HTTP
+  200 en 403 voor de toegestane en geblokkeerde testbestemming.
+- Echte Tinyproxy en Keepalived draaiden in geïsoleerde Linux-netwerkruimten
+  met de kandidaatconfiguratie. Op beide nodes werkte optionele 2FA en werd
+  hergebruik van een code geweigerd. Nadat het actieve Tinyproxy-proces was
+  gestopt, stuurde de andere node binnen 3,3 seconden een nieuw HTTP-verzoek
+  door via hetzelfde proxyadres.
+
+De proef met een vervangende node in het beschermde Proxmox-cluster staat
+nog open. Het archief is lokaal voor deze proef gebruikt.
+
+### Gedeeltelijke clusterstatus bij een onbereikbare Proxmox-controller
+
+De kandidaat voor de statuscontrole draaide alleen-lezen op de geïsoleerde
+migratienode. Toen Pacemaker niet antwoordde, bleef de bescherming
+onbevestigd. De controle gaf aan welk onderdeel onbereikbaar was en behield
+de onafhankelijk door Corosync bevestigde opstartwachttijd. De actuele
+fencingconfiguratie verwees nog naar VM 8105. VM 8107 was nog niet
+toegevoegd en de gedelegeerde labtoegang via de API was verlopen.
+De beheerder vroeg daarna op de Proxmox-host om een normale afsluiting. De
+QEMU Guest Agent reageerde niet op tijd. Proxmox meldde vervolgens dat 8107
+uitstond. A meldde nog steeds twee stemmen, actieve WaitForAll en geen
+quorum of VIP.
+
+### Koude start en fencing op een libvirt-paar onder OS-beheer
+
+Tussen 17:46 en 17:48 UTC kregen A en de witness in het afgeschermde
+libvirt-lab quorum met twee stemmen terwijl B uitstond. Op dat meetmoment
+was het VIP afwezig. Na het opstarten van B hadden beide nodes na 26,8
+seconden quorum en was het VIP bereikbaar met één eigenaar. Toen de actieve
+VM werd bevroren, schakelde libvirt-fencing die uit voordat de andere node
+het VIP overnam. Het VIP was na 13,3 seconden bereikbaar op de overgebleven
+node. Na het herstarten van de uitgeschakelde VM waren er weer drie stemmen
+en bleef er één VIP-eigenaar.
+
+### Koude start met de ingebouwde quoruminstellingen op libvirt
+
+Om 17:51 UTC kon het bestaande OS-beheerde profiel met alleen de toevoeging
+`wait_for_all: 1` nog quorum vormen met A en de witness. Tijdens een tweede
+proef, van 17:54 tot 17:56 UTC, bevestigde de draaiende configuratie
+`wait_for_all: 1`, expliciet `expected_votes: 3` en één expliciete
+witnessstem, zoals in het ingebouwde profiel. Terwijl B nog uitstond,
+meldde A twee stemmen, actieve WaitForAll, geen quorum en geen VIP.
+Binnen 24,6 seconden na het starten van B bevestigden beide nodes quorum
+en was het VIP via TCP bereikbaar met één eigenaar. De oorspronkelijke
+Corosync-bestanden zijn vóór het uitschakelen teruggezet en hun
+controlesommen kwamen overeen.
+
+### Eerdere VIP-monitorfouten en recente vertraging in Pacemaker
+
+Om 16:54 UTC registreerde Pacemaker op node A van het geïsoleerde Proxmox-lab
+vertraagde IPC-antwoorden van de fencing-, uitvoerings- en attribuutprocessen.
+Latere meldingen van de scheduler verwezen naar VIP-monitorfouten die op
+23 en 24 november waren geregistreerd. Die latere meldingen betroffen geen
+nieuwe uitvoeringen van de VIP-monitor. A had nog geen quorum en de
+vervangende B weigerde SSH. Het kerneljournal bevatte voor de bekeken periode
+geen overeenkomende meldingen over geheugentekort, een watchdog-lockup of een
+instabiele klokbron. De oorzaak en de live vervangingsproef staan nog open.
+
+### Live verversen en auditarchieven lezen
+
+Playwright bevestigde dat verversen pauzeert bij terugscrollen en bovenaan
+weer begint. Een gedeeltelijke update hield oudere zichtbare regels op hun
+plek, werkte de teller van herhaalde certificaatmeldingen bij en viel terug
+op een volledige scan bij onvolledige resultaten of een wisseling van node.
+Geldigheidsfouten bleven zichtbaar als afzonderlijke regels met afgeschermde
+gegevens.
+
+In een lokale WSL-meting met 35.000 synthetische records in vijf auditarchieven
+en 50 recente records was de mediaan van vier verzoeken over de afgelopen twee
+minuten 117,1 ms vóór het opslaan van de archiefbereiken en 1,4 ms nadat die
+ongewijzigde bereiken in het geheugen stonden. De 50 gevonden regels waren
+identiek. Deze meting gaat over auditarchieven op de testcomputer. Journal- en
+netwerktijden verschillen per host.
+
 ## 27 november 2026
 
 ### Installatieback-up terugzetten terwijl beleidsherstel openstaat
@@ -474,7 +584,7 @@ De laatste kandidaatcontroles slaagden met 342 Python-tests op Linux,
 Windows-tests met verwachte platformskips, beide browserproeven voor instellingen
 en HA, workflowlint, installerplannen en de strikte documentatiebuild. Zie de
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.0-dev.1)
-voor de inhoud en bekende beperkingen; v1.3.0 blijft de stabiele release.
+voor de inhoud en de beperkingen die bij die prerelease bekend waren.
 
 ## 17 november 2026 — beheerbeveiliging en clustervoorbereiding
 

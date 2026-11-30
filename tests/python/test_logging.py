@@ -41,11 +41,37 @@ class LoggingTests(unittest.TestCase):
         self.assertTrue(any('UNSUPPORTED_PROTOCOL' in item['message'] for item in normal['logs']))
         self.assertTrue(any('Failed' in item['message'] for item in normal['logs']))
         self.assertEqual(len(raw_view['logs']), 5)
-        self.assertFalse(any('kind' in item for item in raw_view['logs']))
+        self.assertFalse(any(item.get('kind') == 'client-certificate-trust' for item in raw_view['logs']))
         self.assertEqual(len(search['logs']), 2)
         self.assertNotIn('10.0.0.4:', json.dumps(raw_view))
         self.assertNotIn('_raw', json.dumps(normal))
         self.assertNotIn('repetitions', records[0])
+
+    def test_important_tls_failures_keep_individual_redacted_messages_and_severity(self):
+        raw = '[2026-11-17 11:12:44 +0000] [42] [{}] Invalid request from ip=10.0.0.4: [SSL: {}] sample (_ssl.c:1000)'
+        samples = [
+            ('WARNING', 'TLSV1_ALERT_UNKNOWN_CA', 'proxypermit.service'),
+            ('WARNING', 'SSLV3_ALERT_CERTIFICATE_EXPIRED', 'proxypermit.service'),
+            ('WARNING', 'SSLV3_ALERT_CERTIFICATE_EXPIRED', 'proxypermit.service'),
+            ('ERROR', 'CERTIFICATE_VERIFY_FAILED', 'proxypermit.service'),
+            ('WARNING', 'TLSV1_ALERT_PROTOCOL_VERSION', 'proxypermit.service'),
+            ('WARNING', 'SSLV3_ALERT_CERTIFICATE_EXPIRED', 'proxypermit-ha-tls.service'),
+        ]
+        items = [dict(__REALTIME_TIMESTAMP=str(int((self.now - index) * 1000000)),
+                      MESSAGE=raw.format(level, reason), PRIORITY='6', _SYSTEMD_UNIT=unit, __CURSOR=str(index))
+                 for index, (level, reason, unit) in enumerate(samples, 1)]
+        with patch.object(logs, 'journal_lines', return_value=([json.dumps(item) for item in items], False)):
+            records, _ = logs.journal_records('proxypermit', self.now - 10, self.now, 20)
+        presented, hidden = logs.presentation_records(records)
+        self.assertEqual(hidden, 0)
+        self.assertEqual([item.get('kind') for item in presented], [
+            'client-certificate-trust', 'tls-certificate-validity', 'tls-certificate-validity',
+            'tls-certificate-verification', 'tls-negotiation-failure', None,
+        ])
+        self.assertEqual(presented[3]['level'], 'ERROR')
+        self.assertNotIn('repetitions', presented[1])
+        self.assertIn('SSLV3_ALERT_CERTIFICATE_EXPIRED', presented[1]['message'])
+        self.assertNotIn('10.0.0.4:', presented[1]['message'])
 
     def test_embedded_warning_never_downgrades_native_error(self):
         item = dict(__REALTIME_TIMESTAMP=str(int(self.now * 1000000)),
@@ -244,6 +270,15 @@ class LoggingTests(unittest.TestCase):
         self.assertTrue(any(value.startswith('--until=@') for value in command))
         self.assertNotIn('--directory', command)
 
+    def test_single_source_does_not_spend_the_journal_budget_on_other_units(self):
+        with patch.object(logs, 'journal_lines', return_value=([], False)) as read:
+            for service, expected in (('tinyproxy', ['tinyproxy.service']), ('proxy_traffic', ['tinyproxy.service']),
+                                      ('keepalived', ['keepalived.service']), ('manager', list(logs.SOURCE_UNITS['manager']))):
+                logs.journal_records(None, self.now - 10, self.now, 20, service=service)
+                command = read.call_args.args[0]
+                selected = [command[index + 1] for index, arg in enumerate(command) if arg == '-u']
+                self.assertEqual(selected, expected)
+
     def test_missing_sources_are_reported_without_disclosing_exception_text(self):
         with patch.object(logs.sys, 'platform', 'linux'), patch.object(logs, 'journal_records', side_effect=OSError('private path')), \
                 patch.object(logs, 'proxy_file_records', return_value=([], False, False)):
@@ -261,6 +296,43 @@ class LoggingTests(unittest.TestCase):
             self.assertEqual(read.call_args.args[-1], 12000)
             self.assertFalse(search['pagination']['recent'])
             self.assertEqual(search['logs'][0]['message'], 'history')
+
+    def test_incremental_live_window_rechecks_recent_minute_buckets(self):
+        anchor = int(self.now // 60) * 60 + 5
+        boundary = int(anchor // 60) * 60 - 60
+        archive = self.path.with_name('audit.log.1')
+        self.write(archive, [dict(self.entry('older', message='Older entry'), timestamp=logs.iso(boundary - 1)),
+                             dict(self.entry('edge', message='At the boundary'), timestamp=logs.iso(boundary))])
+        self.write(self.path, [dict(self.entry('fresh', message='New entry'), timestamp=logs.iso(anchor + 1))])
+        with patch.object(logs.time, 'time', return_value=anchor + 5):
+            query = dict(service='audit', recent='1', after=logs.iso(anchor))
+            result = logs.query_logs(query, self.path)
+            self.assertEqual(result['pagination']['replaceSince'], logs.iso(boundary))
+            self.assertEqual([log['message'] for log in result['logs']], ['New entry', 'At the boundary'])
+            self.assertFalse(result['coverage']['incomplete'])
+            for change in (dict(after=logs.iso(anchor - 120)), dict(after=logs.iso(anchor + 60)), dict(q='older'),
+                           dict(anchor=logs.iso(anchor)), dict(offset='1')):
+                self.assertNotIn('replaceSince', logs.query_logs({**query, **change}, self.path)['pagination'])
+            with self.assertRaisesRegex(ValueError, 'timezone'):
+                logs.query_logs({**query, 'after': '2026-11-27T21:00:00'}, self.path)
+
+    def test_audit_archive_timestamp_bounds_are_reused_and_invalidated_after_replacement(self):
+        archive = self.path.with_name('audit.log.1')
+        archive.write_text(json.dumps(self.entry('historic', age=1)) + '\ninvalid record\n', encoding='utf-8')
+        args = (self.path, self.now - 3600, self.now, 1000)
+        with patch.object(logs, 'AUDIT_ARCHIVE_SPANS', logs.OrderedDict()), \
+                patch.object(logs, 'reverse_lines', wraps=logs.reverse_lines) as read:
+            self.assertEqual(logs.audit_records(*args), ([], False, 1))
+            self.assertEqual(logs.audit_records(*args), ([], False, 1))
+            self.assertEqual(read.call_count, 1)
+            replacement = self.path.with_name('new-archive')
+            entry = dict(self.entry('new', message='Recent archived entry'), timestamp=logs.iso(self.now - 5))
+            self.write(replacement, [entry])
+            os.replace(replacement, archive)
+            items, partial, malformed = logs.audit_records(*args)
+            self.assertEqual([item['message'] for item in items], ['Recent archived entry'])
+            self.assertEqual((partial, malformed), (False, 0))
+            self.assertEqual(read.call_count, 2)
 
     def test_malformed_journal_and_audit_records_report_incomplete_coverage(self):
         with patch.object(logs, 'journal_lines', return_value=(['invalid json'], False)):

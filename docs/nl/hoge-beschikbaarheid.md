@@ -104,11 +104,8 @@ Controleer beide. Lees [Problemen oplossen](problemen-oplossen.md) bij een afwij
 
 ## Een node zorgvuldig verwijderen
 
-!!! note "Vanaf v1.4.0-dev.1 (prerelease)"
-
-    De prerelease vraagt bij het intrekken van de koppeling om je huidige
-    beheerderswachtwoord en, als je 2FA hebt ingeschakeld, een verse
-    authenticatorcode. Deze aanvullende bevestiging zit niet in de stabiele v1.3.0.
+Voor het intrekken van de koppeling heb je je huidige beheerderswachtwoord
+nodig en, als je 2FA hebt ingeschakeld, een nieuwe authenticatorcode.
 
 Open **Instellingen → Hoge beschikbaarheid → HA-beheeracties → Koppeling intrekken**
 om synchronisatie te stoppen. Op A maakt dit de peersleutel ongeldig; op B wordt
@@ -129,8 +126,8 @@ beschikbaar en de aparte UFW-regels voor anti-lockout blijven behouden.
 
 De inrichting in deze handleiding stelt **Keepalived-failover en automatische
 beleidsynchronisatie** in. Pacemaker/Corosync, een witness en fencing worden niet
-automatisch geïnstalleerd. Een upgrade naar v1.3.0 voegt die onderdelen ook niet
-toe aan een bestaand cluster.
+automatisch geïnstalleerd. Ook bij een upgrade bepaalt de beheerder of deze
+onderdelen worden toegevoegd.
 
 Toont de interface **Bescherming bij overname → Quorum en fencing zijn niet
 ingesteld**? Dat is bij deze inrichting te verwachten. De melding gaat over
@@ -162,7 +159,7 @@ de witness kan bijvoorbeeld wegvallen terwijl beide proxynodes samen nog quorum
 hebben. Zie [onderhoud aan een beveiligd cluster](beheer.md#onderhoud-aan-een-door-het-os-beveiligd-cluster)
 en de [roadmap](vervolgwerk.md) voor de ondersteunde grenzen en resterende stappen.
 
-### Een beschermd cluster voorbereiden (v1.4.0-dev.2)
+### Een beschermd cluster voorbereiden (experimenteel)
 
 Systeembeheerders kunnen **Instellingen → Hoge beschikbaarheid →
 Split-brainbescherming voorbereiden** openen. De controles komen van een
@@ -466,11 +463,23 @@ beide proxynodes draait en of ze elkaar via het clusternetwerk bereiken. Herstel
 een ontbrekende node of volg de herstelprocedure van het OS-cluster. Laat het
 VIP tijdens het herstel onder clusterbeheer. Zie [Corosync votequorum](https://manpages.debian.org/bookworm/corosync/votequorum.5.en.html).
 
+Controleer bij een cluster dat je via het OS beheert welk quorumbeleid is
+ingesteld. In het libvirt-testprofiel kregen A en de witness al quorum terwijl
+B nog uitstond. Leg bij een koude start het ingestelde beleid en het aantal
+waargenomen stemmen vast.
+
 De VIP-agent meldt of Keepalived een onverwachte status had, het adres ontbrak
 of de lokale Tinyproxy-controle mislukte. Bij een time-out kan Pacemaker de
 agent al hebben gestopt voordat die een resultaat kon melden. Los de oorzaak
 op en controleer quorum en fencing voordat je Pacemaker het VIP laat
 herstellen. Keepalived blijft onder beheer van Pacemaker.
+
+Noteer zowel het tijdstip van de monitorfout in het bericht als het tijdstip
+van de journaalregel. Pacemaker kan dezelfde bewaarde fout opnieuw melden
+wanneer het de plaatsing herberekent. Missen meerdere Pacemaker-processen rond
+de fout hun IPC-antwoorden, vergelijk dan het journal en de kernellogs van de
+VM met CPU-wachttijd, geheugendruk en opslagvertraging op de host. Bewaar de
+oorspronkelijke fouttellers tot die gegevens zijn vastgelegd.
 
 Sluiten oude monitorfouten beide nodes uit, leg die fouten dan eerst vast.
 Controleer quorum, de verbinding met de witness, fencing en de lokale proxy.
@@ -488,6 +497,30 @@ proxy vanaf een client. Deze procedure is getest in het
 Een clusterupgrade per node werkt de geïnstalleerde VIP-agent bij als die
 overeenkomt met de vorige ProxyPermit-release. De OS-beheerder controleert
 en actualiseert een aangepaste agent zelf.
+
+### Een vervangende stand-bynode controleren op Proxmox
+
+Voer de controle uit op A vanuit de map van de actieve release. Gebruik een
+kopie van het beschermde clusterplan die alleen root kan lezen. Wijzig in die
+kopie alleen het Proxmox-VM-ID van B. Behoud de nodenaam en netwerkadressen van B,
+zodat de vervangende VM dezelfde plaats in het cluster inneemt.
+
+```bash
+sudo .venv/bin/python -m scripts.deploy.cluster_native \
+  --phase replacement-review --candidate-plan /root/replacement-plan.json
+```
+
+Het commando leest de lokale clusterstatus en geeft aan of A aantoonbaar beschermd
+is, het VIP voert en de clusterconfiguratie vrij is voor onderhoud. Bij
+`waiting-for-quorum` moet het cluster eerst weer quorum hebben. Houd de
+vervangende node tot die tijd buiten het cluster.
+
+`initialSetupWouldUse` toont de clusteridentiteit die een nieuwe inschrijving uit
+het gewijzigde plan zou afleiden. Zo zie je vóór inschrijving of de identiteit
+bij de witness verandert. `reviewed` bevestigt alleen de lokale controles. Voor
+definitieve vervanging moet je ook vaststellen dat de oude VM uit blijft staan,
+haar toegang tot het cluster en fencing intrekken, en synchronisatie en
+VIP-overname met de vervanger testen.
 
 ### Herstellen na het verlopen van een lokaal Proxmox-fencingtoken
 

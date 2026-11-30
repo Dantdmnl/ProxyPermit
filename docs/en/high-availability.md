@@ -103,11 +103,8 @@ Do both checks. See [Troubleshooting](troubleshooting.md) if they disagree.
 
 ## Remove a node carefully
 
-!!! note "Since v1.4.0-dev.1 (pre-release)"
-
-    The prerelease requires your current administrator password when revoking
-    pairing, plus a fresh authenticator code if you enabled 2FA. This additional
-    confirmation is not part of stable v1.3.0.
+Revoking pairing requires your current administrator password and a fresh
+authenticator code if you enabled 2FA.
 
 To revoke synchronization, open **Settings → High availability → HA maintenance
 → Revoke pairing**. Revocation on A invalidates the peer credential;
@@ -127,7 +124,7 @@ available, and dedicated UFW anti-lockout rules are retained.
 
 The setup described here installs **Keepalived failover and automatic policy
 synchronization**. It does not automatically install Pacemaker/Corosync, a witness
-or fencing. Upgrading to v1.3.0 does not add those components to an existing cluster.
+or fencing. Upgrades leave this choice to the administrator.
 
 If the interface shows **Failover protection → Quorum and fencing are not
 configured**, that is expected for this setup. It describes cluster protection,
@@ -156,7 +153,7 @@ fencing test to validate takeover.
 See [protected-cluster maintenance](administration.md#maintenance-on-an-os-protected-cluster)
 and the [roadmap](planned-work.md) for the supported boundary and remaining work.
 
-### Prepare a protected cluster (v1.4.0-dev.2)
+### Prepare a protected cluster (experimental)
 
 System administrators can open **Settings → High availability → Prepare split-brain
 protection**. The checks are local, root-exported and expire after 90 seconds.
@@ -445,11 +442,22 @@ the cluster network. If a node is unavailable, restore it or follow your OS
 cluster recovery procedure. Keep the VIP under cluster control throughout
 recovery. See [Corosync votequorum](https://manpages.debian.org/bookworm/corosync/votequorum.5.en.html).
 
+For an OS-managed cluster, check its configured quorum policy. The libvirt
+test profile formed quorum with A and the witness while B was still off.
+Record the configured policy and the observed votes when testing cold starts.
+
 The VIP agent reports whether the Keepalived unit state was unexpected, the
 address was missing, or the local Tinyproxy probe failed. If Pacemaker reports
 a monitor timeout, the agent might have been stopped before it could report a
 result. Fix the underlying issue and verify quorum and fencing before asking
 Pacemaker to recover the VIP. Keepalived remains under Pacemaker control.
+
+Record the execution time inside the monitor error as well as the journal
+timestamp. Pacemaker can report the same retained failure again when it
+recalculates placement. If several Pacemaker processes miss IPC responses
+around the monitor failure, compare journal and guest kernel evidence with
+host CPU scheduling, memory pressure and storage latency for that interval.
+Preserve the original failcounts until you have captured the evidence.
 
 If old monitor failures leave no eligible owner, record the failures first.
 After checking quorum, witness connectivity, fencing and local proxy health,
@@ -466,6 +474,29 @@ This procedure was verified in the [Proxmox lab](verification.md#vip-recovery-an
 A rolling cluster upgrade updates the installed VIP agent when it matches the
 previous ProxyPermit release. An agent customized by the OS administrator
 requires its own review and update.
+
+### Check a replacement standby on Proxmox
+
+Run the check on A from the active release directory, using a root-only copy of the
+protected cluster plan. In that copy, change only B's Proxmox VM ID. Keep B's node
+name and network addresses so the proposed guest fills the same cluster slot.
+
+```bash
+sudo .venv/bin/python -m scripts.deploy.cluster_native \
+  --phase replacement-review --candidate-plan /root/replacement-plan.json
+```
+
+The command reads the local cluster state and reports whether A has confirmed
+protection, owns the VIP and has an unreserved cluster configuration. A
+`waiting-for-quorum` result means the cluster must recover quorum before this
+procedure can continue. Keep the replacement disconnected from the cluster.
+
+`initialSetupWouldUse` shows the cluster identity that initial enrollment would
+derive from the changed plan. Use this to spot a change in witness identity before
+attempting enrollment. A `reviewed` result confirms local checks only. Permanent
+replacement still requires proving the former guest stays offline, revoking its
+cluster and fencing access, and testing synchronization and VIP takeover with
+the replacement.
 
 ### Recover after local Proxmox fencing credentials expire
 

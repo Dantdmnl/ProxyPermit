@@ -26,6 +26,13 @@
         unsafe: 'Conflicting cluster ownership detected',
         unknown: 'Cluster protection could not be confirmed'
     };
+    const unavailableLabels = new Map([
+        ['local-resource', 'Could not verify local Keepalived or VIP state'],
+        ['corosync', 'Corosync quorum status is unavailable'],
+        ['pacemaker', 'Pacemaker controller status is unavailable'],
+        ['witness', 'Witness status is unavailable'],
+        ['status-data', 'Cluster status data could not be read']
+    ]);
 
     function showProtection(evidence) {
         clearTimeout(protectionExpiry);
@@ -35,6 +42,13 @@
             state = 'unknown';
         }
         const reasons = [];
+        const unavailable = state === 'unknown' && lifetime > 0 && unavailableLabels.get(evidence?.evidenceUnavailable);
+        if (unavailable) {
+            reasons.push(unavailable);
+            if (evidence.waitingForAll === true) {
+                reasons.push('Waiting for both proxy nodes to see each other before quorum can form');
+            }
+        }
         const credentialExpired = evidence?.localFencingCredential === 'expired';
         if (state === 'degraded' || state === 'stopped') {
             if (evidence.quorate === false) {
@@ -54,10 +68,11 @@
         }
         protection.textContent = [protectionLabels[state], ...reasons].map(label => I18n.t(label)).join(' · ');
         const checked = document.getElementById('ha-protection-checked');
-        const fresh = state !== 'unknown' && state !== 'not-configured' && Number.isInteger(evidence?.checked);
+        const dated = Boolean(unavailable) || (state !== 'unknown' && state !== 'not-configured');
+        const fresh = dated && Number.isInteger(evidence?.checked);
         checked.closest('#ha-protection-checked-row').hidden = !fresh;
         if (fresh) showTime(checked, evidence.checked);
-        if (state !== 'unknown' && state !== 'not-configured') {
+        if (dated) {
             protectionExpiry = setTimeout(showProtection, lifetime * 1000);
         }
     }

@@ -91,6 +91,12 @@ class ClusterBoundaryTests(unittest.TestCase):
         waiting = {**good, 'state': 'stopped', 'owners': 0, 'quorate': False}
         self.status.write_text(json.dumps({**waiting, 'waitingForAll': True}))
         self.assertTrue(cluster.read_status(now=1001)['waitingForAll'])
+        unavailable = {**waiting, 'state': 'unknown', 'evidenceUnavailable': 'pacemaker'}
+        self.status.write_text(json.dumps(unavailable))
+        self.assertEqual(cluster.read_status(now=1001)['evidenceUnavailable'], 'pacemaker')
+        self.assertNotIn('evidenceUnavailable', cluster.read_status(now=1021))
+        self.status.write_text(json.dumps({**unavailable, 'evidenceUnavailable': 'private detail'}))
+        self.assertNotIn('evidenceUnavailable', cluster.read_status(now=1001))
         for invalid in ({**waiting, 'waitingForAll': 1}, {**good, 'waitingForAll': True}):
             self.status.write_text(json.dumps(invalid))
             self.assertNotIn('waitingForAll', cluster.read_status(now=1001))

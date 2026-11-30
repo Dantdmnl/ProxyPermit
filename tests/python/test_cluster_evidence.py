@@ -1,5 +1,6 @@
 """Status is derived from quorum, TLS witness and resource evidence, never secrets."""
 import json
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -76,6 +77,24 @@ class ClusterEvidenceTests(unittest.TestCase):
         for sample in (CRYPTO, waiting.replace('= 1', '= 0')):
             self.assertNotIn('waitingForAll', self.evidence(crypto=sample, quorum=blocked))
         self.assertNotIn('waitingForAll', self.evidence(crypto=waiting))
+
+    def test_partial_cluster_evidence_explains_pacemaker_failure_without_claiming_safety(self):
+        quorum = QUORUM.replace('Quorate:          Yes', 'Quorate:          No')
+        cmap = CRYPTO + 'runtime.votequorum.wait_for_all_status (u8) = 1\n'
+        with patch.object(cluster_status.cluster, 'reserved', return_value=True), \
+                patch.multiple(cluster_status.ha_resource, profile=lambda: {}, validate_service=lambda: None,
+                               owns_vip=lambda _: False), patch.object(cluster_status, 'command') as run:
+            run.side_effect = [quorum, cmap, CIB, subprocess.CalledProcessError(1, 'crm_mon', stderr='private fixture')]
+            unavailable = cluster_status.evidence()
+            self.assertEqual(unavailable['state'], 'unknown')
+            self.assertEqual(unavailable['evidenceUnavailable'], 'pacemaker')
+            self.assertTrue(unavailable['waitingForAll'])
+            self.assertFalse(unavailable['policySafe'] or unavailable['fencingReady'])
+            self.assertNotIn('private fixture', json.dumps(unavailable))
+            run.side_effect = [quorum, cmap, '<cib>', MONITOR, 'node-a', DEVICE]
+            malformed = cluster_status.evidence()
+            self.assertEqual(malformed['state'], 'unknown')
+            self.assertEqual(malformed['evidenceUnavailable'], 'status-data')
 
     def test_shared_fencer_cannot_hide_expired_local_peer_credential(self):
         cib = CIB.replace('fence_xvm', 'fence_proxypermit_pve').replace('node-a:vm-a;node-b:vm-b', 'node-a:101;node-b:102')

@@ -2,11 +2,10 @@
 
 [English](../en/management-https.md) · [Beheerdershandleiding](beheer.md)
 
-!!! warning "Functie in de prerelease"
-
-    Deze optionele werkwijze is beschikbaar om te testen in **v1.4.0-dev.1** en
-    zit niet in de stabiele v1.3.0. Gebruik een tijdelijke of herstelbare
-    testomgeving. HTTPS is nog niet standaard bij een nieuwe installatie.
+Vanaf **v1.4.0** stelt de installatiewizard bij een nieuwe installatie HTTPS
+met een lokale CA voor. Je kunt ook HTTP kiezen of een eigen certificaat en
+sleutel opgeven. Een upgrade behoudt de bestaande instellingen voor de
+beheerverbinding.
 
 Gunicorn en Granian kunnen de beheerinterface rechtstreeks via HTTPS aanbieden.
 Een reverse proxy is optioneel. De beheercertificaten staan los van de interne
@@ -126,6 +125,14 @@ vertrouwen en herstel via HTTPS is gecontroleerd, kan de OS-beheerder bewust
 `ENABLE_HSTS=true` en een passende `HSTS_MAX_AGE` instellen en de beheerinterface
 herstarten. HSTS wordt alleen via HTTPS meegestuurd en kan browserherstel naar
 HTTP op dezelfde hostnaam blokkeren. Subdomein- en preloadopties worden niet aangezet.
+
+Wil je het opgeslagen beleid voor de beheerhostnaam wissen, houd dan vertrouwde
+HTTPS actief en stuur op die hostnaam `ENABLE_HSTS=true` met `HSTS_MAX_AGE=0`.
+Open die HTTPS-pagina met de getroffen browser vóór je de listener omzet.
+Voor een vooraf opgenomen hostnaam kan verwijdering uit de preloadlijst nodig
+zijn. Een ongeldige duur wordt gemeld in het beheerlog. De optionele oude
+Nginx-configuratie stuurt één HSTS-header en geldt standaard alleen voor de
+huidige hostnaam. [HSTS-specificatie](https://www.rfc-editor.org/rfc/rfc6797.html)
 
 Eigen certificaten blijven mogelijk via `MANAGER_CERT` en `MANAGER_KEY`.
 De vernieuwingsprocedure van de uitgever blijft daarvoor verantwoordelijk.

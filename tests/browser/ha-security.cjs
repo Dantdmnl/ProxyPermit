@@ -361,6 +361,18 @@ async function main() {
         }
         const diagnostics = await (await page.request.get(base + '/api/settings/diagnostics')).json();
         assert.equal(diagnostics.protection.waitingForAll, true);
+        writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'unknown', checked, validFor: 20,
+            evidenceUnavailable: 'pacemaker', waitingForAll: true }));
+        for (const [language, reason] of [
+            ['en', 'Pacemaker controller status is unavailable'],
+            ['nl', 'De status van de Pacemaker-controller is niet beschikbaar']
+        ]) {
+            await page.goto(base + '/settings?lang=' + language);
+            await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor();
+            await page.locator('#ha-protection-checked').waitFor();
+        }
+        const partial = await (await page.request.get(base + '/api/settings/diagnostics')).json();
+        assert.equal(partial.protection.evidenceUnavailable, 'pacemaker');
         writeFileSync(file('cluster-status.json'), JSON.stringify({
             state: 'degraded', validFor: 20, quorate: true, witnessConnected: true,
             fencingConfigured: true, fencingReady: false, policySafe: true, localFencingCredential: 'expired'

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ _('Pagina niet gevonden') }} · ProxyPermit</title>
+    {% include "_favicon.html" %}
+    <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/signin.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/connectivity.css', v=app_version) }}">
+    <script src="{{ url_for('static', filename='js/connectivity.js', v=app_version) }}"></script>
+</head>
+<body class="signin-page">
+    <main class="signin-card not-found-card" aria-labelledby="page-title">
+        {% include "_signin_header.html" %}
+        <p class="not-found-code" aria-hidden="true">404</p>
+        <h1 id="page-title">{{ _('Pagina niet gevonden') }}</h1>
+        <p class="not-found-description">{{ _('Controleer het adres of ga terug naar de beheerinterface.') }}</p>
+        <a class="button button-primary not-found-home" href="{{ url_for('index', lang=locale) }}">
+            {{ _('Naar overzicht') if signed_in else _('Inloggen') }}
+        </a>
+    </main>
+    {% include "_connectivity.html" %}
+</body>
+</html>

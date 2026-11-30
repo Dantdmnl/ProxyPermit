@@ -73,16 +73,17 @@ or the normal HA wizard. Read [HA protection and its
 limits](docs/en/high-availability.md#understand-failover-protection) before
 choosing a production setup.
 
-## Development preview
+## What's new in v1.4.0
 
-**[v1.4.0-dev.5](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.0-dev.5)**
-is a prerelease for disposable or recoverable test deployments. It checks
-rollback copies before Tinyproxy starts, pauses maintenance during pending
-policy recovery and explains when Corosync is waiting for both proxy nodes.
-Protected Corosync/Pacemaker HA remains experimental. See the
-[release notes](CHANGELOG.md#140-dev5---2026-11-27) and
+The guided installer offers direct HTTPS with a local CA or your own certificate.
+ProxyPermit recovers interrupted policy changes before Tinyproxy starts, and live
+logs load recent events first while keeping retained history searchable.
+
+Standalone and Keepalived deployments use the standard installer. Protected
+Corosync/Pacemaker HA remains experimental. Permanent member replacement on
+Proxmox still requires end-to-end verification. See the
+[release notes](CHANGELOG.md#140---2026-11-30) and
 [verification report](docs/en/verification.md).
-**v1.3.0 remains the stable release.**
 
 ## Get started
 

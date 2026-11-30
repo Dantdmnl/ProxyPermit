@@ -106,3 +106,14 @@
 .signin-privacy a { display:inline-block; margin-top:4px; }
 .privacy-card { width:min(680px,calc(100% - 32px)); max-width:680px; }
 .privacy-card p,.privacy-card li { line-height:1.65; }
+
+.not-found-card .not-found-code {
+    margin: 28px 0 4px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 15px;
+}
+.not-found-card h1 { margin: 0 0 10px; }
+.not-found-description { margin: 0; color: var(--muted); line-height: 1.55; }
+.not-found-home { display: inline-flex; align-items: center; min-height: 44px; margin-top: 20px; text-decoration: none; }

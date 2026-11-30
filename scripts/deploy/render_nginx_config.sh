@@ -33,7 +33,7 @@ NGINX_SSL_KEY="$(get_env NGINX_SSL_KEY "$(get_env MANAGER_KEY '')")"
 GUNICORN_BIND="$(get_env GUNICORN_BIND 'unix:/run/proxypermit/gunicorn.sock')"
 ENABLE_HSTS="$(get_env ENABLE_HSTS 'true')"
 HSTS_MAX_AGE="$(get_env HSTS_MAX_AGE '31536000')"
-HSTS_INCLUDE_SUBDOMAINS="$(get_env HSTS_INCLUDE_SUBDOMAINS 'true')"
+HSTS_INCLUDE_SUBDOMAINS="$(get_env HSTS_INCLUDE_SUBDOMAINS 'false')"
 HSTS_PRELOAD="$(get_env HSTS_PRELOAD 'false')"
 
 if [[ -z "$NGINX_SERVER_NAME" ]]; then
@@ -60,12 +60,20 @@ to_bool() {
 
 HSTS_VALUE=""
 if [[ "$(to_bool "$ENABLE_HSTS")" == "true" ]]; then
-  HSTS_VALUE="max-age=${HSTS_MAX_AGE}"
-  if [[ "$(to_bool "$HSTS_INCLUDE_SUBDOMAINS")" == "true" ]]; then
-    HSTS_VALUE+="; includeSubDomains"
+  if [[ ! "$HSTS_MAX_AGE" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: HSTS_MAX_AGE must contain decimal seconds." >&2
+    exit 1
   fi
-  if [[ "$(to_bool "$HSTS_PRELOAD")" == "true" ]]; then
-    HSTS_VALUE+="; preload"
+  HSTS_VALUE="max-age=${HSTS_MAX_AGE}"
+  if [[ "$HSTS_MAX_AGE" =~ ^0+$ ]]; then
+    HSTS_VALUE="max-age=0"
+  else
+    if [[ "$(to_bool "$HSTS_INCLUDE_SUBDOMAINS")" == "true" ]]; then
+      HSTS_VALUE+="; includeSubDomains"
+    fi
+    if [[ "$(to_bool "$HSTS_PRELOAD")" == "true" ]]; then
+      HSTS_VALUE+="; preload"
+    fi
   fi
 fi
 
@@ -114,6 +122,7 @@ done
   echo "    add_header X-Content-Type-Options nosniff always;"
   echo "    add_header X-Frame-Options DENY always;"
   echo "    add_header Referrer-Policy no-referrer always;"
+  echo "    proxy_hide_header Strict-Transport-Security;"
   if [[ -n "$HSTS_VALUE" ]]; then
     echo "    add_header Strict-Transport-Security \"${HSTS_VALUE}\" always;"
   fi

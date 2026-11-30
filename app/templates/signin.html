@@ -15,19 +15,7 @@
 </head>
 <body class="signin-page">
     <main class="signin-card" aria-labelledby="signinTitle">
-        <header class="signin-header">
-            <div class="signin-brand">
-                <img src="{{ url_for('static', filename='logo.svg', v=app_version) }}" width="36" height="36" alt="">
-                <strong>ProxyPermit</strong>
-            </div>
-            <div class="signin-controls">
-                <nav class="signin-languages" aria-label="{{ _('Taal') }}">
-                    <a href="?lang=nl" lang="nl" aria-label="Nederlands" {% if locale == 'nl' %}aria-current="true"{% endif %}>NL</a>
-                    <a href="?lang=en" lang="en" aria-label="English" {% if locale == 'en' %}aria-current="true"{% endif %}>EN</a>
-                </nav>
-                {% include "_theme_toggle.html" %}
-            </div>
-        </header>
+        {% include "_signin_header.html" %}
         <h1 id="signinTitle">{{ _('Inloggen') }}</h1>
         <p id="signin-node" class="signin-node" {% if not management_node_role %}hidden{% endif %}>{{ _('Node A') if management_node_role == 'a' else _('Node B') if management_node_role == 'b' else '' }}{% if public_node_label %} · {{ public_node_label }}{% endif %}</p>
         <form id="loginForm" method="post" novalidate

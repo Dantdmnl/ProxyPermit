@@ -11,7 +11,15 @@ def xml(text):
     if (not isinstance(text, str) or len(text.encode('utf-8')) > 2 * 1024 * 1024
             or '<!DOCTYPE' in text or '<!ENTITY' in text):
         raise ValueError('Invalid cluster XML evidence.')
-    return ET.fromstring(text)
+    try:
+        return ET.fromstring(text)
+    except ET.ParseError as error:
+        raise ValueError('Invalid cluster XML evidence.') from error
+
+
+def waiting_for_all(quorum_text, cmap_text):
+    return bool(re.search(r'^Quorate:[ \t]+No[ \t]*$', quorum_text, re.M)
+        and re.search(r'^runtime\.votequorum\.wait_for_all_status \(u8\) = 1$', cmap_text, re.M))
 
 
 def properties(parent):
@@ -119,8 +127,7 @@ def summarize(cib_text, monitor_text, device_text, crypto_text, local_vip, local
     quorate = bool(dc is not None and enabled(dc.get('present')) and enabled(dc.get('with_quorum'))
         and re.search(r'^Quorate:[ \t]+Yes[ \t]*$', quorum_text, re.M))
     quorum_status = {}
-    if (re.search(r'^Quorate:[ \t]+No[ \t]*$', quorum_text, re.M)
-            and re.search(r'^runtime\.votequorum\.wait_for_all_status \(u8\) = 1$', crypto_text, re.M)):
+    if waiting_for_all(quorum_text, crypto_text):
         quorum_status['waitingForAll'] = True
     # qdevice can retain an earlier expected-vote snapshot after rejoining.
     expected_witness = (re.search(r'^Expected votes:[ \t]+3[ \t]*$', quorum_text, re.M)

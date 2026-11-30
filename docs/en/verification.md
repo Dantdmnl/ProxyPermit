@@ -2,6 +2,105 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 30 November 2026
+
+### Replacement guest and quorum check on Proxmox
+
+At 21:55 UTC, VM 8108 was reachable over SSH with its pinned host key at the
+standby address. Cloud-init had finished and the guest agent was running.
+Proxmox confirmed that VMs 8105 and 8107 were stopped before 8108 started.
+
+A read-only replacement review on A returned `waiting-for-quorum`. A had
+two votes and a connected witness, but Corosync still blocked quorum under
+`WaitForAll`. A did not hold the VIP. The review also confirmed that treating
+the replacement plan as a fresh setup would derive a different witness
+cluster identity. VM 8108 was left outside the cluster. Credential revocation,
+policy synchronization and VIP takeover by 8108 remain unverified.
+
+### Local rehearsal of the 1.4.0 release archive
+
+An isolated release copy passed the `v1.4.0` version check, archive manifest
+verification, standalone HTTP and HTTPS plans, the two-node HA plan and all
+415 isolated Linux tests as root. The tested archive had this SHA-256 digest:
+
+```text
+2dc290c37e99437168d90c7b981e6c0ffd6e652d52b5eb43476046304b54d3ff
+```
+
+- On the standalone Ubuntu VM, restored v1.3.0, upgraded to 1.4.0, rolled back
+  to v1.3.0 and upgraded again. Sign-in, an allowed destination and a blocked
+  destination passed at each stage. The active configuration and filter
+  checksums matched. Uninstall preserved both files, SSH and the pinned UFW
+  management rules, and left Tinyproxy active.
+- On a fresh Ubuntu QEMU guest, installed the same archive with a local CA
+  and UFW enabled. After reboot, SSH was reachable, HTTPS accepted the node
+  CA, the session cookie was secure, and Tinyproxy returned HTTP 200 and 403
+  for the allowed and blocked test destinations.
+- In isolated Linux network namespaces, real Tinyproxy and Keepalived used
+  the candidate configuration. Both nodes accepted optional 2FA and rejected
+  a reused code. After the active Tinyproxy process stopped, the same proxy
+  address forwarded a new HTTP request from the other node in 3.3 seconds.
+
+The protected Proxmox replacement trial remains open. The archive was used
+locally for this rehearsal.
+
+### Partial cluster status while the Proxmox controller was unavailable
+
+The candidate status collector ran read-only on the isolated migration node.
+It correctly left protection unconfirmed when Pacemaker could not answer,
+identified the unavailable subsystem and retained Corosync's independently
+confirmed startup wait. The current fencing map still pointed to VM 8105.
+VM 8107 had not been enrolled. The lab API delegation had expired.
+The operator then requested a graceful shutdown on the Proxmox host. The
+QEMU Guest Agent timed out, and Proxmox subsequently reported VM 8107 as
+stopped. A still reported two votes, active WaitForAll and no quorum or VIP.
+
+### Cold start and fencing on an OS-managed libvirt pair
+
+From 17:46 to 17:48 UTC on the private libvirt lab, A and the witness formed
+quorum with two votes while B was powered off. The VIP was absent at that
+observation. After B started, both nodes confirmed quorum and could reach
+the VIP with a single owner after 26.8 seconds. Freezing the owner caused
+libvirt fencing to power it off before the other node took over. The VIP
+was reachable on the surviving node after 13.3 seconds. Restarting the
+fenced VM restored three votes while the VIP still had one owner.
+
+### Cold start with the native quorum settings on libvirt
+
+At 17:51 UTC, adding only `wait_for_all: 1` to the existing OS-managed
+profile still allowed quorum with A and the witness. In a second trial at
+17:54–17:56 UTC, the guest runtime confirmed `wait_for_all: 1`, explicit
+`expected_votes: 3` and one explicit witness vote, as in the native profile.
+With B still off, A reported two votes, active WaitForAll, no quorum and no
+VIP. Within 24.6 seconds of starting B, both nodes confirmed quorum and TCP
+reachability of the VIP with a single owner. The original Corosync files
+were restored and their checksums matched before the lab was stopped.
+
+### Retained VIP monitor errors and recent Pacemaker IPC delays
+
+At 16:54 UTC on the isolated Proxmox migration node A, Pacemaker logged delayed
+IPC responses from the fencing, executor and attribute processes. Later
+scheduler messages referred to VIP monitor failures recorded on 23 and 24
+November. Those later messages did not record new executions of the VIP
+monitor. A still lacked quorum and the replacement B refused SSH. The kernel
+journal returned no matching OOM, watchdog lockup or unstable-clock reports
+for the inspected period. The underlying cause and live replacement trial
+remain open.
+
+### Live refresh and audit archive reads
+
+Playwright verified that scrolling back pauses refresh and that returning to
+the top resumes it. A partial update preserved older visible rows, refreshed
+the count of repeated certificate alerts and fell back to a full read when
+coverage was incomplete or the log view moved to a different node. Certificate
+validity errors stayed visible as individual redacted records.
+
+In a local WSL benchmark with 35,000 synthetic records in five audit archives
+and 50 current records, the median of four requests for the latest two
+minutes was 117.1 ms before caching archive ranges and 1.4 ms with unchanged
+ranges cached. The 50 returned records matched exactly. This measures audit
+archive reading on the lab machine. Journal and network time vary by host.
+
 ## 27 November 2026
 
 ### Installation backup restore with pending policy recovery
@@ -450,7 +549,7 @@ The final release-candidate checks passed 342 Python tests on Linux, Windows
 tests with expected platform skips, both settings/HA browser suites, workflow
 lint, installer plans and the strict documentation build. See the
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.0-dev.1)
-for scope and known limitations; v1.3.0 remains the stable release.
+for the scope and known limitations at the time of this preview.
 
 ## 17 November 2026 — management security and cluster preparation
 

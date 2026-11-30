@@ -26,6 +26,7 @@ class RemotePreviewSecurityTests(unittest.TestCase):
             self.assertEqual(config.status_code, 200)
             self.assertNotIn('Access-Control-Allow-Origin', config.headers)
             preflight = self.client.options('/api/auth/consume', headers=headers)
+            self.assertEqual(preflight.status_code, 204)
             self.assertEqual(preflight.headers['Access-Control-Allow-Origin'], origin)
             self.assertEqual(preflight.headers['Access-Control-Allow-Methods'], 'POST, OPTIONS')
             self.assertIn('Origin', preflight.vary)
@@ -67,6 +68,13 @@ class RemotePreviewSecurityTests(unittest.TestCase):
                 https = client.get('/', base_url='https://localhost')
         self.assertNotIn('Strict-Transport-Security', http.headers)
         self.assertEqual(https.headers['Strict-Transport-Security'], f'max-age={main.HSTS_MAX_AGE}')
+
+    def test_hsts_retirement_omits_optional_directives_and_invalid_age_omits_header(self):
+        with patch.multiple(main, ENABLE_HSTS=True, HSTS_INCLUDE_SUBDOMAINS=True, HSTS_PRELOAD=True):
+            for age, expected in (('0', 'max-age=0'), (None, None)):
+                with self.subTest(age=age), patch.object(main, 'HSTS_MAX_AGE', age), main.app.test_client() as client:
+                    response = client.get('/connection', base_url='https://localhost')
+                    self.assertEqual(response.headers.getlist('Strict-Transport-Security'), [expected] if expected else [])
 
     def setUp(self):
         self.client = main.app.test_client()
