@@ -168,9 +168,12 @@ app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['SESSION_COOKIE_SECURE'] = os.getenv('SESSION_COOKIE_SECURE', '').lower() == 'true' or os.getenv('MANAGER_SCHEME', 'http') == 'https'
 app.permanent_session_lifetime = timedelta(hours=8)
 
-# HSTS configuratie (RFC 6797)
+# HSTS configuration (RFC 6797)
 ENABLE_HSTS = os.getenv('ENABLE_HSTS', 'true').lower() == 'true'
-HSTS_MAX_AGE = int(os.getenv('HSTS_MAX_AGE', '31536000'))
+_configured_hsts_age = os.getenv('HSTS_MAX_AGE', '31536000').strip()
+HSTS_MAX_AGE = (_configured_hsts_age.lstrip('0') or '0') if re.fullmatch(r'[0-9]+', _configured_hsts_age) else None
+if ENABLE_HSTS and HSTS_MAX_AGE is None:
+    logger.warning('HSTS_MAX_AGE must contain decimal seconds; the HSTS header is disabled.')
 HSTS_INCLUDE_SUBDOMAINS = os.getenv('HSTS_INCLUDE_SUBDOMAINS', 'false').lower() == 'true'
 HSTS_PRELOAD = os.getenv('HSTS_PRELOAD', 'false').lower() == 'true'
 
@@ -226,21 +229,20 @@ def add_cors_headers(response):
     response.headers.setdefault('X-XSS-Protection', '1; mode=block')
     response.headers.setdefault('Referrer-Policy', 'no-referrer')
 
-    if ENABLE_HSTS and request.is_secure:
+    if ENABLE_HSTS and request.is_secure and HSTS_MAX_AGE is not None:
         hsts_value = f'max-age={HSTS_MAX_AGE}'
-        if HSTS_INCLUDE_SUBDOMAINS:
+        if HSTS_MAX_AGE != '0' and HSTS_INCLUDE_SUBDOMAINS:
             hsts_value += '; includeSubDomains'
-        if HSTS_PRELOAD:
+        if HSTS_MAX_AGE != '0' and HSTS_PRELOAD:
             hsts_value += '; preload'
         response.headers['Strict-Transport-Security'] = hsts_value
 
     logger.debug(f'CORS headers added to {request.method} {request.path}')
     return response
 
-@app.route('/api/<path:path>', methods=['OPTIONS'])
-def handle_preflight(path):
-    """Handle CORS preflight requests."""
-    logger.debug(f'CORS preflight request for /api/{path}')
+@app.route('/api/auth/consume', methods=['OPTIONS'])
+def handle_preflight():
+    """Handle the legacy cross-origin session transfer preflight."""
     return '', 204
 
 # Initialiseer managers (production defaults)
@@ -2395,7 +2397,15 @@ def get_logs():
     try:
         path = next((getattr(handler, 'baseFilename') for handler in audit_logger.handlers
                      if getattr(handler, 'baseFilename', None)), AUDIT_LOG_PATH)
-        return jsonify(query_logs(request.args, path))
+        arguments = request.args.to_dict()
+        identity = json.dumps(['live-logs', socket.gethostname(), os.getenv('PROXYPERMIT_HA_NODE'), session.get('user')])
+        source = hmac.new(app.config['SECRET_KEY'].encode(), identity.encode(), hashlib.sha256).hexdigest()[:24]
+        if arguments.get('source') != source:
+            arguments.pop('after', None)
+        result = query_logs(arguments, path)
+        if result['pagination']['recent']:
+            result['pagination']['source'] = source
+        return jsonify(result), 200, {'Cache-Control': 'no-store'}
     except ValueError as error:
         return jsonify(success=False, error=str(error)), 400
     except (OSError, TimeoutError):
@@ -2409,12 +2419,12 @@ def index():
     return workspace_response()
 
 
-def workspace_response(status=200):
+def workspace_response():
     if _is_authenticated_request():
         page = render_template('index.html', app_config=get_app_config())
     else:
         page = render_template('signin.html', destination='/')
-    return page, status, {'Cache-Control': 'no-store'}
+    return page, 200, {'Cache-Control': 'no-store'}
 
 
 @app.route('/api/entries', methods=['GET'])
@@ -3634,13 +3644,13 @@ def import_whitelist():
 
 @app.errorhandler(404)
 def not_found(e):
-    """404 handler."""
-    if request.path.startswith('/api/'):
+    """Return a dedicated browser page and keep missing API routes machine-readable."""
+    if request.path == '/api' or request.path.startswith('/api/'):
         return jsonify({
             'success': False,
             'error': 'Endpoint not found.'
-        }), 404
-    return workspace_response(404)
+        }), 404, {'Cache-Control': 'no-store'}
+    return render_template('not_found.html', signed_in=_is_authenticated_request()), 404, {'Cache-Control': 'no-store'}
 
 
 @app.errorhandler(500)

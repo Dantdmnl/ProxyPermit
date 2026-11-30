@@ -7,7 +7,7 @@ import subprocess
 import time
 
 from app.core import cluster, cluster_setup
-from app.core.cluster_evidence import summarize
+from app.core.cluster_evidence import summarize, waiting_for_all
 from app.core.files import sync_directory
 from app.core.tinyproxy import atomic_write
 from scripts.deploy import ha_resource
@@ -41,19 +41,29 @@ def evidence():
     if not cluster.reserved():
         return dict(state='not-configured', owners=0, quorate=False, witnessConnected=False,
                     fencingConfigured=False, fencingReady=False, policySafe=False)
+    stage = 'local-resource'
+    quorum = cmap = ''
     try:
         profile = ha_resource.profile()
         ha_resource.validate_service()
-        return summarize(command('cibadmin', '--query'), command('crm_mon', '--one-shot', '--as-xml'),
-            command('corosync-qdevice-tool', '-s', '-v'),
-            command('corosync-cmapctl', 'totem.crypto_cipher', 'totem.crypto_hash',
-                    'runtime.votequorum.wait_for_all_status'),
-            ha_resource.owns_vip(profile), command('crm_node', '--name').strip(),
-            quorum_text=command('corosync-quorumtool', '-s', accepted=(0, 2)),
-            native_credential=native_credential_status())
+        local_vip = ha_resource.owns_vip(profile)
+        stage = 'corosync'
+        quorum = command('corosync-quorumtool', '-s', accepted=(0, 2))
+        cmap = command('corosync-cmapctl', 'totem.crypto_cipher', 'totem.crypto_hash',
+                       'runtime.votequorum.wait_for_all_status')
+        stage = 'pacemaker'
+        cib = command('cibadmin', '--query')
+        monitor = command('crm_mon', '--one-shot', '--as-xml')
+        name = command('crm_node', '--name').strip()
+        stage = 'witness'
+        device = command('corosync-qdevice-tool', '-s', '-v')
+        stage = 'status-data'
+        return summarize(cib, monitor, device, cmap, local_vip, name, quorum_text=quorum,
+                         native_credential=native_credential_status())
     except (OSError, ValueError, subprocess.SubprocessError):
         return dict(state='unknown', owners=0, quorate=False, witnessConnected=False,
-                    fencingConfigured=False, fencingReady=False, policySafe=False)
+                    fencingConfigured=False, fencingReady=False, policySafe=False,
+                    evidenceUnavailable=stage, waitingForAll=waiting_for_all(quorum, cmap))
 
 
 def publish(value):

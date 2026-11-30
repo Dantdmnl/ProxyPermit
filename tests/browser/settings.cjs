@@ -23,7 +23,7 @@ async function fixturePort() {
 
 async function checkConnectivity(page, base, signedIn) {
     const context = page.context();
-    const routes = signedIn ? ['/', '/proxy', '/settings', '/privacy'] : ['/'];
+    const routes = signedIn ? ['/', '/proxy', '/settings', '/privacy'] : ['/', '/missing'];
     for (const language of ['en', 'nl']) {
         for (const route of routes) {
             await page.goto(`${base}${route}?lang=${language}`);
@@ -339,13 +339,26 @@ async function main() {
             await page.getByRole('heading', { name: 'Users and roles' }).waitFor();
         };
         await page.goto(base + '/?lang=en');
-        for (const route of ['/', '/proxy', '/settings', '/missing']) {
+        for (const route of ['/', '/proxy', '/settings']) {
             const response = await page.request.get(base + route);
             const html = await response.text();
             assert.match(html, /id="loginForm"/);
             assert.doesNotMatch(html, /id="(?:shellNavigation|appConfig|workspace)"/);
             assert.equal(response.headers()['cache-control'], 'no-store');
         }
+        const apiMissing = await page.request.get(base + '/api/missing');
+        assert.equal(apiMissing.status(), 404);
+        assert.equal(apiMissing.headers()['cache-control'], 'no-store');
+        assert.deepEqual(await apiMissing.json(), { success: false, error: 'Endpoint not found.' });
+        const missing = await page.goto(base + '/missing?lang=en');
+        assert.equal(missing.status(), 404);
+        assert.equal(missing.headers()['cache-control'], 'no-store');
+        await page.getByRole('heading', { name: 'Page not found', exact: true }).waitFor();
+        assert.equal(await page.locator('#loginForm, #shellNavigation, #workspace').count(), 0);
+        await page.getByRole('link', { name: 'Nederlands' }).click();
+        await page.getByRole('heading', { name: 'Pagina niet gevonden', exact: true }).waitFor();
+        assert.equal(await page.getByRole('link', { name: 'Inloggen', exact: true }).getAttribute('href'), '/?lang=nl');
+        await page.goto(base + '/?lang=en');
         await page.setViewportSize({ width: 320, height: 460 });
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
@@ -414,6 +427,10 @@ async function main() {
         }
         await page.locator('#workspace').waitFor();
         assert.equal(loginRequests, 1);
+        assert.equal((await page.goto(base + '/missing?lang=en')).status(), 404);
+        await page.getByRole('heading', { name: 'Page not found', exact: true }).waitFor();
+        await page.getByRole('link', { name: 'Back to overview' }).click();
+        await page.locator('#workspace').waitFor();
         await checkConnectivity(page, base, true);
         await checkBackupAndStatus(page, base);
         await checkModeAndCapture(page, base, filter);
@@ -598,12 +615,44 @@ async function main() {
         const logRequests = [];
         let logFailure = false;
         let routineLogs = false;
+        let longLogView = false;
+        let deltaLogMode = '';
+        let holdLogResponse;
         const logEndpoint = /\/api\/logs(?:\?|$)/;
         await page.route(logEndpoint, async route => {
             const url = new URL(route.request().url());
             logRequests.push(url);
+            if (holdLogResponse) {
+                const waitForRelease = holdLogResponse;
+                holdLogResponse = null;
+                await waitForRelease;
+            }
             if (logFailure) {
                 await route.fulfill({ status: 503, json: { error: 'Fixture log failure' } });
+                return;
+            }
+            if (deltaLogMode) {
+                const after = url.searchParams.get('after');
+                const older = { timestamp: '2026-11-27T13:52:00Z', service: 'manager', level: 'INFO', message: 'Older retained entry' };
+                const latest = { timestamp: '2026-11-27T13:54:15Z', service: 'manager', level: 'WARNING', message: 'Newest entry' };
+                const repeated = { timestamp: '2026-11-27T13:54:00Z', service: 'manager', level: 'WARNING', message: 'Client trust alert',
+                    kind: 'client-certificate-trust', repetitions: after ? 4 : 2 };
+                const recovery = deltaLogMode === 'broken' && !after;
+                const otherNode = deltaLogMode === 'other-node';
+                await route.fulfill({ json: {
+                    logs: after ? [latest, repeated] : otherNode ? [{ ...latest, message: 'Another node’s logs' }]
+                        : recovery ? [{ ...latest, message: 'Full fallback entry' }, older] : [repeated, older],
+                    pagination: { anchor: after ? '2026-11-27T13:54:20Z' : '2026-11-27T13:54:10Z',
+                        source: otherNode ? 'node-b-view' : 'node-a-view',
+                        ...(after && { replaceSince: '2026-11-27T13:53:00Z' }) },
+                    coverage: { incomplete: deltaLogMode === 'broken' && Boolean(after) }
+                } });
+                return;
+            }
+            if (longLogView) {
+                await route.fulfill({ json: { logs: Array.from({ length: 70 }, (_, index) => ({
+                    timestamp: '2026-11-27T13:54:00+00:00', service: 'manager', level: 'INFO', message: `Reading row ${index}`
+                })) } });
                 return;
             }
             if (routineLogs) {
@@ -614,6 +663,8 @@ async function main() {
                     { timestamp, service: 'tinyproxy', level: 'WARNING', message: 'FLAGS is unset' },
                     { timestamp, service: 'manager', level: 'WARNING', message: 'SSLV3_ALERT_CERTIFICATE_UNKNOWN',
                         repetitions: 3, kind: 'client-certificate-trust' },
+                    { timestamp, service: 'manager', level: 'WARNING', message: 'SSLV3_ALERT_CERTIFICATE_EXPIRED',
+                        kind: 'tls-certificate-validity' },
                     { timestamp, service: 'audit', level: 'INFO', message: 'AUDIT event=whitelist_add, username=admin',
                         audit: { event: 'whitelist_add', username: 'admin' } }
                 ] } });
@@ -630,6 +681,58 @@ async function main() {
         await logs.getByText('literal <img src=x> [proxy.example]', { exact: true }).waitFor();
         assert.equal(logRequests.at(-1).searchParams.get('limit'), '100');
         assert.equal(logRequests.at(-1).searchParams.get('recent'), '1');
+        longLogView = true;
+        await logs.getByRole('button', { name: 'Refresh now' }).click();
+        await logs.getByText('Reading row 69', { exact: true }).waitFor();
+        const pane = logs.locator('#logContainer');
+        let releaseResponse;
+        holdLogResponse = new Promise(resolve => { releaseResponse = resolve; });
+        const inflightRequest = page.waitForRequest(request => logEndpoint.test(request.url()));
+        const inflightRefresh = page.evaluate(() => refreshLogs('auto'));
+        await inflightRequest;
+        const scrollTop = await pane.evaluate(element => {
+            element.scrollTop = 500;
+            element.dispatchEvent(new Event('scroll'));
+            return element.scrollTop;
+        });
+        assert.ok(scrollTop >= 40);
+        longLogView = false;
+        releaseResponse();
+        await inflightRefresh;
+        assert.equal(await logs.getByText('Reading row 69', { exact: true }).count(), 1);
+        const whileReading = logRequests.length;
+        await page.evaluate(() => refreshLogs('auto'));
+        assert.equal(logRequests.length, whileReading);
+        assert.equal(await pane.evaluate(element => element.scrollTop), scrollTop);
+        await pane.evaluate(element => {
+            element.scrollTop = 0;
+            element.dispatchEvent(new Event('scroll'));
+        });
+        await logs.getByText('literal <img src=x> [proxy.example]', { exact: true }).waitFor();
+        deltaLogMode = 'working';
+        await logs.getByRole('button', { name: 'Refresh now' }).click();
+        await logs.getByText('×2', { exact: true }).waitFor();
+        await page.evaluate(() => refreshLogs('auto'));
+        assert.equal(logRequests.at(-1).searchParams.get('after'), '2026-11-27T13:54:10Z');
+        assert.equal(logRequests.at(-1).searchParams.get('source'), 'node-a-view');
+        await logs.getByText('Newest entry', { exact: true }).waitFor();
+        assert.equal(await logs.getByText('Older retained entry', { exact: true }).count(), 1);
+        assert.equal(await logs.getByText('×2', { exact: true }).count(), 0);
+        await logs.getByText('×4', { exact: true }).waitFor();
+        deltaLogMode = 'broken';
+        await page.evaluate(() => refreshLogs('auto'));
+        assert.ok(logRequests.at(-2).searchParams.has('after'));
+        assert.equal(logRequests.at(-1).searchParams.has('after'), false);
+        await logs.getByText('Full fallback entry', { exact: true }).waitFor();
+        deltaLogMode = 'other-node';
+        await page.evaluate(() => refreshLogs('auto'));
+        assert.equal(logRequests.at(-2).searchParams.get('source'), 'node-a-view');
+        assert.equal(logRequests.at(-1).searchParams.has('after'), false);
+        await logs.getByText('Another node’s logs', { exact: true }).waitFor();
+        assert.equal(await logs.getByText('Older retained entry', { exact: true }).count(), 0);
+        deltaLogMode = '';
+        await logs.getByRole('button', { name: 'Refresh now' }).click();
+        await logs.getByText('literal <img src=x> [proxy.example]', { exact: true }).waitFor();
         const historyRequest = page.waitForRequest(request => {
             const url = new URL(request.url());
             return url.pathname === '/api/logs' && url.searchParams.get('scan_limit') === '12000';
@@ -691,6 +794,8 @@ async function main() {
         await logs.getByText('FLAGS is unset').waitFor();
         await logs.getByText('×3', { exact: true }).waitFor();
         await logs.getByText('A client did not trust the management HTTPS certificate.', { exact: false }).waitFor();
+        await logs.getByText('TLS certificate expired or outside its validity period', { exact: true }).waitFor();
+        await logs.getByText('SSLV3_ALERT_CERTIFICATE_EXPIRED', { exact: true }).waitFor();
         assert.equal(await logs.getByText('SSLV3_ALERT_CERTIFICATE_UNKNOWN', { exact: true }).count(), 0);
         await logs.locator('.log-options > summary').click();
         const routineRequest = page.waitForRequest(request => request.url().includes('/api/logs?') && request.url().includes('routine=include'));
@@ -723,9 +828,18 @@ async function main() {
         await page.unroute(logEndpoint);
         const auditResponse = await page.request.get(base + '/api/logs?service=audit&q=whitelist_add');
         assert.equal(auditResponse.status(), 200);
+        assert.equal(auditResponse.headers()['cache-control'], 'no-store');
         const auditLogs = (await auditResponse.json()).logs;
         assert.ok(auditLogs.some(log => log.audit?.event === 'whitelist_add' && log.audit.username === 'admin' &&
             log.message.includes('event=whitelist_add')));
+        const liveApi = base + '/api/logs?service=audit&recent=1';
+        const auditPage = (await (await page.request.get(liveApi)).json()).pagination;
+        assert.match(auditPage.source, /^[0-9a-f]{24}$/);
+        const after = '&after=' + encodeURIComponent(auditPage.anchor) + '&source=';
+        const sameSource = await (await page.request.get(liveApi + after + auditPage.source)).json();
+        assert.ok(sameSource.pagination.replaceSince);
+        const otherSource = await (await page.request.get(liveApi + after + 'different-source')).json();
+        assert.equal(otherSource.pagination.replaceSince, undefined);
         await page.getByRole('link', { name: 'Overview', exact: true }).click();
         await page.getByRole('button', { name: 'New rule' }).click();
         assert.equal(await page.locator('#ruleDialog').evaluate(dialog => getComputedStyle(dialog).backgroundColor), 'rgb(25, 36, 44)');

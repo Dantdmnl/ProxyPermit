@@ -12,6 +12,8 @@ const logScanLimitMax = 120000;
 let logTotalCount = 0;
 let logHasMore = false;
 let logAnchor = null;
+let logLastFullRead = 0;
+let logSource = '';
 let logPeriod = {since: '', until: ''};
 let logRequestSequence = 0;
 let logAutoScrollEnabled = true;     // auto-scroll naar beneden
@@ -109,6 +111,7 @@ function openLoggingModal() {
             } else if (atTop && !logAutoScrollEnabled) {
                 logAutoScrollEnabled = true;
                 updateAutoScrollButton();
+                void refreshLogs('auto');
             }
         };
     }
@@ -158,7 +161,10 @@ function handleRefreshIntervalChange() {
 function toggleAutoScroll() {
     logAutoScrollEnabled = !logAutoScrollEnabled;
     updateAutoScrollButton();
-    if (logAutoScrollEnabled) scrollLogToTop();
+    if (logAutoScrollEnabled) {
+        scrollLogToTop();
+        void refreshLogs('auto');
+    }
 }
 
 function updateAutoScrollButton() {
@@ -302,6 +308,8 @@ function updateSearchFeedback(resultCount, query) {
 
 function resetLogPagination() {
     logAnchor = null;
+    logLastFullRead = 0;
+    logSource = '';
     logPageOffset = 0;
     logTotalCount = 0;
     logHasMore = false;
@@ -374,6 +382,7 @@ function goToPreviousLogPage() {
 function goToNextLogPage() {
     if (!logHasMore) return;
     logPageOffset += logPageLimit;
+    logHistoryMode = true;
     logIsLivePage = false;
     if (logAutoRefreshEnabled) {
         if (logAutoRefreshInterval) { clearInterval(logAutoRefreshInterval); logAutoRefreshInterval = null; }
@@ -395,7 +404,8 @@ function updateLogPaginationUI() {
     const end = Math.min(logPageOffset + allLogs.length, logTotalCount);
 
     if (infoEl) {
-        infoEl.textContent = I18n.msg`Pagina ${currentPage} van ${totalPages}  (${start}–${end} van ${logTotalCount})`;
+        infoEl.textContent = logIsLivePage ? I18n.msg`Recente regels: ${allLogs.length}` :
+            I18n.msg`Pagina ${currentPage} van ${totalPages}  (${start}–${end} van ${logTotalCount})`;
     }
     if (prevBtn) {
         prevBtn.disabled = logPageOffset <= 0;
@@ -434,7 +444,7 @@ function updateLogSummary(logs) {
     }).join('');
 
     summaryEl.innerHTML = I18n.html`
-        <span class="log-summary-item">Server totaal <strong>${serverTotal}</strong></span>
+        ${logIsLivePage ? '' : I18n.html`<span class="log-summary-item">Server totaal <strong>${serverTotal}</strong></span>`}
         <span class="log-summary-item">Pagina <strong>${pageTotal}</strong></span>
         <span class="log-summary-item">Debug <strong>${totals.DEBUG || 0}</strong></span>
         <span class="log-summary-item">Info <strong>${totals.INFO || 0}</strong></span>
@@ -479,9 +489,11 @@ function updateLogFreshness() {
 
 async function refreshLogs(reason = 'page') {
     const logContainer = document.getElementById('logContainer');
-    if (!loggingDialog.open || (reason === 'auto' &&
-        (logConnectionState !== 'online' || logRequestPending || logContainer.contains(document.activeElement) ||
-        logContainer.querySelector('details[open]')))) return;
+    const automatic = reason === 'auto';
+    const readingLogs = () => !logAutoScrollEnabled || logContainer.contains(document.activeElement) ||
+        logContainer.querySelector('details[open]');
+    if (!loggingDialog.open || (automatic && (!logIsLivePage || !logAutoRefreshEnabled ||
+        logConnectionState !== 'online' || logRequestPending || readingLogs()))) return;
     const requestId = ++logRequestSequence;
     logRequestController?.abort();
     const controller = new AbortController();
@@ -490,6 +502,7 @@ async function refreshLogs(reason = 'page') {
     const showLoadingIndicator = reason !== 'auto';
     let failed = false;
     let failureMessage = '';
+    let deferred = false;
     if (showLoadingIndicator) {
         setLogLoadingState(true, getLogLoadingLabel(reason));
     }
@@ -510,26 +523,52 @@ async function refreshLogs(reason = 'page') {
         for (const [name,value] of Object.entries(logPeriod)) if (value) url += `&${name}=${encodeURIComponent(value)}`;
         if (!logIsLivePage && logAnchor) url += `&anchor=${encodeURIComponent(logAnchor)}`;
 
-        const response = await fetch(url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
-        const payload = await response.json();
-        const data = response.ok && Array.isArray(payload?.logs) ? payload : null;
-        if (!response.ok && typeof payload?.error === 'string') failureMessage = I18n.t(payload.error);
+        const readPage = async address => {
+            const response = await fetch(address, { cache: 'no-store',
+                signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
+            const payload = await response.json();
+            if (!response.ok && typeof payload?.error === 'string') failureMessage = I18n.t(payload.error);
+            return response.ok && Array.isArray(payload?.logs) ? payload : null;
+        };
+        const canUpdate = automatic && logAnchor && logSource && Date.now() - logLastFullRead < 60000;
+        let data = await readPage(canUpdate ? url + `&after=${encodeURIComponent(logAnchor)}&source=${encodeURIComponent(logSource)}` : url);
+        let retainedLogs = [];
+        if (data?.pagination?.replaceSince) {
+            const boundary = Date.parse(data.pagination.replaceSince);
+            retainedLogs = allLogs.filter(log => Date.parse(log.timestamp) < boundary);
+            if (!Number.isFinite(boundary) || data.pagination.source !== logSource || data.coverage?.incomplete ||
+                (logHasMore && data.logs.length + retainedLogs.length < logPageLimit)) {
+                data = await readPage(url);
+            }
+        }
         if (requestId !== logRequestSequence) return;
+        if (automatic && (!logAutoRefreshEnabled || readingLogs())) {
+            deferred = true;
+            return;
+        }
 
         failed = !data;
         if (!failed) {
-            const nextLogs = data.logs;
             const pagination = data.pagination || {};
-            const redraw = reason !== 'auto' || logTotalCount !== pagination.total ||
+            const partial = Boolean(pagination.replaceSince);
+            const merged = partial ? data.logs.concat(retainedLogs) : data.logs;
+            const nextLogs = merged.slice(0, logPageLimit);
+            const nextTotal = !partial && Number.isInteger(pagination.total) ? pagination.total : nextLogs.length;
+            const redraw = reason !== 'auto' || logTotalCount !== nextTotal ||
                 JSON.stringify(allLogs) !== JSON.stringify(nextLogs);
             allLogs = nextLogs;
             logAnchor = pagination.anchor || logAnchor;
+            if (!partial) {
+                logSource = pagination.source || '';
+                logLastFullRead = pagination.anchor && !data.coverage?.incomplete &&
+                    !data.retention?.externalFileLogging ? Date.now() : 0;
+            }
             const coverage = document.getElementById('logCoverageFeedback');
             coverage.hidden = !data.coverage?.incomplete && !data.retention?.externalFileLogging;
             coverage.textContent = data.coverage?.incomplete ? I18n.t('De resultaten zijn onvolledig door een scanlimiet, onleesbare bron of beschadigde logregel. Kies een kortere periode of controleer de logbronnen.') : '';
             if (data.retention?.externalFileLogging) coverage.textContent += ' ' + I18n.t('Deze Tinyproxy-bestandslogs gebruiken een afzonderlijk rotatie- en bewaarbeleid van de beheerder.');
-            logTotalCount = Number.isInteger(pagination.total) ? pagination.total : allLogs.length;
-            logHasMore = Boolean(pagination.hasMore);
+            logTotalCount = nextTotal;
+            logHasMore = Boolean(pagination.hasMore || (partial && (logHasMore || merged.length > logPageLimit)));
             logPageOffset = Number.isInteger(pagination.offset) ? pagination.offset : logPageOffset;
 
             // Zoekfeedback bijwerken
@@ -552,11 +591,13 @@ async function refreshLogs(reason = 'page') {
     } finally {
         if (requestId === logRequestSequence) {
             logRequestPending = false;
-            logRefreshFailed = failed || logConnectionState !== 'online';
-            if (!failed) logLastRead = new Date();
-            updateLogFreshness();
-            const error = failed ? (failureMessage || I18n.t('Logs konden niet worden geladen. Probeer opnieuw.')) : '';
-            setLogLoadingState(false, error, failed);
+            if (!deferred) {
+                logRefreshFailed = failed || logConnectionState !== 'online';
+                if (!failed) logLastRead = new Date();
+                updateLogFreshness();
+                const error = failed ? (failureMessage || I18n.t('Logs konden niet worden geladen. Probeer opnieuw.')) : '';
+                setLogLoadingState(false, error, failed);
+            }
         }
     }
 }
@@ -568,6 +609,11 @@ const LOG_LEVEL_COLORS = {
     'WARNING': 'var(--log-warning)',
     'ERROR': 'var(--log-error)'
 };
+const TLS_LOG_LABELS = new Map([
+    ['tls-certificate-validity', 'TLS certificate expired or outside its validity period'],
+    ['tls-certificate-verification', 'TLS certificate rejected'],
+    ['tls-negotiation-failure', 'TLS negotiation failed']
+]);
 const LOG_LEVEL_ICONS = {
     'DEBUG': '🔍',
     'INFO': 'ℹ️',
@@ -787,10 +833,12 @@ function filterLogs() {
             ? I18n.t('A client did not trust the management HTTPS certificate. Check that it trusts this node’s CA.')
             : log.message || '';
         const highlighted = highlightLogText(message, textFilter);
+        const tlsLabel = TLS_LOG_LABELS.get(log.kind);
+        const tlsBadge = tlsLabel ? I18n.html`<span class="log-meta-chip">${escapeLogHtml(I18n.t(tlsLabel))}</span>` : '';
         const metaChips = buildLogMetaChips(log.meta || {}, textFilter);
         const repeated = Number.isSafeInteger(log.repetitions) && log.repetitions > 1
             ? I18n.html`<span class="log-meta-chip" title="${escapeLogHtml(I18n.t('Repeated client certificate trust alerts within one minute'))}">×${log.repetitions}</span>` : '';
-        const metaBlock = metaChips || repeated ? I18n.html`<span class="log-row-meta">${metaChips}${repeated}</span>` : '';
+        const metaBlock = metaChips || repeated || tlsBadge ? I18n.html`<span class="log-row-meta">${tlsBadge}${metaChips}${repeated}</span>` : '';
         const levelLabel = escapeLogHtml(log.level || '');
         const serviceLabel = escapeLogHtml(log.service || '');
         const header = I18n.html`<div class="log-row-head"><span class="log-row-time">${escapeLogHtml(timestamp)}</span><span class="log-row-service">${serviceIcon} ${serviceLabel}</span><span class="log-row-level" style="color: ${color};">${icon} ${levelLabel}</span>${metaBlock}</div>`;

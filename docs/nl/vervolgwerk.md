@@ -6,7 +6,7 @@ Welke verbeteringen komen eraan en wat heb je daar als beheerder aan? De
 belangrijkste ontwikkelprioriteit is HA met bescherming tegen onveilige overname.
 Ook gebruiksgemak, HTTPS en logging krijgen aandacht.
 
-Bijgewerkt op 24 november 2026, met **v1.3.0** als uitgangspunt voor uitgebrachte
+Bijgewerkt op 30 november 2026, met **v1.4.0** als uitgangspunt voor uitgebrachte
 functies. Er zijn geen toegezegde opleverdatums; de volgorde kan veranderen.
 
 **Zo lees je deze pagina:** een vinkje betekent dat een ontwikkelstap is afgerond
@@ -18,7 +18,7 @@ proefresultaten en beperkingen.
 
 ## Wat je nu kunt gebruiken
 
-De volgende mogelijkheden zitten in v1.3.0:
+De volgende mogelijkheden zitten in v1.4.0:
 
 | Mogelijkheid | Wat betekent dit voor jou? |
 | --- | --- |
@@ -38,7 +38,7 @@ HA-wizard richt dit cluster nog niet voor je in.
     in. Lees [HA instellen en de beperkingen](hoge-beschikbaarheid.md#begrijp-de-bescherming-bij-overname)
     voordat je een productieopstelling kiest.
 
-## Beschikbaar om te testen in v1.4.0-dev.5
+## Nieuw in v1.4.0
 
 - **Veiliger HA-beheer:** de koppeling intrekken vraagt opnieuw om het beheerderswachtwoord en, als 2FA aanstaat, een verse authenticatorcode. De beschermingsstatus controleert strenger of de clustergegevens betrouwbaar zijn.
 - **Voorbereiding van beschermde HA:** systeembeheerders kunnen in Instellingen een Proxmox-plan controleren en opslaan en op elke node de pakketten voorbereiden. De OS-beheerder regelt de witness, fencing en activering.
@@ -46,9 +46,10 @@ HA-wizard richt dit cluster nog niet voor je in.
 - **HTTPS voor beheer:** de wizard stelt bij een nieuwe installatie HTTPS met een lokale CA voor. Systeembeheerders kunnen HTTPS inschakelen en certificaten vernieuwen via Instellingen. Zie [HTTPS voor beheer](beheer-https.md).
 - **Beleidsherstel en diagnose:** ProxyPermit controleert de herstelkopieën voordat Tinyproxy start. De console meldt wanneer lokaal herstel de beleidssynchronisatie pauzeert en wanneer Corosync op beide proxynodes wacht voordat quorum kan ontstaan.
 
-Deze functies zitten in de [prerelease v1.4.0-dev.5](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.0-dev.5),
-naast de stabiele v1.3.0. Gebruik voor de prerelease een tijdelijke of herstelbare
-testomgeving en de handleiding die bij de geïnstalleerde versie hoort.
+Clusterinrichting met Corosync/Pacemaker blijft experimenteel in
+[v1.4.0](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.0). Gebruik
+een herstelbare testomgeving voor de inrichting en migratie van een beschermd
+cluster.
 
 ## HA met bescherming tegen onveilige overname
 
@@ -86,6 +87,7 @@ het gebruikte platform.
 - [x] Bij de voorbereiding op Proxmox de eerstvolgende stap op de lokale node tonen en voor andere platforms de mogelijkheden uitleggen voordat specifieke velden verschijnen.
 - [x] Een bestaand Proxmox HA-paar gecontroleerd laten overstappen en herstel na onderbreking beschrijven. Beide zijn in het migratielab getest.
 - [x] Bevestigen dat ProxyPermit een OS-beheerd KVM/libvirt-cluster herkent en dat het cluster een bevroren VM uitschakelt voordat het VIP verhuist.
+- [x] Op libvirt controleren dat er één VIP-eigenaar is na vertraagde standbystart, fencing en terugkeer. De koude-startproef herhalen met de ingebouwde quoruminstellingen.
 - [x] Op een live stand-bynode geïsoleerd verifiëren dat verlopen Proxmox-fencingtokens en witnessclientcertificaten worden geweigerd.
 - [x] Op Proxmox controleren dat een losgekoppelde beschermde node uit bedrijf kan en de console kan worden verwijderd terwijl de andere node het VIP bedient en SSH beschikbaar blijft.
 - [ ] Maak een procedure om een lid van een beschermd cluster definitief te vervangen. Controleer dat de overblijvende node quorum behoudt, dat de vervanger het beleid synchroniseert en het VIP kan overnemen, en dat de oude node niet meer kan deelnemen of een van beide nodes kan uitschakelen.
@@ -106,10 +108,12 @@ voor wat er nog bewezen moet worden.
 steeds dezelfde meldingen door te moeten lezen.
 
 - [x] Het logvenster sneller openen met kleinere pagina’s en een begrensde scan van recente regels.
-- [ ] Nieuwe logregels bijladen zonder steeds de hele lijst op te halen of je leespositie onnodig te veranderen.
+- [x] Live verversen pauzeren terwijl je oudere regels leest en aan de bovenkant weer hervatten.
+- [x] Bij live verversen alleen het recente deel ophalen, met een overlappende periode en een volledige scan als de update onvolledig is.
+- [x] Gedeeltelijke updates beperken tot dezelfde node en ingelogde gebruiker, en ongewijzigde auditarchieven buiten de periode overslaan.
 - [ ] Zoeken en filteren op bron, niveau en datum vlot en betrouwbaar laten werken, ook voor archieven binnen de bewaartermijn.
 - [x] Herhaalde certificaatvertrouwensmeldingen per minuut bundelen met een teller en korte uitleg. De ruwe records blijven beschikbaar voor onderzoek.
-- [ ] Belangrijke TLS-fouten duidelijk onderscheiden van herhaalde browsermeldingen, zodat een verlopen certificaat of onveilige verbinding opvalt.
+- [x] Herkende TLS-fouten rond geldigheid, certificaatweigering en onderhandeling apart benoemen en per record zichtbaar houden.
 - [x] Tonen wanneer logs voor het laatst zijn opgehaald, waarschuwen bij mogelijk verouderde regels en live verversen na herstel van de verbinding.
 
 Rolcontroles, afscherming van gegevens en bewaartermijnen blijven behouden:
@@ -129,7 +133,8 @@ certificaatbeheer zonder voor elke handeling de terminal te gebruiken.
 - [x] Tijdens installatie een lokale CA of een eigen PEM-certificaat aanbieden en beide opties testen op Ubuntu-VM’s in VMware.
 - [x] Controleren of een Keepalived-paar zijn HTTPS-instellingen behoudt bij een upgrade en bij het terugzetten van de stand-bynode. Zie de [VMware-proef](verification.md#upgrade-en-rollback-op-een-keepalived-paar-met-https).
 - [ ] Automatische vernieuwing voor extern uitgegeven certificaten onderzoeken, waaronder ACME waar dat past.
-- [ ] HTTPS-beveiligingsheaders, waaronder HSTS, zorgvuldig toepassen en cookies en doorverwijzingen daarop afstemmen.
+- [x] Ingeschakelde HSTS standaard tot de eigen hostnaam beperken, ongeldige waarden afvangen en uitleggen hoe je het beleid via vertrouwde HTTPS wist.
+- [ ] Cookies en doorverwijzingen met extra reverse-proxyopstellingen verifiëren.
 - [ ] De volledige installatie-, upgrade- en herstelprocedure afronden voor zelfstandige nodes en HA-opstellingen.
 
 Een lokaal uitgegeven certificaat moet eerst worden vertrouwd op de computers

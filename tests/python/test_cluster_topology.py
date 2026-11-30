@@ -24,6 +24,49 @@ def empty_cib():
 
 
 class ClusterTopologyTests(unittest.TestCase):
+    def test_replacement_keeps_the_existing_slot_but_changes_the_initial_setup_identity(self):
+        candidate = copy.deepcopy(PLAN)
+        candidate['nodes'][1]['target'] = '103'
+        result = topology.standby_replacement(PLAN, candidate)
+        self.assertEqual((result['retiredTarget'], result['replacementTarget']), ('102', '103'))
+        self.assertEqual(result['currentCluster'], topology.name(PLAN))
+        self.assertNotEqual(result['currentCluster'], result['initialSetupWouldUse'])
+        for field, value in (('name', 'another-b'), ('address', '192.0.2.21'), ('target', '102')):
+            with self.subTest(field=field):
+                changed = copy.deepcopy(candidate)
+                changed['nodes'][1][field] = value
+                with self.assertRaises(ValueError):
+                    topology.standby_replacement(PLAN, changed)
+
+    def test_replacement_review_stops_before_cib_access_without_quorum(self):
+        candidate = copy.deepcopy(PLAN)
+        candidate['nodes'][1]['target'] = '103'
+        with patch.object(native, 'load', return_value=(PLAN, {'node': 'a'}, Path('lab'), {'phase': 'active'})), \
+                patch.object(native.cluster_setup, 'protected', return_value=candidate), \
+                patch.object(native.cluster_status, 'evidence', return_value={'state': 'unknown', 'waitingForAll': True}), \
+                patch.object(native.cluster_maintenance, 'query') as query:
+            result = native.review_replacement('a' * 32, Path('candidate.json'))
+            self.assertEqual((result['state'], result['reason']), ('blocked', 'waiting-for-quorum'))
+            query.assert_not_called()
+
+    def test_replacement_review_needs_local_vip_current_configuration_and_no_maintenance(self):
+        candidate = copy.deepcopy(PLAN)
+        candidate['nodes'][1]['target'] = '103'
+        with patch.object(native, 'load', return_value=(PLAN, {'node': 'a'}, Path('lab'), {'phase': 'active'})), \
+                patch.object(native.cluster_setup, 'protected', side_effect=[candidate, candidate, candidate,
+                    {'host': 'pve.example', 'pveNode': 'lab'}, candidate, {'host': 'pve.example', 'pveNode': 'lab'}]), \
+                patch.object(native.cluster_status, 'evidence', return_value={'state': 'protected'}), \
+                patch.object(native.ha_resource, 'profile', return_value={}), \
+                patch.object(native.ha_resource, 'owns_vip', side_effect=[False, True, True, True]), \
+                patch.object(native.cluster_maintenance, 'query', return_value=empty_cib()), \
+                patch.object(native.cluster_lease, 'marker', side_effect=[{'node': 'node-b'}, None, None]), \
+                patch.object(native, 'configuration_matches', side_effect=[False, True]):
+            review = lambda: native.review_replacement('a' * 32, Path('candidate.json'))
+            self.assertEqual(review()['reason'], 'primary-not-serving-vip')
+            self.assertEqual(review()['reason'], 'maintenance-reserved')
+            self.assertEqual(review()['reason'], 'live-configuration-changed')
+            self.assertEqual(review()['state'], 'reviewed')
+
     def test_power_observations_require_the_planned_peer_and_authenticate_off_before_on(self):
         credential = dict(host='pve.example', pveNode='host', target=102)
         identity = dict(profileHash='profile', caHash='ca', agentHash='agent', planHash='plan', target=102)

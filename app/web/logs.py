@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 import threading
+from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -23,8 +24,31 @@ UNITS = ('proxypermit.service', 'proxypermit-ha-policy.service', 'proxypermit-ha
          'proxypermit-cluster-status.service', 'tinyproxy.service', 'keepalived.service')
 UNITS += ('proxypermit-management-tls-renew.service', 'proxypermit-management-tls-recover.service',
           'proxypermit-management-tls-web.service')
+SOURCE_UNITS = {
+    'manager': tuple(unit for unit in UNITS if unit.startswith('proxypermit')),
+    'tinyproxy': ('tinyproxy.service',),
+    'proxy_traffic': ('tinyproxy.service',),
+    'keepalived': ('keepalived.service',),
+}
 LEVELS = ('DEBUG', 'INFO', 'WARNING', 'ERROR')
 RECENT_SCAN_LIMIT = 1000
+LIVE_ANCHOR_MAX_AGE = 90
+AUDIT_ARCHIVE_SPANS = OrderedDict()
+AUDIT_ARCHIVE_SPANS_LOCK = threading.Lock()
+MANAGEMENT_TLS_ALERT = re.compile(
+    r'\[[^\]\n]+\] \[\d+\] \[(?:WARNING|ERROR|CRITICAL)\] Invalid request from ip=\S+: '
+    r'\[SSL: ([A-Z0-9_]+)\] [^\n]+ \(_ssl\.c:\d+\)')
+TLS_TRUST_ALERTS = {'SSLV3_ALERT_CERTIFICATE_UNKNOWN', 'TLSV1_ALERT_UNKNOWN_CA'}
+TLS_ATTENTION_ALERTS = {
+    'SSLV3_ALERT_CERTIFICATE_EXPIRED': 'tls-certificate-validity',
+    'CERTIFICATE_VERIFY_FAILED': 'tls-certificate-verification',
+    'SSLV3_ALERT_BAD_CERTIFICATE': 'tls-certificate-verification',
+    'SSLV3_ALERT_CERTIFICATE_REVOKED': 'tls-certificate-verification',
+    'SSLV3_ALERT_HANDSHAKE_FAILURE': 'tls-negotiation-failure',
+    'TLSV1_ALERT_PROTOCOL_VERSION': 'tls-negotiation-failure',
+    'UNSUPPORTED_PROTOCOL': 'tls-negotiation-failure',
+    'WRONG_VERSION_NUMBER': 'tls-negotiation-failure',
+}
 
 
 def presentation_records(records, include_routine=False):
@@ -41,10 +65,9 @@ def presentation_records(records, include_routine=False):
                     'Finished proxypermit-cluster-status.service - Export private ProxyPermit cluster status.')):
             hidden += 1
             continue
-        if (not include_routine and unit == 'proxypermit.service' and item['level'] == 'WARNING'
-                and re.fullmatch(r'\[[^\]\n]+\] \[\d+\] \[WARNING\] Invalid request from ip=\S+: '
-                                 r'\[SSL: SSLV3_ALERT_CERTIFICATE_UNKNOWN\] sslv3 alert certificate unknown '
-                                 r'\(_ssl\.c:\d+\)', raw)):
+        alert = MANAGEMENT_TLS_ALERT.fullmatch(raw) if unit == 'proxypermit.service' else None
+        reason = alert[1] if alert else None
+        if not include_routine and reason in TLS_TRUST_ALERTS and item['level'] == 'WARNING':
             key = (unit, int(item['_time'] // 60))
             if key in groups:
                 groups[key]['repetitions'] += 1
@@ -52,6 +75,8 @@ def presentation_records(records, include_routine=False):
             item['repetitions'] = 1
             item['kind'] = 'client-certificate-trust'
             groups[key] = item
+        elif reason in TLS_ATTENTION_ALERTS:
+            item['kind'] = TLS_ATTENTION_ALERTS[reason]
         result.append(item)
     return result, hidden
 
@@ -173,6 +198,7 @@ def reverse_lines(handle, budget):
 
 
 def audit_records(path, since, until, maximum):
+    path = Path(path)
     records, scanned, malformed = [], 0, 0
     truncated = False
     budget = [64 * 1024 * 1024]
@@ -180,6 +206,16 @@ def audit_records(path, since, until, maximum):
         for source in audit_paths(path):
             try:
                 with open_audit(source) as handle:
+                    identity = None
+                    if source != path:
+                        info = os.fstat(handle.fileno())
+                        identity = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                        with AUDIT_ARCHIVE_SPANS_LOCK:
+                            span = AUDIT_ARCHIVE_SPANS.get(identity)
+                        if span and (span[1] < since or span[0] > until):
+                            malformed += span[2]
+                            continue
+                    first, last, invalid = float('inf'), float('-inf'), 0
                     for line in reverse_lines(handle, budget):
                         try:
                             item = json.loads(line)
@@ -187,8 +223,9 @@ def audit_records(path, since, until, maximum):
                             if timestamp is None:
                                 raise ValueError('Missing timestamp')
                         except (ValueError, UnicodeDecodeError, RecursionError):
-                            malformed += 1
+                            invalid += 1
                             continue
+                        first, last = min(first, timestamp), max(last, timestamp)
                         if since <= timestamp <= until:
                             scanned += 1
                             if scanned > maximum:
@@ -201,8 +238,15 @@ def audit_records(path, since, until, maximum):
                             if isinstance(item.get('event'), str) and isinstance(item.get('username'), str):
                                 entry['audit'] = dict(event=item['event'][:100], username=scrub_message(item['username'])[:200])
                             records.append(entry)
+                    malformed += invalid
                     if budget[0] <= 0:
                         truncated = True
+                    if identity is not None and not truncated:
+                        with AUDIT_ARCHIVE_SPANS_LOCK:
+                            AUDIT_ARCHIVE_SPANS[identity] = (first, last, invalid)
+                            AUDIT_ARCHIVE_SPANS.move_to_end(identity)
+                            if len(AUDIT_ARCHIVE_SPANS) > 64:
+                                AUDIT_ARCHIVE_SPANS.popitem(last=False)
             except FileNotFoundError:
                 continue
             if truncated:
@@ -238,13 +282,13 @@ def journal_lines(command):
     return output, truncated
 
 
-def journal_records(namespace, since, until, maximum):
+def journal_records(namespace, since, until, maximum, *, service='all'):
     command = ['journalctl', '--no-pager', '--quiet', '-o', 'json', '--reverse', '-n', str(maximum + 1),
                '--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_PID',
                '--since=@' + str(since), '--until=@' + str(until)]
     if namespace:
         command.append('--namespace=' + namespace)
-    for unit in UNITS:
+    for unit in SOURCE_UNITS.get(service, UNITS):
         command.extend(['-u', unit])
     lines, incomplete = journal_lines(command)
     records = []
@@ -387,8 +431,19 @@ def query_logs(arguments, audit_path):
     if len(query) > 256:
         raise ValueError('Use a search query of at most 256 characters.')
     recent = arguments.get('recent') == '1' and not (query or arguments.get('since') or arguments.get('until'))
+    replace_since = None
     if recent:
         maximum = min(maximum, RECENT_SCAN_LIMIT)
+        if offset == 0 and not arguments.get('anchor') and arguments.get('after'):
+            after = record_time(arguments['after'])
+            if after is None:
+                raise ValueError('Use a valid date and time with a timezone.')
+            if 0 <= now - after <= LIVE_ANCHOR_MAX_AGE:
+                # Recompute complete minute buckets and recent late arrivals.
+                replace_since = max(since, (int(after // 60) - 1) * 60)
+                since = replace_since
+    # A health probe may open just before the first displayed minute.
+    source_since = since - 1 if replace_since is not None else since
     records, errors, truncated, malformed = [], [], False, 0
     if service in ('all', 'audit'):
         try:
@@ -406,11 +461,11 @@ def query_logs(arguments, audit_path):
                 continue
             if namespace == 'proxypermit-traffic' and service in ('manager', 'keepalived'):
                 continue
-            journal_since = max(since, now - days.get(service, max(days.values())) * 86400)
+            journal_since = max(source_since, now - days.get(service, max(days.values())) * 86400)
             if journal_since > until:
                 continue
             try:
-                items, partial = journal_records(namespace, journal_since, until, maximum)
+                items, partial = journal_records(namespace, journal_since, until, maximum, service=service)
                 records.extend(items)
                 truncated |= partial
             except (OSError, subprocess.SubprocessError):
@@ -418,7 +473,7 @@ def query_logs(arguments, audit_path):
     external_file = False
     if service in ('all', 'tinyproxy', 'proxy_traffic') and sys.platform != 'win32':
         try:
-            items, partial, external_file = proxy_file_records(max(since, now - configuration['trafficDays'] * 86400), until, maximum)
+            items, partial, external_file = proxy_file_records(max(source_since, now - configuration['trafficDays'] * 86400), until, maximum)
             records.extend(items)
             truncated |= partial
         except (OSError, ValueError, EOFError):
@@ -447,8 +502,11 @@ def query_logs(arguments, audit_path):
     filtered.sort(key=lambda item: (item['_time'], item['_id']), reverse=True)
     filtered, hidden_routine = presentation_records(filtered, arguments.get('routine') == 'include' or bool(query))
     page = [{key: value for key, value in item.items() if not key.startswith('_')} for item in filtered[offset:offset + limit]]
-    return dict(success=True, logs=page, healthChecksHidden=hidden_health, routineMessagesHidden=hidden_routine, pagination=dict(offset=offset, limit=limit, total=len(filtered), returned=len(page),
-                hasMore=offset + len(page) < len(filtered), query=query, anchor=iso(until), truncated=truncated, recent=recent),
+    pagination = dict(offset=offset, limit=limit, total=len(filtered), returned=len(page),
+                      hasMore=offset + len(page) < len(filtered), query=query, anchor=iso(until), truncated=truncated, recent=recent)
+    if replace_since is not None:
+        pagination['replaceSince'] = iso(replace_since)
+    return dict(success=True, logs=page, healthChecksHidden=hidden_health, routineMessagesHidden=hidden_routine, pagination=pagination,
                 serviceCounts={name: sum(item['service'] == name for item in filtered) for name in SERVICES},
                 coverage=dict(since=iso(since), until=iso(until), incomplete=bool(truncated or errors or malformed),
                               unavailable=errors, malformed=malformed), retention=configuration)

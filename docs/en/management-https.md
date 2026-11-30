@@ -2,11 +2,9 @@
 
 [Nederlands](../nl/beheer-https.md) · [Administration](administration.md)
 
-!!! warning "Pre-release feature"
-
-    This opt-in workflow is available for testing in **v1.4.0-dev.1** and is not
-    in stable v1.3.0. Use a disposable or recoverable test deployment. HTTPS
-    is not yet the fresh-install default.
+With **v1.4.0**, the guided installer suggests HTTPS with a local CA for new
+installations. You can also choose HTTP or supply your own certificate and key.
+An upgrade preserves your existing management transport settings.
 
 Gunicorn and Granian can serve management HTTPS directly. A reverse proxy is
 optional. Management certificates are separate from the internal HA certificates;
@@ -113,6 +111,14 @@ HTTPS recovery is verified, the OS administrator can explicitly set
 `ENABLE_HSTS=true` and a suitable `HSTS_MAX_AGE`, then restart the manager. HSTS
 is emitted only over HTTPS and may prevent browser recovery to HTTP on that
 hostname. Subdomain and preload options are not enabled by this workflow.
+
+To clear a browser's active policy for the management hostname, keep trusted
+HTTPS working and serve `ENABLE_HSTS=true` with `HSTS_MAX_AGE=0` on that hostname.
+Have the affected browser visit it over HTTPS before switching listeners.
+An independently preloaded hostname may require removal from the browser's
+preload list. Invalid ages are reported in the manager log. The optional
+legacy Nginx renderer uses a single HSTS header and defaults to the current
+hostname. [HSTS specification](https://www.rfc-editor.org/rfc/rfc6797.html)
 
 Own certificates still work through `MANAGER_CERT` and `MANAGER_KEY`; their
 issuer's renewal procedure remains responsible for renewal. Granian needs a

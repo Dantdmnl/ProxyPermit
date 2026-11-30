@@ -6,7 +6,7 @@ Which improvements are coming, and what will they mean for administrators? The
 main development priority is HA with protection against unsafe takeover.
 Usability, HTTPS and logging are also areas of focus.
 
-Updated on 24 November 2026, using **v1.3.0** as the baseline for released
+Updated on 30 November 2026, using **v1.4.0** as the baseline for released
 features. There are no promised delivery dates, and the order may change.
 
 **How to read this page:** a checked item is an implemented or experimentally
@@ -17,7 +17,7 @@ technical test results and limitations.
 
 ## What you can use today
 
-The following capabilities are included in v1.3.0:
+The following capabilities are included in v1.4.0:
 
 | Capability | What it means for you |
 | --- | --- |
@@ -37,7 +37,7 @@ The normal HA wizard does not yet configure that cluster for you.
     [HA setup and its limits](high-availability.md#understand-failover-protection)
     before choosing a production deployment.
 
-## Available for testing in v1.4.0-dev.5
+## Added in v1.4.0
 
 - **Safer HA administration:** revoking pairing requires the administrator password again and a fresh authenticator code when 2FA is enabled. Protection status checks more strictly whether the cluster evidence is trustworthy.
 - **Protected HA preparation:** system administrators can save and review a Proxmox plan and prepare the packages on each node in Settings. The OS administrator handles witness enrollment, fencing and activation.
@@ -45,9 +45,9 @@ The normal HA wizard does not yet configure that cluster for you.
 - **Management HTTPS:** the fresh-install wizard suggests a local CA. System administrators can enable HTTPS and renew certificates from Settings. See [Management HTTPS](management-https.md).
 - **Policy recovery and diagnostics:** ProxyPermit checks the recovery copies before Tinyproxy starts. The console shows when local recovery pauses policy synchronization and when Corosync is waiting for both proxy nodes before forming quorum.
 
-These capabilities are included in the [v1.4.0-dev.5 prerelease](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.0-dev.5),
-not in stable v1.3.0. Use a disposable or recoverable test deployment for the
-prerelease and the guide that corresponds to your installed version.
+Protected Corosync/Pacemaker setup remains experimental in
+[v1.4.0](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.0). Use a
+recoverable test deployment for protected cluster provisioning and migration.
 
 ## HA with protection against unsafe takeover
 
@@ -84,6 +84,7 @@ platform.
 - [x] Show the next local setup step for Proxmox and explain the available options for other platforms before showing platform-specific fields.
 - [x] Guide controlled migration of an existing Proxmox HA pair and recovery from an interrupted migration. Verify both paths in the migration lab.
 - [x] Verify that ProxyPermit recognizes an OS-managed KVM/libvirt cluster and that it fences a frozen VM before moving the VIP.
+- [x] Verify single VIP ownership after delayed standby startup, fencing and rejoin on libvirt. Repeat the cold-start wait with the native quorum settings.
 - [x] Verify local Proxmox fencing-token and witness-client certificate expiry in isolated checks on a live standby.
 - [x] Verify local retirement and console uninstall on a detached protected Proxmox node while the peer serves the VIP and direct SSH remains available.
 - [ ] Provide a procedure for permanently replacing a member of a protected cluster. Verify that the surviving node retains quorum, the replacement synchronizes policy and can take over the VIP, and the retired member can no longer join or fence either node.
@@ -104,10 +105,12 @@ the evidence required for wider use.
 to read the same messages repeatedly.
 
 - [x] Open the log window faster with smaller pages and a bounded scan of recent records.
-- [ ] Load new records without repeatedly fetching the whole list or unnecessarily changing your reading position.
+- [x] Pause live refresh while an administrator reads older entries, and refresh again at the top.
+- [x] Refresh a short, overlapping window of live entries between full reads, with fallback when a partial update is incomplete.
+- [x] Scope partial updates to the same node and signed-in user, and skip unchanged audit archives outside the requested time range.
 - [ ] Make searching and filtering by source, level and date fast and reliable, including archives within the retention period.
 - [x] Group repeated certificate-trust messages per minute with a count and a short explanation. Raw records remain available for investigation.
-- [ ] Clearly distinguish important TLS failures from repeated browser messages, so expired certificates or unsafe connections stand out.
+- [x] Give recognized certificate validity, certificate rejection and negotiation failures their own labels and preserve the individual records.
 - [x] Show when results were last fetched, flag potentially stale logs after a failed refresh or lost connection, and resume live refresh after reconnecting.
 
 Role checks, redaction and retention limits remain in place: defaults are 30 days
@@ -127,7 +130,8 @@ certificate administration without needing the terminal for every operation.
 - [x] Offer a local CA or an administrator-provided PEM certificate at installation and verify both in Ubuntu VMware guests.
 - [x] Verify that a Keepalived pair retains its HTTPS configuration during an upgrade and when rolling back the standby. See the [VMware trial](verification.md#upgrade-and-rollback-on-a-keepalived-pair-with-https).
 - [ ] Investigate automated renewal for externally issued certificates, including ACME where appropriate.
-- [ ] Apply HTTPS security headers, including HSTS, carefully and align cookies and redirects with them.
+- [x] Use host-only HSTS by default when it is enabled, reject invalid policy values and document how to clear a host policy over trusted HTTPS.
+- [ ] Verify cookies and redirects with additional reverse-proxy deployments.
 - [ ] Complete the installation, upgrade and recovery workflow for standalone nodes and HA deployments.
 
 A locally issued certificate must first be trusted on the computers used to

@@ -4,6 +4,36 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-30
+
+Standalone and Keepalived deployments follow the supported installation and
+upgrade paths. Back up your deployment and review the upgrade plan first.
+Protected Corosync/Pacemaker HA remains experimental and requires OS preparation.
+Permanent member replacement, recovery after extended absence, and intermittent
+VIP monitor timeouts remain open. See the [verification report][verification]
+and [HA roadmap][ha-roadmap].
+
+### Installation and recovery
+
+- Guide installation with validated network settings, scoped UFW activation, and a choice of HTTP, HTTPS with a local CA, or HTTPS with an administrator-provided certificate. System administrators can manage certificates in Settings.
+- Recover unconfirmed Tinyproxy policy before startup. Preserve the active policy and recovery files when an upgrade, rollback or uninstall encounters an interrupted publication.
+- Support one-node-at-a-time application rollback and local retirement after OS-level detachment on experimental protected clusters.
+
+### Console, logs and HA diagnostics
+
+- Add a read-only review for replacing the VM behind node B of a native Proxmox cluster. Check quorum, VIP ownership on A and the active fencing configuration before scheduling the work.
+- Show a localized management-console page for missing addresses, with a way back to sign-in or the overview. API responses retain JSON and HTTP 404.
+- Identify which local cluster check was unavailable while keeping protection unconfirmed. Preserve a verified quorum wait even when the Pacemaker controller cannot answer.
+- Keep management available with an invalid HSTS age, send an explicit zero-age policy without optional directives, and use a single host-only HSTS header by default in the legacy Nginx renderer.
+- Pause automatic log refresh while you are reading older live entries, and refresh again when you return to the top.
+- Update the recent part of live logs between full reads. Fall back to a full read when the recent update is incomplete.
+- Skip unchanged audit archives that cannot contain records in the requested period after validating their timestamp range.
+- Limit journal commands to the requested source's units before applying scan limits.
+- Label management TLS validity, certificate rejection and negotiation failures without grouping or hiding those entries.
+
+[verification]: https://dantdmnl.github.io/ProxyPermit/en/verification/
+[ha-roadmap]: https://dantdmnl.github.io/ProxyPermit/en/planned-work/#ha-with-protection-against-unsafe-takeover
+
 ## [1.4.0-dev.5] - 2026-11-27
 
 Use this preview on a disposable or recoverable deployment. v1.3.0 remains

@@ -29,6 +29,17 @@ proxy ook vanaf een client. Kun je quorum of fencing niet bevestigen, laat
 dan Pacemaker het VIP beheren en herstel de toegang via het OS of het
 fencingplatform.
 
+Meldt de beheerinterface dat de status van de Pacemaker-controller ontbreekt,
+controleer Pacemaker dan los van Corosync. Corosync kan nog actuele informatie
+geven over quorum of de opstartwachttijd terwijl de controller niet kan
+bevestigen wie het VIP voert. Leg via directe SSH of de console beide
+statussen vast voordat je iets wijzigt.
+
+```bash
+sudo systemctl status pacemaker.service corosync.service corosync-qdevice.service --no-pager
+sudo journalctl --namespace=proxypermit -u pacemaker.service --since '30 minutes ago' --no-pager
+```
+
 ## Kies de herstelactie die bij de situatie past
 
 | Situatie | Commando of procedure |

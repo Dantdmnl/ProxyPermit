@@ -36,6 +36,30 @@ class InstallerTests(unittest.TestCase):
         with patch.object(installer.time, 'sleep'), patch.object(installer.time, 'monotonic', side_effect=(0, 60)):
             self.assertFalse(installer.wait_manager(Mock(return_value=False)))
 
+    @unittest.skipIf(os.name == 'nt', 'The legacy renderer uses Bash.')
+    def test_legacy_nginx_renders_one_host_only_or_retirement_hsts_policy(self):
+        script = Path(__file__).resolve().parents[2] / 'scripts/deploy/render_nginx_config.sh'
+        with tempfile.TemporaryDirectory() as directory:
+            env = Path(directory) / 'app.env'
+            config = env.with_name('nginx.conf')
+            settings = 'NGINX_SSL_CERT=/etc/example/cert.pem\nNGINX_SSL_KEY=/etc/example/key.pem\n'
+            flags = 'HSTS_INCLUDE_SUBDOMAINS=true\nHSTS_PRELOAD=true\n'
+            for extra, expected in (('', 'max-age=31536000'), ('HSTS_MAX_AGE=000\n' + flags, 'max-age=0'),
+                                    ('ENABLE_HSTS=false\n' + flags, None)):
+                with self.subTest(extra=extra):
+                    env.write_text(settings + extra)
+                    subprocess.run(['bash', str(script), str(env), str(config)], check=True, capture_output=True)
+                    rendered = config.read_text()
+                    policy = [line.strip() for line in rendered.splitlines()
+                              if line.lstrip().startswith('add_header Strict-Transport-Security ')]
+                    self.assertEqual(policy, [f'add_header Strict-Transport-Security "{expected}" always;'] if expected else [])
+                    self.assertIn('proxy_hide_header Strict-Transport-Security;', rendered)
+            env.write_text(settings + 'HSTS_MAX_AGE=-1\n')
+            invalid = subprocess.run(['bash', str(script), str(env), str(config)], capture_output=True, text=True)
+            self.assertNotEqual(invalid.returncode, 0)
+            self.assertIn('HSTS_MAX_AGE must contain decimal seconds', invalid.stderr)
+            self.assertEqual(config.read_text(), rendered)
+
     def test_uninstall_preserves_recovery_hook_if_publication_is_interrupted(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)

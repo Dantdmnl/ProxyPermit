@@ -14,6 +14,7 @@ SETUP_CHECKPOINT = Path('/etc/proxypermit/cluster-bootstrap.json')
 STATUS = Path('/run/proxypermit-cluster/status.json')
 MAX_STATUS_AGE = 20
 MIGRATION_PHASES = ('reserving', 'reserved', 'transport', 'running', 'configured', 'activating', 'active')
+EVIDENCE_UNAVAILABLE = ('local-resource', 'corosync', 'pacemaker', 'witness', 'status-data')
 
 
 def migration_reference(operation, plan_hash):
@@ -84,6 +85,8 @@ def read_status(now=None, *, include_migration=False):
             return unknown
         valid_for = min(MAX_STATUS_AGE, max(0, int(checked + MAX_STATUS_AGE - now)))
         result = dict(state=state, checked=checked, validFor=valid_for, owners=owners, **{key: value[key] for key in fields})
+        if state == 'unknown' and value.get('evidenceUnavailable') in EVIDENCE_UNAVAILABLE:
+            result['evidenceUnavailable'] = value['evidenceUnavailable']
         if not value['quorate'] and value.get('waitingForAll') is True:
             result['waitingForAll'] = True
         if credential is not None:

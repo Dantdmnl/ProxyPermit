@@ -48,12 +48,27 @@ Valt de verbinding weg of mislukt het verversen? Dan blijven de regels zichtbaar
 met de melding dat ze mogelijk verouderd zijn. Zodra de server weer bereikbaar
 is, worden livelogs automatisch bijgewerkt als automatisch verversen aanstaat.
 Gebruik **Nu verversen** als je automatisch verversen hebt gepauzeerd.
+Automatisch verversen wacht ook als je terugscrolt of een logregel openklapt.
+Ga terug naar boven en sluit uitgeklapte regels om de nieuwste logs weer te volgen.
+Tussen volledige scans haalt live verversen alleen een korte, overlappende
+periode op, zodat de teller bij herhaalde meldingen blijft kloppen. **Nu
+verversen** leest de volledige recente pagina. Automatisch verversen doet dat
+ook ongeveer eens per minuut, of eerder als een update onvolledig is. Bij
+aparte Tinyproxy-bestandslogs blijft de volledige scan actief voor rotatie en
+gzip-archieven.
+Bij een andere node of ingelogde gebruiker leest de browser de volledige
+pagina, zodat regels uit verschillende weergaven niet door elkaar komen.
 
 Open **Logs → Periode**, vul begin en einde in je lokale tijdzone in en pas de
 periode toe. De browser verstuurt UTC-tijdstempels. Historisch zoeken pauzeert
 automatisch vernieuwen; **Terug naar live** wist de periode. Bron-, niveau- en
 tekstfilters worden gecombineerd met de datumfilter. Genummerde auditarchieven
 en gearchiveerde journalsegmenten worden samen met actieve logs doorzocht.
+Na het lezen van een auditarchief onthoudt de server het datumbereik in het
+geheugen. Bij volgende zoekopdrachten kan hij ongewijzigde archieven buiten
+de gevraagde periode overslaan.
+Kies je één bron, dan vraagt de server alleen de bijbehorende systemd-units op
+voordat de scanlimiet wordt toegepast.
 
 Paginering gebruikt een vast boventijdstip, zodat nieuwe records oudere
 pagina's niet verschuiven. Auditrotatie en lezen worden geserialiseerd.
@@ -67,8 +82,10 @@ is niet het totale aantal records in alle bewaarde geschiedenis.
 De logweergave bundelt herhaalde meldingen van clients die het certificaat niet
 vertrouwen per minuut. Je ziet het aantal en een korte uitleg over het vertrouwen
 van de node-CA op de client. Succesvolle start- en stopmeldingen
-van de periodieke clusterstatuscontrole zijn standaard verborgen. Andere TLS-fouten
-en mislukte statuscontroles blijven zichtbaar. Kies **Weergave en export →
+van de periodieke clusterstatuscontrole zijn standaard verborgen. Herkende
+TLS-fouten rond geldigheid, certificaatweigering of onderhandeling krijgen per
+regel een label. De afgeschermde brontekst en het oorspronkelijke niveau blijven
+zichtbaar, net als mislukte statuscontroles. Kies **Weergave en export →
 Routineberichten en herhalingen tonen**, of zoek op tekst, om de afzonderlijke
 records te zien. Dit verandert alleen de weergave: journalrecords worden niet
 verwijderd en certificaatcontrole blijft ingeschakeld. Een paginadownload volgt
