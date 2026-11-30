@@ -4,6 +4,12 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-11-30
+
+- Offer direct management HTTPS on a selected server IPv4 address during fresh installation. Include the address in local CA certificates and require active UFW with a restrictive incoming policy before starting the listener.
+- Keep internal test output out of the installation wizard unless a check fails, so test fixtures no longer appear to ask for a second protocol or certificate choice.
+- Let administrators discard a fresh-install or upgrade plan and restart the wizard with settings detected from the host.
+
 ## [1.4.0] - 2026-11-30
 
 Standalone and Keepalived deployments follow the supported installation and

@@ -73,16 +73,17 @@ or the normal HA wizard. Read [HA protection and its
 limits](docs/en/high-availability.md#understand-failover-protection) before
 choosing a production setup.
 
-## What's new in v1.4.0
+## What's new in v1.4
 
-The guided installer offers direct HTTPS with a local CA or your own certificate.
+In **v1.4.1**, the guided installer offers direct HTTPS with a local CA or your own
+certificate. You can also discard a plan and start the review again. In v1.4,
 ProxyPermit recovers interrupted policy changes before Tinyproxy starts, and live
 logs load recent events first while keeping retained history searchable.
 
 Standalone and Keepalived deployments use the standard installer. Protected
 Corosync/Pacemaker HA remains experimental. Permanent member replacement on
 Proxmox still requires end-to-end verification. See the
-[release notes](CHANGELOG.md#140---2026-11-30) and
+[release notes](CHANGELOG.md#141---2026-11-30) and
 [verification report](docs/en/verification.md).
 
 ## Get started

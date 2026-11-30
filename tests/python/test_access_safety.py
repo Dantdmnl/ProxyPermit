@@ -132,7 +132,7 @@ class AccessSafetyTests(unittest.TestCase):
                                management_web_port=None, enable_ufw=False)
         plan = dict(action='install', mode='standalone', server='gunicorn', steps=[], notes=[])
         terminal = Mock()
-        terminal.choose.side_effect = [0, 1, 1, 1, 1, 1]
+        terminal.choose.side_effect = [0, 1, 0, 1, 1, 1, 1]
         terminal.ask.side_effect = ['admin', '/root/fullchain.pem', '/root/privkey.pem', 8444, '192.0.2.8/32', 2222, 443]
         output = io.StringIO()
         with patch.object(install, 'InstallTerminal', return_value=terminal), \
@@ -149,6 +149,25 @@ class AccessSafetyTests(unittest.TestCase):
                                      '--management-web-port', '443', '--enable-ufw')
         self.assertIsNone(terminal.ask.call_args_list[4].args[1])
 
+    def test_upgrade_wizard_discards_selected_server_and_reads_the_host_again(self):
+        args = SimpleNamespace(install_dir='/opt/proxypermit', manager_bind='127.0.0.1',
+                               manager_tls=None, manager_cert=None, manager_key=None, manager_name=[])
+        detected = dict(action='upgrade', mode='standalone', server='gunicorn')
+        terminal = Mock()
+        terminal.choose.side_effect = [1, 3, 0, 0]
+        with patch.object(install, 'InstallTerminal', return_value=terminal), \
+                patch.object(install, 'build_plan', side_effect=[detected, {**detected, 'server': 'granian'}, detected, detected]) as build, \
+                patch.object(install, 'apply') as apply, patch.object(install, 'wizard_sudo') as sudo, redirect_stdout(io.StringIO()):
+            self.assertEqual(install.run_wizard(args), 0)
+        self.assertIn('Discard plan and start over', terminal.choose.call_args_list[1].args[1])
+        self.assertEqual(terminal.choose.call_args_list[2].kwargs['default'], 0)
+        self.assertEqual([call.args for call in build.call_args_list], [
+            ('/', '/opt/proxypermit'), ('/', '/opt/proxypermit', 'standalone', 'granian', None),
+            ('/', '/opt/proxypermit'), ('/', '/opt/proxypermit', 'standalone', 'gunicorn', None),
+        ])
+        apply.assert_not_called()
+        sudo.assert_not_called()
+
     def test_ufw_activation_requires_current_ssh_access(self):
         args = SimpleNamespace(enable_ufw=True, management_cidr=['192.0.2.0/24'], management_ssh_port=[22])
         with patch.dict(os.environ, SSH_CONNECTION='192.0.2.8 40001 192.0.2.10 2222'):
@@ -160,7 +179,7 @@ class AccessSafetyTests(unittest.TestCase):
                 install.validate_ufw_activation({'action': 'upgrade'}, args)
 
     def test_wizard_switches_ports_and_clears_certificate_fields_when_returning_to_http(self):
-        args = SimpleNamespace(admin_user='admin', manager_port=8444, manager_tls='custom', manager_name=[],
+        args = SimpleNamespace(admin_user='admin', manager_bind='127.0.0.1', manager_port=8444, manager_tls='custom', manager_name=[],
                                manager_cert='/root/cert.pem', manager_key='/root/key.pem',
                                management_cidr=['192.0.2.8/32'], management_ssh_port=[2222], management_web_port=[8444])
         ui = install.InstallTerminal()
@@ -172,14 +191,30 @@ class AccessSafetyTests(unittest.TestCase):
         self.assertIsNone(args.manager_key)
 
     def test_fresh_wizard_suggests_local_https_and_matching_management_port(self):
-        args = SimpleNamespace(admin_user='admin', manager_port=8080, manager_tls=None, manager_name=[],
+        args = SimpleNamespace(admin_user='admin', manager_bind='127.0.0.1', manager_port=8080, manager_tls=None, manager_name=[],
                                manager_cert=None, manager_key=None, management_cidr=['192.0.2.8/32'],
                                management_ssh_port=[22], management_web_port=None)
         ui = install.InstallTerminal()
         with patch.object(install, 'console_port_available', return_value=True), \
-                patch('builtins.input', side_effect=[''] * 8):
+                patch('builtins.input', side_effect=[''] * 9):
             install.wizard_management(ui, args)
         self.assertEqual((args.manager_tls, args.manager_port, args.management_web_port), ('local-ca', 8444, [8444]))
+
+    def test_direct_wizard_uses_host_address_and_never_asks_about_http(self):
+        args = SimpleNamespace(admin_user='admin', manager_bind='127.0.0.1', manager_port=8080, manager_tls=None,
+                               manager_name=[], manager_cert=None, manager_key=None, management_cidr=None,
+                               management_ssh_port=None, management_web_port=None)
+        ui = install.InstallTerminal()
+        with patch.object(ui, 'choose', side_effect=[1, 0]) as choose, \
+                patch.object(install, 'console_port_available', return_value=True) as available, \
+                patch.object(install, 'local_ipv4_addresses', return_value={'127.0.0.1', '169.254.1.1', '192.0.2.10'}), \
+                patch.dict(os.environ, SSH_CONNECTION='192.0.2.8 40100 192.0.2.10 22'), \
+                patch('builtins.input', side_effect=[''] * 6), redirect_stdout(io.StringIO()):
+            install.wizard_management(ui, args)
+        self.assertEqual([call.args[0] for call in choose.call_args_list], ['Management console access', 'HTTPS certificate'])
+        self.assertEqual((args.manager_bind, args.manager_port, args.manager_tls), ('192.0.2.10', 8444, 'local-ca'))
+        self.assertEqual((args.management_cidr, args.management_web_port), (['192.0.2.8/32'], [8444]))
+        available.assert_called_with(8444, '192.0.2.10')
 
     def test_ufw_activation_preserves_active_firewall_and_requires_restrictive_inbound_policy(self):
         config = self.path.with_name('ufw.conf')

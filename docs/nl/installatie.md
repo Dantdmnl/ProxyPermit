@@ -50,7 +50,9 @@ van Tinyproxy.
 
 Druk op Enter om een getoonde standaardwaarde te gebruiken. De wizard
 controleert de lokale consolepoort en stelt zo nodig een andere poort voor.
-In het overzicht kun je instellingen nog aanpassen. Gunicorn is de standaard.
+In het overzicht kun je instellingen nog aanpassen. Kies **Discard plan and
+start over** om je keuzes te wissen en het systeem opnieuw te laten uitlezen.
+Dit kan bij een nieuwe installatie en bij een upgrade. Gunicorn is de standaard.
 Gunicorn en Granian ondersteunen allebei rechtstreeks HTTPS.
 
 ### Beheertoegang beschermen
@@ -79,16 +81,33 @@ en upgrades laten de activatiestatus van UFW staan zoals die is.
 
 ### Beheerconsole openen
 
-Bij een nieuwe zelfstandige installatie luisteren de beheerconsole en proxy
-op loopback. Open de beheerconsole via een SSH-tunnel.
+Kies **Direct HTTPS** in de wizard om de beheerconsole vanaf een ander apparaat
+te openen. Selecteer een vast IPv4-adres van de server en geef het vertrouwde
+IPv4-adres of subnet op van waaruit je beheert. In het overzicht staat de URL
+die je kunt openen. Directe toegang vereist actieve UFW met een standaardbeleid
+dat inkomend verkeer blokkeert. Controleer bestaande inkomende regels voordat je
+het plan uitvoert. Gebruik je een lokale CA, verifieer dan de vingerafdruk en
+vertrouw de CA op elk apparaat waarmee je beheert. Gebruik je een eigen
+certificaat, open de console dan via een naam of IP dat in het certificaat staat.
+
+Dit voorbeeld schakelt directe HTTPS-toegang met een lokale CA in. Vervang de
+voorbeeldadressen door het IP-adres van de server en je eigen beheeradres.
+
+```bash
+sudo bash install.sh --apply --manager-bind 192.0.2.10 \
+  --manager-tls local-ca --management-cidr 192.0.2.8/32 --enable-ufw
+```
+
+Kies de loopbackoptie voor een SSH-tunnel of reverse proxy. Stuur de luisterpoort
+door en open lokaal de ingestelde poort en het bijbehorende protocol.
 
 ```bash
 ssh -L 8080:127.0.0.1:8080 gebruiker@server
 # Open http://127.0.0.1:8080 en log in.
 ```
 
-Stel `Listen` en `Allow`/`Deny` in voor LAN-clients. Gebruik voor gedeeld
-webbeheer een reverse proxy met TLS. De Nginx-voorbeelden staan in
+Tinyproxy zelf luistert bij een nieuwe zelfstandige installatie op loopback.
+Stel `Listen` en `Allow`/`Deny` in voor LAN-clients. De Nginx-voorbeelden staan in
 `deploy/nginx/`. Zet `PROXY_FIX_ENABLED=true` alleen achter een vertrouwde proxy.
 Een bestaande, door de beheerder ingerichte Tinyproxy-configuratie wordt behouden.
 
@@ -105,19 +124,18 @@ controleren of ProxyPermit bereikbaar is. Voor de uitgebreide status via
 `MANAGER_ALLOWED_ORIGINS` gelden alleen voor de oude sessieoverdracht.
 
 Bij een nieuwe interactieve installatie stelt de wizard **HTTPS** met een
-lokale CA voor op `127.0.0.1:8444`. Kies je **HTTP**, dan stelt hij poort 8080
-voor. Via **Edit management and firewall settings**
-kun je het protocol en de poort aanpassen voordat je het plan uitvoert. De
-console luistert op loopback. Gebruik voor toegang op afstand een tunnel of
-reverse proxy. Poort 8443 is gereserveerd voor HA-synchronisatie.
+lokale CA voor op poort 8444. Voor loopback kun je ook **HTTP** op poort 8080
+kiezen. Via **Edit management and firewall settings** kun je je keuzes aanpassen
+voordat je het plan uitvoert. Poort 8443 is gereserveerd voor HA-synchronisatie.
 Bij een installatie zonder wizard gebruikt de installer HTTP, tenzij je
 `--manager-tls` opgeeft.
 
 Bij HTTPS kun je kiezen uit twee opties.
 
 - **Local CA** maakt een zelfondertekende CA en een servercertificaat dat
-  automatisch wordt vernieuwd. Voeg de DNS-namen en IP-adressen toe die
-  gebruikers invoeren. Controleer de getoonde SHA-256-vingerafdruk en vertrouw
+  automatisch wordt vernieuwd. Het gekozen luisteradres staat in het certificaat.
+  Voeg andere DNS-namen of IP-adressen toe die gebruikers invoeren.
+  Controleer de getoonde SHA-256-vingerafdruk en vertrouw
   `/etc/proxypermit/management-tls/ca.pem` op elk apparaat dat de console opent.
 - **Own certificate** importeert een PEM-keten met het servercertificaat
   vooraan. Geef absolute paden op naar bestanden van root. De bijbehorende
@@ -241,7 +259,7 @@ sudo bash install.sh "${cluster[@]}" --apply  # Installeer deze node
 
 Clients gebruiken het virtuele IP op poort 3128. De beheerde Keepalived-controle test of Tinyproxy lokaal
 HTTP beantwoordt. Node A heeft voorrang en node B neemt over wanneer A uitvalt.
-De beheerconsole luistert per node op localhost. Gebruik per host een SSH-tunnel
+Met de loopbackoptie gebruik je per node een SSH-tunnel
 zoals bij een zelfstandige installatie. De installer begint met een lege
 allowlist. Koppel de nodes via **Instellingen → Hoge beschikbaarheid → Node toevoegen**.
 Publiceer het beleid op A en controleer vóór ingebruikname van het virtuele IP

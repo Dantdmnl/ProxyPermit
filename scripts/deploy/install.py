@@ -560,6 +560,17 @@ def ufw_enabled():
     return env_values(UFW_CONFIG).get('ENABLED') == 'yes'
 
 
+def require_direct_management_firewall():
+    for path in (UFW_CONFIG, UFW_DEFAULTS):
+        require_trusted_path(path.parent, directory=True)
+        require_trusted_path(path, directory=False)
+    if env_values(UFW_DEFAULTS).get('DEFAULT_INPUT_POLICY') not in ('DROP', 'REJECT'):
+        raise ValueError('Direct management access requires UFW to deny or reject incoming traffic by default.')
+    status = run('env', 'LC_ALL=C', 'ufw', 'status', capture_output=True, text=True).stdout
+    if not ufw_enabled() or status.splitlines()[0:1] != ['Status: active']:
+        raise ValueError('Enable UFW before starting a direct management listener, or use --enable-ufw.')
+
+
 def prepare_ufw_activation(transaction):
     for path in (UFW_CONFIG, UFW_DEFAULTS):
         require_trusted_path(path.parent, directory=True)
@@ -788,6 +799,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
     ha = plan.get('ha')
     managed = plan['mode'] == 'standalone' or ha or plan.get('managedHa')
     direct_tls = getattr(args, 'manager_tls', None) in ('local-ca', 'custom')
+    remote_listener = plan['action'] == 'install' and args.manager_bind != '127.0.0.1'
     tls_profile = fingerprint = None
     base = Path(plan['installDir'])
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
@@ -803,6 +815,12 @@ def _apply_locked(plan, args, frozen=False, source=None):
         raise ValueError('Restore the missing active proxy files before rolling back a release.')
     if ha:
         check_ha_host(ha, config_path)
+    if remote_listener:
+        if args.manager_bind not in local_ipv4_addresses():
+            raise ValueError('The selected web console IPv4 address is not assigned to this host.')
+        available_console_port(str(args.manager_port), args.manager_bind)
+        if not args.enable_ufw:
+            require_direct_management_firewall()
     if managed and (config_path.parent != Path('/etc/tinyproxy') or filter_path.parent != Path('/etc/tinyproxy')):
         raise ValueError('Custom configuration paths require manually configured permissions. Use /etc/tinyproxy with this installer.')
     if getattr(args, 'manager_tls', None) == 'custom':
@@ -884,6 +902,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
         service_snapshot['protectedUpgrade'] = {'before': installed['release'], 'after': str(release)}
     atomic_write(transaction.directory / 'service-state.json', json.dumps(service_snapshot))
     touched_service = False
+    manager_restart_attempted = False
     touched_ufw = False
     activate_ufw = False
     starting_ufw = False
@@ -955,7 +974,14 @@ def _apply_locked(plan, args, frozen=False, source=None):
                         AUDIT_LOG_PATH=str(release / '.test-data/audit.log'),
                         TINYPROXY_CONFIG_PATH=str(release / '.test-data/tinyproxy.conf'))
         (release / '.test-data').mkdir()
-        run(python, 'scripts/dev/test.py', cwd=release, env=test_env)
+        print('Checking the release in isolated test state…', flush=True)
+        try:
+            run(python, 'scripts/dev/test.py', cwd=release, env=test_env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+        except subprocess.CalledProcessError as exc:
+            print(exc.stdout or 'The release checks failed without output.', file=sys.stderr)
+            raise
+        print('Release checks passed.', flush=True)
         if subprocess.run(['id', '-u', 'proxypermit'], stdout=subprocess.DEVNULL, check=False).returncode:
             run('useradd', '--system', '--home-dir', '/var/lib/proxypermit', '--shell', '/usr/sbin/nologin', 'proxypermit')
         run('usermod', '-a', '-G', 'adm,systemd-journal', 'proxypermit')
@@ -1143,12 +1169,29 @@ def _apply_locked(plan, args, frozen=False, source=None):
             atomic_write(path, content, 0o644)
         if managed:
             write_logging_asset(policy_recovery.DROP_IN, policy_recovery.drop_in(base))
+        if ha:
+            touched_ufw = True
+            owned_rules = apply_ha_firewall(plan['firewallRules'])
+            atomic_write(HA_FIREWALL_STATE, json.dumps({'topology': ha, 'rules': owned_rules}))
+            service_snapshot['ufwRuleHashes'] = ufw_rule_fingerprints()
+            atomic_write(transaction.directory / 'service-state.json', json.dumps(service_snapshot))
+        if activate_ufw:
+            if ufw_enabled():
+                raise ValueError('UFW was enabled while installation was in progress. Review the firewall before retrying.')
+            starting_ufw = True
+            run('ufw', '--force', 'enable')
+            if not ufw_enabled():
+                raise RuntimeError('UFW could not be enabled.')
+            service_snapshot['enabledUfwConfigHash'] = hashlib.sha256(UFW_CONFIG.read_bytes()).hexdigest()
+        if remote_listener:
+            require_direct_management_firewall()
         run('systemctl', 'daemon-reload')
         if managed:
             for namespace in ('proxypermit', 'proxypermit-traffic'):
                 run('systemctl', 'restart', 'systemd-journald@' + namespace + '.service')
         touched_service = True
         run('systemctl', 'enable', 'proxypermit.service')
+        manager_restart_attempted = True
         run('systemctl', 'restart', 'proxypermit.service')
         effective_values = env_values(env_path)
         def check_manager():
@@ -1159,12 +1202,6 @@ def _apply_locked(plan, args, frozen=False, source=None):
             raise RuntimeError('The web service did not become available. Restoring the previous configuration.')
         if tls_profile:
             run('systemctl', 'enable', '--now', 'proxypermit-management-tls-renew.timer')
-        if ha:
-            touched_ufw = True
-            owned_rules = apply_ha_firewall(plan['firewallRules'])
-            atomic_write(HA_FIREWALL_STATE, json.dumps({'topology': ha, 'rules': owned_rules}))
-            service_snapshot['ufwRuleHashes'] = ufw_rule_fingerprints()
-            atomic_write(transaction.directory / 'service-state.json', json.dumps(service_snapshot))
         if managed:
             for timer in ('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-cluster-status.timer'):
                 run('systemctl', 'enable', '--now', timer)
@@ -1190,14 +1227,6 @@ def _apply_locked(plan, args, frozen=False, source=None):
             start_ha()
         if update_legacy_sync:
             atomic_write(LEGACY_SYNC_SCRIPT, (release / 'legacy/sync_whitelist_v2.py').read_text(encoding='utf-8'), 0o755)
-        if activate_ufw:
-            if ufw_enabled():
-                raise ValueError('UFW was enabled while installation was in progress. Review the firewall before retrying.')
-            starting_ufw = True
-            run('ufw', '--force', 'enable')
-            if not ufw_enabled():
-                raise RuntimeError('UFW could not be enabled.')
-            service_snapshot['enabledUfwConfigHash'] = hashlib.sha256(UFW_CONFIG.read_bytes()).hexdigest()
         atomic_write(base / 'installed.json', json.dumps(dict(release=str(release), mode=plan['mode'], backup=str(transaction.directory)), indent=2))
         if touched_ufw:
             service_snapshot['ufw'] = True
@@ -1209,7 +1238,9 @@ def _apply_locked(plan, args, frozen=False, source=None):
             print('Upgrade complete. The existing management listener was preserved.')
         else:
             scheme = 'https' if direct_tls else 'http'
-            print(f'Installation complete. Management console listener: {scheme}://127.0.0.1:{args.manager_port}/')
+            print(f'Installation complete. Management console: {scheme}://{args.manager_bind}:{args.manager_port}/')
+            if not remote_listener:
+                print('For remote access, forward this address through SSH or use your reverse proxy.')
             if tls_profile:
                 print(f'Trust {management_tls.FOLDER / "ca.pem"} on each client after verifying its SHA-256 fingerprint: {tls_profile["caFingerprint"]}')
             elif direct_tls:
@@ -1218,20 +1249,22 @@ def _apply_locked(plan, args, frozen=False, source=None):
             print(f"HA node {ha['node'].upper()} is configured. Shared proxy address: {ha['vip'].split('/')[0]}:3128.")
         print(f'Backup and recovery manifest: {transaction.directory}')
     except (Exception, KeyboardInterrupt):
-        try:
-            if starting_ufw:
-                run('ufw', '--force', 'disable')
-        finally:
-            restore_failed_install(transaction, auxiliary, previous, touched_service, touched_ufw)
+        restore_failed_install(transaction, auxiliary, previous, touched_service, touched_ufw,
+                               starting_ufw, remote_listener and manager_restart_attempted)
         raise
 
 
-def restore_failed_install(transaction, auxiliary, previous, touched_service, touched_ufw):
+def restore_failed_install(transaction, auxiliary, previous, touched_service, touched_ufw,
+                           starting_ufw, direct_listener_attempted):
     if touched_service:
-        subprocess.run(['systemctl', 'stop', 'proxypermit.service'], check=False)
+        subprocess.run(['systemctl', 'stop', 'proxypermit.service'], check=starting_ufw and direct_listener_attempted)
     for unit in auxiliary:
         subprocess.run(['systemctl', 'stop', unit], check=False)
-    transaction.restore()
+    try:
+        if starting_ufw:
+            run('ufw', '--force', 'disable')
+    finally:
+        transaction.restore()
     if touched_ufw:
         reload_ufw()
     if touched_service:
@@ -1783,25 +1816,68 @@ def wizard_management(ui, args):
     previous_port = args.manager_port
     args.admin_user = ui.ask('Administrator username', args.admin_user, admin_username)
     previous_scheme = args.manager_tls in ('local-ca', 'custom')
+    if ui.choose('Management console access', ('SSH tunnel or reverse proxy · loopback',
+                 'Direct HTTPS · a host IPv4 address'), default=int(args.manager_bind != '127.0.0.1')):
+        vip = (getattr(args, 'ha_vip', None) or '').partition('/')[0]
+        addresses = []
+        for address in sorted(local_ipv4_addresses() - {'127.0.0.1', vip}):
+            try:
+                addresses.append(manager_ipv4(address))
+            except ValueError:
+                continue
+        if not addresses:
+            print('  No suitable host IPv4 address was found. Using loopback.')
+            args.manager_bind = '127.0.0.1'
+        else:
+            preferred_address = next(address for address in (args.manager_bind, ssh[2] if len(ssh) == 4 else '', *addresses)
+                                     if address in addresses)
+
+            def assigned_address(value):
+                address = manager_ipv4(value)
+                if address not in addresses:
+                    raise ValueError('Choose an IPv4 address assigned to this host.')
+                return address
+
+            print('  Choose a stable address, such as a static IP or DHCP reservation.')
+            args.manager_bind = ui.ask('Host IPv4 address for the console', preferred_address, assigned_address,
+                                       help_text='Available addresses: ' + ', '.join(addresses))
+    else:
+        args.manager_bind = '127.0.0.1'
     wizard_transport(ui, args)
+    remote = args.manager_bind != '127.0.0.1'
     https = args.manager_tls in ('local-ca', 'custom')
     preferred = default_manager_port(args.manager_tls) if previous_scheme != https else previous_port
     suggested_port = next((candidate for candidate in range(preferred, min(preferred + 10, 65536))
-                           if (not https or candidate != 8443) and console_port_available(candidate)), None)
+                           if (not https or candidate != 8443) and (not remote or candidate != 3128)
+                           and console_port_available(candidate, args.manager_bind)), None)
+
     def check_port(value):
-        number = available_console_port(value)
+        number = available_console_port(value, args.manager_bind)
         if https and number == 8443:
             raise ValueError('Port 8443 is reserved for HA synchronization. Try port 8444.')
+        if remote and number == 3128:
+            raise ValueError('Port 3128 is reserved for Tinyproxy. Try port 8444.')
         return number
 
-    args.manager_port = ui.ask('Local console port', str(suggested_port) if suggested_port else None, check_port,
-                               help_text='The web console listens on 127.0.0.1. Use a tunnel or reverse proxy for remote access.')
+    args.manager_port = ui.ask('Console port', str(suggested_port) if suggested_port else None, check_port,
+                               help_text=f'The web console will listen on {args.manager_bind}.')
+    def trusted_network(value):
+        cidr = network(value)
+        if remote and not direct_management_network(cidr):
+            raise ValueError('Enter an IPv4 address or subnet for direct management access.')
+        return cidr
+
     trusted = (args.management_cidr or [ssh[0] if len(ssh) == 4 else None])[0]
-    args.management_cidr = [ui.ask('Trusted management IP or CIDR', trusted, network,
+    if trusted and remote and not direct_management_network(trusted):
+        trusted = None
+    args.management_cidr = [ui.ask('Trusted management IP or CIDR', trusted, trusted_network,
                                   help_text='Use the administrator IP as seen by this host, or a dedicated management subnet.')]
     ssh_port = (args.management_ssh_port or [ssh[3] if len(ssh) == 4 else 22])[0]
     args.management_ssh_port = [ui.ask('Host SSH port', str(ssh_port), port,
                                       help_text='Enter the port SSH actually listens on, even when using a tunnel.')]
+    if remote:
+        args.management_web_port = [args.manager_port]
+        return
     web = (args.management_web_port or [previous_port])[0]
     if web == previous_port:
         web = args.manager_port
@@ -1820,7 +1896,7 @@ def certificate_path(value):
 
 
 def wizard_transport(ui, args):
-    https = ui.choose('Management console protocol', ('HTTP · for an SSH tunnel or reverse proxy',
+    https = args.manager_bind != '127.0.0.1' or ui.choose('Management console protocol', ('HTTP · for an SSH tunnel or reverse proxy',
                       'HTTPS · direct TLS on the local listener'), default=int(args.manager_tls != 'http'))
     if not https:
         args.manager_tls = 'http'
@@ -1852,8 +1928,9 @@ def wizard_transport(ui, args):
 
 def plan_management(plan, args):
     mode = getattr(args, 'manager_tls', None)
+    bind = args.manager_bind
     if plan['action'] != 'install':
-        if mode or args.manager_cert or args.manager_key or args.manager_name:
+        if bind != '127.0.0.1' or mode or args.manager_cert or args.manager_key or args.manager_name:
             raise ValueError('Use the management HTTPS controls for an existing installation. Upgrades preserve its listener.')
         return
     if mode == 'custom':
@@ -1866,13 +1943,25 @@ def plan_management(plan, args):
     if args.manager_name and mode != 'local-ca':
         raise ValueError('Additional certificate names require --manager-tls local-ca.')
     direct_tls = mode in ('local-ca', 'custom')
+    remote = bind != '127.0.0.1'
+    if remote:
+        if not direct_tls:
+            raise ValueError('A direct management listener requires --manager-tls local-ca or custom.')
+        if not any(direct_management_network(cidr) for cidr in args.management_cidr or []):
+            raise ValueError('A direct management listener requires a trusted IPv4 --management-cidr.')
+        if args.management_web_port and args.manager_port not in args.management_web_port:
+            raise ValueError('The management web ports must include the direct console port.')
+        if args.manager_port == 3128 or (plan.get('ha') and bind == plan['ha']['vip'].split('/')[0]):
+            raise ValueError('Use a node address and port for the console. The proxy VIP and port 3128 are reserved.')
+        args.management_web_port = args.management_web_port or [args.manager_port]
+        plan['notes'].append('Direct management requires active UFW with a deny or reject incoming policy. Review existing inbound rules.')
     if direct_tls and args.manager_port == 8443:
         raise ValueError('Port 8443 is reserved for HA synchronization. Use a different management port, such as 8444.')
     plan['management'] = {'scheme': 'https' if direct_tls else 'http', 'bind': args.manager_bind,
                           'port': args.manager_port, 'certificate': mode if direct_tls else None}
     if mode == 'local-ca':
         from scripts.deploy.management_tls import installation_names
-        plan['management']['certificateNames'] = installation_names(args.manager_name)
+        plan['management']['certificateNames'] = installation_names([*args.manager_name, bind])
         plan['steps'].append('Create a local CA and set up automatic management certificate renewal.')
         plan['notes'].append('Verify the printed CA fingerprint and trust that CA on each client. The leaf renews automatically.')
     elif mode == 'custom':
@@ -1903,6 +1992,13 @@ def run_wizard(args):
     ui = InstallTerminal()
     ui.heading('ProxyPermit / Installation')
     print('  Press Enter to accept a default. Press Ctrl+C to cancel.')
+    while True:
+        result = wizard_session(ui, argparse.Namespace(**vars(args)))
+        if result is not None:
+            return result
+
+
+def wizard_session(ui, args):
     try:
         detected = build_plan('/', args.install_dir)
     except PermissionError:
@@ -1930,6 +2026,8 @@ def run_wizard(args):
     options = ['Exit without applying', 'Apply plan', 'Change web server']
     if fresh:
         options.extend(('Edit management and firewall settings', 'Edit HA network settings' if ha else 'Change to two-node HA'))
+    restart = len(options)
+    options.append('Discard plan and start over')
     args.reviewed_action = detected['action']
     while True:
         plan = build_plan('/', args.install_dir, args.mode, args.server, ha)
@@ -1943,6 +2041,9 @@ def run_wizard(args):
             return 0
         if action == 1:
             break
+        if action == restart:
+            print('  Plan discarded. Reading the current installation again.')
+            return None
         if action == 2:
             args.server = servers[ui.choose('Web server', server_options, default=servers.index(args.server))]
         elif action == 3:
@@ -1964,6 +2065,8 @@ def run_wizard(args):
                '--reviewed-action', args.reviewed_action, '--apply']
     if fresh:
         command.extend([f'--admin-user={args.admin_user}', '--manager-port', str(args.manager_port), '--manager-tls', args.manager_tls])
+        if args.manager_bind != '127.0.0.1':
+            command.extend(['--manager-bind', args.manager_bind])
         if args.manager_tls == 'custom':
             command.extend(['--manager-cert', args.manager_cert, '--manager-key', args.manager_key])
         for name in args.manager_name:
@@ -1982,17 +2085,21 @@ def run_wizard(args):
 
 def wizard_firewall(ui, args):
     print('  Keep a console or recovery session available. Review existing firewall rules and any other services on this host.')
+    default = int(args.enable_ufw)
+    if args.manager_bind != '127.0.0.1' and not ufw_enabled():
+        print('  Direct HTTPS requires active UFW before the console starts.')
+        default = 1
     while True:
         args.enable_ufw = ui.choose('UFW firewall', (
             'Keep current status · add ProxyPermit rules', 'Enable UFW after adding ProxyPermit rules'),
-            default=int(args.enable_ufw)) == 1
+            default=default) == 1
         try:
             validate_ufw_activation({'action': 'install'}, args)
             return
         except ValueError as exc:
             print(f'  {exc}')
             print('  You can edit the management settings from the review screen.')
-            args.enable_ufw = False
+            default = 0
 
 
 def admin_username(value):
@@ -2007,19 +2114,33 @@ def manager_port(value):
     return int(value)
 
 
-def console_port_available(port):
+def manager_ipv4(value):
+    address = ipaddress.IPv4Address(value)
+    if address == ipaddress.IPv4Address('127.0.0.1'):
+        return str(address)
+    if address.is_unspecified or address.is_loopback or address.is_multicast or address.is_link_local or address.is_reserved:
+        raise ValueError('Use a host IPv4 address for direct access or 127.0.0.1 for loopback.')
+    return str(address)
+
+
+def direct_management_network(value):
+    subnet = ipaddress.ip_network(value, strict=False)
+    return subnet.version == 4 and not subnet.is_loopback and subnet.prefixlen > 0
+
+
+def console_port_available(port, bind='127.0.0.1'):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         try:
-            listener.bind(('127.0.0.1', port))
+            listener.bind((bind, port))
         except OSError:
             return False
     return True
 
 
-def available_console_port(value):
+def available_console_port(value, bind='127.0.0.1'):
     port = manager_port(value)
-    if not console_port_available(port):
-        raise ValueError(f'Port {port} is in use or unavailable on 127.0.0.1. Choose another console port.')
+    if not console_port_available(port, bind):
+        raise ValueError(f'Port {port} is in use or unavailable on {bind}. Choose another console port.')
     return port
 
 
@@ -2049,7 +2170,8 @@ def main(argv=None):
     parser.add_argument('--management-web-port', action='append', type=int, help='Actual host web-management port to protect; specify reverse-proxy or relay ports explicitly.')
     parser.add_argument('--admin-user', default='admin')
     parser.add_argument('--admin-password-file')
-    parser.add_argument('--manager-bind', default='127.0.0.1', choices=['127.0.0.1'])
+    parser.add_argument('--manager-bind', default='127.0.0.1', type=manager_ipv4,
+                        help='Fresh install: loopback or one IPv4 address assigned to this host for direct HTTPS.')
     parser.add_argument('--manager-port', type=int)
     parser.add_argument('--manager-tls', choices=('http', 'local-ca', 'custom'), help='Web console transport for a fresh install. Defaults to HTTP.')
     parser.add_argument('--manager-name', action='append', default=[], help='Additional DNS name or IP for the local CA certificate; repeat as needed.')
@@ -2068,7 +2190,7 @@ def main(argv=None):
     try:
         if args.manager_port is None:
             args.manager_port = default_manager_port(args.manager_tls)
-        if ((args.manager_tls or args.manager_name or args.manager_cert or args.manager_key)
+        if ((args.manager_bind != '127.0.0.1' or args.manager_tls or args.manager_name or args.manager_cert or args.manager_key)
                 and (args.upgrade or args.rollback or args.uninstall or args.retire_ha or args.configure_ha)):
             raise ValueError('Management TLS installation options require a fresh installation.')
         if args.purge and not args.uninstall:

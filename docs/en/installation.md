@@ -49,7 +49,9 @@ restarting Tinyproxy. Keepalived and the sync timer are omitted in this mode.
 
 Press Enter to accept a displayed default. The wizard checks the local console
 port and offers a nearby port if needed. You can edit settings in the review
-screen. Gunicorn is the default. Both Gunicorn and Granian support direct HTTPS.
+screen. Choose **Discard plan and start over** to clear your selections and
+read the host again. This works for fresh installations and upgrades.
+Gunicorn is the default. Both Gunicorn and Granian support direct HTTPS.
 
 ### Protect management access
 
@@ -76,14 +78,32 @@ default firewall choice and upgrades preserve the activation state.
 
 ### Open the console
 
-A fresh standalone install binds both services to loopback. Open an SSH tunnel
-and browse to `http://127.0.0.1:8080`.
+Choose **Direct HTTPS** in the wizard to open the console from another machine.
+Select a stable IPv4 address assigned to the host and enter the trusted IPv4 address or
+subnet from which you manage it. The review shows the URL to open. Direct HTTPS
+requires active UFW with incoming traffic denied by default. Review existing
+inbound rules before applying the plan. With a local CA, verify its fingerprint
+and trust it on each client. With your own certificate, use a name or IP covered
+by that certificate.
+
+For automation, the following example enables direct HTTPS with a local CA.
+Replace the example addresses with your host and management addresses.
+
+```bash
+sudo bash install.sh --apply --manager-bind 192.0.2.10 \
+  --manager-tls local-ca --management-cidr 192.0.2.8/32 --enable-ufw
+```
+
+For an SSH tunnel or reverse proxy, choose the loopback option. Forward the
+listener and browse to the matching local port and protocol, such as
+`http://127.0.0.1:8080`.
 
 ```bash
 ssh -L 8080:127.0.0.1:8080 user@server
 ```
 
-Set Tinyproxy's `Listen` and `Allow`/`Deny` directives for LAN clients.
+For a fresh standalone install, Tinyproxy itself starts on loopback. Set its
+`Listen` and `Allow`/`Deny` directives for LAN clients.
 For shared web access, see the TLS reverse-proxy examples in `deploy/nginx/`.
 Enable `PROXY_FIX_ENABLED=true` only behind a trusted reverse proxy. The
 installer preserves an existing administrator-managed Tinyproxy configuration.
@@ -101,17 +121,16 @@ browser origins configured with `MANAGER_ALLOWED_ORIGINS` apply only to legacy
 session transfer.
 
 For a fresh interactive installation, the wizard suggests **HTTPS** with a
-local CA on `127.0.0.1:8444`. If you choose **HTTP**, it suggests port 8080.
-You can change the port or switch
-protocols from **Edit management and firewall settings** before applying the
-plan. Keep the listener on loopback and use a tunnel or a reverse proxy for
-remote access. Port 8443 is reserved for HA synchronization.
+local CA on port 8444. On loopback, you can also choose **HTTP** on port 8080.
+Use **Edit management and firewall settings** to adjust your choices before
+applying the plan. Port 8443 is reserved for HA synchronization.
 Non-interactive installs use HTTP unless you set `--manager-tls`.
 
 With HTTPS, choose one of these certificate sources.
 
 - **Local CA** creates a self-signed trust root and a server certificate that
-  renews automatically. Add any DNS names or IP addresses clients will use.
+  renews automatically. The selected listener IP is included. Add any other DNS
+  names or IP addresses clients will use.
   Verify the SHA-256 fingerprint printed by the installer and trust
   `/etc/proxypermit/management-tls/ca.pem` on each client.
 - **Own certificate** imports an absolute path to a root-owned PEM chain with

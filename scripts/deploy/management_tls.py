@@ -193,7 +193,7 @@ def prepare_installation(args, transaction, current, gid):
     transaction.track_new(FOLDER)
     directory(FOLDER, gid)
     if args.manager_tls == 'local-ca':
-        profile = generate(installation_names(args.manager_name), gid, transaction)
+        profile = generate(installation_names([*args.manager_name, getattr(args, 'manager_bind', '127.0.0.1')]), gid, transaction)
         target = FOLDER / profile['generation']
         transaction.track_new(FOLDER / 'profile.json')
         write(FOLDER / 'profile.json', json.dumps(profile))

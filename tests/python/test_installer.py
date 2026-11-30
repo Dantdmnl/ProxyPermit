@@ -1,11 +1,12 @@
 import importlib.util
+import io
 import json
 import os
 import shutil
 import subprocess
 import tempfile
 import unittest
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -35,6 +36,24 @@ class InstallerTests(unittest.TestCase):
             self.assertTrue(installer.wait_manager(Mock(side_effect=(False, True))))
         with patch.object(installer.time, 'sleep'), patch.object(installer.time, 'monotonic', side_effect=(0, 60)):
             self.assertFalse(installer.wait_manager(Mock(return_value=False)))
+
+    def test_direct_console_plan_requires_tls_scoped_ipv4_and_listener_port(self):
+        with tempfile.TemporaryDirectory() as directory:
+            options = ['--plan', '--root', directory, '--manager-bind', '192.0.2.10']
+            scoped = options + ['--management-cidr', '192.0.2.8/32']
+            tls = scoped + ['--manager-tls', 'local-ca']
+            with patch('sys.stderr', new_callable=io.StringIO):
+                for invalid in (options + ['--manager-tls', 'local-ca'], scoped, tls + ['--management-web-port', '443']):
+                    with self.subTest(invalid=invalid):
+                        self.assertEqual(installer.main(invalid), 1)
+            output = io.StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(installer.main(tls), 0)
+            plan = json.loads(output.getvalue())
+            console = plan['management']
+            self.assertEqual((console['bind'], console['port'], console['scheme']), ('192.0.2.10', 8444, 'https'))
+            self.assertIn('IP:192.0.2.10', console['certificateNames'])
+            self.assertEqual(plan['accessSafety']['webPorts'], [8444])
 
     @unittest.skipIf(os.name == 'nt', 'The legacy renderer uses Bash.')
     def test_legacy_nginx_renders_one_host_only_or_retirement_hsts_policy(self):
