@@ -4,6 +4,8 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-05
+
 - Record the guided standby replacement on Proxmox with a fresh VM: no failed request during the replacement, a fenced failover of A in about twelve seconds and a checked VIP return to A.
 - Fix upgrades of a protected node after a standby replacement: the release checks read the host's real cluster member record and failed, which stopped the upgrade with the node in maintenance. The cluster tests now always use an isolated record.
 - Let `cluster_replace join --token node-b.json` build the replacement B's fencing profile from the Proxmox helper's token and the endpoint and CA that A uses, which the bundle now carries. Administrators no longer compose the profile by hand.

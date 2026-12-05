@@ -6,7 +6,7 @@ Welke verbeteringen komen eraan en wat heb je daar als beheerder aan? De
 belangrijkste ontwikkelprioriteit is HA met bescherming tegen onveilige overname.
 Ook gebruiksgemak, HTTPS en logging krijgen aandacht.
 
-Bijgewerkt op 5 december 2026, met **v1.4.1** als uitgangspunt voor uitgebrachte
+Bijgewerkt op 5 december 2026, met **v1.4.2** als uitgangspunt voor uitgebrachte
 functies. Er zijn geen toegezegde opleverdatums; de volgorde kan veranderen.
 
 **Zo lees je deze pagina:** een vinkje betekent dat een ontwikkelstap is afgerond
@@ -18,7 +18,7 @@ proefresultaten en beperkingen.
 
 ## Wat je nu kunt gebruiken
 
-De volgende mogelijkheden zitten in v1.4.1:
+De volgende mogelijkheden zitten in v1.4.2:
 
 | Mogelijkheid | Wat betekent dit voor jou? |
 | --- | --- |
@@ -38,6 +38,14 @@ HA-wizard richt dit cluster nog niet voor je in.
     in. Lees [HA instellen en de beperkingen](hoge-beschikbaarheid.md#begrijp-de-bescherming-bij-overname)
     voordat je een productieopstelling kiest.
 
+## Nieuw in v1.4.2
+
+- **Begeleide vervanging van de standby:** een OS-beheerder vervangt node B van een beschermd Proxmox-cluster met gecontroleerde stappen op A en de nieuwe B. Fencing gaat over naar de nieuwe VM, de Corosync-sleutel wordt vervangen en de oude B kan niet meer aansluiten. Geoefend op Proxmox met een verse VM; zie het [verificatierapport](verification.md).
+- **VIP terug naar A:** na een overname zet één gecontroleerde opdracht het VIP terug op A zodra het cluster volledig beschermd is en A gezond is.
+- **Clusterpaneel:** het Overzicht van beheerde HA-nodes toont beide nodes, het VIP, de laatste beleidsuitwisseling en de bescherming bij overname.
+- **Een console die werkt als een werkplek:** verplaats dialogen via de titelbalk of het toetsenbord en zet het logvenster op brede schermen vast onder de pagina.
+- **Duidelijkere installer en logzoekopdrachten:** genummerde installatiefases met live voortgang van de releasecontroles, en zoekopdrachten in logs die ook oudere resultaten vinden.
+
 ## Nieuw in v1.4.1
 
 - **Direct HTTPS voor beheer op een gekozen adres:** een nieuwe installatie kan de console via HTTPS aanbieden op een gekozen IPv4-adres van de server. Een certificaat van de lokale CA bevat dat adres. De listener start alleen als UFW actief is met een restrictief beleid voor inkomend verkeer.
@@ -52,7 +60,7 @@ HA-wizard richt dit cluster nog niet voor je in.
 - **Beleidsherstel en diagnose:** ProxyPermit controleert de herstelkopieën voordat Tinyproxy start. De console meldt wanneer lokaal herstel de beleidssynchronisatie pauzeert en wanneer Corosync op beide proxynodes wacht voordat quorum kan ontstaan.
 
 Clusterinrichting met Corosync/Pacemaker blijft experimenteel in
-[v1.4.1](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.1). Gebruik
+[v1.4.2](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.2). Gebruik
 een herstelbare testomgeving voor de inrichting en migratie van een beschermd
 cluster.
 
