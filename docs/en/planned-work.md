@@ -197,7 +197,7 @@ small ones alike.
 - [x] Move dialogs by their title bar on wide screens. They stay within the browser window, reopen centered and return to the center on a double-click. On narrow screens they stay fixed.
 - [ ] Resize larger windows, such as the log window, and remember their size and position per browser.
 - [ ] Keep the log window open beside the page, so you can follow logs while changing rules or settings.
-- [ ] Show one cluster overview with both nodes, the VIP owner, protection status and policy synchronization, with direct links to the relevant actions.
+- [x] Show one cluster overview with both nodes, the VIP owner, protection status and policy synchronization on the Overview page, with a link to the HA settings for system administrators.
 - [ ] Offer a keyboard alternative for moving and resizing windows.
 
 Windows remain dialogs with the existing confirmation for unsaved input; moving

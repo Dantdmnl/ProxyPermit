@@ -152,6 +152,7 @@ function markNodeStatusUnknown() {
     document.getElementById('tinyproxyStatusDot').className = 'status-dot unknown';
     document.getElementById('nodeRoleBadge').className = 'node-badge unknown';
     document.getElementById('nodeRoleBadge').textContent = I18n.t('Status niet bevestigd');
+    window.dispatchEvent(new CustomEvent('proxypermit:node-status', { detail: null }));
 }
 window.addEventListener('proxypermit:connection', event => {
     if (event.detail.state !== 'online') { nodeStatusEpoch++; markNodeStatusUnknown(); }
@@ -1323,6 +1324,7 @@ async function refreshStatus() {
 
         const status = result.data;
         lastStatusAt = Date.now();
+        window.dispatchEvent(new CustomEvent('proxypermit:node-status', { detail: status }));
         clearTimeout(statusExpiry);
         statusExpiry = setTimeout(markNodeStatusUnknown, 12000);
         if (typeof status.canEditRules === 'boolean' && status.canEditRules !== appConfig.canEditRules) {

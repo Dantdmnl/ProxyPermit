@@ -21,7 +21,8 @@ def ensure_policy_only(previous, proposed):
         raise PolicyPermissionError('Only a system administrator can change service identity, listener settings or file paths.')
 
 READ = frozenset({'api_config', 'get_logs', 'get_entries', 'get_status', 'service_status',
-                  'sync_peer_status', 'run_sync_status', 'settings.ha_setup_status', 'health_check'})
+                  'sync_peer_status', 'run_sync_status', 'settings.ha_setup_status', 'health_check',
+                  'proxy.cluster_overview'})
 PROXY = frozenset({'merge_remote_preview', 'sync_merge_data', 'sync_merge_apply', 'run_sync_now',
                    'add_entry', 'update_entry', 'delete_entry', 'reorder_entries', 'validate_entry',
                    'restart_service', 'domain_to_regex', 'import_whitelist', 'export_whitelist',

@@ -201,7 +201,7 @@ kleine schermen.
 - [x] Dialogen verplaatsen aan hun titelbalk op brede schermen. Ze blijven binnen het browservenster, openen opnieuw in het midden en keren met een dubbelklik terug naar het midden. Op smalle schermen staan ze vast.
 - [ ] Grotere vensters, zoals het logvenster, van grootte veranderen en grootte en positie per browser onthouden.
 - [ ] Het logvenster naast de pagina open houden, zodat je logs kunt volgen terwijl je regels of instellingen wijzigt.
-- [ ] Eén clusteroverzicht tonen met beide nodes, de VIP-eigenaar, beschermingsstatus en beleidssynchronisatie, met directe koppelingen naar de bijbehorende acties.
+- [x] Eén clusteroverzicht tonen op de pagina Overzicht met beide nodes, de VIP-eigenaar, beschermingsstatus en beleidssynchronisatie, met een koppeling naar de HA-instellingen voor systeembeheerders.
 - [ ] Een toetsenbordalternatief bieden voor het verplaatsen en vergroten van vensters.
 
 Vensters blijven dialogen met de bestaande bevestiging bij niet-opgeslagen
