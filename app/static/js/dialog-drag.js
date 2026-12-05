@@ -42,7 +42,8 @@
         let start = null;
 
         header.addEventListener('pointerdown', event => {
-            if (!wide.matches || event.button !== 0 || event.target.closest(interactive)) return;
+            if (!wide.matches || event.button !== 0 || event.target.closest(interactive)
+                || dialog.classList.contains('is-docked')) return;
             const current = offset(dialog);
             start = { pointer: event.pointerId, x: event.clientX - current.x, y: event.clientY - current.y };
             header.setPointerCapture(event.pointerId);
@@ -60,7 +61,7 @@
         header.addEventListener('pointerup', stop);
         header.addEventListener('pointercancel', stop);
         header.addEventListener('dblclick', event => {
-            if (!event.target.closest(interactive)) reset(dialog);
+            if (!event.target.closest(interactive) && !dialog.classList.contains('is-docked')) reset(dialog);
         });
         dialog.addEventListener('close', () => reset(dialog));
     }

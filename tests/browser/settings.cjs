@@ -582,7 +582,7 @@ async function main() {
         async function checkDialogLayout(dialog) {
             const layout = await dialog.evaluate(element => {
                 const header = element.querySelector('header').getBoundingClientRect();
-                const close = element.querySelector('.modal-close-btn').getBoundingClientRect();
+                const close = element.querySelector('.modal-close-btn:not(.log-dock-toggle)').getBoundingClientRect();
                 const overflow = [...element.querySelectorAll('.workspace-panel, .workspace-dialog-body, .log-container')]
                     .filter(part => part.scrollWidth > part.clientWidth + 1)
                     .map(part => part.className);
@@ -610,7 +610,62 @@ async function main() {
             }).map(heading => heading.textContent.trim());
         });
         assert.deepEqual(lowContrastTitles, []);
-        await page.locator('#loggingModal .modal-close-btn').click();
+        await page.locator('#loggingModal .modal-close-btn:not(.log-dock-toggle)').click();
+        await page.waitForFunction(() => window.location.hash === '');
+        // Dock the log window below the page: the page stays usable and the panel follows navigation.
+        const logWindow = page.locator('#loggingModal');
+        const logState = () => logWindow.evaluate(dialog => ({ open: dialog.open, modal: dialog.matches(':modal'),
+            docked: dialog.classList.contains('is-docked'), width: dialog.style.width }));
+        await logsLink.click();
+        await page.locator('#logDockToggle').click();
+        assert.deepEqual(await logState(), { open: true, modal: false, docked: true, width: '' });
+        assert.equal(await page.locator('#logDockToggle').getAttribute('aria-pressed'), 'true');
+        let dockBox = await logWindow.boundingBox();
+        assert.ok(Math.abs(dockBox.y + dockBox.height - 900) <= 1 && Math.abs(dockBox.height - 360) <= 2, JSON.stringify(dockBox));
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflow), 'visible');
+        await page.locator('.shell-nav a[href="/settings"]').click();
+        await page.waitForURL(/\/settings/);
+        await page.locator('#loggingModal.is-docked[open]').waitFor();
+        await page.locator('#logDockResizer').focus();
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('ArrowUp');
+        assert.equal(await page.locator('#logDockResizer').getAttribute('aria-valuenow'), '50');
+        dockBox = await logWindow.boundingBox();
+        assert.ok(Math.abs(dockBox.height - 450) <= 2, JSON.stringify(dockBox));
+        const resizer = await page.locator('#logDockResizer').boundingBox();
+        await page.mouse.move(resizer.x + 300, resizer.y + 2);
+        await page.mouse.down();
+        await page.mouse.move(resizer.x + 300, 900 - 270, { steps: 3 });
+        await page.mouse.up();
+        assert.equal(await page.locator('#logDockResizer').getAttribute('aria-valuenow'), '30');
+        assert.ok(await page.evaluate(() => {
+            const main = document.querySelector('body > main, body > .container');
+            return parseFloat(getComputedStyle(main).paddingBottom) >= 270;
+        }));
+        await page.locator('#logDockToggle').click();
+        assert.deepEqual(await logState(), { open: true, modal: true, docked: false, width: '' });
+        const floating = await logWindow.boundingBox();
+        await page.mouse.move(floating.x + floating.width - 3, floating.y + floating.height - 3);
+        await page.mouse.down();
+        await page.mouse.move(floating.x + floating.width - 203, floating.y + floating.height - 103, { steps: 4 });
+        await page.mouse.up();
+        const resized = await logState();
+        assert.ok(resized.width && parseFloat(resized.width) < floating.width, JSON.stringify(resized));
+        await page.locator('#loggingModal .modal-close-btn:not(.log-dock-toggle)').click();
+        await page.goto(proxyUrl);
+        await logsLink.click();
+        assert.deepEqual(await logState(), { ...resized, open: true, modal: true, docked: false });
+        await page.locator('#logDockToggle').click();
+        await page.setViewportSize({ width: 390, height: 700 });
+        await page.waitForFunction(() => document.getElementById('loggingModal').matches(':modal'));
+        assert.deepEqual(await logState(), { open: true, modal: true, docked: false, width: '' });
+        assert.equal(await page.locator('#logDockToggle').isVisible(), false);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.waitForFunction(() => document.getElementById('loggingModal').classList.contains('is-docked'));
+        assert.deepEqual(await logState(), { open: true, modal: false, docked: true, width: '' });
+        await page.locator('#logDockToggle').click();
+        await page.locator('#loggingModal .modal-close-btn:not(.log-dock-toggle)').click();
+        await page.evaluate(() => localStorage.removeItem('proxypermit-log-window-size'));
         await page.waitForFunction(() => window.location.hash === '');
         const logRequests = [];
         let logFailure = false;

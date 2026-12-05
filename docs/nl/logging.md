@@ -36,6 +36,17 @@ bij een upgrade behouden. `Connect`, `Info` en `Debug` kunnen client-IP's,
 bestemmingen en andere persoonsgegevens vastleggen. Maskering in de interface
 verwijdert deze oorspronkelijke records niet.
 
+## Logs in beeld houden
+
+Op brede schermen kan het logvenster zweven of onderaan de pagina vastgezet
+worden. Een zwevend venster verplaats je aan de titelbalk en vergroot of
+verklein je met de rechterbenedenhoek; de browser onthoudt de grootte. Kies de
+dockknop naast de sluitknop om de logs onderaan vast te zetten, zoals een
+hypervisorconsole zijn takenlog toont. De pagina erboven blijft bruikbaar, het
+paneel blijft open als je in hetzelfde tabblad naar een andere pagina gaat, en
+je wijzigt de hoogte door de bovenrand te verslepen of met de pijltjestoetsen.
+Op smalle schermen openen logs altijd als venster over de volle breedte.
+
 ## Zoeken, datums en archieven
 
 Livelogs openen met 100 regels per pagina en lezen maximaal 1.000 recente

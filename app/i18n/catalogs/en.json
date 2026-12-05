@@ -1514,5 +1514,8 @@
   "Standby": "Standby",
   "Status": "Status",
   "{0} op node {1}": "{0} on node {1}",
-  "{0} niet op deze node": "{0} not on this node"
+  "{0} niet op deze node": "{0} not on this node",
+  "Hoogte van het logpaneel aanpassen": "Resize the log panel",
+  "Onderaan vastzetten": "Dock below the page",
+  "Als zwevend venster tonen": "Show as a floating window"
 }

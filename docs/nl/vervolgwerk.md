@@ -199,8 +199,8 @@ webconsole die aanvoelt als de beheeromgeving van een hypervisor, op grote en
 kleine schermen.
 
 - [x] Dialogen verplaatsen aan hun titelbalk op brede schermen. Ze blijven binnen het browservenster, openen opnieuw in het midden en keren met een dubbelklik terug naar het midden. Op smalle schermen staan ze vast.
-- [ ] Grotere vensters, zoals het logvenster, van grootte veranderen en grootte en positie per browser onthouden.
-- [ ] Het logvenster naast de pagina open houden, zodat je logs kunt volgen terwijl je regels of instellingen wijzigt.
+- [x] Het zwevende logvenster van grootte veranderen en de grootte per browser onthouden.
+- [x] Het logvenster onderaan de pagina vastzetten, zodat je logs kunt volgen terwijl je regels of instellingen wijzigt. Het paneel behoudt zijn hoogte en blijft open tussen pagina's in hetzelfde tabblad.
 - [x] Eén clusteroverzicht tonen op de pagina Overzicht met beide nodes, de VIP-eigenaar, beschermingsstatus en beleidssynchronisatie, met een koppeling naar de HA-instellingen voor systeembeheerders.
 - [ ] Een toetsenbordalternatief bieden voor het verplaatsen en vergroten van vensters.
 

@@ -35,6 +35,17 @@ Enabling `Connect`, `Info`, or `Debug` can record client IPs, destinations and
 other personal information in Tinyproxy's native logs. Interface masking is
 not erasure of those original records.
 
+## Keep logs in view
+
+On wide screens, the log window can float or dock below the page. A floating
+window can be moved by its title bar and resized from its lower-right corner;
+the browser remembers its size. Choose the dock button next to the close
+button to pin the logs below the page, as a hypervisor console shows its task
+log. The page above stays usable, the panel stays open when you move to
+another page in the same tab, and you can drag its upper edge or use the arrow
+keys on it to change its height. On narrow screens, logs always open as a
+full-width window.
+
 ## Search, dates and archives
 
 Live logs open with 100 records per page and a recent scan of up to 1,000

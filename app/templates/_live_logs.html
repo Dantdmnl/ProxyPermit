@@ -1,11 +1,20 @@
 <dialog id="loggingModal" class="workspace-dialog logs-dialog" aria-labelledby="loggingTitle">
+        <div class="log-dock-resizer" id="logDockResizer" role="separator" aria-orientation="horizontal" tabindex="0"
+             aria-label="{{ _('Hoogte van het logpaneel aanpassen') }}" aria-valuemin="20" aria-valuemax="80" aria-valuenow="40" hidden></div>
         <div class="modal-content workspace-panel">
             <header class="modal-header workspace-dialog-header">
                 <div>
                     <h3 id="loggingTitle">{{ _('📋 Realtime Logging - Live Monitor') }}</h3>
                     <p>{{ _('Filter op bron of niveau en doorzoek de logregels.') }}</p>
                 </div>
-                <button type="button" class="modal-close-btn" onclick="closeLoggingModal()" aria-label="{{ _('Sluiten') }}">×</button>
+                <div class="log-window-actions">
+                    <button type="button" class="modal-close-btn log-dock-toggle" id="logDockToggle" aria-pressed="false"
+                            data-dock-label="{{ _('Onderaan vastzetten') }}" data-float-label="{{ _('Als zwevend venster tonen') }}"
+                            aria-label="{{ _('Onderaan vastzetten') }}" title="{{ _('Onderaan vastzetten') }}">
+                        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor"/><rect x="2" y="9" width="12" height="4" fill="currentColor"/></svg>
+                    </button>
+                    <button type="button" class="modal-close-btn" onclick="closeLoggingModal()" aria-label="{{ _('Sluiten') }}">×</button>
+                </div>
             </header>
             <div class="log-toolbar log-controls">
                 <div class="log-filter-fields">
