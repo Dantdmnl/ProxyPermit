@@ -37,6 +37,19 @@ class InstallerTests(unittest.TestCase):
         with patch.object(installer.time, 'sleep'), patch.object(installer.time, 'monotonic', side_effect=(0, 60)):
             self.assertFalse(installer.wait_manager(Mock(return_value=False)))
 
+    def test_routine_command_output_is_shown_only_when_the_command_fails(self):
+        self.assertEqual(installer.APT_ENV['DEBIAN_FRONTEND'], 'noninteractive')
+        self.assertEqual(installer.APT_ENV['NEEDRESTART_SUSPEND'], '1')
+        script = 'import sys; print("Created symlink"); print("warning", file=sys.stderr); sys.exit(int(sys.argv[1]))'
+        error = io.StringIO()
+        with patch.object(installer.sys, 'stderr', error), redirect_stdout(io.StringIO()) as output:
+            installer.run_captured(installer.sys.executable, '-c', script, '0')
+            self.assertEqual((output.getvalue(), error.getvalue()), ('', ''))
+            with self.assertRaises(subprocess.CalledProcessError):
+                installer.run_captured(installer.sys.executable, '-c', script, '3')
+        self.assertIn('Created symlink', error.getvalue())
+        self.assertIn('warning', error.getvalue())
+
     def test_direct_console_plan_requires_tls_scoped_ipv4_and_listener_port(self):
         with tempfile.TemporaryDirectory() as directory:
             options = ['--plan', '--root', directory, '--manager-bind', '192.0.2.10']
