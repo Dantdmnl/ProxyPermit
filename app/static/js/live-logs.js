@@ -148,6 +148,8 @@ const logDock = (() => {
         write(sessionStorage, keys.open, null);
         label();
     });
+    // The close event is queued; navigating right after closing would otherwise lose a new size.
+    window.addEventListener('pagehide', rememberSize);
     wide.addEventListener('change', () => {
         if (!loggingDialog.open) return;
         if (docked() !== (preferred() && wide.matches)) show(preferred());
