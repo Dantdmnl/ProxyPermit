@@ -158,7 +158,7 @@ class TransferTests(unittest.TestCase):
     def make_bundle(self, **changes):
         writes = {}
         folder = Path(tempfile.mkdtemp())
-        nss = {name: (('fixture-' + name).encode(), 0o600) for name in replace.NSS_FILES}
+        nss = {name: (('fixture-' + name).encode(), 0o660) for name in replace.NSS_FILES}
         with patch.object(replace, 'survivor', return_value=('a' * 32, plan(), folder)), \
                 patch.object(replace, 'facts', return_value=dict(evidence=dict(quorate=True, owners=1), peerMember=False,
                                                                 targets=['8101', '8108'], profileTarget='8108',
@@ -189,7 +189,8 @@ class TransferTests(unittest.TestCase):
         self.audit.assert_called_once_with('cluster_standby_bundle_created', 'a' * 32)
         _, read_plan, nss = self.read(value)
         self.assertEqual(read_plan, plan())
-        self.assertEqual(nss['key4.db'], (b'fixture-key4.db', 0o600))
+        self.assertEqual(nss['key4.db'], (b'fixture-key4.db', 0o660))
+        self.assertIn('pkcs11.txt', nss)
 
     def test_bundle_waits_for_fencing_to_target_the_replacement(self):
         with patch.object(replace, 'survivor', return_value=('a' * 32, plan(), Path('.'))), \
@@ -203,6 +204,7 @@ class TransferTests(unittest.TestCase):
         cases = ((dict(planHash='0' * 64), 'copied unchanged'),
                  (dict(standbyTarget='8102'), 'copied unchanged'),
                  (dict(nss={}), 'copied unchanged'),
+                 (dict(nss={name: dict(mode=0o664, data='') for name in replace.NSS_FILES}), 'copied unchanged'),
                  (dict(created=now + 300), 'clock on this node is behind'),
                  (dict(expires=now - 1), 'expired'))
         for changes, message in cases:
