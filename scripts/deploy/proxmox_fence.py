@@ -83,7 +83,11 @@ def install():
     with maintenance_lock():
         require_trusted_path(TARGET.parent, directory=True)
         for path in (Path('/usr/share/fence/fencing.py'), Path('/usr/bin/python3')):
-            info = path.stat()
+            try:
+                info = path.stat()
+            except FileNotFoundError:
+                raise ValueError(f'{path} is missing. Install the OS fencing library first: '
+                                 'sudo apt install fence-agents-common python3-pycurl') from None
             if info.st_uid != 0 or info.st_mode & 0o022 or not stat.S_ISREG(info.st_mode):
                 raise ValueError('Install the OS fencing library and Python first.')
         desired = content()
@@ -105,7 +109,10 @@ def main(argv=None):
             install()
         print('Pinned peer-only agent ' + ('installed' if args.apply else 'planned') + '; cluster activation is separate.')
         return 0
-    except (OSError, ValueError):
+    except ValueError as exc:
+        print(f'Agent installation refused: {exc}')
+        return 1
+    except OSError:
         print('Agent installation refused. Review source integrity, OS dependencies and existing files.')
         return 1
 

@@ -106,6 +106,15 @@ class ClusterPreparationTests(unittest.TestCase):
         with patch.object(proxmox_fence, 'SOURCE_SHA256', '0' * 64), self.assertRaises(ValueError):
             proxmox_fence.content()
 
+    def test_agent_installation_names_the_missing_os_fencing_packages(self):
+        import contextlib
+        import io
+        missing = Path(tempfile.mkdtemp()) / 'missing'
+        output = io.StringIO()
+        with patch.object(proxmox_fence, 'require_linux_root'), patch.object(proxmox_fence, 'maintenance_lock'),                 patch.object(proxmox_fence, 'require_trusted_path'), patch.object(proxmox_fence, 'TARGET', missing / 'agent'),                 patch.object(proxmox_fence, 'Path', side_effect=lambda value: missing / Path(value).name),                 contextlib.redirect_stdout(output):
+            self.assertEqual(proxmox_fence.main(['--apply']), 1)
+        self.assertIn('sudo apt install fence-agents-common', output.getvalue())
+
     @unittest.skipUnless(os.name == 'posix' and getattr(os, 'geteuid', lambda: -1)() == 0, 'Root-owned credential fixture.')
     def test_peer_token_guard_rejects_other_targets_unverified_tls_expiry_and_wrong_permissions(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -419,7 +419,8 @@ def check_fencing(plan):
     try:
         install.require_trusted_path(Path(FENCE), directory=False)
     except (OSError, ValueError) as exc:
-        raise StepRefused('Install the fencing agent first: python -m scripts.deploy.proxmox_fence --apply.') from exc
+        raise StepRefused('Install the fencing agent first: sudo apt install fence-agents-common python3-pycurl, then '
+                          'cd /opt/proxypermit/current && sudo .venv/bin/python -m scripts.deploy.proxmox_fence --apply.') from exc
     try:
         endpoints = {item[4][0] for item in socket.getaddrinfo(credential['host'], 8006, socket.AF_INET, socket.SOCK_STREAM)}
     except OSError:
