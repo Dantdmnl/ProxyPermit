@@ -429,7 +429,22 @@ async function main() {
         assert.equal(loginRequests, 1);
         assert.equal((await page.goto(base + '/missing?lang=en')).status(), 404);
         await page.getByRole('heading', { name: 'Page not found', exact: true }).waitFor();
-        await page.getByRole('link', { name: 'Back to overview' }).click();
+        const home = page.getByRole('link', { name: 'Back to overview' });
+        for (const mode of ['light', 'dark']) {
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, mode);
+            const contrast = await home.evaluate(async link => {
+                await Promise.all(link.getAnimations().map(animation => animation.finished));
+                const style = getComputedStyle(link);
+                const luminance = color => color.match(/[0-9.]+/g).slice(0, 3).map(Number)
+                    .map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+                    .reduce((sum, v, index) => sum + v * [0.2126, 0.7152, 0.0722][index], 0);
+                const a = luminance(style.color), b = luminance(style.backgroundColor);
+                return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+            });
+            assert.ok(contrast >= 4.5, `${mode} 404 home link contrast: ${contrast}`);
+        }
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+        await home.click();
         await page.locator('#workspace').waitFor();
         await checkConnectivity(page, base, true);
         await checkBackupAndStatus(page, base);

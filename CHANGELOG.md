@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Fix the unreadable "Back to overview" button on the 404 page in dark mode: the dark link color overrode the button text color. Links styled as buttons now keep their button colors.
 - Keep package installation, service enablement and firewall activation output out of a fresh installation unless a step fails. apt now runs without prompts, keeps existing configuration files and skips needrestart's report, and a missing service account is no longer reported as an `id` error.
 
 ## [1.4.2] - 2026-12-05
