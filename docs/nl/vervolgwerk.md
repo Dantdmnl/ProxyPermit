@@ -192,6 +192,21 @@ van de huidige eigenaar. Met de huidige instellingen weegt behoud op een
 gezonde B zwaarder dan de voorkeur voor A. Terugkeer van het VIP en overdracht
 van schrijfrechten zijn aparte handelingen. [Plaatsing in Pacemaker](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/constraints.html) · [Fencing](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/fencing.html)
 
+## Een console die werkt als een werkplek
+
+**Wat je ermee wint:** nodes, regels en logs naast elkaar beheren, in een
+webconsole die aanvoelt als de beheeromgeving van een hypervisor, op grote en
+kleine schermen.
+
+- [x] Dialogen verplaatsen aan hun titelbalk op brede schermen. Ze blijven binnen het browservenster, openen opnieuw in het midden en keren met een dubbelklik terug naar het midden. Op smalle schermen staan ze vast.
+- [ ] Grotere vensters, zoals het logvenster, van grootte veranderen en grootte en positie per browser onthouden.
+- [ ] Het logvenster naast de pagina open houden, zodat je logs kunt volgen terwijl je regels of instellingen wijzigt.
+- [ ] Eén clusteroverzicht tonen met beide nodes, de VIP-eigenaar, beschermingsstatus en beleidssynchronisatie, met directe koppelingen naar de bijbehorende acties.
+- [ ] Een toetsenbordalternatief bieden voor het verplaatsen en vergroten van vensters.
+
+Vensters blijven dialogen met de bestaande bevestiging bij niet-opgeslagen
+invoer; verplaatsen verandert niet wat een rol mag doen.
+
 ## Later te onderzoeken
 
 Dit zijn ontwerponderwerpen; de uiteindelijke uitvoering staat nog niet vast.

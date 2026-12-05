@@ -298,3 +298,11 @@ body:has(.workspace-dialog[open]) { overflow: hidden; }
 .log-privacy p { margin:6px 0 0; color:var(--muted); }
 #logCoverageFeedback { margin:6px 0 0; color:var(--warning,#805209); font-size:12px; }
 @media(max-width:520px) { .log-date-fields { grid-template-columns:minmax(0,1fr); } }
+
+@media (min-width: 721px) {
+    :is(.workspace-dialog, .rule-dialog) [data-drag-handle] { cursor: grab; }
+    :is(.workspace-dialog, .rule-dialog) [data-drag-handle] :is(button, a, input, select, textarea, label, summary) { cursor: auto; }
+    :is(.workspace-dialog, .rule-dialog) [data-drag-handle] button { cursor: pointer; }
+    :is(.workspace-dialog, .rule-dialog).is-dragging { user-select: none; }
+    :is(.workspace-dialog, .rule-dialog).is-dragging [data-drag-handle] { cursor: grabbing; }
+}
