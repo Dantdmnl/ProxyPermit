@@ -18,6 +18,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import time
+from collections import deque
 from collections.abc import Callable
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
@@ -31,7 +32,7 @@ from app.core.files import file_lock, access_acl, restore_access_acl, sync_direc
 from app.core import cluster, cluster_setup
 from app.core.ha import ha_firewall_rules, ha_topology
 from app.web.ha_network import discover_network
-from scripts.deploy.install_terminal import InstallTerminal
+from scripts.deploy.install_terminal import InstallTerminal, Phases, ReleaseCheckProgress
 from scripts.deploy.logging_policy import MARKER as LOGGING_MARKER, assets as logging_assets, write_asset as write_logging_asset
 from app.runtime import policy_recovery
 from scripts.deploy.cluster_status import MARKER as CLUSTER_STATUS_MARKER, assets as cluster_status_assets
@@ -307,6 +308,43 @@ def run(*args, **kwargs):
     return subprocess.run(list(args), check=True, **kwargs)
 
 
+def run_captured(*args, **kwargs):
+    """Run a check quietly; show its output only when it fails."""
+    try:
+        return subprocess.run(list(args), check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, errors='replace', **kwargs)
+    except subprocess.CalledProcessError as exc:
+        if exc.stdout:
+            print(exc.stdout.rstrip(), file=sys.stderr)
+        raise
+
+
+def run_release_checks(python, release, env, log_path, stream=None):
+    """Run the release's isolated tests with live progress and a private full report."""
+    progress = ReleaseCheckProgress(stream)
+    other_output: deque[str] = deque(maxlen=40)
+    command = [python, 'scripts/dev/test.py', '--progress', '--log', str(log_path)]
+    with subprocess.Popen(command, cwd=release, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, errors='replace', bufsize=1) as process:
+        try:
+            for line in process.stdout or ():
+                if not progress.feed(line.rstrip('\n')) and line.strip():
+                    other_output.append(line.rstrip('\n'))
+            returncode = process.wait()
+        except BaseException:
+            process.kill()
+            process.wait()
+            progress.finish(False)
+            raise
+    progress.finish(returncode == 0, None if returncode == 0 else log_path)
+    if returncode:
+        if not progress.failures and other_output:
+            print('      Last output:', file=progress.stream)
+            for line in other_output:
+                print(f'        {line}', file=progress.stream)
+        raise RuntimeError('The release checks failed. Review the failed checks above.')
+
+
 def require_trusted_path(path, *, directory):
     info = path.lstat()
     expected = stat.S_ISDIR if directory else stat.S_ISREG
@@ -370,8 +408,9 @@ def restore_auxiliary_services(services):
         if subprocess.run(['systemctl', 'cat', unit], stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL, check=False).returncode:
             continue
-        run('systemctl', 'enable' if state['enabled'] else 'disable', unit)
-        run('systemctl', 'restart' if state['active'] else 'stop', unit)
+        # systemctl explains static units at length; show its output only on failure.
+        run_captured('systemctl', 'enable' if state['enabled'] else 'disable', unit)
+        run_captured('systemctl', 'restart' if state['active'] else 'stop', unit)
 
 
 def check_ha_host(ha, config_path):
@@ -924,15 +963,21 @@ def _apply_locked(plan, args, frozen=False, source=None):
                 print(f'  {issue} Try again, or press Ctrl+C to cancel.')
         if len(password) < 12:
             raise ValueError('Use a password of at least 12 characters.')
+    phases = Phases([*(() if cluster_upgrade else ('Installing system packages',)), 'Building the new release',
+                     'Checking the release', 'Configuring ProxyPermit', 'Switching to the new release and starting services'])
     try:
         if not cluster_upgrade:
-            run('apt-get', 'update')
+            phases.next('Installing system packages')
+            print('      Updating package lists…', flush=True)
+            run('apt-get', '-qq', 'update')
             packages = ['python3-venv', 'tinyproxy', 'sudo', 'logrotate', 'ufw', 'acl']
             if direct_tls:
                 packages.append('openssl')
             if ha:
                 packages.append('keepalived')
-            run('apt-get', 'install', '-y', *packages)
+            print(f"      Installing {', '.join(packages)}…", flush=True)
+            # -qq hides apt's progress lines; dpkg prompts stay on the terminal.
+            run('apt-get', '-qq', 'install', '-y', *packages)
         if getattr(args, 'enable_ufw', False):
             activate_ufw = prepare_ufw_activation(transaction)
         if ha:
@@ -942,6 +987,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
                 transaction.track(path)
             service_snapshot['ufw'] = True
             atomic_write(transaction.directory / 'service-state.json', json.dumps(service_snapshot))
+        phases.next('Building the new release')
         release.parent.mkdir(parents=True, exist_ok=True)
         ignore = shutil.ignore_patterns(
             '.git', '.venv', 'venv', '__pycache__', '.demo', '.env', '.env.*', '.test-data',
@@ -963,10 +1009,12 @@ def _apply_locked(plan, args, frozen=False, source=None):
         else:
             shutil.copytree(source, release, ignore=ignore)
             prepare_release_permissions(release)
+        print('      Creating an isolated Python environment…', flush=True)
         run(sys.executable, '-m', 'venv', str(release / '.venv'), umask=0o022)
         python = str(release / '.venv/bin/python')
         requirements = 'requirements/granian.txt' if plan['server'] == 'granian' else 'requirements/base.txt'
-        run(python, '-m', 'pip', 'install', '-r', str(release / requirements), umask=0o022)
+        print('      Installing Python dependencies…', flush=True)
+        run(python, '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '-r', str(release / requirements), umask=0o022)
         test_env = dict(os.environ, FLASK_SECRET_KEY=secrets.token_hex(32), ENABLE_AUTH='false',
                         DEMO_MODE='true', DEPLOYMENT_MODE='standalone',
                         WHITELIST_PATH=str(release / '.test-data/filter'),
@@ -974,14 +1022,9 @@ def _apply_locked(plan, args, frozen=False, source=None):
                         AUDIT_LOG_PATH=str(release / '.test-data/audit.log'),
                         TINYPROXY_CONFIG_PATH=str(release / '.test-data/tinyproxy.conf'))
         (release / '.test-data').mkdir()
-        print('Checking the release in isolated test state…', flush=True)
-        try:
-            run(python, 'scripts/dev/test.py', cwd=release, env=test_env, stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
-        except subprocess.CalledProcessError as exc:
-            print(exc.stdout or 'The release checks failed without output.', file=sys.stderr)
-            raise
-        print('Release checks passed.', flush=True)
+        phases.next('Checking the release')
+        run_release_checks(python, release, test_env, transaction.directory / 'release-checks.log')
+        phases.next('Configuring ProxyPermit')
         if subprocess.run(['id', '-u', 'proxypermit'], stdout=subprocess.DEVNULL, check=False).returncode:
             run('useradd', '--system', '--home-dir', '/var/lib/proxypermit', '--shell', '/usr/sbin/nologin', 'proxypermit')
         run('usermod', '-a', '-G', 'adm,systemd-journal', 'proxypermit')
@@ -1107,14 +1150,14 @@ def _apply_locked(plan, args, frozen=False, source=None):
             if not re.fullmatch(r'tinyproxy(?:\.service)?', service):
                 raise ValueError('A custom TINYPROXY_SERVICE requires a dedicated sudoers rule.')
             atomic_write('/etc/sudoers.d/proxypermit', f'proxypermit ALL=(root) NOPASSWD: /usr/bin/systemctl restart {service}, /usr/bin/systemctl kill --kill-whom=main --signal=SIGUSR1 tinyproxy.service\n', 0o440)
-            run('visudo', '-cf', '/etc/sudoers.d/proxypermit')
+            run_captured('visudo', '-cf', '/etc/sudoers.d/proxypermit')
         if ha:
             atomic_write(KEEPALIVED_HEALTH, health_helper_text(config_path), 0o755)
             atomic_write(KEEPALIVED_CONFIG, keepalived_text(ha), 0o640)
             run('keepalived', '--config-test', '-f', str(KEEPALIVED_CONFIG))
             atomic_write(HA_RETIRE_UNIT, ha_retire_unit_text(str(base)), 0o644)
             atomic_write(HA_RETIRE_SUDOERS, HA_RETIRE_RULE, 0o440)
-            run('visudo', '-cf', str(HA_RETIRE_SUDOERS))
+            run_captured('visudo', '-cf', str(HA_RETIRE_SUDOERS))
         elif plan['action'] == 'upgrade' and plan.get('managedHa') and not cluster_upgrade:
             topology = ha_topology(legacy_values['PROXYPERMIT_HA_NODE'], legacy_values['PROXYPERMIT_HA_INTERFACE'],
                 legacy_values['NODE0_ADDRESS'], legacy_values['NODE1_ADDRESS'],
@@ -1131,7 +1174,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
         if managed:
             atomic_write(HA_SETUP_UNIT, ha_setup_unit_text(str(base)), 0o644)
             atomic_write(HA_SETUP_SUDOERS, HA_SETUP_RULE, 0o440)
-            run('visudo', '-cf', str(HA_SETUP_SUDOERS))
+            run_captured('visudo', '-cf', str(HA_SETUP_SUDOERS))
             from scripts.deploy import cluster_web, management_tls_web
             helpers = [management_tls_web]
             if (source / 'scripts/deploy/cluster_web.py').is_file():
@@ -1143,14 +1186,14 @@ def _apply_locked(plan, args, frozen=False, source=None):
                             and not path.read_text(encoding='utf-8').startswith(helper.MARKER)):
                         raise ValueError(f'An existing web control asset requires OS review: {path}')
                     atomic_write(path, content, 0o440 if path == helper.SUDOERS else 0o644)
-                run('visudo', '-cf', str(helper.SUDOERS))
+                run_captured('visudo', '-cf', str(helper.SUDOERS))
         # Load all migrated values via the same dotenv parser as the application,
         # and import as the service user before changing the running service.
         smoke = 'from dotenv import load_dotenv; load_dotenv("/etc/proxypermit/.env", override=True); import wsgi; import os; from app.runtime.server import build_command; build_command(os.getenv("APP_SERVER", "gunicorn"), os.environ)'
         smoke_command = [python, '-c', smoke]
         if managed:
             smoke_command = ['runuser', '-u', 'proxypermit', '--'] + smoke_command
-        run(*smoke_command, cwd=release)
+        run_captured(*smoke_command, cwd=release)
         if cluster_upgrade and not release_rollback:
             from scripts.deploy.ha_resource import AGENT_PATH
             agent_source = 'scripts/deploy/ha_resource.py'
@@ -1158,6 +1201,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
         atomic_write('/etc/systemd/system/proxypermit.service',
                      service_text(current, 'standalone' if managed else 'ha', args.manager_bind, args.manager_port,
                                   preserve_binding=plan['action'] == 'upgrade', tls=direct_tls), 0o644)
+        phases.next('Switching to the new release and starting services')
         temporary_link = base / '.current-new'
         if temporary_link.is_symlink():
             temporary_link.unlink()
@@ -1232,6 +1276,8 @@ def _apply_locked(plan, args, frozen=False, source=None):
             service_snapshot['ufw'] = True
             service_snapshot['ufwRuleHashes'] = ufw_rule_fingerprints()
             atomic_write(transaction.directory / 'service-state.json', json.dumps(service_snapshot))
+        phases.done()
+        print()
         if release_rollback:
             print('Previous application release restored. The existing management listener was preserved.')
         elif plan['action'] == 'upgrade':
@@ -1259,7 +1305,9 @@ def restore_failed_install(transaction, auxiliary, previous, touched_service, to
     if touched_service:
         subprocess.run(['systemctl', 'stop', 'proxypermit.service'], check=starting_ufw and direct_listener_attempted)
     for unit in auxiliary:
-        subprocess.run(['systemctl', 'stop', unit], check=False)
+        # Best effort before restoring each unit's recorded state; socket-activation
+        # warnings here are expected and the restore below reports real failures.
+        subprocess.run(['systemctl', 'stop', unit], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     try:
         if starting_ufw:
             run('ufw', '--force', 'disable')
@@ -2290,7 +2338,11 @@ def main(argv=None):
             plan['steps'].append('Verify manager and native proxy health, then atomically restore the original standby setting and release maintenance.')
             plan['notes'] = [note for note in plan['notes'] if not note.startswith('Logging activation restarts')]
             plan['notes'].append('OS packages, Keepalived and cluster configuration are preserved. Failure leaves the node in standby with a root recovery checkpoint; maintenance never expires automatically.')
-        print(json.dumps(plan, indent=2, ensure_ascii=False))
+        if args.apply and args.reviewed_action:
+            # The wizard already showed this plan for review before requesting sudo.
+            print(f"Applying the reviewed {'upgrade' if plan['action'] == 'upgrade' else 'installation'} plan.", flush=True)
+        else:
+            print(json.dumps(plan, indent=2, ensure_ascii=False))
         if args.apply:
             apply(plan, args)
         return 0

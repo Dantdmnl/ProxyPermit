@@ -1,8 +1,144 @@
 """Presentation for the installer wizard, using only the Python standard library."""
+import json
 import os
 import select
 import shutil
 import sys
+import time
+
+TEST_EVENT_PREFIX = '@@proxypermit-test '
+
+
+def _duration(seconds):
+    seconds = int(round(seconds))
+    return f'{seconds // 60} min {seconds % 60:02d} s' if seconds >= 60 else f'{seconds} s'
+
+
+class Phases:
+    """Numbered apply phases with the duration of each completed phase."""
+    def __init__(self, titles, stream=None):
+        self.titles = list(titles)
+        self.stream = stream or sys.stdout
+        self.index = 0
+        self.started = None
+
+    def next(self, title):
+        if title not in self.titles:
+            raise ValueError(f'Unknown installation phase: {title}')
+        self.done()
+        self.index = self.titles.index(title) + 1
+        self.started = time.monotonic()
+        self.stream.write(f'\n[{self.index}/{len(self.titles)}] {title}\n')
+        self.stream.flush()
+
+    def done(self):
+        if self.started is not None:
+            self.stream.write(f'      Done in {_duration(time.monotonic() - self.started)}.\n')
+            self.stream.flush()
+            self.started = None
+
+
+class ReleaseCheckProgress:
+    """Render test events: a live line on a terminal, one line per module otherwise."""
+    def __init__(self, stream=None, live=None):
+        self.stream = stream or sys.stdout
+        self.live = (self.stream.isatty() and os.getenv('TERM', 'dumb') != 'dumb') if live is None else live
+        self.total = self.done = self.skipped = 0
+        self.failures = []
+        self.module = None
+        self.module_counts = [0, 0]  # finished, not passed
+        self.started = time.monotonic()
+        self.summary = None
+        self.drawn = False
+
+    @staticmethod
+    def _module(test_id):
+        return test_id.split('.', 1)[0]
+
+    @staticmethod
+    def _name(test_id):
+        return test_id.rsplit('.', 1)[-1]
+
+    def feed(self, line):
+        """Handle one output line; return True when it was a progress event."""
+        _, marker, payload = line.partition(TEST_EVENT_PREFIX)
+        if not marker:
+            return False
+        try:
+            event = json.loads(payload)
+        except ValueError:
+            return False
+        if not isinstance(event, dict):
+            return False
+        kind = event.get('event')
+        if kind == 'begin':
+            self.total = int(event.get('total') or 0)
+        elif kind == 'start':
+            module = self._module(str(event.get('test', '')))
+            if module != self.module:
+                self._close_module()
+                self.module = module
+            if self.live:
+                self._draw(self._name(str(event.get('test', ''))))
+        elif kind == 'result':
+            self.done += 1
+            self.module_counts[0] += 1
+            if event.get('outcome') == 'skip':
+                self.skipped += 1
+            elif event.get('outcome') != 'ok':
+                self.module_counts[1] += 1
+        elif kind == 'failure':
+            self.failures.append((str(event.get('test', '')), str(event.get('outcome', 'fail')), str(event.get('detail', ''))))
+        elif kind == 'end':
+            self.summary = event
+        return True
+
+    def _draw(self, name):
+        width = max(40, shutil.get_terminal_size().columns)
+        count = f'{self.done}/{self.total}' if self.total else str(self.done)
+        percent = f' {self.done * 100 // self.total:3d}%' if self.total else ''
+        problems = f' · {len(self.failures)} failed' if self.failures else ''
+        text = f'      Testing {count}{percent}{problems} · {self.module} · {name}'
+        if len(text) > width - 1:
+            text = text[:width - 2] + '…'
+        self.stream.write('\r\033[2K' + text)
+        self.stream.flush()
+        self.drawn = True
+
+    def _clear(self):
+        if self.drawn:
+            self.stream.write('\r\033[2K')
+            self.stream.flush()
+            self.drawn = False
+
+    def _close_module(self):
+        if self.module is None or self.live:
+            return
+        finished, bad = self.module_counts
+        state = f'{bad} failed' if bad else 'ok'
+        self.stream.write(f'      {self.module}: {finished} tests, {state} ({self.done}/{self.total or "?"})\n')
+        self.stream.flush()
+        self.module_counts = [0, 0]
+
+    def finish(self, passed, log_path=None):
+        self._close_module()
+        self._clear()
+        elapsed = _duration(time.monotonic() - self.started)
+        skipped = f', {self.skipped} skipped' if self.skipped else ''
+        if passed:
+            self.stream.write(f'      All {self.done} release checks passed in {elapsed}{skipped}.\n')
+        else:
+            if self.failures:
+                self.stream.write(f'      {len(self.failures)} of {self.total or self.done} release checks failed:\n')
+                for test, outcome, detail in self.failures:
+                    self.stream.write(f'\n      {outcome.upper()}: {test}\n')
+                    for line in detail.rstrip().splitlines()[-12:]:
+                        self.stream.write(f'        {line}\n')
+            else:
+                self.stream.write(f'      The release checks stopped after {self.done} of {self.total or "?"} tests.\n')
+            if log_path:
+                self.stream.write(f'\n      Full test report: {log_path}\n')
+        self.stream.flush()
 
 
 class InstallTerminal:
