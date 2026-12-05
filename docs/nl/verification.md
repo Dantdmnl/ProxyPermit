@@ -2,6 +2,52 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 5 december 2026
+
+### Definitieve vervanging van de stand-bynode op Proxmox
+
+Het beschermde migratiepaar op Proxmox was zijn oorspronkelijke B (VM 8105)
+kwijt. A (VM 8104) had nog twee stemmen en verbinding met de witness, maar
+`WaitForAll` blokkeerde quorum en het VIP stond stil. VM 8108 verving B met
+dezelfde naam en hetzelfde adres. Alle drie de guests hadden vóór de proef een
+snapshot.
+
+| Tijd (UTC) | Stap en resultaat |
+| --- | --- |
+| 16:34 | De geauthenticeerde fencingagent van A meldde `Status: OFF` voor VM 8105. Alleen op A is `quorum.cancel_wait_for_all` tijdelijk ingesteld. Na 13 seconden had A quorum, schakelde Pacemaker de oude B via de agent uit en startte het VIP op A. |
+| 16:39 | VM 8108 kreeg dezelfde release 1.4.0-dev.1 als A en is geïnstalleerd als HA-node B. Keepalived bleef daar BACKUP; A hield het VIP. |
+| 16:43 | Op A maakte het intrekken van de koppeling de replicatiesleutel van de oude B ongeldig. Een nieuwe koppelcode werd op 8108 geweigerd totdat de klok gelijk liep: 8108 liep twee minuten achter omdat de standaard-NTP-servers vanuit het labnetwerk onbereikbaar waren. |
+| 16:45 | Na het aansluiten paste 8108 de revisie van A toe. Een nieuwe toegestane bestemming die op A is gepubliceerd, stond binnen 9 seconden op 8108. Beide allowlists hadden dezelfde controlesom. Via het VIP gaf de toegestane bestemming 200 en een andere bestemming 403. |
+| 16:47 | Als root op de Proxmox-host trok `scripts/dev/proxmox_fencing.py --replace-b 8108` eerst het token van de oude B in. Daarna verplaatste het de peer-only bevoegdheid van A van 8105 naar 8108 en maakte het voor 8108 een nieuw token, beperkt tot VM 8104. Het lokale profiel van A en de hosttoewijzing in Pacemaker zijn bijgewerkt naar 8108. |
+| 16:53 | Met Pacemaker in onderhoudsmodus kregen A en 8108 een nieuwe Corosync-sleutel en zijn beide transports gestart. Het cluster had quorum met drie stemmen en een met TLS geauthenticeerde witness. Alle 168 clientverzoeken via het VIP tijdens de herstart gaven 200. |
+| 16:55 | Na het beëindigen van de onderhoudsmodus en het wissen van het bewaarde standby-kenmerk van de oude B meldden beide nodes `protected` met één VIP-eigenaar. |
+| 16:58 | A is via Proxmox abrupt uitgeschakeld. 8108 schakelde A uit met zijn eigen token en nam het VIP over. Clients hadden ongeveer 17 seconden geen proxyverbinding. Na het herstarten van A waren beide nodes online en bleef het VIP op 8108. |
+
+Proxmox weigerde het token van de oude B met HTTP 401 en accepteerde het
+nieuwe token. De oude VM heeft nog het eerdere clientcertificaat voor de
+witness; qnetd kan dat niet intrekken. Zonder de nieuwe Corosync-sleutel kan
+die VM niet meer aan het cluster deelnemen. Laat haar uitgeschakeld en
+vernietig haar schijf zodra de vervanging is geaccepteerd.
+
+De proef bracht deze tekortkomingen aan het licht:
+
+- Een HA-installatie van node B via de commandoregel maakte de timer voor
+  het ophalen van beleid niet aan. Koppelen lukte, maar er werd geen beleid
+  toegepast totdat de timer was toegevoegd zoals de webinrichting dat doet.
+- De foutmelding bij koppelen zei niet dat een klokverschil de oorzaak was.
+- `pcs property set` voegde een tweede eigenschap `maintenance-mode` toe.
+  ProxyPermit behandelt dubbele clustereigenschappen als onveilig en meldde
+  `degraded` totdat de extra eigenschap was verwijderd.
+- 8108 had het pakket met de fencingbibliotheek en een hostvermelding voor de
+  Proxmox-API-naam nodig voordat de vastgepinde fencingagent kon worden
+  geïnstalleerd.
+- De clusternaam wordt afgeleid van het plan, inclusief het VM-ID van B.
+  Daarom zijn de bestaande naam en het witnesscertificaat van A overgenomen.
+  Het opgeslagen plan op A noemt nog VM 8105.
+
+Deze stappen zijn handmatig uitgevoerd. Een begeleide vervangingsworkflow met
+deze controles staat nog open.
+
 ## 30 november 2026
 
 ### Vervangende VM en quorumcontrole op Proxmox
