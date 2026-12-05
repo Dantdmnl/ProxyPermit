@@ -6,7 +6,7 @@ Welke verbeteringen komen eraan en wat heb je daar als beheerder aan? De
 belangrijkste ontwikkelprioriteit is HA met bescherming tegen onveilige overname.
 Ook gebruiksgemak, HTTPS en logging krijgen aandacht.
 
-Bijgewerkt op 30 november 2026, met **v1.4.0** als uitgangspunt voor uitgebrachte
+Bijgewerkt op 5 december 2026, met **v1.4.1** als uitgangspunt voor uitgebrachte
 functies. Er zijn geen toegezegde opleverdatums; de volgorde kan veranderen.
 
 **Zo lees je deze pagina:** een vinkje betekent dat een ontwikkelstap is afgerond
@@ -18,7 +18,7 @@ proefresultaten en beperkingen.
 
 ## Wat je nu kunt gebruiken
 
-De volgende mogelijkheden zitten in v1.4.0:
+De volgende mogelijkheden zitten in v1.4.1:
 
 | Mogelijkheid | Wat betekent dit voor jou? |
 | --- | --- |
@@ -38,6 +38,11 @@ HA-wizard richt dit cluster nog niet voor je in.
     in. Lees [HA instellen en de beperkingen](hoge-beschikbaarheid.md#begrijp-de-bescherming-bij-overname)
     voordat je een productieopstelling kiest.
 
+## Nieuw in v1.4.1
+
+- **Direct HTTPS voor beheer op een gekozen adres:** een nieuwe installatie kan de console via HTTPS aanbieden op een gekozen IPv4-adres van de server. Een certificaat van de lokale CA bevat dat adres. De listener start alleen als UFW actief is met een restrictief beleid voor inkomend verkeer.
+- **Installatiecontrole opnieuw starten:** verwerp een installatie- of upgradeplan en start de wizard opnieuw met de instellingen die op de host zijn gevonden.
+
 ## Nieuw in v1.4.0
 
 - **Veiliger HA-beheer:** de koppeling intrekken vraagt opnieuw om het beheerderswachtwoord en, als 2FA aanstaat, een verse authenticatorcode. De beschermingsstatus controleert strenger of de clustergegevens betrouwbaar zijn.
@@ -47,7 +52,7 @@ HA-wizard richt dit cluster nog niet voor je in.
 - **Beleidsherstel en diagnose:** ProxyPermit controleert de herstelkopieën voordat Tinyproxy start. De console meldt wanneer lokaal herstel de beleidssynchronisatie pauzeert en wanneer Corosync op beide proxynodes wacht voordat quorum kan ontstaan.
 
 Clusterinrichting met Corosync/Pacemaker blijft experimenteel in
-[v1.4.0](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.0). Gebruik
+[v1.4.1](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.1). Gebruik
 een herstelbare testomgeving voor de inrichting en migratie van een beschermd
 cluster.
 
@@ -90,10 +95,10 @@ het gebruikte platform.
 - [x] Op libvirt controleren dat er één VIP-eigenaar is na vertraagde standbystart, fencing en terugkeer. De koude-startproef herhalen met de ingebouwde quoruminstellingen.
 - [x] Op een live stand-bynode geïsoleerd verifiëren dat verlopen Proxmox-fencingtokens en witnessclientcertificaten worden geweigerd.
 - [x] Op Proxmox controleren dat een losgekoppelde beschermde node uit bedrijf kan en de console kan worden verwijderd terwijl de andere node het VIP bedient en SSH beschikbaar blijft.
+- [x] Gecontroleerd VIP-herstel testen wanneer bewaarde monitorfouten beide nodes uitsluiten. Zie de [Proxmox-proef](verification.md#vip-herstellen-en-een-losgekoppelde-node-verwijderen-op-proxmox).
 - [ ] Maak een procedure om een lid van een beschermd cluster definitief te vervangen. Controleer dat de overblijvende node quorum behoudt, dat de vervanger het beleid synchroniseert en het VIP kan overnemen, en dat de oude node niet meer kan deelnemen of een van beide nodes kan uitschakelen.
 - [ ] Aanvullende virtualisatieplatformen en fysieke hosts ondersteunen, met per platform de mogelijkheden en beperkingen.
-- [ ] Herstel na stroomuitval, netwerkonderbrekingen en een lang offline gebleven node verder controleren voordat de volledige inrichting als productieklaar wordt aangeboden.
-- [x] Gecontroleerd VIP-herstel testen wanneer bewaarde monitorfouten beide nodes uitsluiten. Zie de [Proxmox-proef](verification.md#vip-herstellen-en-een-losgekoppelde-node-verwijderen-op-proxmox).
+- [ ] Clusterherstel na stroomuitval, netwerkonderbrekingen en een lang offline gebleven node verder controleren voordat de volledige inrichting als productieklaar wordt aangeboden.
 - [ ] De oorzaak van incidentele time-outs van de VIP-monitor onderzoeken. Zie de [eerste observatie](verification.md#vip-van-b-naar-a-na-een-monitortime-out).
 
 B blijft na verkeersovername alleen-lezen voor gedeeld proxybeleid. Een witness
@@ -126,16 +131,17 @@ verminderen. Zie [Logging](logging.md) voor de huidige mogelijkheden.
 **Wat je eraan hebt:** een beveiligd beheeradres bij nieuwe installaties en
 certificaatbeheer zonder voor elke handeling de terminal te gebruiken.
 
-- [x] In de ontwikkelversie HTTPS met een eigen certificaatautoriteit (CA) per node aanbieden, inclusief gecontroleerde activering, vervalwaarschuwingen, vernieuwing en herstel.
+- [x] HTTPS met een eigen certificaatautoriteit (CA) per node aanbieden, inclusief gecontroleerde activering, vervalwaarschuwingen, vernieuwing en herstel.
 - [x] Systeembeheerders deze certificaathandelingen via de webinterface laten uitvoeren, met wachtwoordbevestiging en optionele 2FA.
 - [x] Bij nieuwe installaties via de wizard HTTPS met een lokale CA voorstellen.
 - [ ] De standaard voor installaties zonder wizard beoordelen en bestaande HTTP-installaties begeleiden bij de overstap.
 - [x] Tijdens installatie een lokale CA of een eigen PEM-certificaat aanbieden en beide opties testen op Ubuntu-VM’s in VMware.
+- [x] Tijdens installatie de console direct via HTTPS aanbieden op een gekozen IPv4-adres van de server, alleen met een actief en restrictief UFW-beleid.
 - [x] Controleren of een Keepalived-paar zijn HTTPS-instellingen behoudt bij een upgrade en bij het terugzetten van de stand-bynode. Zie de [VMware-proef](verification.md#upgrade-en-rollback-op-een-keepalived-paar-met-https).
 - [ ] Automatische vernieuwing voor extern uitgegeven certificaten onderzoeken, waaronder ACME waar dat past.
 - [x] Ingeschakelde HSTS standaard tot de eigen hostnaam beperken, ongeldige waarden afvangen en uitleggen hoe je het beleid via vertrouwde HTTPS wist.
 - [ ] Cookies en doorverwijzingen met extra reverse-proxyopstellingen verifiëren.
-- [ ] De volledige installatie-, upgrade- en herstelprocedure afronden voor zelfstandige nodes en HA-opstellingen.
+- [ ] Controleren dat HTTPS voor beheer behouden blijft bij upgrade, rollback en herstel op zelfstandige nodes en beschermde HA-paren, zoals al is gecontroleerd voor Keepalived-paren.
 
 Een lokaal uitgegeven certificaat moet eerst worden vertrouwd op de computers
 waarmee je de beheerinterface gebruikt. Zie [HTTPS voor beheer](beheer-https.md).
@@ -148,8 +154,8 @@ uitkomst, ook als de verbinding tussentijds wegvalt.
 
 - [x] Automatische beleidssynchronisatie en optioneel herladen van filters met behoud van bestaande verbindingen ondersteunen.
 - [x] Peersleutels en interne HA-certificaten gecontroleerd vernieuwen en daarna het vertrouwen in de oude sleutels of certificaten intrekken.
-- [x] In de ontwikkelversie het intrekken en opnieuw koppelen verder beveiligen, inclusief bescherming tegen hergebruik van uitnodigingen.
-- [ ] Herstel bij stroomuitval, volle schijven, onderbroken overdrachten en gelijktijdige wijzigingen verder controleren.
+- [x] Het intrekken en opnieuw koppelen verder beveiligen, inclusief bescherming tegen hergebruik van uitnodigingen.
+- [ ] Herstel bij het wegschrijven van beleid verder controleren: volle schijven, onderbroken overdrachten, gelijktijdige wijzigingen en stroomuitval tijdens het schrijven.
 - [ ] Voor iedere beheerhandeling duidelijk registreren wie die uitvoerde en of ze is voltooid of herstel nodig heeft.
 - [ ] Herladen van filters pas standaard inschakelen zodra de resterende betrouwbaarheidscontroles zijn afgerond.
 
@@ -161,7 +167,7 @@ bestaande tunnels dus niet achteraf. Zie [Filters herladen](beheer.md#optioneel-
 **Wat je eraan hebt:** na een HA-overname weten welke node je beheert en waarom
 je eventueel opnieuw moet inloggen.
 
-- [x] In de ontwikkelversie A of B en een optioneel openbaar label tonen op het inlogscherm van beheerde HA.
+- [x] A of B en een optioneel openbaar label tonen op het inlogscherm van beheerde HA.
 - [x] In Instellingen de vaste nodeaanduiding naast de lokale VIP-status tonen.
 - [x] Tijdens het inloggen bij een vastgestelde nodewissel om een nieuwe aanmelding vragen.
 - [x] Een vastgestelde nodewissel op een geopende beheerpagina uitleggen en onopgeslagen invoer zichtbaar houden totdat de beheerder de console opnieuw opent.
