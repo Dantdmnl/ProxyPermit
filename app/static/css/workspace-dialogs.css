@@ -14,7 +14,7 @@
     overflow: hidden;
 }
 .workspace-dialog::backdrop { background: #0d263380; }
-body:has(.workspace-dialog[open]) { overflow: hidden; }
+body:has(.workspace-dialog:modal) { overflow: hidden; }
 
 .workspace-dialog > .workspace-panel {
     display: flex;
@@ -215,8 +215,45 @@ body:has(.workspace-dialog[open]) { overflow: hidden; }
     cursor: pointer;
 }
 
-.logs-dialog { width: min(1120px, calc(100% - 24px)); }
-.logs-dialog > .workspace-panel { height: min(820px, calc(100dvh - 26px)); overflow-y: auto; }
+.logs-dialog { width: min(1120px, calc(100% - 24px)); height: min(822px, calc(100dvh - 24px)); }
+.logs-dialog > .workspace-panel { height: 100%; max-height: none; overflow-y: auto; }
+.log-window-actions { display: flex; flex: none; gap: 8px; }
+.log-dock-toggle svg { display: block; }
+
+@media (min-width: 721px) {
+    /* The floating log window can be resized; its size is remembered per browser. */
+    .logs-dialog:not(.is-docked) {
+        resize: both;
+        min-width: min(560px, calc(100% - 24px));
+        min-height: min(360px, calc(100dvh - 24px));
+        max-width: calc(100% - 24px);
+    }
+    /* Docked below the page, like a hypervisor task log; the page above stays usable. */
+    .logs-dialog.is-docked {
+        z-index: 25;
+        inset: auto 0 0 var(--sidebar-width, 0px);
+        width: auto;
+        max-width: none;
+        height: var(--log-dock-height, 40dvh);
+        max-height: none;
+        margin: 0;
+        border-width: 1px 0 0;
+        border-radius: 0;
+        box-shadow: 0 -10px 30px #0d26331f;
+    }
+    .logs-dialog.is-docked .workspace-dialog-header { padding-block: 6px; }
+    .logs-dialog.is-docked .workspace-dialog-header p { display: none; }
+    .logs-docked body > :is(.container, main) { padding-bottom: calc(var(--log-dock-height, 40dvh) + 32px); }
+    .log-dock-resizer { position: absolute; z-index: 2; inset: 0 0 auto; height: 7px; cursor: ns-resize; touch-action: none; }
+    .log-dock-resizer:is(:hover, :focus-visible), .log-dock-resizing .log-dock-resizer {
+        outline: none;
+        background: linear-gradient(var(--accent), var(--accent)) top / 100% 3px no-repeat;
+    }
+    .log-dock-resizing, .log-dock-resizing * { cursor: ns-resize !important; user-select: none; }
+}
+@media (max-width: 720px) {
+    .workspace-dialog-header .log-dock-toggle { display: none; }
+}
 .log-controls { flex: none; padding: 10px 18px; border-bottom: 1px solid var(--line); }
 .log-filter-fields { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(110px, 1fr) minmax(0, 2fr); gap: 8px; }
 .log-controls label { display: block; margin: 0; font-size: 12px; font-weight: 600; }

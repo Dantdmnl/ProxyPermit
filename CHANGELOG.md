@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Let administrators dock the log window below the page on wide screens, so the page stays usable while logs update. The docked panel keeps its height, can be resized with the pointer or keyboard and stays open across pages in the same tab. The floating log window can be resized and remembers its size per browser.
 - Show a Cluster panel on the Overview page of managed HA nodes: both nodes with their role, proxy service and VIP, the time of the last policy exchange with the peer, failover protection and policy synchronization. The new read-only `/api/cluster/overview` endpoint shares the synchronization status logic with Settings and returns node addresses only to system administrators.
 - Let administrators move console dialogs by their title bar on wide screens. Dialogs stay within the window, reopen centered and return to the center on a double-click; narrow screens keep them fixed. Add a roadmap section for a workspace-style console.
 - Show numbered installer phases with their duration and live release-check progress: one updating line with the current test on a terminal, one line per test module otherwise. A failed check lists only the failed tests, with the full report kept as `release-checks.log` in the backup directory.

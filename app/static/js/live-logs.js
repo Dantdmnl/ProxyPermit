@@ -65,12 +65,131 @@ loggingDialog.addEventListener('close', () => {
 });
 
 function openLogsFromNavigation() {
-    if (window.location.hash === '#live-logs') openLoggingModal();
+    if (window.location.hash === '#live-logs' || logDock.reopen()) openLoggingModal();
 }
+
+// The log window either floats as a modal window or docks below the page, where the page stays usable.
+const logDock = (() => {
+    const wide = window.matchMedia('(min-width: 721px)');
+    const toggle = document.getElementById('logDockToggle');
+    const resizer = document.getElementById('logDockResizer');
+    const keys = { docked: 'proxypermit-log-docked', height: 'proxypermit-log-dock-height',
+        open: 'proxypermit-log-dock-open', size: 'proxypermit-log-window-size' };
+    const read = (store, key) => { try { return store.getItem(key); } catch { return null; } };
+    const write = (store, key, value) => {
+        try { value === null ? store.removeItem(key) : store.setItem(key, value); } catch { /* Storage is optional. */ }
+    };
+    const preferred = () => read(localStorage, keys.docked) === 'true';
+    const docked = () => loggingDialog.classList.contains('is-docked');
+
+    function percent(value) {
+        return Math.min(80, Math.max(20, Math.round(Number(value) || 40)));
+    }
+    function setHeight(value, save = true) {
+        const height = percent(value);
+        document.documentElement.style.setProperty('--log-dock-height', height + 'dvh');
+        resizer.setAttribute('aria-valuenow', String(height));
+        if (save) write(localStorage, keys.height, String(height));
+    }
+    function label() {
+        const isDocked = docked();
+        const text = isDocked ? toggle.dataset.floatLabel : toggle.dataset.dockLabel;
+        toggle.setAttribute('aria-pressed', String(isDocked));
+        toggle.setAttribute('aria-label', text);
+        toggle.title = text;
+        resizer.hidden = !isDocked;
+    }
+    function rememberSize() {
+        if (docked() || !wide.matches || !loggingDialog.style.width) return;
+        write(localStorage, keys.size, JSON.stringify({ width: loggingDialog.style.width, height: loggingDialog.style.height }));
+    }
+    function restoreSize() {
+        let size = null;
+        try { size = JSON.parse(read(localStorage, keys.size) || 'null'); } catch { size = null; }
+        // Narrow screens always use the full-width layout; a remembered size applies to wide screens only.
+        if (!wide.matches) size = null;
+        const valid = value => typeof value === 'string' && /^\d{2,4}(\.\d+)?px$/.test(value);
+        loggingDialog.style.width = size && valid(size.width) ? size.width : '';
+        loggingDialog.style.height = size && valid(size.height) ? size.height : '';
+    }
+
+    // Opens the dialog in the preferred mode; an open dialog switches mode without reloading logs.
+    function show(dock) {
+        const useDock = dock && wide.matches;
+        if (loggingDialog.open) {
+            rememberSize();
+            loggingDialog.close();
+        }
+        loggingDialog.classList.toggle('is-docked', useDock);
+        document.documentElement.classList.toggle('logs-docked', useDock);
+        if (useDock) {
+            loggingDialog.style.width = '';
+            loggingDialog.style.height = '';
+            loggingDialog.show();
+        } else {
+            restoreSize();
+            loggingDialog.showModal();
+        }
+        write(sessionStorage, keys.open, useDock ? 'true' : null);
+        label();
+    }
+
+    toggle.addEventListener('click', () => {
+        const dock = !docked();
+        write(localStorage, keys.docked, String(dock));
+        show(dock);
+        toggle.focus();
+    });
+    loggingDialog.addEventListener('close', () => {
+        if (loggingDialog.open) return;  // Switching modes reopens the dialog before this runs.
+        rememberSize();
+        loggingDialog.classList.remove('is-docked');
+        document.documentElement.classList.remove('logs-docked');
+        write(sessionStorage, keys.open, null);
+        label();
+    });
+    wide.addEventListener('change', () => {
+        if (!loggingDialog.open) return;
+        if (docked() !== (preferred() && wide.matches)) show(preferred());
+        else if (!docked()) restoreSize();
+    });
+
+    let drag = null;
+    resizer.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        drag = event.pointerId;
+        resizer.setPointerCapture(event.pointerId);
+        document.documentElement.classList.add('log-dock-resizing');
+        event.preventDefault();
+    });
+    resizer.addEventListener('pointermove', event => {
+        if (event.pointerId === drag) setHeight((window.innerHeight - event.clientY) / window.innerHeight * 100);
+    });
+    const stop = event => {
+        if (event.pointerId !== drag) return;
+        drag = null;
+        document.documentElement.classList.remove('log-dock-resizing');
+    };
+    resizer.addEventListener('pointerup', stop);
+    resizer.addEventListener('pointercancel', stop);
+    resizer.addEventListener('keydown', event => {
+        const step = { ArrowUp: 5, ArrowDown: -5, PageUp: 20, PageDown: -20 }[event.key];
+        const edge = { Home: 80, End: 20 }[event.key];
+        if (step === undefined && edge === undefined) return;
+        event.preventDefault();
+        setHeight(edge ?? Number(resizer.getAttribute('aria-valuenow')) + step);
+    });
+    setHeight(read(localStorage, keys.height), false);
+
+    return {
+        show: () => show(preferred()),
+        reopen: () => preferred() && wide.matches && read(sessionStorage, keys.open) === 'true',
+    };
+})();
 
 function openLoggingModal() {
     if (loggingDialog.open) return;
-    loggingDialog.showModal();
+    logDock.show();
     loggingDialog.querySelector('.modal-close-btn').focus();
     document.getElementById('logFilter').value = '';
     logServerQuery = '';
