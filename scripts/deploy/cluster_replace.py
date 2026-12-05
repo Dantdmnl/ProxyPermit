@@ -9,23 +9,49 @@ host with scripts/dev/proxmox_fencing.py --replace-b.
   recover-quorum    A is blocked by WaitForAll while the retired B is gone.
   retarget-fencing  Point A's fencing at the replacement VM after the
                     Proxmox helper moved A's token scope.
+  bundle            Write a root-only transfer bundle for the replacement B.
+
+On the replacement B, installed from the same release and paired with A:
+
+  join              Check B and install the cluster files from the bundle.
+                    Corosync stays stopped: B has no cluster key yet.
 """
 import argparse
+import base64
+import binascii
+import hashlib
+import io
 import json
+import os
 from pathlib import Path
 import re
+import socket
+import ssl
+import stat
 import subprocess
 import time
 
-from app.core import cluster_setup
+from app._version import __version__
+from app.core import cluster, cluster_setup, cluster_topology
+from app.core.files import sync_directory
 from app.core.tinyproxy import atomic_write
-from scripts.deploy import cluster_bootstrap as bootstrap, cluster_maintenance, cluster_native as native, cluster_status, install
+from scripts.deploy import (cluster_bootstrap as bootstrap, cluster_maintenance, cluster_native as native,
+                            cluster_preflight as preflight, cluster_setup as setup_script, cluster_status, install)
 
 CREDENTIAL = Path('/etc/proxypermit/proxmox-fencing.json')
 FENCE = '/usr/sbin/fence_proxypermit_pve'
 HOST_MAP = "configuration/resources/primitive[@id='proxypermit-fence']/instance_attributes/nvpair[@name='pcmk_host_map']"
 RECOVERY_TIMEOUT = 120
 MIN_SCOPE_LIFETIME = 3600
+KIND = 'proxypermit-standby-replacement'
+BUNDLE_LIFETIME = 3600
+BUNDLE_MAX = 512 * 1024
+NSS_FILES = ('cert9.db', 'key4.db', 'pwdfile.txt')
+NSS_MAX = 128 * 1024
+POLICY_AGE = 600
+CLOCK_SKEW = 60
+STACK = ('corosync.service', 'corosync-qdevice.service', 'pacemaker.service')
+PREPARE = 'cd /opt/proxypermit/current && sudo .venv/bin/python -m scripts.deploy.cluster_bootstrap --role node --apply'
 
 
 class StepRefused(ValueError):
@@ -92,7 +118,12 @@ def status(operation=None):
     elif seen['peerMember']:
         report['next'] = 'complete' if evidence.get('state') == 'protected' else 'inspect-protection'
     else:
-        report['next'] = 'replace-fencing-scope-then-retarget-fencing'
+        # Before retargeting, the recorded standby is the retired VM and must be off;
+        # afterwards it is the running replacement that still has to join.
+        power = fence_status(seen['credential'], seen['targets'][1])
+        report['standbyPower'] = power
+        report['next'] = {'off': 'replace-fencing-scope-then-retarget-fencing',
+                          'on': 'bundle-then-join-on-new-b'}.get(power, 'review-fencing-profile')
     return report
 
 
@@ -189,12 +220,298 @@ def retarget_fencing(operation, scope_path):
     return dict(operation=operation, retired=targets[1], standbyTarget=new, replacementPower=power, changed=True)
 
 
+def environment():
+    from dotenv import dotenv_values
+    from scripts.deploy.management_tls import ENVIRONMENT, protected as text
+    return dotenv_values(stream=io.StringIO(text(ENVIRONMENT)), interpolate=False)
+
+
+def policy_state(values, name):
+    """Read a local HA replication record without loading the web application."""
+    path = Path(values.get('SESSION_STATE_FILE') or '/var/lib/proxypermit/session-state.json').with_name(f'ha-{name}.json')
+    try:
+        value = json.loads(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def nss_file(path):
+    """Bytes and mode of one root-owned qdevice NSS file."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+    with os.fdopen(fd, 'rb') as source:
+        info = os.fstat(source.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
+                or info.st_mode & 0o022 or info.st_size > NSS_MAX):
+            raise ValueError('The qdevice certificate store must be controlled by root.')
+        content = source.read(NSS_MAX + 1)
+        if len(content) > NSS_MAX:
+            raise ValueError('The qdevice certificate store is too large.')
+        return content, stat.S_IMODE(info.st_mode)
+
+
+def witness_hashes(name):
+    ca = bootstrap.run('/usr/bin/certutil', '-L', '-d', 'sql:' + str(preflight.NSS), '-n', 'QNet CA', '-a').stdout
+    ca_hash = hashlib.sha256(ssl.PEM_cert_to_DER_cert(ca)).hexdigest()
+    return dict(caHash=ca_hash, certificateHash=preflight.certificate_material(name, ca_hash))
+
+
+def bundle(operation, target):
+    """On A: package the secret-free plan, member record and shared witness certificate for the new B."""
+    operation, plan, folder = survivor(operation)
+    seen = facts(plan)
+    evidence = seen['evidence']
+    if seen['targets'][1] != target or seen['profileTarget'] != target:
+        raise StepRefused(f'Fencing on A does not target VM {target} yet. Run retarget-fencing first.')
+    if seen['peerMember']:
+        raise StepRefused('A node B is still a Corosync member. Bundle only for a replacement while the retired B is gone.')
+    if evidence.get('quorate') is not True or evidence.get('owners') != 1:
+        raise StepRefused('A must have quorum and serve the VIP first. Run status.')
+    bootstrap.plan('node')  # Confirms working network time on A.
+    from scripts.deploy.management_tls import protected as text
+    if text(bootstrap.CONFIG) != cluster_topology.corosync_config(plan):
+        raise StepRefused('The Corosync configuration on A differs from the enrolled plan. Review it first.')
+    published = policy_state(environment(), 'published-policy')
+    if not published or not isinstance(published.get('revision'), str):
+        raise StepRefused('A has no published policy. Publish the policy on A first.')
+    name = cluster_topology.name(plan)
+    nss = {}
+    for item in NSS_FILES:
+        content, mode = nss_file(preflight.NSS / item)
+        nss[item] = dict(mode=mode, data=base64.b64encode(content).decode('ascii'))
+    now = int(time.time())
+    value = dict(version=1, kind=KIND, operation=operation, planHash=cluster_setup.plan_hash(plan), cluster=name,
+                 standbyTarget=target, release=__version__, policyRevision=published['revision'],
+                 created=now, expires=now + BUNDLE_LIFETIME, plan=plan,
+                 members=cluster_setup.protected(cluster_setup.MEMBERS, private=True),
+                 witness=witness_hashes(name), nss=nss)
+    path = folder / f'replacement-{target}.json'
+    atomic_write(path, json.dumps(value), 0o600)
+    audit('cluster_standby_bundle_created', operation)
+    return dict(operation=operation, bundle=str(path), standbyTarget=target, expires=value['expires'],
+                next='Copy the bundle to the new B as a root-only file and run join there within an hour.')
+
+
+def read_bundle(path):
+    try:
+        value = json.loads(native.private_bytes(path, BUNDLE_MAX))
+        if (not isinstance(value, dict) or value.get('version') != 1 or value.get('kind') != KIND
+                or set(value) != {'version', 'kind', 'operation', 'planHash', 'cluster', 'standbyTarget', 'release',
+                                  'policyRevision', 'created', 'expires', 'plan', 'members', 'witness', 'nss'}):
+            raise ValueError('Not a replacement bundle.')
+        plan = cluster_setup.validate_plan(value['plan'])
+        members = cluster_setup.validate_members(plan, value['members'])
+        if (cluster_setup.plan_hash(plan) != value['planHash'] or cluster_topology.name(plan) != value['cluster']
+                or members['standbyTarget'] != value['standbyTarget'] or plan['platform'] != 'proxmox'
+                or not re.fullmatch(r'[0-9a-f]{32}', value['operation'])
+                or any(type(value[key]) is not int for key in ('created', 'expires'))
+                or not isinstance(value['release'], str) or not isinstance(value['policyRevision'], str)
+                or set(value['witness']) != {'caHash', 'certificateHash'}
+                or any(not re.fullmatch(r'[0-9a-f]{64}', str(item)) for item in value['witness'].values())
+                or set(value['nss']) != set(NSS_FILES)):
+            raise ValueError('Inconsistent replacement bundle.')
+        nss = {}
+        for item, entry in value['nss'].items():
+            if set(entry) != {'mode', 'data'} or type(entry['mode']) is not int or entry['mode'] & ~0o755:
+                raise ValueError('Invalid certificate store entry.')
+            nss[item] = (base64.b64decode(entry['data'], validate=True), entry['mode'])
+            if len(nss[item][0]) > NSS_MAX:
+                raise ValueError('Certificate store entry is too large.')
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, binascii.Error) as exc:
+        raise StepRefused('Use the replacement bundle from node A, copied unchanged as a root-only file (mode 0600).') from exc
+    now = time.time()
+    if value['created'] > now + CLOCK_SKEW:
+        raise StepRefused('The bundle was created in the future: the clock on this node is behind node A. Fix network time first.')
+    if value['expires'] < now:
+        raise StepRefused('The bundle has expired, or the clock on this node is ahead. Create a new bundle on node A.')
+    return value, plan, nss
+
+
+def joined_state(operation, target):
+    """The retained checkpoint of an earlier join with this bundle, or None if this node holds no cluster state."""
+    if not cluster.reserved():
+        return None
+    try:
+        state = cluster_setup.protected(native.STATE, private=True)
+    except (OSError, ValueError):
+        state = None
+    if (isinstance(state, dict) and state.get('operation') == operation
+            and (state.get('replacement') or {}).get('target') == target):
+        return state
+    raise StepRefused('This node already holds cluster configuration. Use a freshly installed VM as the replacement.')
+
+
+def check_standby(value, plan, values):
+    """Refuse until this node is the paired, prepared replacement B that can fence A."""
+    if value['release'] != __version__:
+        raise StepRefused(f"Install ProxyPermit {value['release']} on this node, the release that node A runs (this node runs {__version__}).")
+    if values.get('PROXYPERMIT_MANAGED_HA') != 'true' or values.get('PROXYPERMIT_HA_NODE') != 'b':
+        raise StepRefused('Run join on the replacement node B, installed with --mode ha --ha-node b.')
+    try:
+        cluster_setup.require_installed_pair(plan, values)
+    except ValueError as exc:
+        raise StepRefused('This node was installed with other HA addresses than the cluster plan.') from exc
+    name = plan['nodes'][1]['name']
+    if socket.gethostname().split('.')[0] != name:
+        raise StepRefused(f'Set the hostname of this node to {name} first.')
+    status = policy_state(values, 'replication-status') or {}
+    if (status.get('state') != 'synchronized' or status.get('revision') != value['policyRevision']
+            or type(status.get('checked')) is not int or not -CLOCK_SKEW <= time.time() - status['checked'] <= POLICY_AGE):
+        raise StepRefused('Pair this node with A in Settings and wait until the policy is synchronized. '
+                          'If A published a newer policy since the bundle was made, create a new bundle.')
+    if 'Status: active' not in bootstrap.run('/usr/sbin/ufw', 'status').stdout:
+        raise StepRefused('Enable UFW with working management access first.')
+    for unit in STACK:
+        if bootstrap.run('/usr/bin/systemctl', 'show', unit, '--property=ActiveState', '--value').stdout.strip() != 'inactive':
+            raise StepRefused(f'{unit} is running on this node. A replacement B must join with its cluster services stopped.')
+
+
+def check_fencing(plan):
+    """B's own token must reach only A, through the agent, the pinned CA and the planned endpoint."""
+    primary = plan['nodes'][0]['target']
+    try:
+        credential = cluster_setup.protected(CREDENTIAL, private=True)
+    except FileNotFoundError as exc:
+        raise StepRefused('Install the fencing profile of this node (node-b.json from the Proxmox helper) first.') from exc
+    if not isinstance(credential, dict) or str(credential.get('target')) != primary:
+        raise StepRefused(f'The fencing profile of this node must target node A (VM {primary}).')
+    if type(credential.get('expires')) is not int or credential['expires'] < time.time() + MIN_SCOPE_LIFETIME:
+        raise StepRefused('The fencing token of this node expires within an hour. Renew it on the Proxmox host.')
+    try:
+        install.require_trusted_path(Path(FENCE), directory=False)
+    except (OSError, ValueError) as exc:
+        raise StepRefused('Install the fencing agent first: python -m scripts.deploy.proxmox_fence --apply.') from exc
+    try:
+        endpoints = {item[4][0] for item in socket.getaddrinfo(credential['host'], 8006, socket.AF_INET, socket.SOCK_STREAM)}
+    except OSError:
+        endpoints = set()
+    if endpoints != {plan['fenceAddress']}:
+        raise StepRefused(f"{credential['host']} must resolve to {plan['fenceAddress']} only. Add it to /etc/hosts.")
+    power = fence_status(credential, primary)
+    if power != 'on':
+        raise StepRefused(f'The fencing agent of this node could not confirm that node A (VM {primary}) is on ({power}). '
+                          'Check fence-agents-common, the token and the CA file.')
+    return credential
+
+
+def write_nss(nss):
+    for directory in (preflight.NSS.parent.parent, preflight.NSS.parent, preflight.NSS):
+        directory.mkdir(mode=0o700, exist_ok=True)
+        install.require_trusted_path(directory, directory=True)
+    for item, (content, mode) in nss.items():
+        path = preflight.NSS / item
+        if path.exists() or path.is_symlink():
+            if nss_file(path)[0] != content:
+                raise StepRefused('This node already has a different qdevice certificate store. Use a freshly installed VM.')
+            continue
+        native.write_key(path, content)
+        path.chmod(mode)
+    sync_directory(preflight.NSS)
+
+
+def write_once(path, text, mode, message):
+    if path.exists() or path.is_symlink():
+        from scripts.deploy.management_tls import protected as read
+        if read(path) != text:
+            raise StepRefused(message)
+        return
+    atomic_write(path, text, mode)
+
+
+def join(path):
+    """On the replacement B: verify every prerequisite, then install the cluster files without starting Corosync."""
+    value, plan, nss = read_bundle(path)
+    operation, target, stamp = value['operation'], value['standbyTarget'], value['planHash']
+    values = environment()
+    state = joined_state(operation, target)
+    if state is not None and state.get('phase') == 'transport':
+        return dict(operation=operation, standbyTarget=target, phase='transport', changed=False,
+                    next='Rotate the cluster key from node A.')
+    check_standby(value, plan, values)
+    if native.KEY.exists() or native.KEY.is_symlink():
+        raise StepRefused('This node already has a Corosync key. Use a freshly installed VM as the replacement.')
+    if cluster_setup.PLAN.exists() or cluster_setup.PLAN.is_symlink():
+        if cluster_setup.protected(cluster_setup.PLAN, private=True) != plan:
+            raise StepRefused('This node has a different cluster plan. Use a freshly installed VM as the replacement.')
+    else:
+        if setup_script.check_host(plan, 'node') != 'b':
+            raise StepRefused('Run join on the replacement node B.')
+        install.require_trusted_path(cluster_setup.PLAN.parent, directory=True)
+        atomic_write(cluster_setup.PLAN, json.dumps(plan), 0o600)
+        os.chown(cluster_setup.PLAN, 0, 0)  # pylint: disable=no-member
+        sync_directory(cluster_setup.PLAN.parent)
+    try:
+        native.require_prepared(stamp)
+    except ValueError as exc:
+        raise StepRefused(f'Prepare the cluster packages with network time working: {PREPARE}. '
+                          'Then run join again with the same bundle.') from exc
+    check_fencing(plan)
+    plan, topology, stamp, folder = native.context(operation)
+    local = dict(version=1, interface=topology['interface'], vip=topology['vip'], address=topology['vip'].split('/')[0])
+    if native.ha_resource.owns_vip(local):
+        raise StepRefused('This node holds the VIP. Let A serve the VIP before the replacement joins.')
+    preflight.operation_directory(folder)
+    write_nss(nss)
+    if witness_hashes(value['cluster']) != value['witness']:
+        raise StepRefused('The installed witness certificate does not match the bundle.')
+    if state is None:
+        state = dict(version=1, operation=operation, planHash=stamp, phase='reserving', name=plan['nodes'][1]['name'],
+                     hostHash=hashlib.sha256(json.dumps(topology, sort_keys=True).encode()).hexdigest(), vipPresent=False,
+                     replacement=dict(target=target, bundleCreated=value['created']),
+                     keepalivedEnabled=bootstrap.run('/usr/bin/systemctl', 'is-enabled', 'keepalived.service',
+                                                     check=False).stdout.strip())
+        native.save(state)
+        audit('cluster_standby_joining', operation)
+    profile = dict(version=1, interface=topology['interface'], vip=topology['vip'])
+    write_once(cluster.PROFILE, json.dumps(profile), 0o600, 'The Keepalived reservation profile differs. Review it.')
+    if cluster.SERVICE_RESERVATION.exists() or cluster.SERVICE_RESERVATION.is_symlink():
+        write_once(cluster.SERVICE_RESERVATION, native.RESERVATION, 0o644, 'The Keepalived reservation differs. Review it.')
+    else:
+        native.logging_policy.write_asset(cluster.SERVICE_RESERVATION, native.RESERVATION)
+    bootstrap.run('/usr/bin/systemctl', 'daemon-reload')
+    bootstrap.run('/usr/bin/systemctl', 'disable', 'keepalived.service')
+    bootstrap.run('/usr/bin/systemctl', 'stop', 'keepalived.service', timeout=25)
+    native.verify_reservation(local)
+    state['phase'] = 'reserved'
+    native.save(state)
+    before = state.setdefault('beforeRules', sorted(install.ufw_added_rules()))
+    native.save(state)
+    install.apply_ha_firewall(cluster_topology.firewall_rules(plan, 'b', topology['interface']))
+    current = install.ufw_added_rules()
+    if set(before) - current:
+        raise StepRefused('Existing firewall rules changed while joining. Review UFW.')
+    state['ownedRules'] = sorted(current - set(before))
+    native.save(state)
+    configuration = cluster_topology.corosync_config(plan)
+    if bootstrap.CONFIG.exists() or bootstrap.CONFIG.is_symlink():
+        from scripts.deploy.management_tls import protected as read
+        existing = read(bootstrap.CONFIG)
+        if existing != configuration:
+            conffiles = bootstrap.run('/usr/bin/dpkg-query', '-W', '-f=${Conffiles}', 'corosync').stdout
+            default = next((row.split()[1] for row in conffiles.splitlines()
+                            if row.split() and row.split()[0] == str(bootstrap.CONFIG)), None)
+            if hashlib.md5(existing.encode(), usedforsecurity=False).hexdigest() != default:
+                raise StepRefused('The Corosync configuration on this node was changed. Use a freshly installed VM.')
+            atomic_write(folder / 'before-corosync.conf', existing, 0o600)
+    atomic_write(bootstrap.CONFIG, configuration, 0o640)
+    native.install_assets()
+    write_once(cluster_setup.MEMBERS, json.dumps(value['members']), 0o600,
+               'This node has a different member record. Use a freshly installed VM.')
+    state.update(phase='transport', configHash=native.digest(bootstrap.CONFIG))
+    native.save(state)
+    audit('cluster_standby_joined', operation)
+    return dict(operation=operation, standbyTarget=target, phase='transport', changed=True,
+                next='Rotate the cluster key from node A. Corosync stays stopped on this node until then.')
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('step', choices=('status', 'recover-quorum', 'retarget-fencing'))
+    parser.add_argument('step', choices=('status', 'recover-quorum', 'retarget-fencing', 'bundle', 'join'))
     parser.add_argument('--operation', help='Setup operation ID; read from the local checkpoint by default.')
     parser.add_argument('--retired-vm', help='recover-quorum: the VM ID of the standby you retired.')
     parser.add_argument('--scope', type=Path, help='retarget-fencing: root-only node-a-scope.json from the Proxmox helper.')
+    parser.add_argument('--target', help='bundle: the VM ID of the replacement B.')
+    parser.add_argument('--bundle', type=Path, help='join: root-only bundle file created on node A.')
     args = parser.parse_args(argv)
     try:
         install.require_linux_root('Standby replacement')
@@ -205,9 +522,16 @@ def main(argv=None):
             parser.error('recover-quorum requires --retired-vm with the VM ID you retired.')
         if args.step == 'retarget-fencing' and args.scope is None:
             parser.error('retarget-fencing requires --scope.')
+        if args.step == 'bundle' and not (args.target and re.fullmatch(r'[0-9]{3,9}', args.target)):
+            parser.error('bundle requires --target with the VM ID of the replacement B.')
+        if args.step == 'join' and args.bundle is None:
+            parser.error('join requires --bundle.')
+        steps = {'recover-quorum': lambda: recover_quorum(args.operation, args.retired_vm),
+                 'retarget-fencing': lambda: retarget_fencing(args.operation, args.scope),
+                 'bundle': lambda: bundle(args.operation, args.target),
+                 'join': lambda: join(args.bundle)}
         with install.maintenance_lock():
-            result = (recover_quorum(args.operation, args.retired_vm) if args.step == 'recover-quorum'
-                      else retarget_fencing(args.operation, args.scope))
+            result = steps[args.step]()
         print(json.dumps(result, indent=2))
         return 0
     except StepRefused as exc:

@@ -581,6 +581,28 @@ Voer daarna op node A als root de beveiligde stappen uit vanuit de actieve relea
    `/etc/proxypermit/cluster-members.json` en past de hosttoewijzing aan. Weigert
    Proxmox het token van A voor de nieuwe VM, dan wordt het vorige profiel
    teruggezet en verandert er verder niets.
+4. `bundle --target NIEUW_VMID` schrijft `replacement-NIEUW_VMID.json` in de
+   operatiemap. Daarin staan het plan, het ledenbestand en het gedeelde
+   clientcertificaat voor de witness, maar nooit de Corosync-sleutel. De bundel
+   is een uur geldig. Kopieer hem via een vertrouwd kanaal als root-only bestand
+   (modus `0600`) naar de nieuwe B en verwijder de kopie na de join.
+
+Bereid de nieuwe B voor als verse VM met dezelfde hostnaam en hetzelfde adres
+als de oude B. Installeer hem vanuit dezelfde release als A met
+`--mode ha --ha-node b`. Koppel hem in Instellingen aan A, installeer zijn
+fencingprofiel `node-b.json` en de fencingagent
+(`scripts.deploy.proxmox_fence --apply`) en schakel UFW in. Voer daarna op B uit:
+
+5. `join --bundle BESTAND`. De stap weigert tot aan alles is voldaan: dezelfde
+   release als A, het beleid uit de bundel is gesynchroniseerd, de netwerktijd
+   werkt, de clusterpakketten zijn voorbereid, de Proxmox-hostnaam verwijst naar
+   het fencingadres en het eigen token van B bevestigt dat A aanstaat. Ontbreken
+   de pakketten, dan slaat `join` het plan op en vraagt om
+   `scripts.deploy.cluster_bootstrap --role node --apply`; voer daarna `join`
+   opnieuw uit. `join` reserveert Keepalived, voegt de firewallregels van het
+   cluster toe en installeert de Corosync-configuratie, het witnesscertificaat en
+   het ledenbestand. Corosync blijft uit: B krijgt de clustersleutel pas bij de
+   sleutelwissel vanaf A, zodat de oude B nooit met zijn oude sleutel terug kan.
 
 De clusternaam en het witnesscertificaat blijven gelijk: die horen bij het
 oorspronkelijke plan. Het ledenbestand bevat de huidige stand-by-VM en alle oude.
