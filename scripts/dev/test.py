@@ -2,21 +2,80 @@
 """Run isolated unit tests; do not read or write production state."""
 import logging
 import argparse
+import json
 import os
 import sys
 import tempfile
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+
+# Machine-readable progress for the installer: one JSON event per line on the
+# original stdout, while the readable unittest report goes to --log.
+PROGRESS_PREFIX = '@@proxypermit-test '
+
+
+def progress_result(events):
+    def emit(kind, **details):
+        events.write(PROGRESS_PREFIX + json.dumps(dict(event=kind, **details)) + '\n')
+        events.flush()
+
+    class ProgressResult(unittest.TextTestResult):
+        def startTest(self, test):
+            super().startTest(test)
+            emit('start', test=test.id())
+
+        def _finished(self, test, outcome, detail=None):
+            emit('result', test=test.id(), outcome=outcome)
+            if detail is not None:
+                emit('failure', test=test.id(), outcome=outcome, detail=detail)
+
+        def addSuccess(self, test):
+            super().addSuccess(test)
+            self._finished(test, 'ok')
+
+        def addFailure(self, test, err):
+            super().addFailure(test, err)
+            self._finished(test, 'fail', self.failures[-1][1])
+
+        def addError(self, test, err):
+            super().addError(test, err)
+            self._finished(test, 'error', self.errors[-1][1])
+
+        def addSkip(self, test, reason):
+            super().addSkip(test, reason)
+            self._finished(test, 'skip')
+
+        def addExpectedFailure(self, test, err):
+            super().addExpectedFailure(test, err)
+            self._finished(test, 'ok')
+
+        def addUnexpectedSuccess(self, test):
+            super().addUnexpectedSuccess(test)
+            self._finished(test, 'fail', 'Unexpected success.')
+
+        def addSubTest(self, test, subtest, err):
+            super().addSubTest(test, subtest, err)
+            if err is not None:
+                outcome = 'fail' if issubclass(err[0], test.failureException) else 'error'
+                emit('failure', test=subtest.id(), outcome=outcome, detail=self._exc_info_to_string(err, test))
+
+    return ProgressResult, emit
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-root', action='store_true')
     parser.add_argument('--fail-on-skip', action='store_true')
+    parser.add_argument('--progress', action='store_true',
+                        help='Write JSON progress events to stdout and the readable report to --log.')
+    parser.add_argument('--log', type=Path, help='Readable test report path; required with --progress.')
     args = parser.parse_args()
+    if args.progress and not args.log:
+        parser.error('--progress requires --log.')
     if args.require_root and (os.name != 'posix' or getattr(os, 'geteuid', lambda: -1)() != 0):
         parser.error('This isolated test run requires Linux root privileges.')
     original = dict(os.environ)
@@ -40,8 +99,18 @@ def main():
                               MANUAL_SYNC_STATE_FILE=str(state / 'manual-sync.json'),
                               WHITELIST_ENTRY_LOG_PATH=str(state / 'entries.json'))
             logging.disable(logging.CRITICAL)
+            report = args.log.open('w', encoding='utf-8') if args.progress else nullcontext(sys.stderr)
             try:
-                result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover(str(ROOT / 'tests/python')))
+                with report as stream:
+                    suite = unittest.defaultTestLoader.discover(str(ROOT / 'tests/python'))
+                    runner = unittest.TextTestRunner(stream=stream, verbosity=2)
+                    if args.progress:
+                        runner.resultclass, emit = progress_result(sys.stdout)
+                        emit('begin', total=suite.countTestCases())
+                    result = runner.run(suite)
+                    if args.progress:
+                        emit('end', run=result.testsRun, failures=len(result.failures) + len(result.unexpectedSuccesses),
+                             errors=len(result.errors), skipped=len(result.skipped))
                 if args.fail_on_skip and result.skipped:
                     print('Required test coverage incomplete: skipped tests are not allowed.', file=sys.stderr)
                     return 1

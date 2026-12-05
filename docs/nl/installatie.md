@@ -48,6 +48,14 @@ in een virtuele Python-omgeving en voert de tests uit. Een zelfstandige node
 gebruikt een eigen serviceaccount met een sudoers-regel voor het herstarten
 van Tinyproxy.
 
+Tijdens het toepassen toont het installatieprogramma genummerde fases met hun
+duur. Bij de controle van de release zie je in een terminal één regel die
+meeloopt met de voortgang en de huidige test; zonder terminal, bijvoorbeeld in
+een logbestand, verschijnt één regel per testmodule. Mislukt een controle, dan
+toont het installatieprogramma alleen de mislukte controles, zet het de vorige
+configuratie terug en bewaart het volledige rapport als `release-checks.log` in
+de back-upmap die het noemt.
+
 Druk op Enter om een getoonde standaardwaarde te gebruiken. De wizard
 controleert de lokale consolepoort en stelt zo nodig een andere poort voor.
 In het overzicht kun je instellingen nog aanpassen. Kies **Discard plan and

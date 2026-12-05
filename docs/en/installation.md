@@ -47,6 +47,13 @@ builds a release in a dedicated Python virtual environment, and runs tests.
 Standalone uses a dedicated service account and a narrow sudoers rule for
 restarting Tinyproxy. Keepalived and the sync timer are omitted in this mode.
 
+While applying, the installer shows numbered phases with their duration. During
+the release checks, a terminal shows one live line with the progress and the
+current test; without a terminal, for example in a log, it prints one line per
+test module. If a check fails, the installer lists only the failed checks,
+restores the previous configuration and keeps the full report as
+`release-checks.log` in the backup directory it names.
+
 Press Enter to accept a displayed default. The wizard checks the local console
 port and offers a nearby port if needed. You can edit settings in the review
 screen. Choose **Discard plan and start over** to clear your selections and

@@ -4,6 +4,9 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Show numbered installer phases with their duration and live release-check progress: one updating line with the current test on a terminal, one line per test module otherwise. A failed check lists only the failed tests, with the full report kept as `release-checks.log` in the backup directory.
+- Keep routine apt, pip, sudoers validation and rollback output out of the installer unless a step fails, and stop repeating the reviewed plan as JSON when the wizard hands over to sudo.
+
 - Treat a new lock file that a competing worker already holds as ordinary contention on Windows, so concurrent audit writes no longer drop a record and concurrent requests no longer fail during first use of a lock.
 
 - Update the Dutch and English roadmap to the v1.4.1 baseline, list the v1.4.1 additions and clarify overlapping or open-ended items.
