@@ -1,0 +1,84 @@
+'use strict';
+
+// Lets modal dialogs be moved by their header on wide screens. Dialogs reopen centered.
+(function () {
+    const wide = window.matchMedia('(min-width: 721px)');
+    const margin = 8;
+    const interactive = 'button, a, input, select, textarea, label, summary, [role="button"], [contenteditable]';
+
+    function offset(dialog) {
+        return { x: Number(dialog.dataset.dragX) || 0, y: Number(dialog.dataset.dragY) || 0 };
+    }
+
+    function place(dialog, x, y) {
+        const current = offset(dialog);
+        const rect = dialog.getBoundingClientRect();
+        const left = rect.left - current.x;
+        const top = rect.top - current.y;
+        const header = dialog.querySelector('[data-drag-handle]');
+        const visible = header ? header.getBoundingClientRect().height : 48;
+        // Keep the dialog on screen; when it is larger than the viewport, keep its top-left visible.
+        const minX = margin - left;
+        const maxX = Math.max(minX, window.innerWidth - margin - left - rect.width);
+        const minY = margin - top;
+        const maxY = Math.max(minY, window.innerHeight - margin - top - Math.max(visible, Math.min(rect.height, window.innerHeight)));
+        x = Math.round(Math.min(maxX, Math.max(minX, x)));
+        y = Math.round(Math.min(maxY, Math.max(minY, y)));
+        dialog.dataset.dragX = String(x);
+        dialog.dataset.dragY = String(y);
+        dialog.style.translate = x || y ? `${x}px ${y}px` : '';
+    }
+
+    function reset(dialog) {
+        delete dialog.dataset.dragX;
+        delete dialog.dataset.dragY;
+        dialog.style.translate = '';
+    }
+
+    function enable(dialog) {
+        const header = dialog.querySelector('.workspace-dialog-header, .rule-dialog-header');
+        if (!header || header.hasAttribute('data-drag-handle')) return;
+        header.setAttribute('data-drag-handle', '');
+        let start = null;
+
+        header.addEventListener('pointerdown', event => {
+            if (!wide.matches || event.button !== 0 || event.target.closest(interactive)) return;
+            const current = offset(dialog);
+            start = { pointer: event.pointerId, x: event.clientX - current.x, y: event.clientY - current.y };
+            header.setPointerCapture(event.pointerId);
+            dialog.classList.add('is-dragging');
+            event.preventDefault();
+        });
+        header.addEventListener('pointermove', event => {
+            if (start && event.pointerId === start.pointer) place(dialog, event.clientX - start.x, event.clientY - start.y);
+        });
+        const stop = event => {
+            if (!start || event.pointerId !== start.pointer) return;
+            start = null;
+            dialog.classList.remove('is-dragging');
+        };
+        header.addEventListener('pointerup', stop);
+        header.addEventListener('pointercancel', stop);
+        header.addEventListener('dblclick', event => {
+            if (!event.target.closest(interactive)) reset(dialog);
+        });
+        dialog.addEventListener('close', () => reset(dialog));
+    }
+
+    function init() {
+        const dialogs = document.querySelectorAll('dialog.workspace-dialog, dialog.rule-dialog');
+        dialogs.forEach(enable);
+        window.addEventListener('resize', () => dialogs.forEach(dialog => {
+            if (!dialog.open || !dialog.dataset.dragX) return;
+            if (wide.matches) {
+                const current = offset(dialog);
+                place(dialog, current.x, current.y);
+            } else {
+                reset(dialog);
+            }
+        }));
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+}());

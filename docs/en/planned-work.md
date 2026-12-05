@@ -188,6 +188,21 @@ on its current node. With the current settings, keeping the VIP on a healthy B
 outweighs A’s location preference. Returning the VIP and handing over policy
 write authority are distinct operations. [Pacemaker placement](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/constraints.html) · [Fencing](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/fencing.html)
 
+## A console that works like a workspace
+
+**What you gain:** manage nodes, rules and logs side by side, in a web console
+that feels like a hypervisor's management interface, on large screens and
+small ones alike.
+
+- [x] Move dialogs by their title bar on wide screens. They stay within the browser window, reopen centered and return to the center on a double-click. On narrow screens they stay fixed.
+- [ ] Resize larger windows, such as the log window, and remember their size and position per browser.
+- [ ] Keep the log window open beside the page, so you can follow logs while changing rules or settings.
+- [ ] Show one cluster overview with both nodes, the VIP owner, protection status and policy synchronization, with direct links to the relevant actions.
+- [ ] Offer a keyboard alternative for moving and resizing windows.
+
+Windows remain dialogs with the existing confirmation for unsaved input; moving
+them does not change what a role may do.
+
 ## Topics for later investigation
 
 These are design topics; the eventual implementation has not been decided.

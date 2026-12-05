@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace-dialogs.css', v=app_version) }}">
     <script src="{{ url_for('static', filename='js/dialog-dismiss.js', v=app_version) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/dialog-drag.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/proxy.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/version.js', v=app_version) }}"></script>
     <script id="locale-data" type="application/json">{{ {'locale': locale, 'messages': locale_catalog} | tojson }}</script>

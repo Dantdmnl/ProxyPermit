@@ -857,6 +857,22 @@ async function main() {
         const largeImport = await importDialog.boundingBox();
         assert.ok(largeImport.width <= 640 && largeImport.height <= 580, JSON.stringify(largeImport));
         await checkDialogLayout(importDialog);
+        const importTitle = await importDialog.locator('#importTitle').boundingBox();
+        await page.mouse.move(importTitle.x + 10, importTitle.y + 5);
+        await page.mouse.down();
+        await page.mouse.move(importTitle.x - 290, importTitle.y - 195, { steps: 4 });
+        await page.mouse.up();
+        const movedImport = await importDialog.boundingBox();
+        assert.ok(Math.abs(movedImport.x - (largeImport.x - 300)) <= 1 && Math.abs(movedImport.y - (largeImport.y - 200)) <= 1,
+            JSON.stringify({ largeImport, movedImport }));
+        await page.mouse.move(movedImport.x + 30, movedImport.y + 20);
+        await page.mouse.down();
+        await page.mouse.move(-4000, -4000, { steps: 2 });
+        await page.mouse.up();
+        const clampedImport = await importDialog.boundingBox();
+        assert.ok(clampedImport.x >= 7 && clampedImport.y >= 7, JSON.stringify(clampedImport));
+        await importDialog.locator('#importTitle').dblclick();
+        assert.deepEqual(await importDialog.boundingBox(), largeImport);
         await page.setViewportSize({ width: 811, height: 529 });
         await page.locator('#importContent').fill('draft.example');
         page.once('dialog', prompt => prompt.dismiss());
@@ -868,6 +884,12 @@ async function main() {
         await page.setViewportSize({ width: 390, height: 640 });
         await page.locator('button[onclick="openImportModal()"]').click();
         await checkDialogLayout(importDialog);
+        const narrowTitle = await importDialog.locator('#importTitle').boundingBox();
+        await page.mouse.move(narrowTitle.x + 10, narrowTitle.y + 5);
+        await page.mouse.down();
+        await page.mouse.move(narrowTitle.x + 60, narrowTitle.y + 80, { steps: 2 });
+        await page.mouse.up();
+        assert.equal(await importDialog.evaluate(dialog => dialog.style.translate), '');
         assert.equal(await importDialog.locator('#importMode').inputValue(), 'append');
         assert.equal(await importDialog.locator('#importButton').isDisabled(), true);
         await importDialog.locator('#importFile').setInputFiles({
