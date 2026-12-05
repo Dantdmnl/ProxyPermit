@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import sys
 import tempfile
 import time
 import unittest
@@ -285,6 +286,71 @@ class LoggingTests(unittest.TestCase):
             result = logs.query_logs(dict(service='manager'), self.path)
         self.assertTrue(result['coverage']['incomplete'])
         self.assertNotIn('private path', json.dumps(result))
+
+    def test_search_finds_an_older_match_beyond_the_scan_limit(self):
+        self.write(self.path.with_name('audit.log.1'), [self.entry('rare', age=10, message='Rarely seen event')])
+        self.write(self.path, [self.entry(f'recent-{number}', message=f'Routine event {number}') for number in range(1500)])
+        browse = logs.query_logs({'service': 'audit', 'scan_limit': '1000'}, self.path)
+        self.assertTrue(browse['pagination']['truncated'])
+        search = logs.query_logs({'service': 'audit', 'q': 'rarely seen', 'scan_limit': '1000'}, self.path)
+        self.assertEqual([item['message'] for item in search['logs']], ['Rarely seen event'])
+        self.assertFalse(search['pagination']['truncated'])
+        self.assertFalse(search['coverage']['incomplete'])
+
+    def test_level_filter_counts_only_matching_audit_records(self):
+        self.write(self.path.with_name('audit.log.1'), [dict(self.entry('old-error', age=10, message='Old failure'), level='ERROR')])
+        self.write(self.path, [self.entry(f'info-{number}') for number in range(1500)])
+        result = logs.query_logs({'service': 'audit', 'level': 'ERROR', 'scan_limit': '1000'}, self.path)
+        self.assertEqual([item['message'] for item in result['logs']], ['Old failure'])
+        self.assertFalse(result['pagination']['truncated'])
+
+    def test_journal_pattern_only_narrows_when_the_raw_message_must_contain_the_query(self):
+        self.assertEqual(logs.journal_pattern('filtered domain'), logs.re.escape('filtered domain'))
+        self.assertEqual(logs.journal_pattern('example.com'), r'example\.com')
+        for query in ('', 'error', 'warn', 'audit', 'proxy_traffic', 'redacted', '2026-12-05', '10.0.0', 'fe80::1',
+                      'http://example', 'token=', '[ssl', 'café'):
+            self.assertIsNone(logs.journal_pattern(query), query)
+        with patch.dict(os.environ, LOG_IP_MODE='hash'):
+            self.assertIsNone(logs.journal_pattern('a3f9'))
+            self.assertEqual(logs.journal_pattern('timeout'), 'timeout')
+
+    def test_journal_search_uses_grep_only_when_journalctl_supports_it(self):
+        item = dict(__REALTIME_TIMESTAMP=str(int(self.now * 1000000)), MESSAGE='upstream timeout',
+                    PRIORITY='4', _SYSTEMD_UNIT='tinyproxy.service', __CURSOR='cursor-grep')
+        with patch.object(logs, 'journal_grep_supported', return_value=True), \
+                patch.object(logs, 'journal_lines', return_value=([json.dumps(item)], False)) as read:
+            records, _ = logs.journal_records(None, self.now - 10, self.now, 20, pattern='timeout')
+        self.assertEqual(records[0]['_id'], 'cursor-grep')
+        self.assertIn('--grep=timeout', read.call_args.args[0])
+        self.assertIn('--case-sensitive=false', read.call_args.args[0])
+        self.assertTrue(read.call_args.kwargs['no_match_status'])
+        with patch.object(logs, 'journal_grep_supported', return_value=False), \
+                patch.object(logs, 'journal_lines', return_value=([json.dumps(item)], False)) as read:
+            records, _ = logs.journal_records(None, self.now - 10, self.now, 20, pattern='timeout')
+        self.assertEqual(len(records), 1)
+        self.assertFalse(any(arg.startswith('--grep') for arg in read.call_args.args[0]))
+        logs.journal_grep_supported.cache_clear()
+        with patch.object(logs.subprocess, 'run', return_value=logs.subprocess.CompletedProcess([], 0, 'systemd 255\n+PAM +PCRE2 -BPF\n')):
+            self.assertTrue(logs.journal_grep_supported())
+        logs.journal_grep_supported.cache_clear()
+        with patch.object(logs.subprocess, 'run', side_effect=OSError('missing')):
+            self.assertFalse(logs.journal_grep_supported())
+        logs.journal_grep_supported.cache_clear()
+
+    def test_empty_grep_status_is_an_empty_result_but_other_failures_are_errors(self):
+        script = 'import sys; sys.exit(int(sys.argv[1]))'
+        self.assertEqual(logs.journal_lines([sys.executable, '-c', script, '1'], no_match_status=True), ([], False))
+        with self.assertRaises(OSError):
+            logs.journal_lines([sys.executable, '-c', script, '1'])
+        with self.assertRaises(OSError):
+            logs.journal_lines([sys.executable, '-c', script, '2'], no_match_status=True)
+        with patch.object(logs.sys, 'platform', 'linux'), \
+                patch.object(logs, 'journal_records', return_value=([], False)) as journal, \
+                patch.object(logs, 'proxy_file_records', return_value=([], False, False)):
+            logs.query_logs({'service': 'tinyproxy', 'q': 'Timeout'}, self.path)
+            self.assertEqual(journal.call_args.kwargs['pattern'], 'timeout')
+            logs.query_logs({'service': 'tinyproxy', 'q': 'warning'}, self.path)
+            self.assertIsNone(journal.call_args.kwargs['pattern'])
 
     def test_recent_budget_does_not_limit_explicit_history_search(self):
         self.write(self.path, [self.entry('history', age=1, message='history')])

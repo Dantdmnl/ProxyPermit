@@ -1,4 +1,5 @@
 """Bounded, date-aware queries over retained journals and audit archives."""
+import functools
 import hashlib
 import gzip
 import ipaddress
@@ -31,6 +32,7 @@ SOURCE_UNITS = {
     'keepalived': ('keepalived.service',),
 }
 LEVELS = ('DEBUG', 'INFO', 'WARNING', 'ERROR')
+LEVEL_NAMES = tuple(level.lower() for level in LEVELS)
 RECENT_SCAN_LIMIT = 1000
 LIVE_ANCHOR_MAX_AGE = 90
 AUDIT_ARCHIVE_SPANS = OrderedDict()
@@ -177,6 +179,31 @@ def scrub_message(message):
     return text[:16384]
 
 
+def matches_query(item, query):
+    """The single definition of a text match, used by sources and the final filter."""
+    return query in ' '.join(str(item.get(key, '')) for key in ('message', 'timestamp', 'level', 'service', 'audit')).casefold()
+
+
+REDACTION_TEXT = ('=[redacted]', '[redacted url]')
+
+
+def journal_pattern(query):
+    """Return a case-insensitive journal pattern that only narrows the scan.
+
+    Return None when a record could match through metadata or through text that
+    redaction or IP masking adds, because the raw journal message lacks that text.
+    """
+    if not query or not query.isascii() or any(char in query for char in '[]/:='):
+        return None
+    if any(query in name for name in (*LEVEL_NAMES, *SERVICES)) or any(query in text for text in REDACTION_TEXT):
+        return None
+    if re.fullmatch(r'[0-9tz:+.\- ]+', query) or re.search(r'\d', query) and re.search(r'[.:]', query):
+        return None
+    if os.getenv('LOG_IP_MODE', 'masked') == 'hash' and re.fullmatch(r'[0-9a-f]+', query):
+        return None
+    return re.escape(query)
+
+
 def reverse_lines(handle, budget):
     position = handle.seek(0, os.SEEK_END)
     pending = b''
@@ -197,7 +224,7 @@ def reverse_lines(handle, budget):
         yield pending
 
 
-def audit_records(path, since, until, maximum):
+def audit_records(path, since, until, maximum, accept=None):
     path = Path(path)
     records, scanned, malformed = [], 0, 0
     truncated = False
@@ -227,16 +254,18 @@ def audit_records(path, since, until, maximum):
                             continue
                         first, last = min(first, timestamp), max(last, timestamp)
                         if since <= timestamp <= until:
-                            scanned += 1
-                            if scanned > maximum:
-                                truncated = True
-                                break
                             message = scrub_message(item.get('message') or item.get('event', ''))
                             entry = dict(timestamp=iso(timestamp), level=item.get('level', 'INFO'), service='audit',
                                          message=message, _time=timestamp,
                                          _id=item['id'] if isinstance(item.get('id'), str) else hashlib.sha256(line).hexdigest())
                             if isinstance(item.get('event'), str) and isinstance(item.get('username'), str):
                                 entry['audit'] = dict(event=item['event'][:100], username=scrub_message(item['username'])[:200])
+                            if accept and not accept(entry):
+                                continue
+                            scanned += 1
+                            if scanned > maximum:
+                                truncated = True
+                                break
                             records.append(entry)
                     malformed += invalid
                     if budget[0] <= 0:
@@ -254,8 +283,22 @@ def audit_records(path, since, until, maximum):
     return records, truncated, malformed
 
 
-def journal_lines(command):
-    """Bound output bytes and wall time independently of the record limit."""
+@functools.lru_cache(maxsize=1)
+def journal_grep_supported():
+    """journalctl matches messages only when systemd was built with PCRE2."""
+    try:
+        result = subprocess.run(['journalctl', '--version'], capture_output=True, text=True, timeout=2, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return '+PCRE2' in result.stdout
+
+
+def journal_lines(command, *, no_match_status=False):
+    """Bound output bytes and wall time independently of the record limit.
+
+    With --grep, journalctl can exit with status 1 when nothing matches; the
+    caller enables no_match_status to read that as an empty result.
+    """
     output, size, truncated = [], 0, False
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
         timer = threading.Timer(3, process.kill)
@@ -272,6 +315,8 @@ def journal_lines(command):
                     break
                 output.append(line.decode('utf-8', errors='replace'))
             process.wait(timeout=1)
+            if no_match_status and process.returncode == 1 and not output:
+                return [], False
             if process.returncode and not truncated:
                 raise OSError('Journal query failed or timed out.')
         finally:
@@ -282,7 +327,7 @@ def journal_lines(command):
     return output, truncated
 
 
-def journal_records(namespace, since, until, maximum, *, service='all'):
+def journal_records(namespace, since, until, maximum, *, service='all', pattern=None):
     command = ['journalctl', '--no-pager', '--quiet', '-o', 'json', '--reverse', '-n', str(maximum + 1),
                '--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_PID',
                '--since=@' + str(since), '--until=@' + str(until)]
@@ -290,7 +335,11 @@ def journal_records(namespace, since, until, maximum, *, service='all'):
         command.append('--namespace=' + namespace)
     for unit in SOURCE_UNITS.get(service, UNITS):
         command.extend(['-u', unit])
-    lines, incomplete = journal_lines(command)
+    if pattern and journal_grep_supported():
+        # Only matching messages count toward the limit.
+        lines, incomplete = journal_lines([*command, '--case-sensitive=false', '--grep=' + pattern], no_match_status=True)
+    else:
+        lines, incomplete = journal_lines(command)
     records = []
     for line in lines[:maximum]:
         try:
@@ -325,7 +374,7 @@ def traffic_message(message):
     return bool(re.search(r'(?i)request \(|connect \(|filtered domain|unauthorized connection|established connection|opensock:', message))
 
 
-def proxy_file_records(since, until, maximum):
+def proxy_file_records(since, until, maximum, accept=None):
     """Support the standard Tinyproxy logfile without exposing arbitrary paths."""
     configuration = Path(os.getenv('TINYPROXY_CONFIG_PATH', '/etc/tinyproxy/tinyproxy.conf'))
     if not configuration.exists():
@@ -377,15 +426,18 @@ def proxy_file_records(since, until, maximum):
                             continue
                         if not since <= timestamp <= until:
                             continue
+                        message = scrub_message(match[3])
+                        level = match[1] if match[1] in LEVELS else 'ERROR' if match[1] == 'CRITICAL' else 'INFO'
+                        entry = dict(timestamp=iso(timestamp), level=level,
+                            service='proxy_traffic' if traffic_message(match[3]) else 'tinyproxy', message=message,
+                            _raw=match[3], _pid=re.search(r'\[(\d+)\]', text)[1], _origin='tinyproxy-file',
+                            _time=timestamp, _id=hashlib.sha256(line).hexdigest())
+                        if accept and not accept(entry):
+                            continue
                         scanned += 1
                         if scanned > maximum:
                             return records, True, True
-                        message = scrub_message(match[3])
-                        level = match[1] if match[1] in LEVELS else 'ERROR' if match[1] == 'CRITICAL' else 'INFO'
-                        records.append(dict(timestamp=iso(timestamp), level=level,
-                            service='proxy_traffic' if traffic_message(match[3]) else 'tinyproxy', message=message,
-                            _raw=match[3], _pid=re.search(r'\[(\d+)\]', text)[1], _origin='tinyproxy-file',
-                            _time=timestamp, _id=hashlib.sha256(line).hexdigest()))
+                        records.append(entry)
                 finally:
                     if stream is not handle:
                         stream.close()
@@ -445,9 +497,16 @@ def query_logs(arguments, audit_path):
     # A health probe may open just before the first displayed minute.
     source_since = since - 1 if replace_since is not None else since
     records, errors, truncated, malformed = [], [], False, 0
+    # A search counts only matching records toward each source's scan limit, so an
+    # older match is found instead of the scan ending among recent non-matches.
+    text_match = (lambda item: matches_query(item, query)) if query else None
+    audit_match = None
+    if query or level:
+        audit_match = lambda item: (not level or item['level'] == level) and (not query or matches_query(item, query))
     if service in ('all', 'audit'):
         try:
-            items, partial, malformed = audit_records(audit_path, max(since, now - configuration['auditDays'] * 86400), until, maximum)
+            items, partial, malformed = audit_records(audit_path, max(since, now - configuration['auditDays'] * 86400), until, maximum,
+                                                      accept=audit_match)
             records.extend(items)
             truncated |= partial
         except (OSError, ValueError, TimeoutError):
@@ -465,7 +524,8 @@ def query_logs(arguments, audit_path):
             if journal_since > until:
                 continue
             try:
-                items, partial = journal_records(namespace, journal_since, until, maximum, service=service)
+                items, partial = journal_records(namespace, journal_since, until, maximum, service=service,
+                                                 pattern=journal_pattern(query))
                 records.extend(items)
                 truncated |= partial
             except (OSError, subprocess.SubprocessError):
@@ -473,7 +533,8 @@ def query_logs(arguments, audit_path):
     external_file = False
     if service in ('all', 'tinyproxy', 'proxy_traffic') and sys.platform != 'win32':
         try:
-            items, partial, external_file = proxy_file_records(max(source_since, now - configuration['trafficDays'] * 86400), until, maximum)
+            items, partial, external_file = proxy_file_records(max(source_since, now - configuration['trafficDays'] * 86400), until, maximum,
+                                                               accept=text_match)
             records.extend(items)
             truncated |= partial
         except (OSError, ValueError, EOFError):
@@ -490,7 +551,7 @@ def query_logs(arguments, audit_path):
             continue
         if service != 'all' and item['service'] != service or level and item['level'] != level:
             continue
-        if query and query not in ' '.join(str(item.get(key, '')) for key in ('message', 'timestamp', 'level', 'service', 'audit')).casefold():
+        if query and not matches_query(item, query):
             continue
         if item.get('healthCheck') and not include_health:
             hidden_health += 1
