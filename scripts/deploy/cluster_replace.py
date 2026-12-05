@@ -446,9 +446,8 @@ def fencing_ca():
 
 def install_fencing(value, plan, token):
     """Build B's profile from the Proxmox helper's node-b.json and the endpoint A already uses."""
-    if CREDENTIAL.exists() or CREDENTIAL.is_symlink():
-        if token is not None:
-            raise StepRefused('This node already has a fencing profile. Leave out --token, or review and remove the old profile.')
+    present = CREDENTIAL.exists() or CREDENTIAL.is_symlink()
+    if present and token is None:
         return
     if token is None:
         raise StepRefused('Pass --token with node-b.json from the Proxmox helper (replace-VMID/node-b.json), '
@@ -466,9 +465,15 @@ def install_fencing(value, plan, token):
     if str(issued['target']) != primary:
         raise StepRefused(f'The token file is for VM {issued["target"]}, not for node A (VM {primary}).')
     fencing = value['fencing']
-    write_once(FENCING_CA, fencing['ca'], 0o644, 'A different Proxmox fencing CA is installed. Review it first.')
     profile = dict(version=1, host=fencing['host'], pveNode=fencing['pveNode'], target=issued['target'],
                    expires=issued['expires'], tokenId=issued['tokenId'], token=issued['token'])
+    if present:
+        # Repeating join with the same token is fine; a different profile needs review.
+        if cluster_setup.protected(CREDENTIAL, private=True) != profile:
+            raise StepRefused('This node already has a different fencing profile. Review and remove it, '
+                              'or leave out --token to keep it.')
+        return
+    write_once(FENCING_CA, fencing['ca'], 0o644, 'A different Proxmox fencing CA is installed. Review it first.')
     atomic_write(CREDENTIAL, json.dumps(profile), 0o600)
 
 
