@@ -69,11 +69,17 @@ def file_lock(path, timeout=15):
         yield
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open('a+b') as handle:
+    # Unbuffered, so a rejected initial write is not retried when the handle closes.
+    with path.open('a+b', buffering=0) as handle:
         handle.seek(0, os.SEEK_END)
         if handle.tell() == 0:
-            handle.write(b'0')
-            handle.flush()
+            try:
+                handle.write(b'0')
+            except PermissionError:
+                # Windows locks are mandatory: a competing worker created this file
+                # and already holds its first byte, which the loop below waits for.
+                if os.name != 'nt':
+                    raise
         deadline = time.monotonic() + timeout
         while True:
             try:
