@@ -652,6 +652,8 @@ async function main() {
         const resized = await logState();
         assert.ok(resized.width && parseFloat(resized.width) < floating.width, JSON.stringify(resized));
         await page.locator('#loggingModal .modal-close-btn:not(.log-dock-toggle)').click();
+        await page.waitForFunction(() => !document.getElementById('loggingModal').open
+            && localStorage.getItem('proxypermit-log-window-size'));
         await page.goto(proxyUrl);
         await logsLink.click();
         assert.deepEqual(await logState(), { ...resized, open: true, modal: true, docked: false });
