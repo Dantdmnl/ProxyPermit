@@ -263,6 +263,14 @@ class TransferTests(unittest.TestCase):
                     replace.install_fencing(value, plan(), Path('node-b.json'))
         profile, mode = writes['profile.json']
         self.assertEqual(mode, 0o600)
+        with tempfile.TemporaryDirectory() as folder:
+            existing = Path(folder) / 'profile.json'
+            existing.write_text(profile)
+            with patch.object(replace, 'CREDENTIAL', existing),                     patch.object(replace.native, 'private_bytes', return_value=json.dumps(issued).encode()),                     patch.object(replace.cluster_setup, 'protected', return_value=json.loads(profile)),                     patch.object(replace, 'atomic_write') as rewrite:
+                replace.install_fencing(value, plan(), Path('node-b.json'))  # The same command may be repeated.
+                with patch.object(replace.native, 'private_bytes', return_value=json.dumps(dict(issued, expires=4102444801)).encode()),                         self.assertRaisesRegex(replace.StepRefused, 'different fencing profile'):
+                    replace.install_fencing(value, plan(), Path('node-b.json'))
+            rewrite.assert_not_called()
         self.assertEqual(json.loads(profile), dict(version=1, host='pve.example', pveNode='pve', target=8101,
                                                    expires=4102444800, tokenId=issued['tokenId'], token=issued['token']))
         self.assertTrue(writes['ca.pem'][0].startswith('-----BEGIN CERTIFICATE-----'))
