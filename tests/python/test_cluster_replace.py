@@ -11,6 +11,15 @@ from xml.etree import ElementTree as ET
 from app.core import cluster_setup, cluster_topology
 from scripts.deploy import cluster_replace as replace
 
+
+def setUpModule():
+    # Release checks run on installed cluster nodes: never read the host's real member record.
+    folder = tempfile.TemporaryDirectory()
+    isolated = patch('app.core.cluster_setup.MEMBERS', Path(folder.name) / 'cluster-members.json')
+    isolated.start()
+    unittest.addModuleCleanup(folder.cleanup)
+    unittest.addModuleCleanup(isolated.stop)
+
 QUORUM = """Votequorum information
 Expected votes:   3
 Membership information
