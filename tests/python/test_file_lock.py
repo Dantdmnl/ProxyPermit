@@ -6,6 +6,24 @@ from pathlib import Path
 
 from app.core.files import LockTimeout, file_lock
 
+if os.name == 'nt':
+    import msvcrt  # pylint: disable=import-error
+
+    def hold(handle):
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+
+    def release(handle):
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl  # pylint: disable=import-error
+
+    def hold(handle):
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def release(handle):
+        fcntl.flock(handle, fcntl.LOCK_UN)
+
 
 class FileLockTests(unittest.TestCase):
     def setUp(self):
@@ -19,20 +37,18 @@ class FileLockTests(unittest.TestCase):
         with file_lock(self.path, timeout=0.2):
             pass
 
-    @unittest.skipUnless(os.name == 'nt', 'Windows byte-range locks are mandatory.')
     def test_new_lock_file_locked_by_another_writer_is_busy_not_an_error(self):
-        # A competing writer created the file and locked its first byte before
-        # this writer could initialize it; that is ordinary contention.
-        import msvcrt  # pylint: disable=import-error
+        # A competing writer created the file and holds its lock before this
+        # writer could initialize it; that is ordinary contention. On Windows the
+        # byte-range lock is mandatory, so the initializing write is refused.
         with self.path.open('a+b', buffering=0) as holder:
-            msvcrt.locking(holder.fileno(), msvcrt.LK_NBLCK, 1)
+            hold(holder)
             try:
                 with self.assertRaises(LockTimeout):
                     with file_lock(self.path, timeout=0.2):
                         pass
             finally:
-                holder.seek(0)
-                msvcrt.locking(holder.fileno(), msvcrt.LK_UNLCK, 1)
+                release(holder)
         with file_lock(self.path, timeout=0.2):
             pass
 
