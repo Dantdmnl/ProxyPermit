@@ -102,8 +102,8 @@ het gebruikte platform.
 - [x] De clustersleutel wisselen en de vervanging afronden met bewaakte stappen, zodat de oude B nooit meer kan aansluiten.
 - [ ] De volledige begeleide vervanging op Proxmox oefenen met een verse VM.
 - [x] Een definitieve vervanging van de stand-bynode stap voor stap begeleiden en elke stap weigeren totdat de vorige is bewezen: de oude VM staat uit, haar toegang is ingetrokken, de klokken lopen gelijk, fencing bereikt alleen de andere node, en de clusteridentiteit en het witnesscertificaat zijn overgenomen.
-- [ ] De timer voor het ophalen van beleid aanmaken wanneer node B via de commandoregel wordt geïnstalleerd, en een klokverschil benoemen wanneer een koppelcode wordt geweigerd.
-- [ ] Het VIP na herstel alleen via een expliciete, gecontroleerde actie naar A terugzetten.
+- [x] De timer voor het ophalen van beleid aanmaken wanneer node B via de commandoregel wordt geïnstalleerd, en een klokverschil benoemen wanneer een koppelcode wordt geweigerd.
+- [x] Het VIP na herstel alleen via een expliciete, gecontroleerde actie naar A terugzetten (`scripts.deploy.cluster_vip`).
 - [ ] Aanvullende virtualisatieplatformen en fysieke hosts ondersteunen, met per platform de mogelijkheden en beperkingen.
 - [ ] Clusterherstel na stroomuitval, netwerkonderbrekingen en een lang offline gebleven node verder controleren voordat de volledige inrichting als productieklaar wordt aangeboden.
 - [ ] De oorzaak van incidentele time-outs van de VIP-monitor onderzoeken. Zie de [eerste observatie](verification.md#vip-van-b-naar-a-na-een-monitortime-out).

@@ -429,6 +429,33 @@ node served the VIP. Inspect both nodes’ failure counts even when both hosts
 are online. See [Pacemaker resource placement](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/constraints.html)
 and [failure handling](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/operations.html).
 
+### Return the VIP to A
+
+Move the VIP back to A only with the checked action on node A:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.cluster_vip status
+sudo .venv/bin/python -m scripts.deploy.cluster_vip return-to-a
+```
+
+`status` changes nothing. It shows where the VIP runs and what blocks a
+return. `return-to-a` refuses unless all of these hold:
+
+- the cluster is fully protected and the VIP runs only on B;
+- both nodes are online and not in standby;
+- Pacemaker recorded no VIP failure on A;
+- the proxy on A passes its health check;
+- the cluster configuration matches the enrolled plan.
+
+It then adds a temporary location rule for A and waits until A serves the VIP
+under full protection. The rule is always removed again, whether or not the
+move succeeds; stickiness then keeps the VIP where it runs. Clients may notice
+a short interruption while the VIP moves. If a failure on A is recorded, find
+its cause first; `status` shows the cleanup command. Never use
+`crm_resource --move` or `pcs resource move`: they leave a permanent placement
+rule behind.
+
 ### Check a stopped or failing VIP
 
 Open an SSH connection to each node's own address. Compare cluster membership,
