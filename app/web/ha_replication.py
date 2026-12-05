@@ -84,19 +84,35 @@ def new_pairing_code():
     return json.dumps(invite, separators=(',', ':'))
 
 
+class PairingCodeError(ConfigError):
+    """A pairing code was rejected; the message is safe to show to the administrator."""
+
+
+CLOCK_BEHIND = ('This pairing code is valid for longer than node A allows. The clock on this node is probably '
+                'behind node A. Synchronize both clocks with NTP and create a new pairing code.')
+CLOCK_AHEAD = ('This pairing code has expired, or the clock on this node is ahead of node A. '
+               'Check both clocks with NTP and create a new pairing code.')
+
+
 def parse_pairing_code(code, expected_cluster=None):
     try:
         if not isinstance(code, str) or len(code) > 2048:
             raise ValueError
         invite = json.loads(code)
         if (not isinstance(invite, dict) or invite.get('cluster') != (expected_cluster or cluster_id())
-                or type(invite.get('expires')) is not int or not time.time() < invite['expires'] <= time.time() + 660
+                or type(invite.get('expires')) is not int
                 or any(not isinstance(invite.get(key), str) or not re.fullmatch(r'[0-9a-f]{64}', invite[key])
                        for key in ('pin', 'key'))):
             raise ValueError
-        return invite
     except (ValueError, RecursionError):
-        raise ConfigError('The HA pairing code is invalid, expired, or for another cluster.') from None
+        raise PairingCodeError('The HA pairing code is invalid, expired, or for another cluster.') from None
+    # A code lives ten minutes on A. A larger remaining lifetime means this clock lags A's.
+    now = time.time()
+    if invite['expires'] > now + 660:
+        raise PairingCodeError(CLOCK_BEHIND)
+    if invite['expires'] <= now:
+        raise PairingCodeError(CLOCK_AHEAD)
+    return invite
 
 
 def snapshot(config, filters):

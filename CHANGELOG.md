@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Fix command-line HA installations: node A now gets its pinned policy endpoint and node B its policy pull timer, as with the web HA setup, so a paired command-line cluster synchronizes policy. A rejected pairing code now says when a clock difference is the likely cause.
 - Let the lab fencing helper move fencing to a replacement standby with `--replace-b`: it requires the retired VM to be stopped, revokes the retired B token first, moves A's peer-only permission and issues a new token for the replacement. Record the permanent standby replacement trial on Proxmox and the gaps it found.
 - Make log searches find older matches: only matching records count toward each source's scan limit, the audit level filter applies while reading, and journal searches use `journalctl --grep` when systemd supports PCRE2 and the query cannot depend on masked, redacted or column text.
 - Move console dialogs with Alt+Shift+arrow keys and recenter them with Alt+Shift+Home, as a keyboard alternative to dragging the title bar on wide screens.

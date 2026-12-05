@@ -1517,5 +1517,8 @@
   "{0} niet op deze node": "{0} niet op deze node",
   "Hoogte van het logpaneel aanpassen": "Hoogte van het logpaneel aanpassen",
   "Onderaan vastzetten": "Onderaan vastzetten",
-  "Als zwevend venster tonen": "Als zwevend venster tonen"
+  "Als zwevend venster tonen": "Als zwevend venster tonen",
+  "This pairing code is valid for longer than node A allows. The clock on this node is probably behind node A. Synchronize both clocks with NTP and create a new pairing code.": "Deze koppelcode is langer geldig dan node A toestaat. De klok van deze node loopt waarschijnlijk achter op node A. Synchroniseer beide klokken met NTP en maak een nieuwe koppelcode.",
+  "This pairing code has expired, or the clock on this node is ahead of node A. Check both clocks with NTP and create a new pairing code.": "Deze koppelcode is verlopen, of de klok van deze node loopt voor op node A. Controleer beide klokken met NTP en maak een nieuwe koppelcode.",
+  "The HA pairing code is invalid, expired, or for another cluster.": "De HA-koppelcode is ongeldig, verlopen of hoort bij een ander cluster."
 }

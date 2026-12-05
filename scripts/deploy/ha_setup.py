@@ -61,6 +61,43 @@ def tls_unit(base, local):
     )
 
 
+def replication_paths(node):
+    """Files that carry managed policy replication for one HA role."""
+    if node == 'a':
+        return (TLS_FOLDER, TLS_FOLDER / 'cert.pem', TLS_FOLDER / 'key.pem', TLS_SERVICE)
+    return (POLICY_SERVICE, POLICY_TIMER)
+
+
+def replication_unit(node):
+    return 'proxypermit-ha-tls.service' if node == 'a' else 'proxypermit-ha-policy.timer'
+
+
+def write_replication_assets(base, topology, gid, chown, source=None):
+    """Create A's internal policy endpoint or B's policy pull units; return environment additions.
+
+    Shared by the web HA setup and a command-line HA installation, so both
+    nodes can pair and synchronize policy however they were installed.
+    """
+    if topology['node'] == 'a':
+        TLS_FOLDER.mkdir(mode=0o750)
+        TLS_FOLDER.chmod(0o750)
+        chown(TLS_FOLDER, 0, gid)
+        deploy.run('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-sha256', '-days', '365', '-nodes',
+                   '-subj', '/CN=ProxyPermit-HA', '-keyout', str(TLS_FOLDER / 'key.pem'), '-out', str(TLS_FOLDER / 'cert.pem'),
+                   capture_output=True)
+        for name in ('cert.pem', 'key.pem'):
+            (TLS_FOLDER / name).chmod(0o640)
+            chown(TLS_FOLDER / name, 0, gid)
+        certificate = deploy.run('openssl', 'x509', '-in', str(TLS_FOLDER / 'cert.pem'), '-outform', 'DER', capture_output=True).stdout
+        atomic_write(TLS_SERVICE, tls_unit(base, topology['local']), 0o644)
+        return {'HA_POLICY_TLS_PIN': hashlib.sha256(certificate).hexdigest()}
+    templates = Path(source or base / 'current') / 'deploy/systemd'
+    service = (templates / 'proxypermit-ha-policy.service').read_text().replace('/opt/proxypermit/', Path(base).as_posix() + '/')
+    atomic_write(POLICY_SERVICE, service, 0o644)
+    atomic_write(POLICY_TIMER, (templates / 'proxypermit-ha-policy.timer').read_text(), 0o644)
+    return {}
+
+
 def read_request():
     fd = os.open(HA_SETUP_REQUEST, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)  # pylint: disable=no-member
     with os.fdopen(fd, 'r', encoding='utf-8') as handle:
@@ -222,23 +259,7 @@ def _configure_locked(base, request, topology):
                              VIP_ADDRESS=topology['vip'].split('/')[0], PROXYPERMIT_HA_INTERFACE=topology['interface'],
                              HA_CLIENT_CIDR=topology['clients'], HA_VRID=str(topology['vrid']),
                              HA_VIP_PREFIX=topology['vip'].split('/')[1])
-            if topology['node'] == 'a':
-                TLS_FOLDER.mkdir(mode=0o750)
-                TLS_FOLDER.chmod(0o750)
-                chown(TLS_FOLDER, 0, gid)
-                deploy.run('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-sha256', '-days', '365', '-nodes',
-                           '-subj', '/CN=ProxyPermit-HA', '-keyout', str(TLS_FOLDER / 'key.pem'), '-out', str(TLS_FOLDER / 'cert.pem'),
-                           capture_output=True)
-                for name in ('cert.pem', 'key.pem'):
-                    (TLS_FOLDER / name).chmod(0o640)
-                    chown(TLS_FOLDER / name, 0, gid)
-                certificate = deploy.run('openssl', 'x509', '-in', str(TLS_FOLDER / 'cert.pem'), '-outform', 'DER', capture_output=True).stdout
-                additions['HA_POLICY_TLS_PIN'] = hashlib.sha256(certificate).hexdigest()
-                atomic_write(TLS_SERVICE, tls_unit(base, topology['local']), 0o644)
-            else:
-                service = (base / 'current/deploy/systemd/proxypermit-ha-policy.service').read_text().replace('/opt/proxypermit/', f'{base}/')
-                atomic_write(POLICY_SERVICE, service, 0o644)
-                atomic_write(POLICY_TIMER, (base / 'current/deploy/systemd/proxypermit-ha-policy.timer').read_text(), 0o644)
+            additions.update(write_replication_assets(base, topology, gid, chown))
             env = HA_SETUP_ENV.read_text().rstrip() + '\n' + ''.join(f'{key}={value}\n' for key, value in additions.items())
             atomic_write(HA_SETUP_ENV, env, 0o640)
             atomic_write(deploy.HA_RETIRE_UNIT, deploy.ha_retire_unit_text(str(base)), 0o644)
@@ -265,7 +286,7 @@ def _configure_locked(base, request, topology):
                 time.sleep(0.5)
             else:
                 raise RuntimeError('The management console did not recover after HA setup.')
-            deploy.run('systemctl', 'enable', '--now', 'proxypermit-ha-tls.service' if topology['node'] == 'a' else 'proxypermit-ha-policy.timer')
+            deploy.run('systemctl', 'enable', '--now', replication_unit(topology['node']))
             if topology['node'] == 'a':
                 context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
                 context.check_hostname = False
