@@ -152,7 +152,9 @@ class TransferTests(unittest.TestCase):
         nss = {name: (('fixture-' + name).encode(), 0o600) for name in replace.NSS_FILES}
         with patch.object(replace, 'survivor', return_value=('a' * 32, plan(), folder)), \
                 patch.object(replace, 'facts', return_value=dict(evidence=dict(quorate=True, owners=1), peerMember=False,
-                                                                targets=['8101', '8108'], profileTarget='8108')), \
+                                                                targets=['8101', '8108'], profileTarget='8108',
+                                                                credential=credential(8108))), \
+                patch.object(replace, 'fencing_ca', return_value='-----BEGIN CERTIFICATE-----\nfixture\n'), \
                 patch.object(replace.bootstrap, 'plan'), \
                 patch('scripts.deploy.management_tls.protected', return_value=cluster_topology.corosync_config(plan())), \
                 patch.object(replace, 'environment', return_value={}), \
@@ -231,6 +233,28 @@ class TransferTests(unittest.TestCase):
                               ((credential(8101), '192.0.2.100', 'unverified'), 'could not confirm')):
             with self.subTest(message=message), self.assertRaisesRegex(replace.StepRefused, message):
                 check(*args)
+
+    def test_join_builds_the_fencing_profile_of_b_from_the_helper_token(self):
+        value = self.make_bundle()
+        issued = dict(version=1, tokenId='fence@pve!node-b-8108', token='0' * 8 + '-0000-0000-0000-' + '0' * 12,
+                      target=8101, expires=4102444800)
+        writes = {}
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(replace, 'CREDENTIAL', Path(folder) / 'profile.json'), \
+                    patch.object(replace, 'FENCING_CA', Path(folder) / 'ca.pem'), \
+                    patch.object(replace.native, 'private_bytes', return_value=json.dumps(issued).encode()), \
+                    patch.object(replace, 'atomic_write', side_effect=lambda path, text, mode: writes.update({path.name: (text, mode)})):
+                with self.assertRaisesRegex(replace.StepRefused, '--token'):
+                    replace.install_fencing(value, plan(), None)
+                replace.install_fencing(value, plan(), Path('node-b.json'))
+                with patch.object(replace.native, 'private_bytes', return_value=json.dumps(dict(issued, target=8102)).encode()), \
+                        self.assertRaisesRegex(replace.StepRefused, 'not for node A'):
+                    replace.install_fencing(value, plan(), Path('node-b.json'))
+        profile, mode = writes['profile.json']
+        self.assertEqual(mode, 0o600)
+        self.assertEqual(json.loads(profile), dict(version=1, host='pve.example', pveNode='pve', target=8101,
+                                                   expires=4102444800, tokenId=issued['tokenId'], token=issued['token']))
+        self.assertTrue(writes['ca.pem'][0].startswith('-----BEGIN CERTIFICATE-----'))
 
     def test_join_refuses_a_node_with_other_cluster_state_and_repeats_safely(self):
         with patch.object(replace.cluster, 'reserved', return_value=True), \

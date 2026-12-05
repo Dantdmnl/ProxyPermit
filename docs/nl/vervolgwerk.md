@@ -221,6 +221,7 @@ invoer; verplaatsen verandert niet wat een rol mag doen.
 Dit zijn ontwerponderwerpen; de uiteindelijke uitvoering staat nog niet vast.
 
 - [ ] **Optionele accountsynchronisatie:** gebruikers op meerdere nodes beheren, met expliciete keuzes bij bestaande gebruikersnamen en behoud van lokale herstelaccounts. Wachtwoorden en 2FA-instellingen mogen niet ongemerkt worden overschreven.
+- [ ] **Updatemelding en begeleide updates:** systeembeheerders laten zien dat er een nieuwere release is, met een instelbare releasebron, zodat een fork of een opvolgende beheerder installaties naar de eigen releases kan laten kijken. Handtekeningen of checksums controleren, de controle optioneel houden voor offline netwerken en nooit installeren zonder expliciete actie van een beheerder; beschermde clusters houden hun rollende onderhoudsprocedure.
 - [ ] **Aanvullende berichtondertekening:** beoordelen of dit de bestaande beveiligde synchronisatie aantoonbaar versterkt en wat dit betekent voor sleutelbeheer en herstel.
 
 ## Meedenken of bijdragen
