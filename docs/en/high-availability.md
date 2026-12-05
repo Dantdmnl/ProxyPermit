@@ -585,10 +585,13 @@ On node A, run the guarded steps as root from the active release
 
 Prepare the new B as a fresh VM with the same hostname and address as the retired
 B, installed from the same release as A with `--mode ha --ha-node b`. Pair it with
-A in Settings, install its fencing profile `node-b.json` and the fencing agent
-(`scripts.deploy.proxmox_fence --apply`), and enable UFW. Then run on B:
+A in Settings, install the fencing agent (`scripts.deploy.proxmox_fence --apply`),
+make the Proxmox host name resolve to the fencing address, and enable UFW. Copy
+`node-b.json` from `replace-NEW_VMID` to B as a root-only file. Then run on B:
 
-5. `join --bundle FILE`. It refuses until every condition holds: same release
+5. `join --bundle FILE --token node-b.json`. With `--token`, `join` builds B's
+   fencing profile from the token and the Proxmox endpoint and CA that A uses.
+   It refuses until every condition holds: same release
    as A, the policy from the bundle is synchronized, network time works, the
    cluster packages are prepared, the Proxmox host name resolves to the fencing
    address, and B's own token confirms that A is on. If the packages are missing,

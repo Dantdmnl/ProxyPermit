@@ -616,11 +616,15 @@ Voer daarna op node A als root de beveiligde stappen uit vanuit de actieve relea
 
 Bereid de nieuwe B voor als verse VM met dezelfde hostnaam en hetzelfde adres
 als de oude B. Installeer hem vanuit dezelfde release als A met
-`--mode ha --ha-node b`. Koppel hem in Instellingen aan A, installeer zijn
-fencingprofiel `node-b.json` en de fencingagent
-(`scripts.deploy.proxmox_fence --apply`) en schakel UFW in. Voer daarna op B uit:
+`--mode ha --ha-node b`. Koppel hem in Instellingen aan A, installeer de
+fencingagent (`scripts.deploy.proxmox_fence --apply`), laat de hostnaam van de
+Proxmox-host naar het fencingadres verwijzen en schakel UFW in. Kopieer
+`node-b.json` uit `replace-NIEUW_VMID` als root-only bestand naar B. Voer daarna op
+B uit:
 
-5. `join --bundle BESTAND`. De stap weigert tot aan alles is voldaan: dezelfde
+5. `join --bundle BESTAND --token node-b.json`. Met `--token` bouwt `join` het
+   fencingprofiel van B uit het token en het Proxmox-adres en de CA die A
+   gebruikt. De stap weigert tot aan alles is voldaan: dezelfde
    release als A, het beleid uit de bundel is gesynchroniseerd, de netwerktijd
    werkt, de clusterpakketten zijn voorbereid, de Proxmox-hostnaam verwijst naar
    het fencingadres en het eigen token van B bevestigt dat A aanstaat. Ontbreken

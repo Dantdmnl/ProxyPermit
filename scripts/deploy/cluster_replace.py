@@ -45,6 +45,7 @@ from scripts.deploy import (cluster_bootstrap as bootstrap, cluster_maintenance,
                             cluster_preflight as preflight, cluster_setup as setup_script, cluster_status, install)
 
 CREDENTIAL = Path('/etc/proxypermit/proxmox-fencing.json')
+FENCING_CA = Path('/etc/proxypermit/proxmox-fencing-ca.pem')
 FENCE = '/usr/sbin/fence_proxypermit_pve'
 HOST_MAP = "configuration/resources/primitive[@id='proxypermit-fence']/instance_attributes/nvpair[@name='pcmk_host_map']"
 RECOVERY_TIMEOUT = 120
@@ -315,7 +316,8 @@ def bundle(operation, target):
                  standbyTarget=target, release=__version__, policyRevision=published['revision'],
                  created=now, expires=now + BUNDLE_LIFETIME, plan=plan,
                  members=cluster_setup.protected(cluster_setup.MEMBERS, private=True),
-                 witness=witness_hashes(name), nss=nss)
+                 witness=witness_hashes(name), nss=nss,
+                 fencing=dict(host=seen['credential']['host'], pveNode=seen['credential']['pveNode'], ca=fencing_ca()))
     path = folder / f'replacement-{target}.json'
     atomic_write(path, json.dumps(value), 0o600)
     audit('cluster_standby_bundle_created', operation)
@@ -328,7 +330,7 @@ def read_bundle(path):
         value = json.loads(native.private_bytes(path, BUNDLE_MAX))
         if (not isinstance(value, dict) or value.get('version') != 1 or value.get('kind') != KIND
                 or set(value) != {'version', 'kind', 'operation', 'planHash', 'cluster', 'standbyTarget', 'release',
-                                  'policyRevision', 'created', 'expires', 'plan', 'members', 'witness', 'nss'}):
+                                  'policyRevision', 'created', 'expires', 'plan', 'members', 'witness', 'nss', 'fencing'}):
             raise ValueError('Not a replacement bundle.')
         plan = cluster_setup.validate_plan(value['plan'])
         members = cluster_setup.validate_members(plan, value['members'])
@@ -339,7 +341,12 @@ def read_bundle(path):
                 or not isinstance(value['release'], str) or not isinstance(value['policyRevision'], str)
                 or set(value['witness']) != {'caHash', 'certificateHash'}
                 or any(not re.fullmatch(r'[0-9a-f]{64}', str(item)) for item in value['witness'].values())
-                or set(value['nss']) != set(NSS_FILES)):
+                or set(value['nss']) != set(NSS_FILES)
+                or set(value['fencing']) != {'host', 'pveNode', 'ca'}
+                or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}', str(value['fencing']['host']))
+                or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9-]{0,62}', str(value['fencing']['pveNode']))
+                or not str(value['fencing']['ca']).startswith('-----BEGIN CERTIFICATE-----')
+                or len(value['fencing']['ca']) > 16384):
             raise ValueError('Inconsistent replacement bundle.')
         nss = {}
         for item, entry in value['nss'].items():
@@ -425,6 +432,44 @@ def check_fencing(plan):
     return credential
 
 
+def fencing_ca():
+    """The public Proxmox CA that A's fencing agent trusts."""
+    fd = os.open(FENCING_CA, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+    with os.fdopen(fd, encoding='ascii') as source:
+        info = os.fstat(source.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022 or info.st_size > 16384:
+            raise ValueError('The Proxmox fencing CA must be controlled by root.')
+        return source.read(16385)
+
+
+def install_fencing(value, plan, token):
+    """Build B's profile from the Proxmox helper's node-b.json and the endpoint A already uses."""
+    if CREDENTIAL.exists() or CREDENTIAL.is_symlink():
+        if token is not None:
+            raise StepRefused('This node already has a fencing profile. Leave out --token, or review and remove the old profile.')
+        return
+    if token is None:
+        raise StepRefused('Pass --token with node-b.json from the Proxmox helper (replace-VMID/node-b.json), '
+                          'copied as a root-only file.')
+    try:
+        issued = json.loads(native.private_bytes(token, 16384))
+        if (not isinstance(issued, dict) or set(issued) != {'version', 'tokenId', 'token', 'target', 'expires'}
+                or issued['version'] != 1 or type(issued['target']) is not int or type(issued['expires']) is not int
+                or not re.fullmatch(r'[a-zA-Z0-9_.-]+@pve![a-zA-Z0-9_.-]+', str(issued['tokenId']))
+                or not re.fullmatch(r'[a-fA-F0-9-]{36}', str(issued['token']))):
+            raise ValueError('Not a node-b token file.')
+    except (OSError, ValueError) as exc:
+        raise StepRefused('Use node-b.json from the Proxmox helper, copied unchanged as a root-only file.') from exc
+    primary = plan['nodes'][0]['target']
+    if str(issued['target']) != primary:
+        raise StepRefused(f'The token file is for VM {issued["target"]}, not for node A (VM {primary}).')
+    fencing = value['fencing']
+    write_once(FENCING_CA, fencing['ca'], 0o644, 'A different Proxmox fencing CA is installed. Review it first.')
+    profile = dict(version=1, host=fencing['host'], pveNode=fencing['pveNode'], target=issued['target'],
+                   expires=issued['expires'], tokenId=issued['tokenId'], token=issued['token'])
+    atomic_write(CREDENTIAL, json.dumps(profile), 0o600)
+
+
 def write_nss(nss):
     for directory in (preflight.NSS.parent.parent, preflight.NSS.parent, preflight.NSS):
         directory.mkdir(mode=0o700, exist_ok=True)
@@ -449,7 +494,7 @@ def write_once(path, text, mode, message):
     atomic_write(path, text, mode)
 
 
-def join(path):
+def join(path, token=None):
     """On the replacement B: verify every prerequisite, then install the cluster files without starting Corosync."""
     value, plan, nss = read_bundle(path)
     operation, target, stamp = value['operation'], value['standbyTarget'], value['planHash']
@@ -476,6 +521,7 @@ def join(path):
     except ValueError as exc:
         raise StepRefused(f'Prepare the cluster packages with network time working: {PREPARE}. '
                           'Then run join again with the same bundle.') from exc
+    install_fencing(value, plan, token)
     check_fencing(plan)
     plan, topology, stamp, folder = native.context(operation)
     local = dict(version=1, interface=topology['interface'], vip=topology['vip'], address=topology['vip'].split('/')[0])
@@ -743,6 +789,7 @@ def main(argv=None):
     parser.add_argument('--scope', type=Path, help='retarget-fencing: root-only node-a-scope.json from the Proxmox helper.')
     parser.add_argument('--target', help='bundle: the VM ID of the replacement B.')
     parser.add_argument('--bundle', type=Path, help='join: root-only bundle file created on node A.')
+    parser.add_argument('--token', type=Path, help="join: root-only node-b.json from the Proxmox helper, if B has no fencing profile yet.")
     parser.add_argument('--key', type=Path, help='install-key: root-only key file from prepare-key on node A.')
     parser.add_argument('--peer-key-sha256', help='rotate-key: the keySha256 value install-key printed on B.')
     args = parser.parse_args(argv)
@@ -766,7 +813,7 @@ def main(argv=None):
         steps = {'recover-quorum': lambda: recover_quorum(args.operation, args.retired_vm),
                  'retarget-fencing': lambda: retarget_fencing(args.operation, args.scope),
                  'bundle': lambda: bundle(args.operation, args.target),
-                 'join': lambda: join(args.bundle),
+                 'join': lambda: join(args.bundle, args.token),
                  'prepare-key': lambda: prepare_key(args.operation),
                  'install-key': lambda: install_key(args.key),
                  'rotate-key': lambda: rotate_key(args.operation, args.peer_key_sha256),
