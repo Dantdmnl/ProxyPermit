@@ -5,6 +5,7 @@ Historical deployments are not assigned retrospective release tags.
 ## [Unreleased]
 
 - Update the Dutch and English roadmap to the v1.4.1 baseline, list the v1.4.1 additions and clarify overlapping or open-ended items.
+- Remove the unused, undocumented Let's Encrypt DNS-challenge script `scripts/deploy/setup-letsencrypt.sh`. Administrator-provided certificates remain supported through the installer and Settings.
 
 ## [1.4.1] - 2026-11-30
 
