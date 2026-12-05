@@ -387,11 +387,59 @@ async function main() {
         writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'unsafe', validFor: 20 }));
         await page.reload();
         await page.locator('#ha-protection-status').filter({ hasText: 'Tegenstrijdig clusterbezit gedetecteerd' }).waitFor();
+        // The start page shows both nodes from A's point of view.
+        const nodeStatus = { configured_role: 'MASTER', current_state: 'MASTER', hostname: 'fixture-a', tinyproxy_active: true,
+            tinyproxy_check_status: 'active', vip_active: true, vip_address: '192.0.2.10', canEditRules: true };
+        await page.route('**/api/status', route => route.fulfill({ json: nodeStatus }));
+        const publishedRevision = JSON.parse(readFileSync(file('ha-published-policy.json'), 'utf8')).revision;
+        const contact = age => writeFileSync(file('ha-replication-status.json'), JSON.stringify({
+            state: 'reported', revision: publishedRevision, checked: Math.floor(Date.now() / 1000) - age }));
+        writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'protected', checked: Math.floor(Date.now() / 1000),
+            validFor: 20, owners: 1, quorate: true, witnessConnected: true, fencingConfigured: true, fencingReady: true, policySafe: true }));
+        for (const language of ['en', 'nl']) {
+            for (const theme of ['light', 'dark']) {
+                for (const width of [360, 1440]) {
+                    seed();
+                    contact(5);
+                    await page.setViewportSize({ width, height: 800 });
+                    await page.goto(base + '/?lang=' + language);
+                    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+                    const overview = page.locator('#clusterOverview');
+                    await overview.locator('#clusterSummary').filter({
+                        hasText: language === 'en' ? 'Both nodes are healthy.' : 'Beide nodes zijn in orde.' }).waitFor();
+                    assert.equal(await overview.getAttribute('data-state'), 'active');
+                    assert.equal(await overview.locator('[data-node="a"]').evaluate(card => card.classList.contains('holds-vip')), true);
+                    assert.equal(await overview.locator('[data-node="b"]').evaluate(card => card.classList.contains('holds-vip')), false);
+                    assert.equal(await overview.locator('[data-node="b"] [data-field="state"]').textContent(),
+                        language === 'en' ? 'Reachable' : 'Bereikbaar');
+                    assert.equal(await overview.locator('[data-node="b"] [data-field="address"]').textContent(), '192.0.2.12');
+                    assert.match(await overview.locator('#clusterVip').textContent(), /192\.0\.2\.10 (on|op) node A/);
+                    assert.match(await overview.locator('#clusterPolicy').textContent(), new RegExp(publishedRevision.slice(0, 12)));
+                    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+                    const [a, b] = await Promise.all(['a', 'b'].map(node => overview.locator(`[data-node="${node}"]`).boundingBox()));
+                    assert.ok(width < 651 ? b.y >= a.y + a.height : Math.abs(a.y - b.y) < 1, JSON.stringify({ width, a, b }));
+                }
+            }
+        }
+        contact(600);
+        await page.goto(base + '/?lang=en');
+        await page.locator('#clusterSummary').filter({ hasText: 'The cluster needs attention.' }).waitFor();
+        assert.equal(await page.locator('[data-node="b"] [data-field="state"]').textContent(), 'No recent contact');
+        assert.match(await page.locator('[data-node="b"] [data-field="detail"]').textContent(), /minutes ago/);
+        await page.route('**/api/status', route => route.fulfill({ status: 503, json: {} }));
+        await page.reload();
+        await page.locator('[data-node="a"] [data-field="state"]').filter({ hasText: 'Status unconfirmed' }).waitFor();
+        await page.unroute('**/api/status');
+        writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'unsafe', validFor: 20 }));
         const monitor = await browser.newContext();
         assert.equal((await monitor.request.post(base + '/api/auth/login', { data: { username: 'monitor', password } })).status(), 200);
         const readOnly = await monitor.newPage();
         await readOnly.goto(base + '/settings?lang=en');
         assert.equal(await readOnly.locator('[data-ha-policy="rotate-key"]').count(), 0);
+        await readOnly.goto(base + '/?lang=en');
+        await readOnly.locator('#clusterOverview [data-node="b"] [data-field="state"]').filter({ hasText: /\S/ }).waitFor();
+        assert.equal(await readOnly.locator('#clusterOverview [data-field="address"]:visible').count(), 0);
+        assert.equal(await readOnly.locator('#clusterOverview a[href^="/settings"]').count(), 0);
         assert.equal((await monitor.request.post(base + '/api/proxy/ha-replication/rotate-key', { data: { password } })).status(), 403);
         assert.equal(await readOnly.locator('#https-control').count(), 0);
         assert.equal(await readOnly.locator('#cluster-preparation').count(), 0);

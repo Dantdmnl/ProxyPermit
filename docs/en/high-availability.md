@@ -98,6 +98,13 @@ explains recovery and service checks.
   and serves that client. Restore A and check both status displays again.
 - Record the management addresses, the VIP, recovery access and backup location.
 
+The **Cluster** panel on the Overview page summarizes both nodes from the node
+you are signed in to: its own role, proxy service and VIP, when the other node
+last exchanged policy with it, failover protection and policy synchronization.
+A node has no direct view of its peer. Without cluster protection, the panel
+therefore reports VIP ownership only for the node you are signed in to. Only
+system administrators see the node addresses and the link to Settings.
+
 A matching revision proves policy agreement, not that client traffic works.
 Do both checks. See [Troubleshooting](troubleshooting.md) if they disagree.
 

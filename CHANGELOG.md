@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Show a Cluster panel on the Overview page of managed HA nodes: both nodes with their role, proxy service and VIP, the time of the last policy exchange with the peer, failover protection and policy synchronization. The new read-only `/api/cluster/overview` endpoint shares the synchronization status logic with Settings and returns node addresses only to system administrators.
 - Let administrators move console dialogs by their title bar on wide screens. Dialogs stay within the window, reopen centered and return to the center on a double-click; narrow screens keep them fixed. Add a roadmap section for a workspace-style console.
 - Show numbered installer phases with their duration and live release-check progress: one updating line with the current test on a terminal, one line per test module otherwise. A failed check lists only the failed tests, with the full report kept as `release-checks.log` in the backup directory.
 - Keep routine apt, pip, sudoers validation and rollback output out of the installer unless a step fails, and stop repeating the reviewed plan as JSON when the wizard hands over to sudo.

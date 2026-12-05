@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace-dialogs.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/cluster-overview.css', v=app_version) }}">
     <script src="{{ url_for('static', filename='js/version.js', v=app_version) }}"></script>
     <script id="locale-data" type="application/json">{{ {'locale': locale, 'messages': locale_catalog} | tojson }}</script>
     <script src="{{ url_for('static', filename='js/i18n.js', v=app_version) }}"></script>
@@ -94,6 +95,40 @@
                     </button>
                 </div>
             </div>
+
+            {% if app_config.managedHa and management_node_role %}
+            <section class="cluster-overview auth-required" id="clusterOverview" data-local-role="{{ management_node_role }}" data-state="unknown" aria-labelledby="clusterOverviewTitle">
+                <div class="cluster-overview-heading">
+                    <div>
+                        <h2 id="clusterOverviewTitle">{{ _('Cluster') }}</h2>
+                        <p id="clusterSummary" role="status">{{ _('Clusterstatus laden...') }}</p>
+                    </div>
+                    {% if permissions.admin %}<a class="button button-secondary" href="/settings#ha-title">{{ _('HA-instellingen') }}</a>{% endif %}
+                </div>
+                <div class="cluster-nodes">
+                    {% for node in ('a', 'b') %}
+                    <article class="cluster-node" data-node="{{ node }}" data-state="unknown" aria-labelledby="clusterNode{{ node }}">
+                        <header>
+                            <h3 id="clusterNode{{ node }}">{{ _('Node A') if node == 'a' else _('Node B') }}</h3>
+                            <span class="cluster-node-tag">{{ _('Deze node') if node == management_node_role else _('Andere node') }}</span>
+                            <span class="cluster-vip-tag">VIP</span>
+                        </header>
+                        <p class="cluster-node-address" data-field="address" hidden></p>
+                        <dl>
+                            <div><dt>{{ _('Status') }}</dt><dd data-field="state">—</dd></div>
+                            <div><dt>{{ _('Virtueel IP') }}</dt><dd data-field="vip">—</dd></div>
+                            <div><dt>{{ _('Proxy') if node == management_node_role else _('Laatste contact') }}</dt><dd data-field="detail">—</dd></div>
+                        </dl>
+                    </article>
+                    {% endfor %}
+                </div>
+                <dl class="cluster-facts">
+                    <div><dt>{{ _('Virtueel IP') }}</dt><dd id="clusterVip">—</dd></div>
+                    <div><dt>{{ _('Failover protection') }}</dt><dd id="clusterProtection">—</dd></div>
+                    <div><dt>{{ _('Beleid synchroniseren') }}</dt><dd id="clusterPolicy">—</dd></div>
+                </dl>
+            </section>
+            {% endif %}
 
             <div class="stats auth-required" id="stats">
                 <div class="stat-card">
@@ -308,6 +343,7 @@
 
     <script id="appConfig" type="application/json">{{ app_config | tojson }}</script>
     <script src="{{ url_for('static', filename='js/rules.js', v=app_version) }}"></script>
+    <script src="{{ url_for('static', filename='js/cluster-overview.js', v=app_version) }}" defer></script>
     <script defer src="{{ url_for('static', filename='js/manager.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-dialog.js', v=app_version) }}"></script>
 

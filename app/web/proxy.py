@@ -103,6 +103,10 @@ def record_published_policy(filter_path, logger):
             logger.error('Could not record HA publication failure status.')
 
 
+# Synchronization polls well within this window; older contact is not current.
+PEER_CONTACT_WINDOW = 90
+
+
 def register_proxy_api(app, requires_auth, authenticated, manager, audit):
     routes = Blueprint('proxy', __name__)
 
@@ -366,6 +370,70 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
 
     app.extensions['ha_policy_reconcile'] = reconcile_policy
 
+    def replication_summary(role):
+        """Return the local view of HA policy replication; never include peer secrets."""
+        policy = replication.read_state('published-policy') or {}
+        status = replication.read_state('replication-status')
+        peer = replication.read_state('peer')
+        credential = credentials.public_status(peer)
+        if status:
+            fresh = time.time() - status['checked'] < PEER_CONTACT_WINDOW
+            matching = (status.get('revision') == policy.get('revision') if role == 'a'
+                        else status['state'] == 'synchronized')
+            if role == 'a' and replication.state('publication-error').exists():
+                matching = False
+            if credential['state'] in ('expired', 'invalid'):
+                matching = False
+            status['state'] = 'synchronized' if fresh and matching else 'pending'
+        store = config_store()
+        filters = TinyproxyConfigStore(manager.whitelist_path)
+        if peer and policy_recovery_required(store, filters):
+            try:
+                # A normal publication holds the policy lock until its checkpoints are cleared.
+                with file_lock(str(filters.path) + '.lock', timeout=0):
+                    if policy_recovery_required(store, filters):
+                        status = {**(status or {}), 'state': 'pending', 'reason': 'local-recovery'}
+            except LockTimeout:
+                pass
+        return dict(paired=bool(peer), credential=credential, status=status, revision=policy.get('revision'))
+
+    @routes.get('/api/cluster/overview')
+    @requires_auth
+    def cluster_overview():
+        if not session.get('user'):
+            return jsonify(error='Authentication required'), 403
+        if not managed_ha() or not activation_supported():
+            return jsonify(schema=1, managed=False)
+        role = os.getenv('PROXYPERMIT_HA_NODE')
+        if role not in ('a', 'b'):
+            return jsonify(schema=1, managed=True, role=None)
+        try:
+            summary = replication_summary(role)
+        except (ConfigError, KeyError, OSError, TimeoutError, ValueError):
+            summary = None
+        status = (summary or {}).get('status') or {}
+        # A records when B last fetched policy; B records when it last reached A.
+        contact = status.get('checked' if role == 'a' else 'primaryChecked') if summary and summary['paired'] else None
+        now = int(time.time())
+        policy = None
+        if summary:
+            # A shows the revision it publishes; B shows the revision it last applied.
+            revision = summary['revision'] if role == 'a' else status.get('revision')
+            policy = dict(paired=summary['paired'], state=status.get('state') if summary['paired'] else 'unpaired',
+                          reason=status.get('reason'), checked=status.get('checked'),
+                          revision=revision[:12] if isinstance(revision, str) else None,
+                          credential=summary['credential'].get('state'))
+        evidence = cluster.read_status()
+        fields = ('state', 'checked', 'validFor', 'owners', 'quorate', 'witnessConnected', 'fencingConfigured',
+                  'fencingReady', 'policySafe', 'localFencingCredential', 'waitingForAll', 'evidenceUnavailable')
+        result = dict(schema=1, managed=True, role=role, capturedAt=now,
+                      peer=dict(lastContact=contact if type(contact) is int else None,
+                                reachable=type(contact) is int and 0 <= now - contact < PEER_CONTACT_WINDOW),
+                      policy=policy, protection={key: evidence[key] for key in fields if key in evidence})
+        if app.extensions['has_permission']('admin'):
+            result['addresses'] = dict(a=os.getenv('NODE0_ADDRESS', ''), b=os.getenv('NODE1_ADDRESS', ''))
+        return jsonify(result), 200, {'Cache-Control': 'no-store'}
+
     @routes.route('/internal/ha/<action>', methods=['GET', 'POST'])
     def ha_peer(action):
         if (not managed_ha() or not activation_supported() or os.getenv('PROXYPERMIT_HA_NODE') != 'a'
@@ -496,31 +564,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 audit('ha_replication_disconnected')
                 return jsonify(success=True)
             if action == 'status':
-                policy = replication.read_state('published-policy') or {}
-                status = replication.read_state('replication-status')
-                peer = replication.read_state('peer')
-                credential = credentials.public_status(peer)
-                if status:
-                    fresh = time.time() - status['checked'] < 90
-                    matching = (status.get('revision') == policy.get('revision') if role == 'a'
-                                else status['state'] == 'synchronized')
-                    if role == 'a' and replication.state('publication-error').exists():
-                        matching = False
-                    if credential['state'] in ('expired', 'invalid'):
-                        matching = False
-                    status['state'] = 'synchronized' if fresh and matching else 'pending'
-                store = config_store()
-                filters = TinyproxyConfigStore(manager.whitelist_path)
-                if peer and policy_recovery_required(store, filters):
-                    try:
-                        # A normal publication holds the policy lock until its checkpoints are cleared.
-                        with file_lock(str(filters.path) + '.lock', timeout=0):
-                            if policy_recovery_required(store, filters):
-                                status = {**(status or {}), 'state': 'pending', 'reason': 'local-recovery'}
-                    except LockTimeout:
-                        pass
-                return jsonify(paired=bool(peer), credential=credential,
-                               status=status, revision=policy.get('revision'), protection=cluster.read_status())
+                return jsonify(**replication_summary(role), protection=cluster.read_status())
             return '', 403
         except (ConfigError, KeyError, OSError, TimeoutError, ValueError):
             return jsonify(error='HA replication request failed. Check the peer and TLS configuration.'), 409

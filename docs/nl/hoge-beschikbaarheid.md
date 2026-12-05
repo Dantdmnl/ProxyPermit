@@ -99,6 +99,14 @@ eerst het resultaat voordat je opnieuw begint. De
   en dat apparaat bedient. Herstel A en controleer beide statusweergaven opnieuw.
 - Leg de beheeradressen, het VIP, de hersteltoegang en de back-uplocatie vast.
 
+Het paneel **Cluster** op de pagina Overzicht vat beide nodes samen vanuit de
+node waarop je bent ingelogd: de eigen rol, proxyservice en het VIP, wanneer de
+andere node voor het laatst beleid uitwisselde, de bescherming bij overname en
+de beleidssynchronisatie. Een node kijkt niet rechtstreeks naar de andere node.
+Zonder clusterbescherming toont het paneel daarom alleen voor de node waarop je
+bent ingelogd of die het VIP bedient. Alleen systeembeheerders zien de
+nodeadressen en de koppeling naar Instellingen.
+
 Gelijke revisies bewijzen dat het beleid overeenkomt, niet dat clientverkeer werkt.
 Controleer beide. Lees [Problemen oplossen](problemen-oplossen.md) bij een afwijking.
 
