@@ -1,6 +1,7 @@
 """Guards of the guided standby replacement on node A."""
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -95,6 +96,14 @@ class StepTests(unittest.TestCase):
         run.assert_called_once_with('/usr/sbin/corosync-cmapctl', '-s', 'quorum.cancel_wait_for_all', 'u8', '1')
         self.audit.assert_called_once_with('cluster_quorum_recovered', 'a' * 32)
 
+    def test_status_tells_retargeting_from_joining_by_the_standby_power_state(self):
+        for power, step in (('off', 'replace-fencing-scope-then-retarget-fencing'),
+                            ('on', 'bundle-then-join-on-new-b'), ('unverified', 'review-fencing-profile')):
+            with self.subTest(power=power), self.facts(dict(quorate=True, owners=1, state='degraded')),                     patch.object(replace, 'fence_status', return_value=power):
+                self.assertEqual(replace.status()['next'], step)
+        with self.facts(dict(waitingForAll=True, quorate=False)):
+            self.assertEqual(replace.status()['next'], 'recover-quorum')
+
     def test_retarget_restores_the_profile_when_proxmox_rejects_the_new_scope(self):
         scope = dict(version=1, tokenId='fence@pve!node-a', target=8108, expires=4102444800)
         writes = []
@@ -123,6 +132,116 @@ class StepTests(unittest.TestCase):
                     self.assertRaisesRegex(replace.StepRefused, message):
                 replace.retarget_fencing(None, Path('scope.json'))
             write.assert_not_called()
+
+
+def members():
+    return dict(version=1, planHash=cluster_setup.plan_hash(plan()), standbyTarget='8108', retiredTargets=['8102'], changed=1)
+
+
+class TransferTests(unittest.TestCase):
+    def setUp(self):
+        self.audit = patch.object(replace, 'audit').start()
+        self.addCleanup(patch.stopall)
+
+    def make_bundle(self, **changes):
+        writes = {}
+        folder = Path(tempfile.mkdtemp())
+        nss = {name: (('fixture-' + name).encode(), 0o600) for name in replace.NSS_FILES}
+        with patch.object(replace, 'survivor', return_value=('a' * 32, plan(), folder)), \
+                patch.object(replace, 'facts', return_value=dict(evidence=dict(quorate=True, owners=1), peerMember=False,
+                                                                targets=['8101', '8108'], profileTarget='8108')), \
+                patch.object(replace.bootstrap, 'plan'), \
+                patch('scripts.deploy.management_tls.protected', return_value=cluster_topology.corosync_config(plan())), \
+                patch.object(replace, 'environment', return_value={}), \
+                patch.object(replace, 'policy_state', return_value=dict(revision='r' * 16)), \
+                patch.object(replace, 'nss_file', side_effect=lambda path: nss[path.name]), \
+                patch.object(replace, 'witness_hashes', return_value=dict(caHash='c' * 64, certificateHash='d' * 64)), \
+                patch.object(replace.cluster_setup, 'protected', return_value=members()), \
+                patch.object(replace, 'atomic_write', side_effect=lambda path, text, mode: writes.update({path: text})):
+            result = replace.bundle(None, '8108')
+        value = json.loads(writes[Path(result['bundle'])])
+        value.update(changes)
+        return value
+
+    def read(self, value):
+        with patch.object(replace.native, 'private_bytes', return_value=json.dumps(value).encode()):
+            return replace.read_bundle(Path('bundle.json'))
+
+    def test_bundle_carries_identity_and_witness_but_never_the_cluster_key(self):
+        value = self.make_bundle()
+        self.assertEqual(value['cluster'], cluster_topology.name(plan()))
+        self.assertEqual(value['members']['standbyTarget'], '8108')
+        self.assertNotIn('authkey', json.dumps(value))
+        self.audit.assert_called_once_with('cluster_standby_bundle_created', 'a' * 32)
+        _, read_plan, nss = self.read(value)
+        self.assertEqual(read_plan, plan())
+        self.assertEqual(nss['key4.db'], (b'fixture-key4.db', 0o600))
+
+    def test_bundle_waits_for_fencing_to_target_the_replacement(self):
+        with patch.object(replace, 'survivor', return_value=('a' * 32, plan(), Path('.'))), \
+                patch.object(replace, 'facts', return_value=dict(evidence=dict(quorate=True, owners=1), peerMember=False,
+                                                                targets=['8101', '8102'], profileTarget='8102')), \
+                self.assertRaisesRegex(replace.StepRefused, 'retarget-fencing'):
+            replace.bundle(None, '8108')
+
+    def test_bundle_rejects_tampering_and_clock_differences(self):
+        now = int(time.time())
+        cases = ((dict(planHash='0' * 64), 'copied unchanged'),
+                 (dict(standbyTarget='8102'), 'copied unchanged'),
+                 (dict(nss={}), 'copied unchanged'),
+                 (dict(created=now + 300), 'clock on this node is behind'),
+                 (dict(expires=now - 1), 'expired'))
+        for changes, message in cases:
+            with self.subTest(message=message), self.assertRaisesRegex(replace.StepRefused, message):
+                self.read(self.make_bundle(**changes))
+
+    def test_standby_checks_release_role_and_synchronized_policy(self):
+        value = self.make_bundle()
+        good = dict(PROXYPERMIT_MANAGED_HA='true', PROXYPERMIT_HA_NODE='b')
+        synced = dict(state='synchronized', revision='r' * 16, checked=int(time.time()))
+        cases = ((dict(value, release='0.0.1'), good, synced, 'Install ProxyPermit 0.0.1'),
+                 (value, dict(good, PROXYPERMIT_HA_NODE='a'), synced, 'replacement node B'),
+                 (value, good, dict(synced, revision='other'), 'synchronized'),
+                 (value, good, dict(synced, checked=1), 'synchronized'))
+        for bundle, values, status, message in cases:
+            with self.subTest(message=message), \
+                    patch.object(replace.cluster_setup, 'require_installed_pair'), \
+                    patch.object(replace.socket, 'gethostname', return_value='node-b'), \
+                    patch.object(replace, 'policy_state', return_value=status), \
+                    patch.object(replace.bootstrap, 'run') as run, \
+                    self.assertRaisesRegex(replace.StepRefused, message):
+                replace.check_standby(bundle, plan(), values)
+            run.assert_not_called()
+
+    def test_standby_fencing_must_reach_only_node_a(self):
+        def check(credential, endpoint='192.0.2.100', power='on'):
+            with patch.object(replace.cluster_setup, 'protected', return_value=credential), \
+                    patch.object(replace.install, 'require_trusted_path'), \
+                    patch.object(replace.socket, 'getaddrinfo', return_value=[(2, 1, 6, '', (endpoint, 8006))]), \
+                    patch.object(replace, 'fence_status', return_value=power) as status:
+                replace.check_fencing(plan())
+            return status
+        status = check(credential(8101))
+        status.assert_called_once_with(credential(8101), '8101')
+        for args, message in (((credential(8102),), 'must target node A'),
+                              ((credential(8101), '198.51.100.9'), 'must resolve to 192.0.2.100'),
+                              ((credential(8101), '192.0.2.100', 'unverified'), 'could not confirm')):
+            with self.subTest(message=message), self.assertRaisesRegex(replace.StepRefused, message):
+                check(*args)
+
+    def test_join_refuses_a_node_with_other_cluster_state_and_repeats_safely(self):
+        with patch.object(replace.cluster, 'reserved', return_value=True), \
+                patch.object(replace.cluster_setup, 'protected', return_value=dict(operation='b' * 32)), \
+                self.assertRaisesRegex(replace.StepRefused, 'freshly installed VM'):
+            replace.joined_state('a' * 32, '8108')
+        done = dict(operation='a' * 32, phase='transport', replacement=dict(target='8108'))
+        with patch.object(replace, 'read_bundle', return_value=(self.make_bundle(), plan(), {})), \
+                patch.object(replace, 'environment', return_value={}), \
+                patch.object(replace.cluster, 'reserved', return_value=True), \
+                patch.object(replace.cluster_setup, 'protected', return_value=done), \
+                patch.object(replace, 'check_standby') as check:
+            self.assertFalse(replace.join(Path('bundle.json'))['changed'])
+        check.assert_not_called()
 
 
 if __name__ == '__main__':

@@ -303,6 +303,16 @@ def transport(operation):
     save(state)
     write_key(KEY, key)
     atomic_write(bootstrap.CONFIG, configuration, 0o640)
+    install_assets()
+    state['phase'] = 'transport'
+    state['configHash'] = digest(bootstrap.CONFIG)
+    state['keyHash'] = digest(KEY)
+    save(state)
+    return state
+
+
+def install_assets():
+    """Install this release's OCF VIP agent and private cluster logging; refuse administrator changes."""
     content = Path(ha_resource.__file__).read_text()
     if AGENT.exists() or AGENT.is_symlink():
         if AGENT.is_symlink() or AGENT.read_text() != content:
@@ -318,11 +328,6 @@ def transport(operation):
                 raise ValueError('An existing cluster logging policy differs.')
         logging_policy.write_asset(target, expected)
     bootstrap.run('/usr/bin/systemctl', 'daemon-reload')
-    state['phase'] = 'transport'
-    state['configHash'] = digest(bootstrap.CONFIG)
-    state['keyHash'] = digest(KEY)
-    save(state)
-    return state
 
 
 def start(operation):

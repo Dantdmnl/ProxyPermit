@@ -550,6 +550,27 @@ On node A, run the guarded steps as root from the active release
    the new target in `/etc/proxypermit/cluster-members.json` and changes the
    host map. If Proxmox rejects A's token for the new VM, the previous profile is
    restored and nothing else changes.
+4. `bundle --target NEW_VMID` writes `replacement-NEW_VMID.json` to the operation
+   folder. It contains the plan, the members record and the shared witness client
+   certificate, but never the Corosync key. It is valid for one hour. Copy it to
+   the new B as a root-only file (mode `0600`) over a trusted channel, and delete
+   the copy when the join is finished.
+
+Prepare the new B as a fresh VM with the same hostname and address as the retired
+B, installed from the same release as A with `--mode ha --ha-node b`. Pair it with
+A in Settings, install its fencing profile `node-b.json` and the fencing agent
+(`scripts.deploy.proxmox_fence --apply`), and enable UFW. Then run on B:
+
+5. `join --bundle FILE`. It refuses until every condition holds: same release
+   as A, the policy from the bundle is synchronized, network time works, the
+   cluster packages are prepared, the Proxmox host name resolves to the fencing
+   address, and B's own token confirms that A is on. If the packages are missing,
+   `join` stores the plan and tells you to run
+   `scripts.deploy.cluster_bootstrap --role node --apply`; then run `join` again.
+   `join` reserves Keepalived, adds the cluster firewall rules and installs the
+   Corosync configuration, the witness certificate and the members record.
+   Corosync stays stopped: B gets the cluster key only when the key is rotated
+   from A, so the retired B can never rejoin with its old key.
 
 The cluster name and witness certificate stay the same: they belong to the
 enrolled plan, while the members file holds the current standby VM and every
