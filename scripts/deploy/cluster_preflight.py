@@ -81,7 +81,8 @@ def power_observation(plan, side, stamp, folder, action):
     if action not in ('fence-off', 'fence-on'):
         raise ValueError('Unknown power observation.')
     credential = cluster_setup.protected(CREDENTIAL, private=True)
-    peer = plan['nodes'][1 if side == 'a' else 0]
+    index = 1 if side == 'a' else 0
+    peer = {**plan['nodes'][index], 'target': cluster_setup.fence_targets(plan)[index]}
     if not isinstance(credential, dict) or type(credential.get('target')) is not int or str(credential['target']) != peer['target']:
         raise ValueError('The fencing credential must be limited to the other node in this plan.')
     install.require_trusted_path(Path(FENCE), directory=False)

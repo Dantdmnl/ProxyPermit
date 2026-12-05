@@ -339,7 +339,7 @@ def start(operation):
     return state
 
 
-def configuration_matches(cib, plan, host, pve_node, target_role='Stopped'):
+def configuration_matches(cib, plan, host, pve_node, target_role='Stopped', targets=None):
     # Rebuild only the exact owned bootstrap sections; retain CIB generations
     # and all runtime state for version-checked replacement.
     candidate = ET.fromstring(ET.tostring(cib))
@@ -359,7 +359,8 @@ def configuration_matches(cib, plan, host, pve_node, target_role='Stopped'):
         return False
     settings.remove(own)
     try:
-        cluster_topology.initial_configuration(candidate, plan, host, pve_node)
+        cluster_topology.initial_configuration(candidate, plan, host, pve_node,
+                                               targets or cluster_setup.fence_targets(plan))
     except ValueError:
         return False
     candidate.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes/nvpair[@name='target-role']").set('value', target_role)
@@ -399,7 +400,8 @@ def seed(operation):
         cib = cluster_maintenance.query()
         if configuration_matches(cib, plan, credential['host'], credential['pveNode']):
             break
-        cluster_topology.initial_configuration(cib, plan, credential['host'], credential['pveNode'])
+        cluster_topology.initial_configuration(cib, plan, credential['host'], credential['pveNode'],
+                                               cluster_setup.fence_targets(plan))
         if cluster_maintenance.replace(cib):
             break
     else:

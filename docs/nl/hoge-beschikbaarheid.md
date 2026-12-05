@@ -560,9 +560,31 @@ tokens van B in. Daarna verplaatst hij de bevoegdheid van A van de oude VM naar
 de vervanger en maakt hij voor de vervanger een token met een nieuwe naam,
 beperkt tot VM A. Het bestaande token van A behoudt zijn waarde en krijgt de
 nieuwe vervaldatum. De resultaten staan in `replace-NIEUW_VMID` in de bestaande
-map met fencinggegevens. Werk daarna het lokale fencingprofiel van A en de
-hosttoewijzing van het cluster bij naar de nieuwe VM. Zie de
+map met fencinggegevens. Zie de
 [vervangingsproef](verification.md#definitieve-vervanging-van-de-stand-bynode-op-proxmox).
+
+Voer daarna op node A als root de beveiligde stappen uit vanuit de actieve release
+(`cd /opt/proxypermit/current && sudo .venv/bin/python -m scripts.deploy.cluster_replace STAP`):
+
+1. `status` wijzigt niets. Je ziet de vastgelegde stand-by-VM, of B nog lid is
+   van Corosync, of A op alle nodes wacht en welke stap volgt.
+2. `recover-quorum --retired-vm OUD_VMID` is alleen nodig als A na het verwijderen
+   van de oude B door WaitForAll geblokkeerd blijft. De stap weigert, tenzij B
+   afwezig is, het VM-ID overeenkomt met de vastgelegde stand-by, de witness
+   verbonden is en de eigen fencingagent van A via Proxmox bevestigt dat de VM
+   uitstaat. Dit geldt alleen voor de draaiende Corosync; bij iedere volgende
+   koude start wacht het cluster weer op alle nodes.
+3. `retarget-fencing --scope BESTAND` gebruikt het root-only bestand
+   `node-a-scope.json` uit `replace-NIEUW_VMID`; daar staat geen geheim in. De stap
+   vereist quorum, het VIP op A en een ongewijzigde clusterconfiguratie. Hij werkt
+   het profiel van A bij, legt het nieuwe doel vast in
+   `/etc/proxypermit/cluster-members.json` en past de hosttoewijzing aan. Weigert
+   Proxmox het token van A voor de nieuwe VM, dan wordt het vorige profiel
+   teruggezet en verandert er verder niets.
+
+De clusternaam en het witnesscertificaat blijven gelijk: die horen bij het
+oorspronkelijke plan. Het ledenbestand bevat de huidige stand-by-VM en alle oude.
+Een oud VM-ID kan nooit opnieuw als stand-by worden gebruikt.
 
 De rol bevat `VM.Audit` en `VM.PowerMgmt`. Die laatste Proxmox-bevoegdheid staat
 ook starten en resetten van die andere VM toe. Er is geen toegang tot hostbeheer
