@@ -24,7 +24,7 @@
 }
 
 [data-theme="dark"] body { background: var(--canvas); color: var(--ink); }
-[data-theme="dark"] a:not(.sidebar a) { color: var(--accent); }
+[data-theme="dark"] a:not(.sidebar a, .button) { color: var(--accent); }
 [data-theme="dark"] :is(.card,.status-bar,.stat-card,.summary div,.change-bar,.modal-content,.modal-modern,
                        .rule-dialog,.toast,.skip-link) {
     background: var(--surface);
