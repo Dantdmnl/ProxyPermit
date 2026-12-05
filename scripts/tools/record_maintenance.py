@@ -24,7 +24,8 @@ def main(argv=None):
         'management_tls_requested', 'management_tls_enabled', 'management_tls_renewed', 'management_tls_recovered',
         'management_tls_prepared', 'cluster_setup_reserved', 'cluster_setup_transport_started',
         'cluster_setup_configuration_seeded', 'cluster_setup_activation_requested', 'cluster_setup_activation_retried',
-        'cluster_setup_activated', 'cluster_web_plan_saved', 'cluster_web_packages_prepared'))
+        'cluster_setup_activated', 'cluster_web_plan_saved', 'cluster_web_packages_prepared',
+        'cluster_quorum_recovered', 'cluster_standby_fencing_retargeted'))
     parser.add_argument('operation')
     parser.add_argument('actor_uid', type=int)
     parser.add_argument('--requested-by')

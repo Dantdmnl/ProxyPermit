@@ -164,7 +164,7 @@ def inspect(values, *, include_plan=False):
                     try:
                         credential = setup.protected(Path('/etc/proxypermit/proxmox-fencing.json'), private=True)
                         role = values.get('PROXYPERMIT_HA_NODE')
-                        expected = plan['nodes'][1 if role == 'a' else 0]['target']
+                        expected = setup.fence_targets(plan)[1 if role == 'a' else 0]
                         if role not in ('a', 'b') or str(credential['target']) != expected:
                             raise ValueError('The fencing profile must target the installed peer.')
                         # No credential enters command arguments or the public report.

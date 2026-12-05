@@ -531,9 +531,29 @@ stopped. The helper first revokes every earlier B token, then moves A's
 permission from the retired VM to the replacement and issues a newly named
 token for the replacement, limited to VM A. A's existing token keeps its value
 and gets the new expiry. The results are stored in `replace-NEW_VMID` inside
-the existing credential directory. Update A's local fencing profile and the
-cluster's host map to the new VM afterwards. See the
+the existing credential directory. See the
 [replacement trial](verification.md#permanent-standby-replacement-on-proxmox).
+
+On node A, run the guarded steps as root from the active release
+(`cd /opt/proxypermit/current && sudo .venv/bin/python -m scripts.deploy.cluster_replace STEP`):
+
+1. `status` is read-only. It shows the recorded standby VM, whether B is still a
+   Corosync member, whether A waits for all nodes, and the next step.
+2. `recover-quorum --retired-vm OLD_VMID` is needed only when A is blocked by
+   WaitForAll after the retired B is gone. It refuses unless B is absent, the VM
+   ID matches the recorded standby, the witness is connected and A's own fencing
+   agent confirms through Proxmox that the VM is off. The release applies only to
+   the running Corosync; every later cold start waits for all nodes again.
+3. `retarget-fencing --scope FILE` uses the root-only `node-a-scope.json` from
+   `replace-NEW_VMID`, which contains no secret. It requires quorum with the VIP
+   on A and an unchanged cluster configuration. It updates A's profile, records
+   the new target in `/etc/proxypermit/cluster-members.json` and changes the
+   host map. If Proxmox rejects A's token for the new VM, the previous profile is
+   restored and nothing else changes.
+
+The cluster name and witness certificate stay the same: they belong to the
+enrolled plan, while the members file holds the current standby VM and every
+retired one. Retired VM IDs can never be used as a standby again.
 
 The role contains `VM.Audit` and `VM.PowerMgmt`; Proxmox's latter privilege also
 permits starting/resetting that peer. It grants no host administration or access

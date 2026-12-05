@@ -97,6 +97,7 @@ het gebruikte platform.
 - [x] Op Proxmox controleren dat een losgekoppelde beschermde node uit bedrijf kan en de console kan worden verwijderd terwijl de andere node het VIP bedient en SSH beschikbaar blijft.
 - [x] Gecontroleerd VIP-herstel testen wanneer bewaarde monitorfouten beide nodes uitsluiten. Zie de [Proxmox-proef](verification.md#vip-herstellen-en-een-losgekoppelde-node-verwijderen-op-proxmox).
 - [x] Op Proxmox controleren dat een definitief vervangen stand-bynode quorum herstelt, het beleid synchroniseert en het VIP overneemt, terwijl de oude node niet meer aan het cluster kan deelnemen of een van beide nodes kan uitschakelen. Zie de [vervangingsproef](verification.md#definitieve-vervanging-van-de-stand-bynode-op-proxmox).
+- [x] De clusteridentiteit behouden als de stand-by-VM verandert, en quorumherstel en het omzetten van fencing op node A bewaken met `cluster_replace`.
 - [ ] Een definitieve vervanging van de stand-bynode stap voor stap begeleiden en elke stap weigeren totdat de vorige is bewezen: de oude VM staat uit, haar toegang is ingetrokken, de klokken lopen gelijk, fencing bereikt alleen de andere node, en de clusteridentiteit en het witnesscertificaat zijn overgenomen.
 - [ ] De timer voor het ophalen van beleid aanmaken wanneer node B via de commandoregel wordt geïnstalleerd, en een klokverschil benoemen wanneer een koppelcode wordt geweigerd.
 - [ ] Het VIP na herstel alleen via een expliciete, gecontroleerde actie naar A terugzetten.

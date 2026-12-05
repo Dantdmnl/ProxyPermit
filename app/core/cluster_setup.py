@@ -9,6 +9,10 @@ import stat
 import time
 
 PLAN = Path('/etc/proxypermit/cluster-plan.json')
+# A standby replacement changes only B's power target. The plan, and therefore
+# the cluster name and witness certificate, stays as originally enrolled.
+MEMBERS = Path('/etc/proxypermit/cluster-members.json')
+MAX_RETIRED = 16
 READINESS = Path('/run/proxypermit-cluster/readiness.json')
 WEB_UNIT = 'proxypermit-cluster-web.service'
 WEB_MARKER = '# Managed by ProxyPermit cluster web preparation\n'
@@ -70,6 +74,36 @@ def validate_plan(value):
             or result['fenceAddress'] in {node['address'] for node in result['nodes']}):
         raise ValueError('Node identities and power targets must differ; use a separate witness host.')
     return result
+
+
+def validate_members(plan, value):
+    """Validate a recorded standby replacement against the unchanged plan."""
+    plan = validate_plan(plan)
+    original = plan['nodes'][1]['target']
+    if (not isinstance(value, dict) or set(value) != {'version', 'planHash', 'standbyTarget', 'retiredTargets', 'changed'}
+            or type(value['version']) is not int or value['version'] != 1 or value['planHash'] != plan_hash(plan)
+            or not isinstance(value['standbyTarget'], str) or type(value['changed']) is not int
+            or not isinstance(value['retiredTargets'], list) or not 1 <= len(value['retiredTargets']) <= MAX_RETIRED
+            or any(not isinstance(item, str) for item in value['retiredTargets'])
+            or len(set(value['retiredTargets'])) != len(value['retiredTargets'])
+            or original not in value['retiredTargets']):
+        raise ValueError('The recorded cluster members do not match the enrolled plan.')
+    pattern = r'[1-9][0-9]{2,8}' if plan['platform'] == 'proxmox' else r'[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}'
+    targets = [value['standbyTarget'], *value['retiredTargets']]
+    if (any(not re.fullmatch(pattern, item) for item in targets)
+            or plan['nodes'][0]['target'] in targets or value['standbyTarget'] in value['retiredTargets']):
+        raise ValueError('A replacement must use a new power target, distinct from node A and every retired standby.')
+    return value
+
+
+def fence_targets(plan, members=None):
+    """Current power targets for A and B, including a recorded standby replacement."""
+    plan = validate_plan(plan)
+    if members is None:
+        if not (MEMBERS.exists() or MEMBERS.is_symlink()):
+            return [node['target'] for node in plan['nodes']]
+        members = protected(MEMBERS, private=True)  # Refuses a symlink or loose permissions.
+    return [plan['nodes'][0]['target'], validate_members(plan, members)['standbyTarget']]
 
 
 def require_installed_pair(plan, values):

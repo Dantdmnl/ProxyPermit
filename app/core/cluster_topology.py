@@ -85,9 +85,12 @@ def firewall_rules(plan, role, interface):
             rule('out', local, plan['fenceAddress'], 8006, 'tcp', 'Verified Proxmox fencing')]
 
 
-def initial_configuration(cib, plan, fence_host, pve_node):
+def initial_configuration(cib, plan, fence_host, pve_node, targets=None):
     """Seed an empty CIB with a stopped VIP and fail-closed policy; no secrets."""
     plan = validate_plan(plan)
+    targets = targets or [node['target'] for node in plan['nodes']]
+    if len(targets) != 2 or len(set(targets)) != 2:
+        raise ValueError('Use two distinct power targets.')
     if (plan['platform'] != 'proxmox' or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}', fence_host)
             or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,62}', pve_node)):
         raise ValueError('The initial native workflow supports an explicit Proxmox endpoint.')
@@ -117,7 +120,7 @@ def initial_configuration(cib, plan, fence_host, pve_node):
     hosts = plan['nodes']
     for key, value in {'ipaddr': fence_host, 'pve_node': pve_node, 'vmtype': 'qemu', 'ssl': 'true',
                        'pcmk_host_check': 'static-list', 'pcmk_host_list': ' '.join(node['name'] for node in hosts),
-                       'pcmk_host_map': ';'.join(node['name'] + ':' + node['target'] for node in hosts),
+                       'pcmk_host_map': ';'.join(node['name'] + ':' + target for node, target in zip(hosts, targets)),
                        'pcmk_off_timeout': '60s'}.items():
         ET.SubElement(attributes, 'nvpair', id='proxypermit-fence-' + key, name=key, value=value)
     operations = ET.SubElement(fencer, 'operations')
