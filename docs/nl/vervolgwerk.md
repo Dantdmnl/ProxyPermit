@@ -99,7 +99,9 @@ het gebruikte platform.
 - [x] Op Proxmox controleren dat een definitief vervangen stand-bynode quorum herstelt, het beleid synchroniseert en het VIP overneemt, terwijl de oude node niet meer aan het cluster kan deelnemen of een van beide nodes kan uitschakelen. Zie de [vervangingsproef](verification.md#definitieve-vervanging-van-de-stand-bynode-op-proxmox).
 - [x] De clusteridentiteit behouden als de stand-by-VM verandert, en quorumherstel en het omzetten van fencing op node A bewaken met `cluster_replace`.
 - [x] De clusterbestanden met een bundel zonder clustersleutel, een uur geldig, naar de vervangende B overzetten, en B pas laten aansluiten als release, beleid, tijd, pakketten en fencing van A bewezen zijn.
-- [ ] Een definitieve vervanging van de stand-bynode stap voor stap begeleiden en elke stap weigeren totdat de vorige is bewezen: de oude VM staat uit, haar toegang is ingetrokken, de klokken lopen gelijk, fencing bereikt alleen de andere node, en de clusteridentiteit en het witnesscertificaat zijn overgenomen.
+- [x] De clustersleutel wisselen en de vervanging afronden met bewaakte stappen, zodat de oude B nooit meer kan aansluiten.
+- [ ] De volledige begeleide vervanging op Proxmox oefenen met een verse VM.
+- [x] Een definitieve vervanging van de stand-bynode stap voor stap begeleiden en elke stap weigeren totdat de vorige is bewezen: de oude VM staat uit, haar toegang is ingetrokken, de klokken lopen gelijk, fencing bereikt alleen de andere node, en de clusteridentiteit en het witnesscertificaat zijn overgenomen.
 - [ ] De timer voor het ophalen van beleid aanmaken wanneer node B via de commandoregel wordt geïnstalleerd, en een klokverschil benoemen wanneer een koppelcode wordt geweigerd.
 - [ ] Het VIP na herstel alleen via een expliciete, gecontroleerde actie naar A terugzetten.
 - [ ] Aanvullende virtualisatieplatformen en fysieke hosts ondersteunen, met per platform de mogelijkheden en beperkingen.

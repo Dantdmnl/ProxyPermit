@@ -96,7 +96,9 @@ platform.
 - [x] Verify on Proxmox that a permanently replaced standby restores quorum, synchronizes policy and takes over the VIP, while the retired member can no longer join the cluster or fence either node. See the [replacement trial](verification.md#permanent-standby-replacement-on-proxmox).
 - [x] Keep the cluster identity when the standby VM changes and guard quorum recovery and fencing retargeting on node A with `cluster_replace`.
 - [x] Transfer the cluster files to the replacement B with a one-hour bundle without the cluster key, and let B join only when release, policy, time, packages and fencing of A are proven.
-- [ ] Guide a permanent standby replacement step by step, refusing each step until the previous one is proven: the retired VM is off, its credentials are revoked, clocks agree, fencing reaches only the peer, and the cluster identity and witness certificate are carried over.
+- [x] Rotate the cluster key and finish the replacement with guarded steps, so the retired B can never rejoin.
+- [ ] Rehearse the complete guided replacement on Proxmox with a fresh VM.
+- [x] Guide a permanent standby replacement step by step, refusing each step until the previous one is proven: the retired VM is off, its credentials are revoked, clocks agree, fencing reaches only the peer, and the cluster identity and witness certificate are carried over.
 - [ ] Create the policy pull timer when node B is installed from the command line, and name a clock difference when a pairing code is rejected.
 - [ ] Return the VIP to A after recovery only through an explicit, checked action.
 - [ ] Support additional virtualization platforms and physical hosts, documenting each platform's capabilities and limitations.

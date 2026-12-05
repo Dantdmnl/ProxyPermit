@@ -604,6 +604,34 @@ fencingprofiel `node-b.json` en de fencingagent
    het ledenbestand. Corosync blijft uit: B krijgt de clustersleutel pas bij de
    sleutelwissel vanaf A, zodat de oude B nooit met zijn oude sleutel terug kan.
 
+Wissel daarna de clustersleutel. Clients blijven de hele tijd het VIP op A
+gebruiken; in de labproef mislukte tijdens de wissel geen enkel clientverzoek.
+
+6. Op A schrijft `prepare-key` het bestand `next-authkey` in de operatiemap en
+   toont de SHA-256. Kopieer het bestand op dezelfde manier als de bundel naar B.
+7. Op B controleert `install-key --key BESTAND` opnieuw de fencing van B,
+   installeert de sleutel en start Corosync en het quorumapparaat. B wacht
+   daarna op A. De stap toont de waarde `keySha256` voor de volgende stap.
+8. Op A weigert `rotate-key --peer-key-sha256 WAARDE`, tenzij de waarde gelijk
+   is aan de voorbereide sleutel van A. De stap zet maintenance mode aan in de
+   eigen clustereigenschappen van ProxyPermit, zodat Pacemaker het VIP laat
+   draaien. Daarna stopt hij de clusterdiensten op A, bewaart hij de oude sleutel
+   als `previous-authkey`, start hij Corosync met de nieuwe sleutel en wacht hij
+   tot B en de witness samen quorum vormen. Dan start hij Pacemaker op A.
+   Verschijnt B niet binnen twee minuten, dan stopt de stap terwijl het VIP op A
+   blijft; voer hem opnieuw uit om verder te wachten.
+9. Op B start `start-cluster` Pacemaker zodra beide nodes en de witness het eens
+   zijn. De clusterdiensten starten voortaan automatisch; Keepalived blijft uit.
+10. Op A vereist `finish` dat beide nodes online zijn in Pacemaker. De stap haalt
+    de stand-byvlag van B weg, zet maintenance mode uit en wacht tot de
+    bescherming is bevestigd. Daarna verwijdert hij beide sleutelbestanden.
+    Verwijder de oude VM pas na deze stap.
+
+Gebruik in dit cluster nooit `pcs property set` voor maintenance mode. Dat schrijft
+een tweede eigenschap `maintenance-mode` in een andere set. ProxyPermit weet dan
+niet welke waarde geldt en meldt het cluster als gedegradeerd. `status` noemt
+zulke dubbele eigenschappen en laat zien hoe je de extra kopie verwijdert.
+
 De clusternaam en het witnesscertificaat blijven gelijk: die horen bij het
 oorspronkelijke plan. Het ledenbestand bevat de huidige stand-by-VM en alle oude.
 Een oud VM-ID kan nooit opnieuw als stand-by worden gebruikt.

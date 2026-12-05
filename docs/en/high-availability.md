@@ -572,6 +572,32 @@ A in Settings, install its fencing profile `node-b.json` and the fencing agent
    Corosync stays stopped: B gets the cluster key only when the key is rotated
    from A, so the retired B can never rejoin with its old key.
 
+Then rotate the cluster key. Clients keep using the VIP on A throughout; in the
+lab trial the rotation caused no failed client requests.
+
+6. On A, `prepare-key` writes `next-authkey` to the operation folder and shows
+   its SHA-256. Copy the file to B the same way as the bundle.
+7. On B, `install-key --key FILE` checks B's fencing again, installs the key and
+   starts Corosync and the quorum device. B then waits for A. It prints the
+   `keySha256` value for the next step.
+8. On A, `rotate-key --peer-key-sha256 VALUE` refuses unless the value matches
+   A's prepared key. It sets maintenance mode in ProxyPermit's own cluster
+   properties, so Pacemaker leaves the VIP running. It stops the cluster stack
+   on A, keeps the old key in `previous-authkey`, starts Corosync with the new
+   key and waits until B and the witness form quorum. Then it starts Pacemaker
+   on A. If B does not appear within two minutes, the step stops with the VIP
+   still on A; run it again to keep waiting.
+9. On B, `start-cluster` starts Pacemaker once both nodes and the witness agree.
+   It enables the cluster services at boot; Keepalived stays disabled.
+10. On A, `finish` requires both nodes online in Pacemaker. It clears B's standby
+    flag, turns maintenance mode off and waits until protection is confirmed.
+    It then removes both key files. Destroy the retired VM only after this step.
+
+Never use `pcs property set` for maintenance mode in this cluster. It writes a
+second `maintenance-mode` property to another property set. ProxyPermit then
+cannot tell which value applies and reports the cluster as degraded. `status`
+names such duplicate properties and shows how to remove the extra copy.
+
 The cluster name and witness certificate stay the same: they belong to the
 enrolled plan, while the members file holds the current standby VM and every
 retired one. Retired VM IDs can never be used as a standby again.

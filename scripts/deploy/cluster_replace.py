@@ -10,11 +10,17 @@ host with scripts/dev/proxmox_fencing.py --replace-b.
   retarget-fencing  Point A's fencing at the replacement VM after the
                     Proxmox helper moved A's token scope.
   bundle            Write a root-only transfer bundle for the replacement B.
+  prepare-key       Generate the next cluster key for the rotation.
+  rotate-key        Switch A to the new key under maintenance mode, so the
+                    retired B can never rejoin, and wait for B.
+  finish            Leave maintenance mode and wait for full protection.
 
 On the replacement B, installed from the same release and paired with A:
 
   join              Check B and install the cluster files from the bundle.
                     Corosync stays stopped: B has no cluster key yet.
+  install-key       Install the new key and start Corosync; B waits for A.
+  start-cluster     Start Pacemaker once both nodes and the witness agree.
 """
 import argparse
 import base64
@@ -51,6 +57,10 @@ NSS_MAX = 128 * 1024
 POLICY_AGE = 600
 CLOCK_SKEW = 60
 STACK = ('corosync.service', 'corosync-qdevice.service', 'pacemaker.service')
+MAINTENANCE = "configuration/crm_config/cluster_property_set[@id='proxypermit-bootstrap-options']/nvpair[@name='maintenance-mode']"
+NEXT_KEY = 'next-authkey'
+PREVIOUS_KEY = 'previous-authkey'
+JOIN_TIMEOUT = 120
 PREPARE = 'cd /opt/proxypermit/current && sudo .venv/bin/python -m scripts.deploy.cluster_bootstrap --role node --apply'
 
 
@@ -102,13 +112,27 @@ def facts(plan):
 
 
 def status(operation=None):
-    operation, plan, _ = survivor(operation)
+    operation, plan, folder = survivor(operation)
     seen = facts(plan)
     evidence = seen['evidence']
     report = dict(operation=operation, protection=evidence.get('state'), quorate=evidence.get('quorate') is True,
                   waitingForAll=evidence.get('waitingForAll') is True, peerMember=seen['peerMember'],
                   standbyTarget=seen['targets'][1], profileTarget=seen['profileTarget'],
                   enrolledStandbyTarget=plan['nodes'][1]['target'])
+    try:
+        cib = cluster_maintenance.query()
+    except ValueError:
+        cib = None  # Pacemaker is stopped on A, for example while the key is rotated.
+    duplicates = duplicate_properties(cib) if cib is not None else []
+    if cib is None and (folder / NEXT_KEY).exists():
+        report['next'] = 'install-key-on-b-then-rotate-key'
+        return report
+    if duplicates:
+        # Pacemaker evidence ignores ambiguous properties, which reads as "degraded".
+        report.update(duplicateProperties=duplicates, next='remove-duplicate-cluster-properties',
+                      hint='Keep the proxypermit-bootstrap-options value and delete the other with: crm_attribute '
+                           '--type crm_config --set-name cib-bootstrap-options --name NAME --delete')
+        return report
     if seen['profileTarget'] != seen['targets'][1]:
         report['next'] = 'review-fencing-profile'
     elif report['waitingForAll'] and not seen['peerMember']:
@@ -116,7 +140,14 @@ def status(operation=None):
     elif not report['quorate']:
         report['next'] = 'inspect-quorum'
     elif seen['peerMember']:
-        report['next'] = 'complete' if evidence.get('state') == 'protected' else 'inspect-protection'
+        if evidence.get('state') == 'protected':
+            report['next'] = 'complete'
+        elif cib is not None and (cib.find(MAINTENANCE) is not None and cib.find(MAINTENANCE).get('value') == 'true'):
+            report['next'] = 'start-cluster-on-b-then-finish'
+        else:
+            report['next'] = 'inspect-protection'
+    elif (folder / NEXT_KEY).exists():
+        report['next'] = 'install-key-on-b-then-rotate-key'
     else:
         # Before retargeting, the recorded standby is the retired VM and must be off;
         # afterwards it is the running replacement that still has to join.
@@ -504,14 +535,216 @@ def join(path):
                 next='Rotate the cluster key from node A. Corosync stays stopped on this node until then.')
 
 
+def duplicate_properties(cib):
+    names = [pair.get('name') for pair in cib.iterfind('configuration/crm_config/cluster_property_set/nvpair')]
+    return sorted({name for name in names if names.count(name) > 1})
+
+
+def maintenance_enabled():
+    pair = cluster_maintenance.query().find(MAINTENANCE)
+    return pair is not None and pair.get('value') == 'true'
+
+
+def change_cluster(enabled, standby=None):
+    """Set maintenance mode in ProxyPermit's own property set and optionally clear a node's standby flag."""
+    for _ in range(3):
+        cib = cluster_maintenance.query()
+        if duplicate_properties(cib):
+            raise StepRefused('The cluster has duplicate properties. Run status and remove them first.')
+        pair = cib.find(MAINTENANCE)
+        if pair is None:
+            raise StepRefused('The ProxyPermit cluster properties are missing. Review the cluster configuration.')
+        pair.set('value', 'true' if enabled else 'false')
+        for node in cib.iterfind('configuration/nodes/node'):
+            if standby is not None and node.get('uname') == standby:
+                for attributes in node.findall('instance_attributes'):
+                    for item in attributes.findall('nvpair'):
+                        if item.get('name') == 'standby':
+                            attributes.remove(item)
+        if cluster_maintenance.replace(cib):
+            break
+    if maintenance_enabled() != enabled:
+        raise StepRefused('Maintenance mode was not confirmed. Run status before continuing.')
+
+
+def quorum_with_peer(peer):
+    """Both nodes and the certificate-authenticated witness form quorum."""
+    quorum = bootstrap.run('/usr/sbin/corosync-quorumtool', '-s', check=False).stdout
+    device = bootstrap.run('/usr/sbin/corosync-qdevice-tool', '-s', '-v', check=False).stdout
+    return (peer in members_online(quorum) and re.search(r'^Quorate:\s+Yes\s*$', quorum, re.M) is not None
+            and re.search(r'^State:\s+Connected\s*$', device, re.M) is not None
+            and re.search(r'^TLS active:\s+Yes \(client certificate sent\)\s*$', device, re.M) is not None)
+
+
+def pacemaker_online():
+    monitor = cluster_maintenance.xml(bootstrap.run('/usr/sbin/crm_mon', '--one-shot', '--as-xml', check=False).stdout or '<crm_mon/>')
+    return {node.get('name') for node in monitor.iterfind('nodes/node') if node.get('online') == 'true'}
+
+
+def key_hash(value):
+    return hashlib.sha256(value).hexdigest()
+
+
+def prepare_key(operation):
+    """On A: generate the next Corosync key once the replacement has been bundled."""
+    operation, plan, folder = survivor(operation)
+    seen = facts(plan)
+    if seen['peerMember']:
+        raise StepRefused('Node B is a Corosync member. Rotate the key only to replace a retired B.')
+    if not (cluster_setup.MEMBERS.exists() and seen['profileTarget'] == seen['targets'][1]
+            and (folder / f"replacement-{seen['targets'][1]}.json").exists()):
+        raise StepRefused('Run retarget-fencing and bundle for the replacement first.')
+    path = folder / NEXT_KEY
+    if not (path.exists() or path.is_symlink()):
+        native.write_key(path, os.urandom(1024))
+    key = native.private_bytes(path, 1024)
+    if len(key) != 1024:
+        raise StepRefused('The prepared key is damaged. Remove it and run prepare-key again.')
+    return dict(operation=operation, key=str(path), keySha256=key_hash(key),
+                next='Copy the key file to the new B as a root-only file and run install-key there.')
+
+
+def replacement_state():
+    """The local checkpoint of a joined replacement B."""
+    state = cluster_setup.protected(native.STATE, private=True)
+    plan, topology, folder, state = native.load(state['operation'])
+    if topology['node'] != 'b' or not state.get('replacement'):
+        raise StepRefused('Run this step on the replacement B after join.')
+    return plan, folder, state
+
+
+def install_key(path):
+    """On B: install the key from A and start Corosync. B cannot reach quorum until A rotates."""
+    plan, _, state = replacement_state()
+    try:
+        key = native.private_bytes(path, 1024)
+    except (OSError, ValueError) as exc:
+        raise StepRefused('Use the key file from prepare-key on A, copied unchanged as a root-only file.') from exc
+    if len(key) != 1024:
+        raise StepRefused('Use the key file from prepare-key on A, copied unchanged as a root-only file.')
+    if state['phase'] == 'running' and state.get('keyHash') == key_hash(key) == native.digest(native.KEY):
+        return dict(keySha256=key_hash(key), changed=False,
+                    next=f'On node A run: rotate-key --peer-key-sha256 {key_hash(key)}')
+    if state['phase'] != 'transport' or state.get('configHash') != native.digest(bootstrap.CONFIG):
+        raise StepRefused('Run join with the bundle from A first.')
+    if native.KEY.exists() or native.KEY.is_symlink():
+        raise StepRefused('This node already has a different Corosync key. Review it before continuing.')
+    check_fencing(plan)
+    native.write_key(native.KEY, key)
+    state['keyHash'] = native.digest(native.KEY)
+    native.save(state)
+    native.start(state['operation'])  # Checks time and the reservation, tests and starts Corosync and the qdevice.
+    audit('cluster_standby_key_installed', state['operation'])
+    return dict(keySha256=key_hash(key), changed=True,
+                next=f'On node A run: rotate-key --peer-key-sha256 {key_hash(key)}')
+
+
+def rotate_key(operation, peer_hash):
+    """On A: switch to the new key under maintenance mode and wait until B and the witness form quorum."""
+    operation, plan, folder = survivor(operation)
+    _, _, _, state = native.load(operation)
+    try:
+        key = native.private_bytes(folder / NEXT_KEY, 1024)
+    except FileNotFoundError as exc:
+        raise StepRefused('Run prepare-key first.') from exc
+    if peer_hash != key_hash(key):
+        raise StepRefused('B reported a different key. Run install-key on B with the key from prepare-key.')
+    peer = plan['nodes'][1]['name']
+    if native.digest(native.KEY) != key_hash(key):
+        seen = facts(plan)
+        evidence = seen['evidence']
+        if seen['peerMember']:
+            raise StepRefused('A node B is a Corosync member with the current key. Retire it before rotating.')
+        if evidence.get('quorate') is not True or evidence.get('owners') != 1:
+            raise StepRefused('A must have quorum and serve the VIP first. Run status.')
+        credential = seen['credential']
+        cib = cluster_maintenance.query()
+        if (native.cluster_lease.marker(cib) is not None
+                or not native.configuration_matches(cib, plan, credential['host'], credential['pveNode'], 'Started', seen['targets'])):
+            raise StepRefused('The live cluster configuration differs or is reserved. Review it before rotating.')
+        bootstrap.plan('node')
+        audit('cluster_standby_key_rotation_started', operation)
+        change_cluster(True)  # The VIP keeps running while Pacemaker stops.
+        bootstrap.run('/usr/bin/systemctl', 'stop', 'pacemaker.service', timeout=180)
+        bootstrap.run('/usr/bin/systemctl', 'stop', 'corosync-qdevice.service', 'corosync.service', timeout=60)
+        native.write_key(folder / PREVIOUS_KEY, native.private_bytes(native.KEY, 1024))
+        native.write_key(native.KEY, key)
+        bootstrap.run('/usr/sbin/corosync', '-t')
+        state['keyHash'] = native.digest(native.KEY)
+        native.save(state)
+        bootstrap.run('/usr/bin/systemctl', 'start', 'corosync.service')
+        bootstrap.run('/usr/bin/systemctl', 'start', 'corosync-qdevice.service')
+    deadline = time.monotonic() + JOIN_TIMEOUT
+    while not quorum_with_peer(peer):
+        if time.monotonic() > deadline:
+            raise StepRefused('B has not joined with the new key. The VIP stays on A under maintenance mode. '
+                              'Check install-key on B, then run rotate-key again to keep waiting.')
+        time.sleep(2)
+    bootstrap.run('/usr/bin/systemctl', 'start', 'pacemaker.service')
+    return dict(operation=operation, quorate=True, peer=peer, next='On B run start-cluster, then run finish on A.')
+
+
+def start_cluster():
+    """On B: start Pacemaker after both nodes and the witness agree, then keep the stack enabled at boot."""
+    plan, _, state = replacement_state()
+    operation = state['operation']
+    if state['phase'] == 'active':
+        return dict(operation=operation, phase='active', changed=False, next='On node A run finish.')
+    if state['phase'] != 'running' or state.get('keyHash') != native.digest(native.KEY):
+        raise StepRefused('Run install-key on this node first.')
+    primary = plan['nodes'][0]['name']
+    if not quorum_with_peer(primary):
+        raise StepRefused('Node A has not joined with the new key. Run rotate-key on A first.')
+    native.pacemaker(operation)
+    deadline = time.monotonic() + JOIN_TIMEOUT
+    while pacemaker_online() != {node['name'] for node in plan['nodes']}:
+        if time.monotonic() > deadline:
+            raise StepRefused('Pacemaker did not see both nodes online. Run start-cluster again or inspect crm_mon.')
+        time.sleep(2)
+    bootstrap.run('/usr/bin/systemctl', 'enable', 'corosync.service', 'corosync-qdevice.service', 'pacemaker.service')
+    state.update(phase='active', vipPresent=False)
+    native.save(state)
+    audit('cluster_standby_started', operation)
+    return dict(operation=operation, phase='active', changed=True, next='On node A run finish.')
+
+
+def finish(operation):
+    """On A: clear the replaced node's standby flag, leave maintenance mode and wait for protection."""
+    operation, plan, folder = survivor(operation)
+    seen = facts(plan)
+    if not seen['peerMember'] or pacemaker_online() != {node['name'] for node in plan['nodes']}:
+        raise StepRefused('Both nodes must be online in Pacemaker. Run start-cluster on B first.')
+    credential = seen['credential']
+    change_cluster(False, standby=plan['nodes'][1]['name'])
+    if not native.configuration_matches(cluster_maintenance.query(), plan, credential['host'], credential['pveNode'],
+                                        'Started', seen['targets']):
+        raise StepRefused('The cluster configuration differs from the plan after maintenance. Review it.')
+    deadline = time.monotonic() + JOIN_TIMEOUT
+    while True:
+        evidence = cluster_status.evidence()
+        if evidence.get('state') == 'protected' and evidence.get('owners') == 1:
+            break
+        if time.monotonic() > deadline:
+            raise StepRefused('Maintenance mode is off, but protection is not confirmed yet. Run status.')
+        time.sleep(2)
+    for name in (NEXT_KEY, PREVIOUS_KEY):
+        (folder / name).unlink(missing_ok=True)
+    audit('cluster_standby_replaced', operation)
+    return dict(operation=operation, protection='protected', standbyTarget=seen['targets'][1],
+                next='Destroy the retired VM when you no longer need it.')
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('step', choices=('status', 'recover-quorum', 'retarget-fencing', 'bundle', 'join'))
+    parser.add_argument('step', choices=('status', 'recover-quorum', 'retarget-fencing', 'bundle', 'join', 'prepare-key',
+                                         'install-key', 'rotate-key', 'start-cluster', 'finish'))
     parser.add_argument('--operation', help='Setup operation ID; read from the local checkpoint by default.')
     parser.add_argument('--retired-vm', help='recover-quorum: the VM ID of the standby you retired.')
     parser.add_argument('--scope', type=Path, help='retarget-fencing: root-only node-a-scope.json from the Proxmox helper.')
     parser.add_argument('--target', help='bundle: the VM ID of the replacement B.')
     parser.add_argument('--bundle', type=Path, help='join: root-only bundle file created on node A.')
+    parser.add_argument('--key', type=Path, help='install-key: root-only key file from prepare-key on node A.')
+    parser.add_argument('--peer-key-sha256', help='rotate-key: the keySha256 value install-key printed on B.')
     args = parser.parse_args(argv)
     try:
         install.require_linux_root('Standby replacement')
@@ -526,10 +759,19 @@ def main(argv=None):
             parser.error('bundle requires --target with the VM ID of the replacement B.')
         if args.step == 'join' and args.bundle is None:
             parser.error('join requires --bundle.')
+        if args.step == 'install-key' and args.key is None:
+            parser.error('install-key requires --key.')
+        if args.step == 'rotate-key' and not (args.peer_key_sha256 and re.fullmatch(r'[0-9a-f]{64}', args.peer_key_sha256)):
+            parser.error('rotate-key requires --peer-key-sha256 with the value install-key printed on B.')
         steps = {'recover-quorum': lambda: recover_quorum(args.operation, args.retired_vm),
                  'retarget-fencing': lambda: retarget_fencing(args.operation, args.scope),
                  'bundle': lambda: bundle(args.operation, args.target),
-                 'join': lambda: join(args.bundle)}
+                 'join': lambda: join(args.bundle),
+                 'prepare-key': lambda: prepare_key(args.operation),
+                 'install-key': lambda: install_key(args.key),
+                 'rotate-key': lambda: rotate_key(args.operation, args.peer_key_sha256),
+                 'start-cluster': start_cluster,
+                 'finish': lambda: finish(args.operation)}
         with install.maintenance_lock():
             result = steps[args.step]()
         print(json.dumps(result, indent=2))
