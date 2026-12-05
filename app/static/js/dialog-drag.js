@@ -4,6 +4,7 @@
 (function () {
     const wide = window.matchMedia('(min-width: 721px)');
     const margin = 8;
+    const keyStep = { ArrowUp: [0, -24], ArrowDown: [0, 24], ArrowLeft: [-24, 0], ArrowRight: [24, 0] };
     const interactive = 'button, a, input, select, textarea, label, summary, [role="button"], [contenteditable]';
 
     function offset(dialog) {
@@ -64,6 +65,21 @@
             if (!event.target.closest(interactive) && !dialog.classList.contains('is-docked')) reset(dialog);
         });
         dialog.addEventListener('close', () => reset(dialog));
+        // Keyboard alternative: Alt+Shift+arrow keys move the window, Alt+Shift+Home recenters it.
+        dialog.setAttribute('aria-keyshortcuts', 'Alt+Shift+ArrowUp Alt+Shift+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight Alt+Shift+Home');
+        dialog.addEventListener('keydown', event => {
+            if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey
+                || !wide.matches || dialog.classList.contains('is-docked')) return;
+            const step = keyStep[event.key];
+            if (!step && event.key !== 'Home') return;
+            event.preventDefault();
+            if (event.key === 'Home') {
+                reset(dialog);
+                return;
+            }
+            const current = offset(dialog);
+            place(dialog, current.x + step[0], current.y + step[1]);
+        });
     }
 
     function init() {

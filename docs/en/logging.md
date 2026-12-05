@@ -38,7 +38,8 @@ not erasure of those original records.
 ## Keep logs in view
 
 On wide screens, the log window can float or dock below the page. A floating
-window can be moved by its title bar and resized from its lower-right corner;
+window can be moved by its title bar or with Alt+Shift+arrow keys (Alt+Shift+Home
+recenters it) and resized from its lower-right corner;
 the browser remembers its size. Choose the dock button next to the close
 button to pin the logs below the page, as a hypervisor console shows its task
 log. The page above stays usable, the panel stays open when you move to

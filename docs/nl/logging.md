@@ -39,7 +39,8 @@ verwijdert deze oorspronkelijke records niet.
 ## Logs in beeld houden
 
 Op brede schermen kan het logvenster zweven of onderaan de pagina vastgezet
-worden. Een zwevend venster verplaats je aan de titelbalk en vergroot of
+worden. Een zwevend venster verplaats je aan de titelbalk of met
+Alt+Shift+pijltjestoetsen (Alt+Shift+Home zet het terug in het midden) en vergroot of
 verklein je met de rechterbenedenhoek; de browser onthoudt de grootte. Kies de
 dockknop naast de sluitknop om de logs onderaan vast te zetten, zoals een
 hypervisorconsole zijn takenlog toont. De pagina erboven blijft bruikbaar, het

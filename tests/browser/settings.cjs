@@ -928,6 +928,15 @@ async function main() {
         assert.ok(clampedImport.x >= 7 && clampedImport.y >= 7, JSON.stringify(clampedImport));
         await importDialog.locator('#importTitle').dblclick();
         assert.deepEqual(await importDialog.boundingBox(), largeImport);
+        await importDialog.locator('#importContent').focus();
+        await page.keyboard.press('Alt+Shift+ArrowRight');
+        await page.keyboard.press('Alt+Shift+ArrowRight');
+        await page.keyboard.press('Alt+Shift+ArrowDown');
+        const keyedImport = await importDialog.boundingBox();
+        assert.ok(Math.abs(keyedImport.x - largeImport.x - 48) <= 1 && Math.abs(keyedImport.y - largeImport.y - 24) <= 1,
+            JSON.stringify({ largeImport, keyedImport }));
+        await page.keyboard.press('Alt+Shift+Home');
+        assert.deepEqual(await importDialog.boundingBox(), largeImport);
         await page.setViewportSize({ width: 811, height: 529 });
         await page.locator('#importContent').fill('draft.example');
         page.once('dialog', prompt => prompt.dismiss());
