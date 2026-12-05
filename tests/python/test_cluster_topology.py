@@ -14,6 +14,15 @@ from xml.etree import ElementTree as ET
 from app.core import cluster_topology as topology
 from scripts.deploy import cluster_native as native, cluster_preflight as preflight, cluster_witness as witness
 
+
+def setUpModule():
+    # Release checks run on installed cluster nodes: never read the host's real member record.
+    folder = tempfile.TemporaryDirectory()
+    isolated = patch('app.core.cluster_setup.MEMBERS', Path(folder.name) / 'cluster-members.json')
+    isolated.start()
+    unittest.addModuleCleanup(folder.cleanup)
+    unittest.addModuleCleanup(isolated.stop)
+
 PLAN = dict(version=1, platform='proxmox', witness='192.0.2.13', fenceAddress='192.0.2.100',
             nodes=[dict(name='node-a', address='192.0.2.11', target='101'),
                    dict(name='node-b', address='192.0.2.12', target='102')])

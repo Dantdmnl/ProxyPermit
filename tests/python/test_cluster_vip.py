@@ -1,9 +1,20 @@
 """The explicit VIP return to node A."""
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from scripts.deploy import cluster_vip as vip
+
+
+def setUpModule():
+    # Release checks run on installed cluster nodes: never read the host's real member record.
+    folder = tempfile.TemporaryDirectory()
+    isolated = patch('app.core.cluster_setup.MEMBERS', Path(folder.name) / 'cluster-members.json')
+    isolated.start()
+    unittest.addModuleCleanup(folder.cleanup)
+    unittest.addModuleCleanup(isolated.stop)
 
 
 def plan():

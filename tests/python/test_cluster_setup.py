@@ -17,6 +17,15 @@ from scripts.dev import proxmox_fencing as delegation
 from scripts.deploy import cluster_web, proxmox_fence
 
 
+def setUpModule():
+    # Release checks run on installed cluster nodes: never read the host's real member record.
+    folder = tempfile.TemporaryDirectory()
+    isolated = patch('app.core.cluster_setup.MEMBERS', Path(folder.name) / 'cluster-members.json')
+    isolated.start()
+    unittest.addModuleCleanup(folder.cleanup)
+    unittest.addModuleCleanup(isolated.stop)
+
+
 def plan():
     return dict(version=1, platform='proxmox', witness='192.0.2.13', fenceAddress='192.0.2.100',
                 nodes=[dict(name='node-a', address='192.0.2.11', target='8101'),
