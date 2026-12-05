@@ -29,7 +29,7 @@ class TlsFixtureServer(ThreadingHTTPServer):
 
     def handle_error(self, request, client_address):
         error = sys.exc_info()[1]
-        if isinstance(error, (BrokenPipeError, ConnectionResetError)):
+        if isinstance(error, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
             return
         self.unexpected_errors.append(type(error).__name__)
         super().handle_error(request, client_address)
