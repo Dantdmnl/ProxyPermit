@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Make log searches find older matches: only matching records count toward each source's scan limit, the audit level filter applies while reading, and journal searches use `journalctl --grep` when systemd supports PCRE2 and the query cannot depend on masked, redacted or column text.
 - Move console dialogs with Alt+Shift+arrow keys and recenter them with Alt+Shift+Home, as a keyboard alternative to dragging the title bar on wide screens.
 - Let administrators dock the log window below the page on wide screens, so the page stays usable while logs update. The docked panel keeps its height, can be resized with the pointer or keyboard and stays open across pages in the same tab. The floating log window can be resized and remembers its size per browser.
 - Show a Cluster panel on the Overview page of managed HA nodes: both nodes with their role, proxy service and VIP, the time of the last policy exchange with the peer, failover protection and policy synchronization. The new read-only `/api/cluster/overview` endpoint shares the synchronization status logic with Settings and returns node addresses only to system administrators.

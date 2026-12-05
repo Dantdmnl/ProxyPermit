@@ -116,7 +116,8 @@ steeds dezelfde meldingen door te moeten lezen.
 - [x] Live verversen pauzeren terwijl je oudere regels leest en aan de bovenkant weer hervatten.
 - [x] Bij live verversen alleen het recente deel ophalen, met een overlappende periode en een volledige scan als de update onvolledig is.
 - [x] Gedeeltelijke updates beperken tot dezelfde node en ingelogde gebruiker, en ongewijzigde auditarchieven buiten de periode overslaan.
-- [ ] Zoeken en filteren op bron, niveau en datum vlot en betrouwbaar laten werken, ook voor archieven binnen de bewaartermijn.
+- [x] Bij zoeken alleen passende records laten meetellen voor de scanlimiet, ook in audit- en Tinyproxy-archieven, en de journal zelf op berichttekst laten zoeken waar systemd dat ondersteunt.
+- [ ] Ook journalregels al bij de bron op niveau filteren, zonder het niveau te verliezen van waarschuwingen en fouten die de console in gewone journalberichten opneemt.
 - [x] Herhaalde certificaatvertrouwensmeldingen per minuut bundelen met een teller en korte uitleg. De ruwe records blijven beschikbaar voor onderzoek.
 - [x] Herkende TLS-fouten rond geldigheid, certificaatweigering en onderhandeling apart benoemen en per record zichtbaar houden.
 - [x] Tonen wanneer logs voor het laatst zijn opgehaald, waarschuwen bij mogelijk verouderde regels en live verversen na herstel van de verbinding.

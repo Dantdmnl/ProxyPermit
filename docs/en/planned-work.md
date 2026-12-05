@@ -113,7 +113,8 @@ to read the same messages repeatedly.
 - [x] Pause live refresh while an administrator reads older entries, and refresh again at the top.
 - [x] Refresh a short, overlapping window of live entries between full reads, with fallback when a partial update is incomplete.
 - [x] Scope partial updates to the same node and signed-in user, and skip unchanged audit archives outside the requested time range.
-- [ ] Make searching and filtering by source, level and date fast and reliable, including archives within the retention period.
+- [x] Count only matching records toward the scan limit when searching, including audit and Tinyproxy archives, and let the journal match message text where systemd supports it.
+- [ ] Filter journal records by level at the source as well, without losing the level of warnings and errors that the console embeds in ordinary journal messages.
 - [x] Group repeated certificate-trust messages per minute with a count and a short explanation. Raw records remain available for investigation.
 - [x] Give recognized certificate validity, certificate rejection and negotiation failures their own labels and preserve the individual records.
 - [x] Show when results were last fetched, flag potentially stale logs after a failed refresh or lost connection, and resume live refresh after reconnecting.
