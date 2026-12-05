@@ -53,7 +53,7 @@ MIN_SCOPE_LIFETIME = 3600
 KIND = 'proxypermit-standby-replacement'
 BUNDLE_LIFETIME = 3600
 BUNDLE_MAX = 512 * 1024
-NSS_FILES = ('cert9.db', 'key4.db', 'pwdfile.txt')
+NSS_FILES = ('cert9.db', 'key4.db', 'pkcs11.txt', 'pwdfile.txt')
 NSS_MAX = 128 * 1024
 POLICY_AGE = 600
 CLOCK_SKEW = 60
@@ -273,8 +273,9 @@ def nss_file(path):
     fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
     with os.fdopen(fd, 'rb') as source:
         info = os.fstat(source.fileno())
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1
-                or info.st_mode & 0o022 or info.st_size > NSS_MAX):
+        # The OS packages create the store as root:root 0660; nobody else may read or write it.
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0 or info.st_nlink != 1
+                or info.st_mode & 0o007 or info.st_size > NSS_MAX):
             raise ValueError('The qdevice certificate store must be controlled by root.')
         content = source.read(NSS_MAX + 1)
         if len(content) > NSS_MAX:
@@ -350,7 +351,7 @@ def read_bundle(path):
             raise ValueError('Inconsistent replacement bundle.')
         nss = {}
         for item, entry in value['nss'].items():
-            if set(entry) != {'mode', 'data'} or type(entry['mode']) is not int or entry['mode'] & ~0o755:
+            if set(entry) != {'mode', 'data'} or type(entry['mode']) is not int or entry['mode'] & ~0o770:
                 raise ValueError('Invalid certificate store entry.')
             nss[item] = (base64.b64decode(entry['data'], validate=True), entry['mode'])
             if len(nss[item][0]) > NSS_MAX:
