@@ -202,7 +202,8 @@ kleine schermen.
 - [x] Het zwevende logvenster van grootte veranderen en de grootte per browser onthouden.
 - [x] Het logvenster onderaan de pagina vastzetten, zodat je logs kunt volgen terwijl je regels of instellingen wijzigt. Het paneel behoudt zijn hoogte en blijft open tussen pagina's in hetzelfde tabblad.
 - [x] Eén clusteroverzicht tonen op de pagina Overzicht met beide nodes, de VIP-eigenaar, beschermingsstatus en beleidssynchronisatie, met een koppeling naar de HA-instellingen voor systeembeheerders.
-- [ ] Een toetsenbordalternatief bieden voor het verplaatsen en vergroten van vensters.
+- [x] Vensters verplaatsen met Alt+Shift+pijltjestoetsen, terugzetten naar het midden met Alt+Shift+Home en de hoogte van het vastgezette logpaneel wijzigen met de pijltjestoetsen op de bovenrand.
+- [ ] Het zwevende logvenster met het toetsenbord vergroten of verkleinen.
 
 Vensters blijven dialogen met de bestaande bevestiging bij niet-opgeslagen
 invoer; verplaatsen verandert niet wat een rol mag doen.
