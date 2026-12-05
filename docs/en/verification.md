@@ -2,6 +2,49 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 5 December 2026
+
+### Permanent standby replacement on Proxmox
+
+The protected migration pair on Proxmox had lost its original B (VM 8105).
+A (VM 8104) still had two votes and a connected witness, but `WaitForAll`
+blocked quorum and the VIP was stopped. VM 8108 replaced B at the same name
+and address. All three guests had a snapshot before the trial.
+
+| Time (UTC) | Step and result |
+| --- | --- |
+| 16:34 | A's authenticated fencing agent reported `Status: OFF` for VM 8105. `quorum.cancel_wait_for_all` was set at runtime on A only. A became quorate after 13 seconds, Pacemaker fenced the retired B through the agent and started the VIP on A. |
+| 16:39 | VM 8108 received the same 1.4.0-dev.1 release as A and was installed as HA node B. Its Keepalived stayed BACKUP; A kept the VIP. |
+| 16:43 | On A, revoking the pairing invalidated the retired B's replication credential. A new pairing code was rejected on 8108 until its clock was synchronized: 8108 was two minutes behind because its default NTP servers were unreachable from the lab network. |
+| 16:45 | After joining, 8108 applied A's revision. A new allowed destination published on A was applied by 8108 within 9 seconds. Both whitelists had the same checksum. Through the VIP, the allowed destination returned 200 and another destination 403. |
+| 16:47 | As root on the Proxmox host, `scripts/dev/proxmox_fencing.py --replace-b 8108` revoked the retired B token first, moved A's peer-only permission from 8105 to 8108 and issued a new token for 8108 limited to VM 8104. A's local profile and the Pacemaker host map were updated to 8108. |
+| 16:53 | With Pacemaker in maintenance mode, a new Corosync key was installed on A and 8108 and both transports were started. The cluster was quorate with three votes and a TLS-authenticated witness. 168 client requests through the VIP during the restart all returned 200. |
+| 16:55 | After maintenance mode ended and the retained standby attribute of the old B was cleared, both nodes reported `protected` with one VIP owner. |
+| 16:58 | A was powered off abruptly through Proxmox. 8108 fenced A with its own token and took over the VIP. Clients had no proxy connection for about 17 seconds. After A was restarted, both nodes were online and the VIP stayed on 8108. |
+
+Proxmox rejected the retired B token with HTTP 401 and accepted the new token.
+The retired VM still holds the earlier witness client certificate, which qnetd
+cannot revoke. Without the rotated Corosync key it cannot join the membership.
+Keep it powered off and destroy its disk once the replacement is accepted.
+
+The trial found these gaps:
+
+- A command-line HA installation of node B did not create the policy pull
+  timer. Pairing succeeded, but no policy was applied until the timer was
+  added as the web HA setup does.
+- The pairing error did not say that a clock difference caused the rejection.
+- `pcs property set` added a second `maintenance-mode` property. ProxyPermit
+  treats duplicate cluster properties as unsafe and reported `degraded` until
+  the extra property was removed.
+- 8108 needed the fencing library package and a host entry for the Proxmox
+  API name before the pinned fencing agent could be installed.
+- The cluster name is derived from the plan, including the VM ID of B. The
+  existing name and witness certificate were therefore copied from A. The
+  stored plan on A still names VM 8105.
+
+These steps were performed manually. A guided replacement workflow with
+these checks remains open.
+
 ## 30 November 2026
 
 ### Replacement guest and quorum check on Proxmox

@@ -553,6 +553,17 @@ de effectieve rechten voordat de bestanden gedeeld kunnen worden. Na een fout
 blijft gedeeltelijke toestand behouden voor controle door root. De helper
 schakelt zelf geen VM uit.
 
+Vervang je stand-bynode B door een nieuwe VM? Voeg dan `--replace-b NIEUW_VMID`
+toe aan de oorspronkelijke waarden voor `--cluster`, `--pool`, `--node-a` en
+`--node-b`. De oude B-VM moet uitstaan. De helper trekt eerst alle eerdere
+tokens van B in. Daarna verplaatst hij de bevoegdheid van A van de oude VM naar
+de vervanger en maakt hij voor de vervanger een token met een nieuwe naam,
+beperkt tot VM A. Het bestaande token van A behoudt zijn waarde en krijgt de
+nieuwe vervaldatum. De resultaten staan in `replace-NIEUW_VMID` in de bestaande
+map met fencinggegevens. Werk daarna het lokale fencingprofiel van A en de
+hosttoewijzing van het cluster bij naar de nieuwe VM. Zie de
+[vervangingsproef](verification.md#definitieve-vervanging-van-de-stand-bynode-op-proxmox).
+
 De rol bevat `VM.Audit` en `VM.PowerMgmt`. Die laatste Proxmox-bevoegdheid staat
 ook starten en resetten van die andere VM toe. Er is geen toegang tot hostbeheer
 of andere guests. Labtokens verlopen standaard na 14 dagen; regel tijdig

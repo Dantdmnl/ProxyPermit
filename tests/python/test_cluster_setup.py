@@ -309,3 +309,64 @@ class ProxmoxDelegationTests(unittest.TestCase):
             acl = [command for command in mutations if 'modify' in command]
             self.assertTrue(all(command[3] in ('/vms/8101', '/vms/8102') for command in acl))
             self.assertFalse(any('Administrator' in command or 'PVEAdmin' in command for command in mutations))
+
+    def test_standby_replacement_revokes_the_retired_token_before_moving_fencing(self):
+        args = Namespace(cluster='fixture', pool='fixture-pool', node_a=8101, node_b=8102, replace_b=8108, days=2)
+        user = 'proxypermit-fence-fixture@pve'
+        mutations = []
+        def query(*command):
+            if command[:3] == ('/usr/bin/pvesh', 'get', '/pools/fixture-pool'):
+                return dict(members=[dict(type='qemu', vmid=8101), dict(type='qemu', vmid=8108)])
+            if command[1:3] == ('user', 'list'):return [dict(userid=user)]
+            if command[1:3] == ('role', 'list'):return [dict(roleid='ProxyPermitFence_fixture')]
+            if command[1:4] == ('user', 'token', 'list'):return [dict(tokenid='node-a'), dict(tokenid='node-b')]
+            if command[1:4] == ('user', 'token', 'add'):
+                return {'full-tokenid': command[4] + '!' + command[5], 'value': 'isolated-fence-secret'}
+            if command[1:4] == ('user', 'token', 'permissions'):
+                target = 8108 if command[5] == 'node-a' else 8101
+                return {'/vms/' + str(target): {'VM.Audit': 1, 'VM.PowerMgmt': 1}, '/vms/8102': {'VM.Audit': 0}}
+            raise AssertionError(command)
+        def run(*command):
+            mutations.append(command)
+            return 'status: stopped\n' if command[0] == '/usr/sbin/qm' else ''
+        with tempfile.TemporaryDirectory() as folder, patch.object(delegation, 'query', side_effect=query), \
+                patch.object(delegation, 'run', side_effect=run), \
+                patch.object(delegation, 'write') as write, redirect_stdout(io.StringIO()) as output:
+            target = Path(folder) / 'credentials'
+            target.mkdir()
+            original = Path.lstat
+            def lstat(path):
+                value = original(path)
+                if path == target:
+                    from types import SimpleNamespace
+                    return SimpleNamespace(st_uid=0, st_mode=0o40750)
+                return value
+            with patch.object(Path, 'lstat', lstat):
+                delegation.replace_standby(args, target)
+                with self.assertRaisesRegex(ValueError, 'already exists'):
+                    delegation.replace_standby(args, target)
+        self.assertNotIn('isolated-fence-secret', output.getvalue() + repr(mutations))
+        changes = [command for command in mutations if command[0] == '/usr/sbin/pveum']
+        self.assertEqual(changes[0], ('/usr/sbin/pveum', 'user', 'token', 'remove', user, 'node-b'))
+        self.assertIn(('/usr/sbin/pveum', 'acl', 'delete', '/vms/8102', '--tokens', user + '!node-a',
+                       '--roles', 'ProxyPermitFence_fixture'), changes)
+        self.assertIn(('/usr/sbin/pveum', 'acl', 'modify', '/vms/8101', '--tokens', user + '!node-b-8108',
+                       '--roles', 'ProxyPermitFence_fixture'), changes)
+        records = {call.args[0].name: call.args[1] for call in write.call_args_list}
+        self.assertEqual(records['node-a-scope.json']['target'], 8108)
+        self.assertNotIn('token', records['node-a-scope.json'])
+        self.assertEqual(records['node-b.json']['target'], 8101)
+
+    def test_standby_replacement_requires_the_retired_vm_to_stay_off(self):
+        args = Namespace(cluster='fixture', pool='fixture-pool', node_a=8101, node_b=8102, replace_b=8108, days=2)
+        def query(*command):
+            if command[:3] == ('/usr/bin/pvesh', 'get', '/pools/fixture-pool'):
+                return dict(members=[dict(type='qemu', vmid=8101), dict(type='qemu', vmid=8108)])
+            if command[1:3] == ('user', 'list'):return [dict(userid='proxypermit-fence-fixture@pve')]
+            if command[1:3] == ('role', 'list'):return [dict(roleid='ProxyPermitFence_fixture')]
+            raise AssertionError(command)
+        with patch.object(delegation, 'query', side_effect=query), \
+                patch.object(delegation, 'run', return_value='status: running\n') as run, \
+                self.assertRaisesRegex(ValueError, 'powered off'):
+            delegation.replace_standby(args, Path('unused'))
+        self.assertEqual(run.call_count, 1)

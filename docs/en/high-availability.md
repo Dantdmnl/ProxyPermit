@@ -525,6 +525,16 @@ in the reviewed existing pool. It refuses existing identities/output directories
 and verifies effective permissions before allowing delegated file access.
 Partial state is retained for root review after failure. It never powers off a VM.
 
+To replace standby B with a new VM, add `--replace-b NEW_VMID` to the original
+`--cluster`, `--pool`, `--node-a` and `--node-b` values. The retired B VM must be
+stopped. The helper first revokes every earlier B token, then moves A's
+permission from the retired VM to the replacement and issues a newly named
+token for the replacement, limited to VM A. A's existing token keeps its value
+and gets the new expiry. The results are stored in `replace-NEW_VMID` inside
+the existing credential directory. Update A's local fencing profile and the
+cluster's host map to the new VM afterwards. See the
+[replacement trial](verification.md#permanent-standby-replacement-on-proxmox).
+
 The role contains `VM.Audit` and `VM.PowerMgmt`; Proxmox's latter privilege also
 permits starting/resetting that peer. It grants no host administration or access
 to other guests. Tokens expire after 14 days by default: arrange replacement
