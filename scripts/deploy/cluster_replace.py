@@ -519,7 +519,7 @@ def join(path, token=None):
         sync_directory(cluster_setup.PLAN.parent)
     try:
         native.require_prepared(stamp)
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:  # A fresh node has no preparation record yet.
         raise StepRefused(f'Prepare the cluster packages with network time working: {PREPARE}. '
                           'Then run join again with the same bundle.') from exc
     install_fencing(value, plan, token)

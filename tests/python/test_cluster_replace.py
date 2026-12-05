@@ -267,6 +267,15 @@ class TransferTests(unittest.TestCase):
                                                    expires=4102444800, tokenId=issued['tokenId'], token=issued['token']))
         self.assertTrue(writes['ca.pem'][0].startswith('-----BEGIN CERTIFICATE-----'))
 
+    def test_join_on_a_fresh_node_asks_for_package_preparation(self):
+        value = self.make_bundle()
+        with tempfile.TemporaryDirectory() as folder:
+            staged = Path(folder) / 'plan.json'
+            staged.write_text('{}')
+            with patch.object(replace, 'read_bundle', return_value=(value, plan(), {})),                     patch.object(replace, 'environment', return_value={}),                     patch.object(replace.cluster, 'reserved', return_value=False),                     patch.object(replace, 'check_standby'),                     patch.object(replace.native, 'KEY', Path(folder) / 'authkey'),                     patch.object(replace.cluster_setup, 'PLAN', staged),                     patch.object(replace.cluster_setup, 'protected', return_value=plan()),                     patch.object(replace.native, 'require_prepared', side_effect=FileNotFoundError('preparation.json')),                     patch.object(replace, 'install_fencing') as fencing,                     self.assertRaisesRegex(replace.StepRefused, 'cluster_bootstrap --role node --apply'):
+                replace.join(Path('bundle.json'), Path('node-b.json'))
+        fencing.assert_not_called()
+
     def test_join_refuses_a_node_with_other_cluster_state_and_repeats_safely(self):
         with patch.object(replace.cluster, 'reserved', return_value=True), \
                 patch.object(replace.cluster_setup, 'protected', return_value=dict(operation='b' * 32)), \
