@@ -6,7 +6,7 @@ Which improvements are coming, and what will they mean for administrators? The
 main development priority is HA with protection against unsafe takeover.
 Usability, HTTPS and logging are also areas of focus.
 
-Updated on 30 November 2026, using **v1.4.0** as the baseline for released
+Updated on 5 December 2026, using **v1.4.1** as the baseline for released
 features. There are no promised delivery dates, and the order may change.
 
 **How to read this page:** a checked item is an implemented or experimentally
@@ -17,7 +17,7 @@ technical test results and limitations.
 
 ## What you can use today
 
-The following capabilities are included in v1.4.0:
+The following capabilities are included in v1.4.1:
 
 | Capability | What it means for you |
 | --- | --- |
@@ -37,6 +37,11 @@ The normal HA wizard does not yet configure that cluster for you.
     [HA setup and its limits](high-availability.md#understand-failover-protection)
     before choosing a production deployment.
 
+## Added in v1.4.1
+
+- **Direct management HTTPS on a chosen address:** a fresh installation can serve the console over HTTPS on a selected server IPv4 address. A local CA certificate includes that address. The listener starts only when UFW is active with a restrictive incoming policy.
+- **Restart the installation review:** discard a fresh-install or upgrade plan and start the wizard again with the settings detected on the host.
+
 ## Added in v1.4.0
 
 - **Safer HA administration:** revoking pairing requires the administrator password again and a fresh authenticator code when 2FA is enabled. Protection status checks more strictly whether the cluster evidence is trustworthy.
@@ -46,7 +51,7 @@ The normal HA wizard does not yet configure that cluster for you.
 - **Policy recovery and diagnostics:** ProxyPermit checks the recovery copies before Tinyproxy starts. The console shows when local recovery pauses policy synchronization and when Corosync is waiting for both proxy nodes before forming quorum.
 
 Protected Corosync/Pacemaker setup remains experimental in
-[v1.4.0](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.0). Use a
+[v1.4.1](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.1). Use a
 recoverable test deployment for protected cluster provisioning and migration.
 
 ## HA with protection against unsafe takeover
@@ -87,10 +92,10 @@ platform.
 - [x] Verify single VIP ownership after delayed standby startup, fencing and rejoin on libvirt. Repeat the cold-start wait with the native quorum settings.
 - [x] Verify local Proxmox fencing-token and witness-client certificate expiry in isolated checks on a live standby.
 - [x] Verify local retirement and console uninstall on a detached protected Proxmox node while the peer serves the VIP and direct SSH remains available.
+- [x] Verify controlled VIP recovery when retained monitor failures exclude both nodes. See the [Proxmox trial](verification.md#vip-recovery-and-detached-node-removal-on-proxmox).
 - [ ] Provide a procedure for permanently replacing a member of a protected cluster. Verify that the surviving node retains quorum, the replacement synchronizes policy and can take over the VIP, and the retired member can no longer join or fence either node.
 - [ ] Support additional virtualization platforms and physical hosts, documenting each platform's capabilities and limitations.
-- [ ] Extend recovery checks for power loss, network partitions and nodes returning after a long absence before offering the full setup as production-ready.
-- [x] Verify controlled VIP recovery when retained monitor failures exclude both nodes. See the [Proxmox trial](verification.md#vip-recovery-and-detached-node-removal-on-proxmox).
+- [ ] Extend cluster recovery checks for power loss, network partitions and nodes returning after a long absence before offering the full setup as production-ready.
 - [ ] Diagnose the cause of intermittent VIP monitor timeouts. See the [initial observation](verification.md#vip-moved-from-b-to-a-after-a-monitor-timeout).
 
 B remains read-only for shared proxy policy after traffic takeover. A witness
@@ -123,16 +128,17 @@ for the current capabilities.
 **What you gain:** a secure management address on new installations and
 certificate administration without needing the terminal for every operation.
 
-- [x] Offer HTTPS with a certificate authority (CA) for each node in the development version, including controlled activation, expiry warnings, renewal and recovery.
+- [x] Offer HTTPS with a certificate authority (CA) for each node, including controlled activation, expiry warnings, renewal and recovery.
 - [x] Let system administrators perform these certificate operations through the web interface, with password confirmation and optional 2FA.
 - [x] Suggest HTTPS with a local CA in the interactive wizard for new installations.
 - [ ] Review the default for unattended installations and guide existing HTTP installations through migration.
 - [x] Offer a local CA or an administrator-provided PEM certificate at installation and verify both in Ubuntu VMware guests.
+- [x] Serve the console directly over HTTPS on a selected server IPv4 address at installation, only with an active, restrictive UFW policy.
 - [x] Verify that a Keepalived pair retains its HTTPS configuration during an upgrade and when rolling back the standby. See the [VMware trial](verification.md#upgrade-and-rollback-on-a-keepalived-pair-with-https).
 - [ ] Investigate automated renewal for externally issued certificates, including ACME where appropriate.
 - [x] Use host-only HSTS by default when it is enabled, reject invalid policy values and document how to clear a host policy over trusted HTTPS.
 - [ ] Verify cookies and redirects with additional reverse-proxy deployments.
-- [ ] Complete the installation, upgrade and recovery workflow for standalone nodes and HA deployments.
+- [ ] Verify that management HTTPS survives upgrade, rollback and recovery on standalone nodes and protected HA pairs, as already verified for Keepalived pairs.
 
 A locally issued certificate must first be trusted on the computers used to
 access the management interface. See [Management HTTPS](management-https.md).
@@ -145,8 +151,8 @@ connection drops during an operation.
 
 - [x] Support automatic policy synchronization and optional filter reload that preserves existing connections.
 - [x] Renew peer keys and internal HA certificates through a controlled process, then remove trust in the previous keys or certificates.
-- [x] Further secure revocation and re-pairing in the development version, including protection against invitation reuse.
-- [ ] Extend recovery checks for power loss, full disks, interrupted transfers and simultaneous changes.
+- [x] Further secure revocation and re-pairing, including protection against invitation reuse.
+- [ ] Extend recovery checks for policy writes: full disks, interrupted transfers, simultaneous changes and power loss during a write.
 - [ ] Clearly record who performed each administrative operation and whether it completed or requires recovery.
 - [ ] Enable filter reload by default only after the remaining reliability checks are complete.
 
@@ -158,7 +164,7 @@ not close existing tunnels retroactively. See [Filter reload](administration.md#
 **What you gain:** after an HA takeover, know which node you are managing and
 why you may need to sign in again.
 
-- [x] Show A or B and an optional public label on the managed HA sign-in screen in the development version.
+- [x] Show A or B and an optional public label on the managed HA sign-in screen.
 - [x] Show the fixed node identity alongside local VIP status in Settings.
 - [x] Ask for a fresh sign-in when a node change is detected while signing in.
 - [x] Explain a detected node change from an open management page and keep unsaved input visible until the administrator reopens the console.

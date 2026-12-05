@@ -4,6 +4,8 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Update the Dutch and English roadmap to the v1.4.1 baseline, list the v1.4.1 additions and clarify overlapping or open-ended items.
+
 ## [1.4.1] - 2026-11-30
 
 - Offer direct management HTTPS on a selected server IPv4 address during fresh installation. Include the address in local CA certificates and require active UFW with a restrictive incoming policy before starting the listener.
