@@ -26,7 +26,8 @@ def main(argv=None):
         'cluster_setup_configuration_seeded', 'cluster_setup_activation_requested', 'cluster_setup_activation_retried',
         'cluster_setup_activated', 'cluster_web_plan_saved', 'cluster_web_packages_prepared',
         'cluster_quorum_recovered', 'cluster_standby_fencing_retargeted', 'cluster_standby_bundle_created',
-        'cluster_standby_joining', 'cluster_standby_joined'))
+        'cluster_standby_joining', 'cluster_standby_joined', 'cluster_standby_key_installed',
+        'cluster_standby_key_rotation_started', 'cluster_standby_started', 'cluster_standby_replaced'))
     parser.add_argument('operation')
     parser.add_argument('actor_uid', type=int)
     parser.add_argument('--requested-by')

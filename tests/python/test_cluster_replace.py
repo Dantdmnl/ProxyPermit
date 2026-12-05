@@ -99,9 +99,12 @@ class StepTests(unittest.TestCase):
     def test_status_tells_retargeting_from_joining_by_the_standby_power_state(self):
         for power, step in (('off', 'replace-fencing-scope-then-retarget-fencing'),
                             ('on', 'bundle-then-join-on-new-b'), ('unverified', 'review-fencing-profile')):
-            with self.subTest(power=power), self.facts(dict(quorate=True, owners=1, state='degraded')),                     patch.object(replace, 'fence_status', return_value=power):
+            with self.subTest(power=power), self.facts(dict(quorate=True, owners=1, state='degraded')), \
+                    patch.object(replace, 'fence_status', return_value=power), \
+                    patch.object(replace.cluster_maintenance, 'query', return_value=ET.fromstring(CIB)):
                 self.assertEqual(replace.status()['next'], step)
-        with self.facts(dict(waitingForAll=True, quorate=False)):
+        with self.facts(dict(waitingForAll=True, quorate=False)), \
+                patch.object(replace.cluster_maintenance, 'query', return_value=ET.fromstring(CIB)):
             self.assertEqual(replace.status()['next'], 'recover-quorum')
 
     def test_retarget_restores_the_profile_when_proxmox_rejects_the_new_scope(self):
@@ -242,6 +245,134 @@ class TransferTests(unittest.TestCase):
                 patch.object(replace, 'check_standby') as check:
             self.assertFalse(replace.join(Path('bundle.json'))['changed'])
         check.assert_not_called()
+
+
+CIB = """<cib><configuration><crm_config>
+<cluster_property_set id="cib-bootstrap-options"><nvpair id="o1" name="have-watchdog" value="false"/></cluster_property_set>
+<cluster_property_set id="proxypermit-bootstrap-options">
+<nvpair id="proxypermit-option-maintenance-mode" name="maintenance-mode" value="false"/></cluster_property_set>
+</crm_config><nodes><node id="1" uname="node-a"/><node id="2" uname="node-b">
+<instance_attributes id="n2"><nvpair id="n2-standby" name="standby" value="on"/></instance_attributes></node></nodes>
+<resources/><constraints/></configuration></cib>"""
+
+
+class KeyRotationTests(unittest.TestCase):
+    def setUp(self):
+        self.audit = patch.object(replace, 'audit').start()
+        self.folder = Path(tempfile.mkdtemp())
+        self.key = bytes(range(256)) * 4
+        (self.folder / replace.NEXT_KEY).write_bytes(self.key)
+        patch.object(replace, 'survivor', return_value=('a' * 32, plan(), self.folder)).start()
+        patch.object(replace.native, 'load', return_value=(plan(), {}, self.folder, dict(phase='active'))).start()
+        patch.object(replace.native, 'private_bytes', side_effect=lambda path, _size: Path(path).read_bytes()).start()
+        self.addCleanup(patch.stopall)
+
+    def test_cluster_changes_use_proxypermit_properties_and_clear_only_the_replaced_standby_flag(self):
+        stored = [ET.fromstring(CIB)]
+        def replaced(root):
+            stored.append(root)
+            return True
+        with patch.object(replace.cluster_maintenance, 'query', side_effect=lambda: ET.fromstring(ET.tostring(stored[-1]))), \
+                patch.object(replace.cluster_maintenance, 'replace', side_effect=replaced):
+            replace.change_cluster(True)
+            self.assertIsNotNone(stored[-1].find(".//nvpair[@name='standby']"))
+            replace.change_cluster(False, standby='node-b')
+        self.assertEqual(stored[-1].find(replace.MAINTENANCE).get('value'), 'false')
+        self.assertIsNone(stored[-1].find(".//nvpair[@name='standby']"))
+        self.assertEqual(len(stored[-1].findall('.//cluster_property_set/nvpair')), 2)
+
+    def test_duplicate_properties_are_named_and_block_changes(self):
+        cib = ET.fromstring(CIB.replace('name="have-watchdog" value="false"', 'name="maintenance-mode" value="true"'))
+        self.assertEqual(replace.duplicate_properties(cib), ['maintenance-mode'])
+        with patch.object(replace.cluster_maintenance, 'query', return_value=cib), \
+                patch.object(replace.cluster_maintenance, 'replace') as write, \
+                self.assertRaisesRegex(replace.StepRefused, 'duplicate'):
+            replace.change_cluster(True)
+        write.assert_not_called()
+
+    def test_rotation_requires_the_key_hash_reported_by_b(self):
+        with patch.object(replace.bootstrap, 'run') as run, patch.object(replace, 'change_cluster') as change, \
+                self.assertRaisesRegex(replace.StepRefused, 'different key'):
+            replace.rotate_key(None, '0' * 64)
+        run.assert_not_called()
+        change.assert_not_called()
+
+    def test_rotation_enters_maintenance_before_stopping_and_starts_pacemaker_after_quorum(self):
+        calls = []
+        seen = dict(credential=credential(8108), targets=['8101', '8108'], peerMember=False,
+                    evidence=dict(quorate=True, owners=1), profileTarget='8108')
+        old = self.folder / 'authkey'
+        old.write_bytes(b'o' * 1024)
+        with patch.object(replace, 'facts', return_value=seen), \
+                patch.object(replace.native, 'KEY', old), \
+                patch.object(replace.native, 'digest', side_effect=['0' * 64, 'new']), \
+                patch.object(replace.cluster_maintenance, 'query'), \
+                patch.object(replace.native.cluster_lease, 'marker', return_value=None), \
+                patch.object(replace.native, 'configuration_matches', return_value=True), \
+                patch.object(replace.native, 'save'), \
+                patch.object(replace.bootstrap, 'plan'), \
+                patch.object(replace, 'change_cluster', side_effect=lambda enabled: calls.append(('maintenance', enabled))), \
+                patch.object(replace.bootstrap, 'run', side_effect=lambda *args, **_kw: calls.append(args[1:])), \
+                patch.object(replace.native, 'write_key', side_effect=lambda path, _value: calls.append(('key', Path(path).name))), \
+                patch.object(replace, 'quorum_with_peer', side_effect=[False, True]), \
+                patch.object(replace.time, 'sleep'):
+            result = replace.rotate_key(None, replace.key_hash(self.key))
+        self.assertEqual(result['peer'], 'node-b')
+        self.assertEqual(calls, [('maintenance', True), ('stop', 'pacemaker.service'),
+                                 ('stop', 'corosync-qdevice.service', 'corosync.service'),
+                                 ('key', replace.PREVIOUS_KEY), ('key', 'authkey'), ('-t',),
+                                 ('start', 'corosync.service'), ('start', 'corosync-qdevice.service'),
+                                 ('start', 'pacemaker.service')])
+        self.audit.assert_called_once_with('cluster_standby_key_rotation_started', 'a' * 32)
+
+    def test_waiting_again_after_rotation_does_not_stop_anything(self):
+        with patch.object(replace.native, 'digest', return_value=replace.key_hash(self.key)), \
+                patch.object(replace, 'quorum_with_peer', return_value=False), \
+                patch.object(replace, 'JOIN_TIMEOUT', -1), \
+                patch.object(replace.bootstrap, 'run') as run, \
+                self.assertRaisesRegex(replace.StepRefused, 'run rotate-key again'):
+            replace.rotate_key(None, replace.key_hash(self.key))
+        run.assert_not_called()
+
+    def test_standby_installs_the_key_only_after_join(self):
+        state = dict(operation='a' * 32, phase='reserved', replacement=dict(target='8108'))
+        with patch.object(replace, 'replacement_state', return_value=(plan(), self.folder, state)), \
+                patch.object(replace.native, 'write_key') as write, \
+                self.assertRaisesRegex(replace.StepRefused, 'Run join'):
+            replace.install_key(self.folder / replace.NEXT_KEY)
+        write.assert_not_called()
+        state = dict(operation='a' * 32, phase='transport', configHash='c', replacement=dict(target='8108'))
+        with patch.object(replace, 'replacement_state', return_value=(plan(), self.folder, state)), \
+                patch.object(replace.native, 'digest', side_effect=['c', replace.key_hash(self.key)]), \
+                patch.object(replace.native, 'KEY', self.folder / 'authkey'), \
+                patch.object(replace, 'check_fencing'), \
+                patch.object(replace.native, 'save'), \
+                patch.object(replace.native, 'write_key') as write, \
+                patch.object(replace.native, 'start') as start:
+            result = replace.install_key(self.folder / replace.NEXT_KEY)
+        write.assert_called_once_with(self.folder / 'authkey', self.key)
+        start.assert_called_once_with('a' * 32)
+        self.assertIn(replace.key_hash(self.key), result['next'])
+
+    def test_finish_waits_for_both_pacemaker_nodes(self):
+        seen = dict(credential=credential(8108), targets=['8101', '8108'], peerMember=True,
+                    evidence=dict(quorate=True, owners=1), profileTarget='8108')
+        with patch.object(replace, 'facts', return_value=seen), \
+                patch.object(replace, 'pacemaker_online', return_value={'node-a'}), \
+                patch.object(replace, 'change_cluster') as change, \
+                self.assertRaisesRegex(replace.StepRefused, 'start-cluster'):
+            replace.finish(None)
+        change.assert_not_called()
+        with patch.object(replace, 'facts', return_value=seen), \
+                patch.object(replace, 'pacemaker_online', return_value={'node-a', 'node-b'}), \
+                patch.object(replace, 'change_cluster') as change, \
+                patch.object(replace.cluster_maintenance, 'query'), \
+                patch.object(replace.native, 'configuration_matches', return_value=True), \
+                patch.object(replace.cluster_status, 'evidence', return_value=dict(state='protected', owners=1)):
+            self.assertEqual(replace.finish(None)['protection'], 'protected')
+        change.assert_called_once_with(False, standby='node-b')
+        self.assertFalse((self.folder / replace.NEXT_KEY).exists())
+        self.audit.assert_called_once_with('cluster_standby_replaced', 'a' * 32)
 
 
 if __name__ == '__main__':
