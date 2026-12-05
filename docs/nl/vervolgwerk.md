@@ -100,7 +100,7 @@ het gebruikte platform.
 - [x] De clusteridentiteit behouden als de stand-by-VM verandert, en quorumherstel en het omzetten van fencing op node A bewaken met `cluster_replace`.
 - [x] De clusterbestanden met een bundel zonder clustersleutel, een uur geldig, naar de vervangende B overzetten, en B pas laten aansluiten als release, beleid, tijd, pakketten en fencing van A bewezen zijn.
 - [x] De clustersleutel wisselen en de vervanging afronden met bewaakte stappen, zodat de oude B nooit meer kan aansluiten.
-- [ ] De volledige begeleide vervanging op Proxmox oefenen met een verse VM.
+- [x] De volledige begeleide vervanging op Proxmox oefenen met een verse VM.
 - [x] Een definitieve vervanging van de stand-bynode stap voor stap begeleiden en elke stap weigeren totdat de vorige is bewezen: de oude VM staat uit, haar toegang is ingetrokken, de klokken lopen gelijk, fencing bereikt alleen de andere node, en de clusteridentiteit en het witnesscertificaat zijn overgenomen.
 - [x] De timer voor het ophalen van beleid aanmaken wanneer node B via de commandoregel wordt geïnstalleerd, en een klokverschil benoemen wanneer een koppelcode wordt geweigerd.
 - [x] Het VIP na herstel alleen via een expliciete, gecontroleerde actie naar A terugzetten (`scripts.deploy.cluster_vip`).

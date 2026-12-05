@@ -1161,3 +1161,38 @@ testing found and fixed backup-directory preparation before the unprivileged
 import; installer self-tests now isolate both cluster reservation and certificate
 transition state from the host. Mutable native draft backups are validated
 without recursive privileged ownership migration.
+
+## 5 December 2026: guided standby replacement on Proxmox
+
+The Proxmox lab cluster (node A, standby B and a witness VM) replaced its standby
+with a freshly created VM using only the guided `cluster_replace` steps. Before
+the trial, A and B were upgraded through `--upgrade --cluster-maintenance`; the
+VIP stayed reachable and all release checks passed.
+
+1. The retired B was powered off. `status` on A proposed `retarget`; the lab
+   fencing helper moved fencing to the new VM and `retarget-fencing` confirmed
+   its power state with A's own token.
+2. `bundle` on A and a standard install and pairing on the new B followed. The
+   bundled policy was synchronized before `join` accepted it.
+3. `join` refused in turn, each time with the next concrete step: the firewall
+   was off, package preparation was missing, the fencing agent was missing and
+   the Proxmox node name did not resolve. After those were fixed, it reserved
+   Keepalived, opened the cluster ports and installed the cluster files with
+   Corosync stopped.
+4. `prepare-key` and `install-key` followed. `rotate-key` with a wrong hash was
+   refused; the real rotation took six seconds and left the cluster quorate
+   with three votes and the VIP on A.
+5. `start-cluster` on B and `finish` on A reported full protection.
+
+A probe on the witness requested the proxy through the VIP every three seconds.
+All 2,247 requests during the replacement succeeded. After a hard stop of A, B
+fenced A with its own new token and took over the VIP after about twelve
+seconds (five failed probes). Once A was started again, both nodes rejoined and
+`cluster_vip return-to-a` moved the VIP back with about three seconds of
+interruption, leaving no location rule behind.
+
+The trial led to these fixes: isolated member records in the cluster tests, so
+upgrades after a replacement no longer fail their release checks; acceptance of
+the OS defaults for the qdevice certificate store; clear guidance when package
+preparation or the fencing agent is missing; and `join --token` that can be
+repeated with the same token.
