@@ -540,7 +540,10 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 return jsonify(code=code)
             if role == 'b' and action == 'join':
                 data = request.get_json(silent=True)
-                invite = replication.parse_pairing_code(data.get('code') if isinstance(data, dict) else None)
+                try:
+                    invite = replication.parse_pairing_code(data.get('code') if isinstance(data, dict) else None)
+                except replication.PairingCodeError as exc:
+                    return jsonify(error=str(exc)), 400
                 with file_lock(replication.state('pull-lock')):
                     if replication.read_state('peer'):
                         raise ConfigError('This node already has a replication peer.')

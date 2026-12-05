@@ -13,6 +13,61 @@ from app.web import ha_network
 
 
 class HaSetupTests(unittest.TestCase):
+    def test_pairing_code_rejection_names_a_clock_difference(self):
+        from app.web import ha_replication as replication
+        cluster = '192.0.2.11/192.0.2.12/192.0.2.10'
+        def code(expires):
+            return json.dumps(dict(cluster=cluster, pin='a' * 64, key='b' * 64, expires=int(expires)))
+        now = time.time()
+        self.assertEqual(replication.parse_pairing_code(code(now + 600), cluster)['pin'], 'a' * 64)
+        with self.assertRaisesRegex(replication.PairingCodeError, 'clock on this node is probably behind'):
+            replication.parse_pairing_code(code(now + 600 + 120), cluster)
+        with self.assertRaisesRegex(replication.PairingCodeError, 'expired, or the clock on this node is ahead'):
+            replication.parse_pairing_code(code(now - 5), cluster)
+        for value in ('not json', code(now + 600).replace(cluster, '198.51.100.1/198.51.100.2/198.51.100.3')):
+            with self.assertRaisesRegex(replication.PairingCodeError, 'invalid, expired, or for another cluster'):
+                replication.parse_pairing_code(value, cluster)
+        self.assertTrue(issubclass(replication.PairingCodeError, replication.ConfigError))
+
+    def test_command_line_standby_gets_the_policy_pull_units_from_the_new_release(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            release = root / 'opt/proxypermit/releases/new'
+            (release / 'deploy/systemd').mkdir(parents=True)
+            (release / 'deploy/systemd/proxypermit-ha-policy.service').write_text(
+                'ExecStart=/opt/proxypermit/current/.venv/bin/python -m app\n')
+            (release / 'deploy/systemd/proxypermit-ha-policy.timer').write_text('[Timer]\nOnUnitInactiveSec=15s\n')
+            service, timer = root / 'policy.service', root / 'policy.timer'
+            with patch.object(ha_setup, 'POLICY_SERVICE', service), patch.object(ha_setup, 'POLICY_TIMER', timer), \
+                    patch.object(ha_setup.deploy, 'run') as run:
+                added = ha_setup.write_replication_assets(Path('/srv/pp'), dict(node='b', local='192.0.2.12'),
+                                                          0, lambda *_args: None, source=release)
+            self.assertEqual(added, {})
+            run.assert_not_called()
+            self.assertIn('/srv/pp/current/.venv/bin/python', service.read_text())
+            self.assertIn('OnUnitInactiveSec', timer.read_text())
+        self.assertEqual(ha_setup.replication_unit('b'), 'proxypermit-ha-policy.timer')
+        self.assertEqual(ha_setup.replication_paths('b'), (ha_setup.POLICY_SERVICE, ha_setup.POLICY_TIMER))
+
+    def test_command_line_primary_gets_a_pinned_policy_endpoint(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            tls, unit = root / 'ha-tls', root / 'tls.service'
+            def run(*command, **_kwargs):
+                if command[1] == 'req':
+                    for flag in ('-keyout', '-out'):
+                        Path(command[command.index(flag) + 1]).write_text('fixture')
+                    return None
+                return type('Result', (), {'stdout': b'certificate-der'})()
+            with patch.object(ha_setup, 'TLS_FOLDER', tls), patch.object(ha_setup, 'TLS_SERVICE', unit), \
+                    patch.object(ha_setup.deploy, 'run', side_effect=run):
+                added = ha_setup.write_replication_assets(Path('/opt/proxypermit'), dict(node='a', local='192.0.2.11'),
+                                                          0, lambda *_args: None)
+            import hashlib
+            self.assertEqual(added, {'HA_POLICY_TLS_PIN': hashlib.sha256(b'certificate-der').hexdigest()})
+            self.assertIn('--bind 192.0.2.11:8443', unit.read_text())
+        self.assertEqual(ha_setup.replication_unit('a'), 'proxypermit-ha-tls.service')
+
     def test_new_membership_discards_only_old_replication_history(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

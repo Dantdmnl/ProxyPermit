@@ -887,6 +887,11 @@ def _apply_locked(plan, args, frozen=False, source=None):
             if path.exists() or path.is_symlink():
                 raise ValueError('An existing HA retirement helper must be reviewed before installation.')
             transaction.track(path)
+        from scripts.deploy import ha_setup
+        for path in ha_setup.replication_paths(ha['node']):
+            if path.exists() or path.is_symlink():
+                raise ValueError('Existing HA policy replication files must be reviewed before installation.')
+            transaction.track(path)
     if plan['action'] == 'install':
         transaction.track(accounts_path)
     update_legacy_sync = not managed and LEGACY_SYNC_SCRIPT.is_file() and not LEGACY_SYNC_SCRIPT.is_symlink()
@@ -1087,6 +1092,9 @@ def _apply_locked(plan, args, frozen=False, source=None):
                              PROXYPERMIT_HA_NODE=ha['node'], PROXYPERMIT_HA_INTERFACE=ha['interface'],
                              HA_CLIENT_CIDR=ha['clients'], HA_VRID=str(ha['vrid']),
                              HA_VIP_PREFIX=ha['vip'].split('/')[1])
+            # Without these, a command-line HA pair pairs but never synchronizes policy.
+            from scripts.deploy import ha_setup
+            additions.update(ha_setup.write_replication_assets(base, ha, gid, chown, source=release))
         elif plan.get('managedHa') and HA_FIREWALL_STATE.is_file():
             topology = json.loads(HA_FIREWALL_STATE.read_text())['topology']
             additions.update(PROXYPERMIT_HA_INTERFACE=topology['interface'],
@@ -1269,6 +1277,9 @@ def _apply_locked(plan, args, frozen=False, source=None):
             run('systemctl', 'start', 'proxypermit-ha-policy.timer')
         if ha:
             start_ha()
+            from scripts.deploy import ha_setup
+            run('systemctl', 'daemon-reload')
+            run('systemctl', 'enable', '--now', ha_setup.replication_unit(ha['node']))
         if update_legacy_sync:
             atomic_write(LEGACY_SYNC_SCRIPT, (release / 'legacy/sync_whitelist_v2.py').read_text(encoding='utf-8'), 0o755)
         atomic_write(base / 'installed.json', json.dumps(dict(release=str(release), mode=plan['mode'], backup=str(transaction.directory)), indent=2))
