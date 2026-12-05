@@ -452,6 +452,33 @@ geen van beide nodes het VIP. Controleer de fouttellers op beide nodes,
 ook als beide hosts online zijn. Zie [Plaatsing in Pacemaker](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/constraints.html)
 en [afhandeling van fouten](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/operations.html).
 
+### Het VIP terugzetten naar A
+
+Zet het VIP alleen terug naar A met de gecontroleerde actie op node A:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.cluster_vip status
+sudo .venv/bin/python -m scripts.deploy.cluster_vip return-to-a
+```
+
+`status` wijzigt niets. Je ziet waar het VIP draait en wat een terugkeer
+tegenhoudt. `return-to-a` weigert, tenzij aan alles is voldaan:
+
+- het cluster is volledig beschermd en het VIP draait alleen op B;
+- beide nodes zijn online en niet in stand-by;
+- Pacemaker heeft op A geen VIP-fout geregistreerd;
+- de proxy op A slaagt voor de gezondheidscontrole;
+- de clusterconfiguratie komt overeen met het oorspronkelijke plan.
+
+Daarna voegt de actie een tijdelijke plaatsingsregel voor A toe en wacht tot A
+het VIP onder volledige bescherming voert. De regel wordt altijd weer
+verwijderd, ook als de verplaatsing mislukt; daarna houdt de behoudscore het
+VIP waar het draait. Clients kunnen tijdens de verplaatsing een korte
+onderbreking merken. Staat er een fout op A geregistreerd, zoek dan eerst de
+oorzaak; `status` toont het opschoonbevel. Gebruik nooit `crm_resource --move` of
+`pcs resource move`: die laten een blijvende plaatsingsregel achter.
+
 ### Een gestopt of haperend VIP onderzoeken
 
 Maak via SSH verbinding met het eigen adres van elke node. Vergelijk welke

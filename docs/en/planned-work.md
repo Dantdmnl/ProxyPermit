@@ -99,8 +99,8 @@ platform.
 - [x] Rotate the cluster key and finish the replacement with guarded steps, so the retired B can never rejoin.
 - [ ] Rehearse the complete guided replacement on Proxmox with a fresh VM.
 - [x] Guide a permanent standby replacement step by step, refusing each step until the previous one is proven: the retired VM is off, its credentials are revoked, clocks agree, fencing reaches only the peer, and the cluster identity and witness certificate are carried over.
-- [ ] Create the policy pull timer when node B is installed from the command line, and name a clock difference when a pairing code is rejected.
-- [ ] Return the VIP to A after recovery only through an explicit, checked action.
+- [x] Create the policy pull timer when node B is installed from the command line, and name a clock difference when a pairing code is rejected.
+- [x] Return the VIP to A after recovery only through an explicit, checked action (`scripts.deploy.cluster_vip`).
 - [ ] Support additional virtualization platforms and physical hosts, documenting each platform's capabilities and limitations.
 - [ ] Extend cluster recovery checks for power loss, network partitions and nodes returning after a long absence before offering the full setup as production-ready.
 - [ ] Diagnose the cause of intermittent VIP monitor timeouts. See the [initial observation](verification.md#vip-moved-from-b-to-a-after-a-monitor-timeout).
