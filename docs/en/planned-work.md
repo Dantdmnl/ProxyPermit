@@ -6,7 +6,7 @@ Which improvements are coming, and what will they mean for administrators? The
 main development priority is HA with protection against unsafe takeover.
 Usability, HTTPS and logging are also areas of focus.
 
-Updated on 5 December 2026, using **v1.4.1** as the baseline for released
+Updated on 5 December 2026, using **v1.4.2** as the baseline for released
 features. There are no promised delivery dates, and the order may change.
 
 **How to read this page:** a checked item is an implemented or experimentally
@@ -17,7 +17,7 @@ technical test results and limitations.
 
 ## What you can use today
 
-The following capabilities are included in v1.4.1:
+The following capabilities are included in v1.4.2:
 
 | Capability | What it means for you |
 | --- | --- |
@@ -37,6 +37,14 @@ The normal HA wizard does not yet configure that cluster for you.
     [HA setup and its limits](high-availability.md#understand-failover-protection)
     before choosing a production deployment.
 
+## Added in v1.4.2
+
+- **Guided standby replacement:** an OS administrator replaces node B of a protected Proxmox cluster with checked steps on A and the new B. Fencing moves to the new VM, the Corosync key is rotated and the retired B cannot rejoin. Rehearsed on Proxmox with a fresh VM; see the [verification report](verification.md).
+- **Return the VIP to A:** after a failover, one checked command moves the VIP back to A once the cluster is fully protected and A is healthy.
+- **Cluster panel:** the Overview page of managed HA nodes shows both nodes, the VIP, the last policy exchange and failover protection.
+- **A console that works like a workspace:** move dialogs by their title bar or the keyboard, and dock the log window below the page on wide screens.
+- **Clearer installer and log searches:** numbered installer phases with live release-check progress, and log searches that also find older matches.
+
 ## Added in v1.4.1
 
 - **Direct management HTTPS on a chosen address:** a fresh installation can serve the console over HTTPS on a selected server IPv4 address. A local CA certificate includes that address. The listener starts only when UFW is active with a restrictive incoming policy.
@@ -51,7 +59,7 @@ The normal HA wizard does not yet configure that cluster for you.
 - **Policy recovery and diagnostics:** ProxyPermit checks the recovery copies before Tinyproxy starts. The console shows when local recovery pauses policy synchronization and when Corosync is waiting for both proxy nodes before forming quorum.
 
 Protected Corosync/Pacemaker setup remains experimental in
-[v1.4.1](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.1). Use a
+[v1.4.2](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.2). Use a
 recoverable test deployment for protected cluster provisioning and migration.
 
 ## HA with protection against unsafe takeover

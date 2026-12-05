@@ -75,15 +75,18 @@ choosing a production setup.
 
 ## What's new in v1.4
 
-In **v1.4.1**, the guided installer offers direct HTTPS with a local CA or your own
-certificate. You can also discard a plan and start the review again. In v1.4,
+In **v1.4.2**, an OS administrator can replace the standby of a protected
+Proxmox cluster with guided, checked steps and return the VIP to node A with one
+command. The console adds a Cluster panel on the Overview page, movable dialogs
+and a log window you can dock below the page. In v1.4.1, the guided installer
+offers direct HTTPS with a local CA or your own certificate. In v1.4,
 ProxyPermit recovers interrupted policy changes before Tinyproxy starts, and live
 logs load recent events first while keeping retained history searchable.
 
 Standalone and Keepalived deployments use the standard installer. Protected
-Corosync/Pacemaker HA remains experimental. Permanent member replacement on
-Proxmox still requires end-to-end verification. See the
-[release notes](CHANGELOG.md#141---2026-11-30) and
+Corosync/Pacemaker HA remains experimental. The guided standby replacement was
+rehearsed on Proxmox with a fresh VM. See the
+[release notes](CHANGELOG.md#142---2026-12-05) and
 [verification report](docs/en/verification.md).
 
 ## Get started
