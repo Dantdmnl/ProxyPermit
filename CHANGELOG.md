@@ -4,6 +4,8 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Keep package installation, service enablement and firewall activation output out of a fresh installation unless a step fails. apt now runs without prompts, keeps existing configuration files and skips needrestart's report, and a missing service account is no longer reported as an `id` error.
+
 ## [1.4.2] - 2026-12-05
 
 - Record the guided standby replacement on Proxmox with a fresh VM: no failed request during the replacement, a fenced failover of A in about twelve seconds and a checked VIP return to A.

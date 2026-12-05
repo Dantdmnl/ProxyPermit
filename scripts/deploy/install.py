@@ -304,6 +304,9 @@ class Transaction:
                 self._restore_permissions(path, item)
 
 
+APT_ENV = {**os.environ, 'DEBIAN_FRONTEND': 'noninteractive', 'NEEDRESTART_SUSPEND': '1'}
+
+
 def run(*args, **kwargs):
     return subprocess.run(list(args), check=True, **kwargs)
 
@@ -434,7 +437,7 @@ def start_ha():
             time.sleep(0.2)
     else:
         raise RuntimeError('Tinyproxy is not listening on the local proxy port.')
-    run('systemctl', 'enable', 'keepalived.service')
+    run_captured('systemctl', 'enable', 'keepalived.service')
     run('systemctl', 'restart', 'keepalived.service')
     run('systemctl', 'is-active', '--quiet', 'keepalived.service')
 
@@ -974,15 +977,17 @@ def _apply_locked(plan, args, frozen=False, source=None):
         if not cluster_upgrade:
             phases.next('Installing system packages')
             print('      Updating package lists…', flush=True)
-            run('apt-get', '-qq', 'update')
+            run_captured('apt-get', '-qq', 'update', env=APT_ENV)
             packages = ['python3-venv', 'tinyproxy', 'sudo', 'logrotate', 'ufw', 'acl']
             if direct_tls:
                 packages.append('openssl')
             if ha:
                 packages.append('keepalived')
             print(f"      Installing {', '.join(packages)}…", flush=True)
-            # -qq hides apt's progress lines; dpkg prompts stay on the terminal.
-            run('apt-get', '-qq', 'install', '-y', *packages)
+            # Keep existing configuration files and skip needrestart's report, so no prompt can
+            # appear behind the captured output; apt's full output is shown only when it fails.
+            run_captured('apt-get', '-qq', '-o', 'DPkg::Lock::Timeout=120', '-o', 'Dpkg::Options::=--force-confdef',
+                         '-o', 'Dpkg::Options::=--force-confold', 'install', '-y', *packages, env=APT_ENV)
         if getattr(args, 'enable_ufw', False):
             activate_ufw = prepare_ufw_activation(transaction)
         if ha:
@@ -1030,7 +1035,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
         phases.next('Checking the release')
         run_release_checks(python, release, test_env, transaction.directory / 'release-checks.log')
         phases.next('Configuring ProxyPermit')
-        if subprocess.run(['id', '-u', 'proxypermit'], stdout=subprocess.DEVNULL, check=False).returncode:
+        if subprocess.run(['id', '-u', 'proxypermit'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode:
             run('useradd', '--system', '--home-dir', '/var/lib/proxypermit', '--shell', '/usr/sbin/nologin', 'proxypermit')
         run('usermod', '-a', '-G', 'adm,systemd-journal', 'proxypermit')
         uid, gid, chown = service_ownership()
@@ -1231,7 +1236,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             if ufw_enabled():
                 raise ValueError('UFW was enabled while installation was in progress. Review the firewall before retrying.')
             starting_ufw = True
-            run('ufw', '--force', 'enable')
+            run_captured('ufw', '--force', 'enable')
             if not ufw_enabled():
                 raise RuntimeError('UFW could not be enabled.')
             service_snapshot['enabledUfwConfigHash'] = hashlib.sha256(UFW_CONFIG.read_bytes()).hexdigest()
@@ -1242,7 +1247,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             for namespace in ('proxypermit', 'proxypermit-traffic'):
                 run('systemctl', 'restart', 'systemd-journald@' + namespace + '.service')
         touched_service = True
-        run('systemctl', 'enable', 'proxypermit.service')
+        run_captured('systemctl', 'enable', 'proxypermit.service')
         manager_restart_attempted = True
         run('systemctl', 'restart', 'proxypermit.service')
         effective_values = env_values(env_path)
@@ -1253,10 +1258,10 @@ def _apply_locked(plan, args, frozen=False, source=None):
         if not wait_manager(check_manager):
             raise RuntimeError('The web service did not become available. Restoring the previous configuration.')
         if tls_profile:
-            run('systemctl', 'enable', '--now', 'proxypermit-management-tls-renew.timer')
+            run_captured('systemctl', 'enable', '--now', 'proxypermit-management-tls-renew.timer')
         if managed:
             for timer in ('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-cluster-status.timer'):
-                run('systemctl', 'enable', '--now', timer)
+                run_captured('systemctl', 'enable', '--now', timer)
             run('systemctl', 'start', 'proxypermit-audit-retention.service', 'proxypermit-journal-retention.service')
             # Restart locally to attach the selected journal namespace. On HA,
             # Keepalived lets the peer serve traffic while Tinyproxy recovers.
@@ -1269,7 +1274,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
                         run('systemctl', 'restart', 'proxypermit-ha-tls.service')
         # Fresh deployments also need the package service enabled.
         if plan['action'] == 'install':
-            run('systemctl', 'enable', 'tinyproxy.service')
+            run_captured('systemctl', 'enable', 'tinyproxy.service')
             # apt may already have started the package default configuration.
             run('systemctl', 'restart', 'tinyproxy.service')
             run('systemctl', 'is-active', '--quiet', 'tinyproxy.service')
@@ -1279,7 +1284,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             start_ha()
             from scripts.deploy import ha_setup
             run('systemctl', 'daemon-reload')
-            run('systemctl', 'enable', '--now', ha_setup.replication_unit(ha['node']))
+            run_captured('systemctl', 'enable', '--now', ha_setup.replication_unit(ha['node']))
         if update_legacy_sync:
             atomic_write(LEGACY_SYNC_SCRIPT, (release / 'legacy/sync_whitelist_v2.py').read_text(encoding='utf-8'), 0o755)
         atomic_write(base / 'installed.json', json.dumps(dict(release=str(release), mode=plan['mode'], backup=str(transaction.directory)), indent=2))
