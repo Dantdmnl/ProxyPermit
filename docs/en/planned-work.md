@@ -97,7 +97,7 @@ platform.
 - [x] Keep the cluster identity when the standby VM changes and guard quorum recovery and fencing retargeting on node A with `cluster_replace`.
 - [x] Transfer the cluster files to the replacement B with a one-hour bundle without the cluster key, and let B join only when release, policy, time, packages and fencing of A are proven.
 - [x] Rotate the cluster key and finish the replacement with guarded steps, so the retired B can never rejoin.
-- [ ] Rehearse the complete guided replacement on Proxmox with a fresh VM.
+- [x] Rehearse the complete guided replacement on Proxmox with a fresh VM.
 - [x] Guide a permanent standby replacement step by step, refusing each step until the previous one is proven: the retired VM is off, its credentials are revoked, clocks agree, fencing reaches only the peer, and the cluster identity and witness certificate are carried over.
 - [x] Create the policy pull timer when node B is installed from the command line, and name a clock difference when a pairing code is rejected.
 - [x] Return the VIP to A after recovery only through an explicit, checked action (`scripts.deploy.cluster_vip`).

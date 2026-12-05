@@ -1288,3 +1288,41 @@ de back-upmap vóór de import als serviceaccount; die is opgelost. Installerzel
 isoleren nu zowel de clusterreservering als certificaatvernieuwing van de echte
 host. Beschrijfbare native conceptback-ups worden gecontroleerd zonder recursieve
 rechtenmigratie als root.
+
+## 5 december 2026: begeleide vervanging van de standby op Proxmox
+
+Het Proxmox-labcluster (node A, standby B en een witness-VM) verving zijn
+standby door een nieuw aangemaakte VM, uitsluitend met de begeleide stappen van
+`cluster_replace`. Vooraf zijn A en B bijgewerkt via
+`--upgrade --cluster-maintenance`; het VIP bleef bereikbaar en alle
+releasecontroles slaagden.
+
+1. De oude B werd uitgezet. `status` op A stelde `retarget` voor; de
+   fencinghelper van het lab verplaatste fencing naar de nieuwe VM en
+   `retarget-fencing` bevestigde de aan/uit-status met het eigen token van A.
+2. Daarna volgden `bundle` op A en een standaardinstallatie en koppeling op de
+   nieuwe B. Het gebundelde beleid was gesynchroniseerd voordat `join` het
+   accepteerde.
+3. `join` weigerde achtereenvolgens, telkens met de volgende concrete stap: de
+   firewall stond uit, de pakketvoorbereiding ontbrak, de fencingagent ontbrak
+   en de Proxmox-nodenaam was niet op te zoeken. Daarna reserveerde hij
+   Keepalived, opende de clusterpoorten en installeerde de clusterbestanden met
+   Corosync gestopt.
+4. Vervolgens `prepare-key` en `install-key`. `rotate-key` met een verkeerde
+   hash werd geweigerd; de echte rotatie duurde zes seconden en liet het cluster
+   quoraat met drie stemmen, met het VIP op A.
+5. `start-cluster` op B en `finish` op A meldden volledige bescherming.
+
+Een probe op de witness vroeg elke drie seconden de proxy op via het VIP. Alle
+2.247 verzoeken tijdens de vervanging slaagden. Na het hard uitzetten van A
+fencete B node A met zijn eigen nieuwe token en nam het VIP na ongeveer twaalf
+seconden over (vijf mislukte probes). Nadat A weer was gestart, kwamen beide
+nodes terug en zette `cluster_vip return-to-a` het VIP terug met ongeveer drie
+seconden onderbreking, zonder achtergebleven locatieregel.
+
+De proef leverde deze verbeteringen op: geïsoleerde ledenregistraties in de
+clustertests, zodat updates na een vervanging hun releasecontroles niet meer
+laten mislukken; acceptatie van de OS-standaardrechten van de
+qdevice-certificaatopslag; duidelijke aanwijzingen bij ontbrekende
+pakketvoorbereiding of fencingagent; en `join --token` dat met hetzelfde token
+herhaald kan worden.
