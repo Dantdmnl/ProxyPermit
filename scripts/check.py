@@ -26,7 +26,7 @@ def main(argv=None):
             elif check == 'quality':
                 files = sorted(str(path.relative_to(ROOT)) for directory in ('app', 'scripts', 'tests/python', 'legacy', 'deploy')
                                for path in (ROOT / directory).rglob('*.py'))
-                run(sys.executable, '-m', 'pylint', '-E', *files, 'wsgi.py')
+                run(sys.executable, '-m', 'pylint', '-E', *files, 'wsgi.py', 'gunicorn.conf.py')
             elif check == 'types':
                 for platform in ('Windows', 'Linux'):
                     run(sys.executable, '-m', 'pyright', '--pythonpath', sys.executable,

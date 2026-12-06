@@ -18,6 +18,7 @@ import subprocess
 import sys
 import time
 
+from app.core import tls_policy
 from app.core.files import file_lock, sync_directory
 from app.core.tinyproxy import ConfigError, atomic_write
 from scripts.deploy import install as deploy
@@ -254,7 +255,7 @@ def endpoint(values):
 def probe(values, profile):
     host, port = endpoint(values)
     context = ssl.create_default_context(cafile=str(FOLDER / 'ca.pem'))
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.minimum_version = tls_policy.management_version(values)
     connection = http.client.HTTPSConnection(host, port, timeout=2, context=context)
     try:
         connection.connect()

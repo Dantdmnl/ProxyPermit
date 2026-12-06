@@ -69,6 +69,11 @@ your management access works and that the anti-lockout profile shows the right
 sources and ports. Keep a second SSH session or console available. Conversion
 adds narrow HA rules; it does not open unrestricted outbound internet access.
 
+A's internal HA endpoint on port 8443 accepts only TLS 1.3, with hybrid
+post-quantum key exchange where OpenSSL 3.5 or later is installed. Earlier
+releases also accept TLS 1.3, so a rolling upgrade can start with either node.
+The certificate pin is checked as before.
+
 ## Create A, then join B
 
 1. On **A**, open **Settings → High availability → Set up HA** and choose

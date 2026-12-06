@@ -82,7 +82,7 @@ def write_replication_assets(base, topology, gid, chown, source=None):
         TLS_FOLDER.mkdir(mode=0o750)
         TLS_FOLDER.chmod(0o750)
         chown(TLS_FOLDER, 0, gid)
-        deploy.run('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-sha256', '-days', '365', '-nodes',
+        deploy.run('openssl', 'req', '-x509', '-newkey', 'rsa:3072', '-sha256', '-days', '365', '-nodes',
                    '-subj', '/CN=ProxyPermit-HA', '-keyout', str(TLS_FOLDER / 'key.pem'), '-out', str(TLS_FOLDER / 'cert.pem'),
                    capture_output=True)
         for name in ('cert.pem', 'key.pem'):

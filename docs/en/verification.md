@@ -2,6 +2,32 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 6 December 2026
+
+### TLS 1.3 and hybrid post-quantum key exchange
+
+On Ubuntu 26.04.1 LTS with OpenSSL 3.5.5 (WSL), each listener was started from
+the working tree with a generated RSA 3072 certificate and probed with
+`openssl s_client`:
+
+| Listener | TLS 1.2 client | `-tls1_3 -groups X25519MLKEM768` |
+| --- | --- | --- |
+| HA endpoint: Gunicorn in the release directory without `--config` | Refused (protocol version alert) | TLS 1.3, X25519MLKEM768 |
+| Console: Gunicorn with `deploy/gunicorn.conf.py` | Refused | TLS 1.3, X25519MLKEM768 |
+| Console with `MANAGER_TLS_MIN_VERSION=1.2` | Accepted | TLS 1.3, X25519MLKEM768 |
+| Console: Granian 2.8.9 | Refused | Handshake failure; a default client negotiated TLS 1.3 with X25519 |
+
+`MANAGER_TLS_MIN_VERSION=1.0` stopped Gunicorn at startup with
+`MANAGER_TLS_MIN_VERSION must be 1.3 or 1.2.`. On the Ubuntu 24.04 lab node
+(OpenSSL 3.0.13), the group list `X25519MLKEM768:X25519:prime256v1` was rejected,
+also with a `?` prefix, so the nginx examples keep it commented out. The nginx
+examples themselves were not started.
+
+The automated tests connect the new HA client to a server that accepts TLS 1.2
+and 1.3, as an earlier release does, and confirm TLS 1.3 for both handshakes. A
+server limited to TLS 1.2 is refused before the pin is checked or the bearer
+token is sent.
+
 ## 5 December 2026
 
 ### Permanent standby replacement on Proxmox

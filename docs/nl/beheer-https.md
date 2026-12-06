@@ -118,6 +118,35 @@ Applicatie-updates behouden TLS. Terugdraaien behoudt de huidige certificaatkopp
 en weigert releases van vóór deze werkwijze. Verwijderen ruimt overeenkomende
 eigen vernieuwings- en herstelunits op en bewaart certificaten in `/etc/proxypermit`.
 
+## TLS 1.3 en post-quantum-sleuteluitwisseling
+
+De console accepteert alleen TLS 1.3. Met OpenSSL 3.5 of nieuwer gebruikt
+Gunicorn dan standaard de hybride post-quantum-sleuteluitwisseling
+X25519MLKEM768, zodat opgeslagen verkeer later niet met een quantumcomputer kan
+worden ontsleuteld. Certificaten blijven klassiek.
+
+| Besturingssysteem | OpenSSL | Hybride sleuteluitwisseling |
+| --- | --- | --- |
+| Debian 13 | 3.5 | Ja |
+| Ubuntu 26.04 LTS | 3.5 | Ja |
+| Debian 12, Ubuntu 22.04, Ubuntu 24.04 | 3.0 | Nee; TLS 1.3 met X25519 |
+
+Granian gebruikt een eigen TLS-bibliotheek en biedt nu alleen klassieke
+sleuteluitwisseling. Kies Gunicorn, of een reverse proxy met OpenSSL 3.5, als je
+hybride sleuteluitwisseling voor de console nodig hebt.
+
+Controleer de gekozen groep vanaf een client met OpenSSL 3.5:
+
+```bash
+openssl s_client -connect proxy.example.local:8444 -tls1_3 -groups X25519MLKEM768 </dev/null | grep 'Negotiated TLS1.3 group'
+```
+
+Kan een oudere reverse proxy of monitoring geen TLS 1.3 gebruiken, zet dan
+`MANAGER_TLS_MIN_VERSION=1.2` in `/etc/proxypermit/.env` en herstart de console.
+Alleen `1.3` en `1.2` worden geaccepteerd; met een andere waarde start de console
+niet. Moderne clients blijven TLS 1.3 gebruiken. Het interne HA-endpoint vereist
+altijd TLS 1.3.
+
 ## HSTS en eigen certificaten
 
 Deze werkwijze met een lokale CA zet HSTS aanvankelijk uit. Zodra clients de CA

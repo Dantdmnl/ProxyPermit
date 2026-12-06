@@ -69,6 +69,11 @@ Controleer of je beheertoegang werkt en of het anti-lockoutprofiel de juiste
 bronnen en poorten toont. Houd een tweede SSH-sessie of console open. De omzetting
 voegt gerichte HA-regels toe en opent geen onbeperkt uitgaand internetverkeer.
 
+Het interne HA-endpoint van A op poort 8443 accepteert alleen TLS 1.3, met
+hybride post-quantum-sleuteluitwisseling waar OpenSSL 3.5 of nieuwer is
+geïnstalleerd. Eerdere releases accepteren ook TLS 1.3, dus een rolling upgrade
+kan met elke node beginnen. De certificaatpin wordt gecontroleerd zoals voorheen.
+
 ## Maak A aan en laat B deelnemen
 
 1. Open op **A**: **Instellingen → Hoge beschikbaarheid → HA instellen** en kies

@@ -12,6 +12,7 @@ import stat
 import time
 from pathlib import Path
 
+from ..core import tls_policy
 from ..core.ha_policy import MAX_TRANSFER, portable_config
 from ..core.ha import ha_topology
 from ..core.tinyproxy import ConfigError, atomic_write
@@ -155,7 +156,7 @@ def pinned_connection(host, pin):
     discovery = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     discovery.check_hostname = False
     discovery.verify_mode = ssl.CERT_NONE
-    discovery.minimum_version = ssl.TLSVersion.TLSv1_2
+    discovery.minimum_version = tls_policy.HA_MINIMUM
     connection = _connection(host, discovery)
     try:
         connection.connect()
@@ -169,7 +170,7 @@ def pinned_connection(host, pin):
         connection.close()
     verified = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     verified.check_hostname = False  # Explicit leaf pin is the node identity.
-    verified.minimum_version = ssl.TLSVersion.TLSv1_2
+    verified.minimum_version = tls_policy.HA_MINIMUM
     verified.verify_flags |= getattr(ssl, 'VERIFY_X509_PARTIAL_CHAIN', 0)
     verified.load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(certificate))
     connection = _connection(host, verified)

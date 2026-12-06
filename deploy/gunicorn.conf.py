@@ -1,7 +1,6 @@
 # Gunicorn configuratie voor ProxyPermit
 import os
 import sys
-import ssl
 import gunicorn
 from gunicorn.http import wsgi as gunicorn_wsgi
 from dotenv import load_dotenv
@@ -30,6 +29,8 @@ if BASE_DIR not in sys.path:
 chdir = BASE_DIR
 pythonpath = BASE_DIR
 
+from app.core import tls_policy  # noqa: E402
+
 # === Dynamische configuratie ===
 MANAGER_SCHEME = os.getenv('MANAGER_SCHEME', 'http').lower()
 MANAGER_PORT = int(os.getenv('MANAGER_PORT', '8080'))
@@ -50,6 +51,7 @@ elif GUNICORN_USE_TLS in ('false', '0', 'no'):
     tls_enabled = False
 
 if tls_enabled:
+    TLS_MINIMUM = tls_policy.management_version(os.environ)  # Refuse an invalid value before binding.
     if MANAGER_CERT and MANAGER_KEY:
         certfile = MANAGER_CERT
         keyfile = MANAGER_KEY
@@ -59,7 +61,7 @@ if tls_enabled:
 
 def ssl_context(conf, default_ssl_context_factory):
     context = default_ssl_context_factory()
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.minimum_version = tls_policy.management_version(os.environ)
     return context
 
 # Worker processen

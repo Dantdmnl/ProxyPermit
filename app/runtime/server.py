@@ -6,6 +6,8 @@ import os
 import sys
 from pathlib import Path
 
+from app.core import tls_policy
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -39,7 +41,8 @@ def build_command(backend, env, executable=None):
         certificate, key = env.get('MANAGER_CERT', ''), env.get('MANAGER_KEY', '')
         if not certificate.startswith('/') or not key.startswith('/'):
             raise ValueError('Direct TLS requires absolute MANAGER_CERT and MANAGER_KEY paths.')
-        command.extend(['--ssl-certificate', certificate, '--ssl-keyfile', key, '--ssl-protocol-min', 'tls1.2'])
+        command.extend(['--ssl-certificate', certificate, '--ssl-keyfile', key, '--ssl-protocol-min',
+                        'tls' + tls_policy.management_minimum(env)])
     bind = env.get('APP_BIND') or env.get('GUNICORN_BIND') or f"{env.get('MANAGER_BIND', '127.0.0.1')}:{env.get('MANAGER_PORT', '8080')}"
     if bind.startswith('unix:'):
         if tls:
