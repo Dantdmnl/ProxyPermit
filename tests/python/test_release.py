@@ -132,6 +132,12 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.verify_release_artifact(archive.parent, '1.0.1', changelog)
 
+    def test_archive_carries_the_release_default_gunicorn_config(self):
+        # proxypermit-ha-tls.service relies on it for TLS 1.3 without --config.
+        (self.root / 'gunicorn.conf.py').write_text('# fixture\n')
+        with tarfile.open(release.archive(self.root)) as bundle:
+            self.assertIn('proxypermit-1.0.0/gunicorn.conf.py', bundle.getnames())
+
     def test_archive_excludes_secrets_and_matches_manifest(self):
         (self.root / '.env').write_text('SECRET=private')
         (self.root / 'app/private.key').write_text('secret')

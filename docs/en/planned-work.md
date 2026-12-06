@@ -6,7 +6,7 @@ Which improvements are coming, and what will they mean for administrators? The
 main development priority is HA with protection against unsafe takeover.
 Usability, HTTPS and logging are also areas of focus.
 
-Updated on 5 December 2026, using **v1.4.2** as the baseline for released
+Updated on 6 December 2026, using **v1.4.2** as the baseline for released
 features. There are no promised delivery dates, and the order may change.
 
 **How to read this page:** a checked item is an implemented or experimentally
@@ -159,6 +159,26 @@ certificate administration without needing the terminal for every operation.
 A locally issued certificate must first be trusted on the computers used to
 access the management interface. See [Management HTTPS](management-https.md).
 
+## Post-quantum readiness
+
+**What you gain:** management and HA traffic that is recorded today cannot be
+decrypted later by a quantum computer, as soon as the operating system supports
+hybrid post-quantum key exchange.
+
+- [x] Keep the parts that a quantum computer does not meaningfully weaken: Corosync with aes256 and sha256, policy synchronization signed with HMAC-SHA256, Werkzeug password hashes and TOTP codes.
+- [x] Require TLS 1.3 for the management console and HA replication, so OpenSSL can negotiate hybrid ML-KEM key exchange. Check that HA peers on mixed versions keep working during a rolling upgrade.
+- [x] Use TLS 1.3 and an explicit group order (`X25519MLKEM768:X25519:prime256v1`) in the nginx examples.
+- [x] Document which supported Debian and Ubuntu versions offer OpenSSL 3.5 or later, and add a check with `openssl s_client -groups X25519MLKEM768` to the verification report.
+- [x] Generate HA certificates with the same key type and size in the HA setup and during certificate renewal.
+- [ ] Offer hybrid key exchange on the console with Granian, as soon as its TLS library supports ML-KEM. Gunicorn already does with OpenSSL 3.5.
+
+Only the TLS key exchange is exposed to "harvest now, decrypt later". OpenSSL
+3.5 and later prefer hybrid X25519MLKEM768 by default, but only over TLS 1.3.
+Debian 13 and Ubuntu 26.04 LTS ship OpenSSL 3.5; Debian 12, Ubuntu 22.04 and
+Ubuntu 24.04 ship OpenSSL 3.0, which keeps classic key exchange even over
+TLS 1.3. Certificates and their signatures remain classic for now. See
+[TLS 1.3 and post-quantum key exchange](management-https.md#tls-13-and-post-quantum-key-exchange).
+
 ## Reliable policy changes and credential renewal
 
 **What you gain:** filter rules and shared settings reach the other node
@@ -226,6 +246,7 @@ These are design topics; the eventual implementation has not been decided.
 
 - [ ] **Optional account replication:** manage users across nodes, with explicit choices for existing usernames and preservation of local recovery accounts. Passwords and 2FA settings must not be silently overwritten.
 - [ ] **Update notice and guided updates:** show system administrators when a newer release is available, with a configurable release source so a fork or a successor maintainer can point installations at its own releases. Check signatures or checksums, keep the check optional for offline networks, and never install without an explicit administrator action; protected clusters keep their rolling maintenance workflow.
+- [ ] **Post-quantum certificates (ML-DSA):** switch management and HA certificates once browsers, OpenSSL and the supported distributions support them broadly.
 - [ ] **Additional message signing:** assess whether it demonstrably strengthens the existing secure synchronization and what it means for key management and recovery.
 
 ## Discuss or contribute

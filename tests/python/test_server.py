@@ -36,7 +36,12 @@ class ServerCommandTests(unittest.TestCase):
                       MANAGER_KEY='/etc/proxypermit/management-tls/current/key.pem')
         command = build_command('granian', values)
         self.assertEqual(command[command.index('--ssl-certificate') + 1], values['MANAGER_CERT'])
-        self.assertEqual(command[command.index('--ssl-protocol-min') + 1], 'tls1.2')
+        self.assertEqual(command[command.index('--ssl-protocol-min') + 1], 'tls1.3')
+        fallback = build_command('granian', dict(values, MANAGER_TLS_MIN_VERSION='1.2'))
+        self.assertEqual(fallback[fallback.index('--ssl-protocol-min') + 1], 'tls1.2')
+        for invalid in ('1.1', '1.0', 'tls1.2', 'off'):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                build_command('granian', dict(values, MANAGER_TLS_MIN_VERSION=invalid))
         with self.assertRaises(ValueError):
             build_command('granian', dict(values, APP_BIND='unix:/run/proxypermit/app.sock'))
         self.assertNotIn('--ssl-keyfile', build_command('granian', dict(values, GUNICORN_USE_TLS='false')))

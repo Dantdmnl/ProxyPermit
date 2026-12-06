@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Require TLS 1.3 for the management console and the internal HA endpoint, so OpenSSL 3.5 and later (Debian 13, Ubuntu 26.04 LTS) negotiate hybrid post-quantum key exchange (X25519MLKEM768) by default. The HA endpoint gets TLS 1.3 from a release-level `gunicorn.conf.py`, without rewriting its unit; earlier releases also accept TLS 1.3, so rolling upgrades keep working, and pinning is unchanged. `MANAGER_TLS_MIN_VERSION=1.2` lets the console accept older clients; other values stop it from starting. The nginx examples use TLS 1.3 with an optional post-quantum group order for OpenSSL 3.5. HA setup now creates RSA 3072 certificates, like certificate renewal. Granian still offers only classic key exchange. Add a post-quantum readiness section to the roadmap.
 - Fix the unreadable "Back to overview" button on the 404 page in dark mode: the dark link color overrode the button text color. Links styled as buttons now keep their button colors.
 - Keep package installation, service enablement and firewall activation output out of a fresh installation unless a step fails. apt now runs without prompts, keeps existing configuration files and skips needrestart's report, and a missing service account is no longer reported as an `id` error.
 

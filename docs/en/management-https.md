@@ -104,6 +104,35 @@ App upgrades retain TLS. App rollback preserves its current certificate binding
 and rejects releases predating this workflow. Uninstallation removes matching
 owned renewal/recovery units and retains certificates in `/etc/proxypermit`.
 
+## TLS 1.3 and post-quantum key exchange
+
+The console accepts only TLS 1.3. With OpenSSL 3.5 or later, Gunicorn then
+negotiates the hybrid post-quantum key exchange X25519MLKEM768 by default, so
+recorded traffic cannot be decrypted later with a quantum computer. Certificates
+stay classic.
+
+| Operating system | OpenSSL | Hybrid key exchange |
+| --- | --- | --- |
+| Debian 13 | 3.5 | Yes |
+| Ubuntu 26.04 LTS | 3.5 | Yes |
+| Debian 12, Ubuntu 22.04, Ubuntu 24.04 | 3.0 | No; TLS 1.3 with X25519 |
+
+Granian uses its own TLS library and currently offers only classic key exchange.
+Choose Gunicorn, or a reverse proxy with OpenSSL 3.5, if you need hybrid key
+exchange on the console.
+
+Check the negotiated group from a client with OpenSSL 3.5:
+
+```bash
+openssl s_client -connect proxy.example.local:8444 -tls1_3 -groups X25519MLKEM768 </dev/null | grep 'Negotiated TLS1.3 group'
+```
+
+If an older reverse proxy or monitoring system cannot use TLS 1.3, set
+`MANAGER_TLS_MIN_VERSION=1.2` in `/etc/proxypermit/.env` and restart the console.
+Only `1.3` and `1.2` are accepted; any other value stops the console from
+starting. Modern clients still use TLS 1.3. The internal HA endpoint always
+requires TLS 1.3.
+
 ## HSTS and your own certificates
 
 This private-CA workflow initially disables HSTS. After clients trust the CA and

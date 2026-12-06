@@ -2,6 +2,32 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 6 december 2026
+
+### TLS 1.3 en hybride post-quantum-sleuteluitwisseling
+
+Op Ubuntu 26.04.1 LTS met OpenSSL 3.5.5 (WSL) is elke listener vanuit de
+werkmap gestart met een gegenereerd RSA 3072-certificaat en getest met
+`openssl s_client`:
+
+| Listener | Client met TLS 1.2 | `-tls1_3 -groups X25519MLKEM768` |
+| --- | --- | --- |
+| HA-endpoint: Gunicorn in de releasemap zonder `--config` | Geweigerd (protocol-version-alert) | TLS 1.3, X25519MLKEM768 |
+| Console: Gunicorn met `deploy/gunicorn.conf.py` | Geweigerd | TLS 1.3, X25519MLKEM768 |
+| Console met `MANAGER_TLS_MIN_VERSION=1.2` | Geaccepteerd | TLS 1.3, X25519MLKEM768 |
+| Console: Granian 2.8.9 | Geweigerd | Handshake mislukt; een standaardclient kreeg TLS 1.3 met X25519 |
+
+Met `MANAGER_TLS_MIN_VERSION=1.0` stopte Gunicorn bij het starten met
+`MANAGER_TLS_MIN_VERSION must be 1.3 or 1.2.`. Op de Ubuntu 24.04-labnode
+(OpenSSL 3.0.13) werd de groepslijst `X25519MLKEM768:X25519:prime256v1`
+geweigerd, ook met een `?`-prefix. Daarom staat die regel in de nginx-voorbeelden
+als commentaar. De nginx-voorbeelden zelf zijn niet gestart.
+
+De geautomatiseerde tests verbinden de nieuwe HA-client met een server die TLS 1.2
+en 1.3 accepteert, zoals een eerdere release, en bevestigen TLS 1.3 voor beide
+handshakes. Een server die alleen TLS 1.2 kent, wordt geweigerd voordat de pin
+wordt gecontroleerd of het bearertoken wordt verstuurd.
+
 ## 5 december 2026
 
 ### Definitieve vervanging van de stand-bynode op Proxmox

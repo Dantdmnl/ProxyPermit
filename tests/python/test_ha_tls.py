@@ -75,7 +75,7 @@ class PeerTlsTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def server(self, name):
+    def server(self, name, maximum=None):
         seen = []
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):  # pylint: disable=invalid-name
@@ -91,6 +91,8 @@ class PeerTlsTests(unittest.TestCase):
         server = TlsFixtureServer(('127.0.0.1', 0), Handler)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(str(self.root / (name + '.crt')), str(self.root / (name + '.key')))
+        if maximum is not None:
+            context.maximum_version = maximum
         server.socket = context.wrap_socket(server.socket, server_side=True)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -106,11 +108,16 @@ class PeerTlsTests(unittest.TestCase):
         der = ssl.PEM_cert_to_DER_cert((self.root / (name + '.crt')).read_text())
         return hashlib.sha256(der).hexdigest()
 
-    def fetch(self, pin, ports):
+    def fetch(self, pin, ports, versions=None):
         original = http.client.HTTPSConnection
         targets = iter(ports)
+        class Recording(original):
+            def connect(self):
+                super().connect()
+                if versions is not None:
+                    versions.append(self.sock.version())
         def connection(_host, context):
-            return original('127.0.0.1', next(targets), context=context, timeout=5)
+            return Recording('127.0.0.1', next(targets), context=context, timeout=5)
         with patch('app.web.ha_replication._connection', side_effect=connection), \
                 patch.dict('os.environ', {'NODE0_ADDRESS': '192.0.2.11'}):
             return replication.fetch_primary(pin, 'a' * 64, 'policy')
@@ -119,6 +126,20 @@ class PeerTlsTests(unittest.TestCase):
         port, seen = self.server('valid')
         self.assertEqual(self.fetch(self.pin('valid'), [port, port]), {'test': True})
         self.assertEqual(seen, ['Bearer ' + 'a' * 64])
+
+    def test_primary_on_an_older_release_still_negotiates_tls13(self):
+        # An older primary accepts TLS 1.2 and 1.3, like this fixture's default server context.
+        port, seen = self.server('valid')
+        versions = []
+        self.assertEqual(self.fetch(self.pin('valid'), [port, port], versions), {'test': True})
+        self.assertEqual(versions, ['TLSv1.3', 'TLSv1.3'])
+        self.assertEqual(seen, ['Bearer ' + 'a' * 64])
+
+    def test_primary_limited_to_tls12_is_refused_before_the_pin_or_bearer(self):
+        port, seen = self.server('valid', maximum=ssl.TLSVersion.TLSv1_2)
+        with self.assertRaises(ssl.SSLError):
+            self.fetch(self.pin('valid'), [port, port])
+        self.assertEqual(seen, [])
 
     def test_wrong_pin_never_sends_bearer(self):
         port, seen = self.server('valid')

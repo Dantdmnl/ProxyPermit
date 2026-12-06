@@ -6,7 +6,7 @@ Welke verbeteringen komen eraan en wat heb je daar als beheerder aan? De
 belangrijkste ontwikkelprioriteit is HA met bescherming tegen onveilige overname.
 Ook gebruiksgemak, HTTPS en logging krijgen aandacht.
 
-Bijgewerkt op 5 december 2026, met **v1.4.2** als uitgangspunt voor uitgebrachte
+Bijgewerkt op 6 december 2026, met **v1.4.2** als uitgangspunt voor uitgebrachte
 functies. Er zijn geen toegezegde opleverdatums; de volgorde kan veranderen.
 
 **Zo lees je deze pagina:** een vinkje betekent dat een ontwikkelstap is afgerond
@@ -162,6 +162,27 @@ certificaatbeheer zonder voor elke handeling de terminal te gebruiken.
 Een lokaal uitgegeven certificaat moet eerst worden vertrouwd op de computers
 waarmee je de beheerinterface gebruikt. Zie [HTTPS voor beheer](beheer-https.md).
 
+## Voorbereid op quantumcomputers
+
+**Wat je eraan hebt:** beheer- en HA-verkeer dat vandaag wordt opgeslagen, kan
+later niet met een quantumcomputer worden ontsleuteld, zodra het
+besturingssysteem hybride post-quantum-sleuteluitwisseling ondersteunt.
+
+- [x] De onderdelen behouden die een quantumcomputer niet wezenlijk verzwakt: Corosync met aes256 en sha256, beleidssynchronisatie ondertekend met HMAC-SHA256, Werkzeug-wachtwoordhashes en TOTP-codes.
+- [x] TLS 1.3 vereisen voor de beheerconsole en HA-replicatie, zodat OpenSSL hybride ML-KEM-sleuteluitwisseling kan gebruiken. Controleren dat HA-peers met verschillende versies blijven werken tijdens een rolling upgrade.
+- [x] In de nginx-voorbeelden TLS 1.3 en een expliciete groepsvolgorde (`X25519MLKEM768:X25519:prime256v1`) gebruiken.
+- [x] Documenteren welke ondersteunde Debian- en Ubuntu-versies OpenSSL 3.5 of later bieden, en een controle met `openssl s_client -groups X25519MLKEM768` aan het verificatierapport toevoegen.
+- [x] HA-certificaten met hetzelfde sleuteltype en dezelfde sleutellengte aanmaken bij de HA-inrichting en bij certificaatvernieuwing.
+- [ ] Hybride sleuteluitwisseling voor de console ook met Granian aanbieden, zodra de TLS-bibliotheek daarvan ML-KEM ondersteunt. Gunicorn doet dit al met OpenSSL 3.5.
+
+Alleen de TLS-sleuteluitwisseling is kwetsbaar voor "harvest now, decrypt
+later". OpenSSL 3.5 en nieuwer kiezen standaard hybride X25519MLKEM768, maar
+alleen via TLS 1.3. Debian 13 en Ubuntu 26.04 LTS leveren OpenSSL 3.5; Debian 12,
+Ubuntu 22.04 en Ubuntu 24.04 leveren OpenSSL 3.0, dat ook via TLS 1.3 klassieke
+sleuteluitwisseling blijft gebruiken. Certificaten en hun handtekeningen blijven
+voorlopig klassiek. Zie
+[TLS 1.3 en post-quantum-sleuteluitwisseling](beheer-https.md#tls-13-en-post-quantum-sleuteluitwisseling).
+
 ## Betrouwbare beleidswijzigingen en sleutelvernieuwing
 
 **Wat je eraan hebt:** filterregels en gedeelde instellingen komen betrouwbaar
@@ -230,6 +251,7 @@ Dit zijn ontwerponderwerpen; de uiteindelijke uitvoering staat nog niet vast.
 
 - [ ] **Optionele accountsynchronisatie:** gebruikers op meerdere nodes beheren, met expliciete keuzes bij bestaande gebruikersnamen en behoud van lokale herstelaccounts. Wachtwoorden en 2FA-instellingen mogen niet ongemerkt worden overschreven.
 - [ ] **Updatemelding en begeleide updates:** systeembeheerders laten zien dat er een nieuwere release is, met een instelbare releasebron, zodat een fork of een opvolgende beheerder installaties naar de eigen releases kan laten kijken. Handtekeningen of checksums controleren, de controle optioneel houden voor offline netwerken en nooit installeren zonder expliciete actie van een beheerder; beschermde clusters houden hun rollende onderhoudsprocedure.
+- [ ] **Post-quantumcertificaten (ML-DSA):** beheer- en HA-certificaten omzetten zodra browsers, OpenSSL en de ondersteunde distributies ze breed ondersteunen.
 - [ ] **Aanvullende berichtondertekening:** beoordelen of dit de bestaande beveiligde synchronisatie aantoonbaar versterkt en wat dit betekent voor sleutelbeheer en herstel.
 
 ## Meedenken of bijdragen
