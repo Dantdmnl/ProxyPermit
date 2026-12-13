@@ -193,7 +193,7 @@ uitkomst, ook als de verbinding tussentijds wegvalt.
 - [x] Peersleutels en interne HA-certificaten gecontroleerd vernieuwen en daarna het vertrouwen in de oude sleutels of certificaten intrekken.
 - [x] Het intrekken en opnieuw koppelen verder beveiligen, inclusief bescherming tegen hergebruik van uitnodigingen.
 - [ ] Herstel bij het wegschrijven van beleid verder controleren: volle schijven, onderbroken overdrachten, gelijktijdige wijzigingen en stroomuitval tijdens het schrijven.
-- [ ] Voor iedere beheerhandeling duidelijk registreren wie die uitvoerde en of ze is voltooid of herstel nodig heeft.
+- [x] Voor iedere beheerhandeling duidelijk registreren wie die uitvoerde en of ze is voltooid of herstel nodig heeft. HTTPS-onderhoud, clustervoorbereiding en HA-inrichting op de achtergrond krijgen nu een [uitkomstrecord](logging.md#beheeracties-op-de-achtergrond) op naam van de aanvrager.
 - [ ] Herladen van filters pas standaard inschakelen zodra de resterende betrouwbaarheidscontroles zijn afgerond.
 
 Bij herladen blijven bestaande verbindingen open. Nieuwe filterregels sluiten

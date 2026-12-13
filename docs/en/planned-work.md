@@ -189,7 +189,7 @@ connection drops during an operation.
 - [x] Renew peer keys and internal HA certificates through a controlled process, then remove trust in the previous keys or certificates.
 - [x] Further secure revocation and re-pairing, including protection against invitation reuse.
 - [ ] Extend recovery checks for policy writes: full disks, interrupted transfers, simultaneous changes and power loss during a write.
-- [ ] Clearly record who performed each administrative operation and whether it completed or requires recovery.
+- [x] Clearly record who performed each administrative operation and whether it completed or requires recovery. Queued HTTPS, cluster preparation and HA setup jobs now get an [outcome record](logging.md#administrative-background-operations) attributed to their requester.
 - [ ] Enable filter reload by default only after the remaining reliability checks are complete.
 
 Existing connections stay open during reload. New filter rules therefore do

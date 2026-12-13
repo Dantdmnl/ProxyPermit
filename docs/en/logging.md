@@ -114,6 +114,28 @@ They require an operator-managed reader and retention policy. Do not configure
 multiple rotation jobs for one file, and avoid `copytruncate` for audit logs:
 [logrotate documents the possible loss window](https://man7.org/linux/man-pages/man5/logrotate.conf.5.html).
 
+## Administrative background operations
+
+Management HTTPS jobs, local cluster preparation and HA setup run in a root
+service after a system administrator queues them. The audit log records the
+request at once (`management_https_queued`, `cluster_web_preparation_queued`,
+`ha_setup_requested`). When the service reports a final phase, a second record
+`admin_operation_finished` follows exactly once. It carries the requester's
+username and role, the operation, its action, the same `request_id` and an
+`outcome`:
+
+- `completed`: the operation finished; a prepared HTTPS certificate counts as
+  completed.
+- `requires-recovery`: the operation failed or stopped reporting. The record is
+  a warning; follow the recovery steps for that operation, such as
+  [HTTPS renewal and recovery](management-https.md#renewal-and-recovery).
+
+The outcome is recorded when an administrator next opens a status page, or
+within 30 seconds of the next console request, also after the console restarts
+for HTTPS activation. An operation without a final phase after one day is
+recorded as `requires-recovery`. Its path and IP fields are `-`, because the
+record does not come from the request that queued it.
+
 ## Personal data and the notice
 
 Audit records retain the administrator username, event, time and necessary

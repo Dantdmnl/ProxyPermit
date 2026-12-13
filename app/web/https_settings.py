@@ -31,6 +31,7 @@ def register_https_settings(app, requires_auth, paths, audit):
         if not allowed():
             return jsonify(error='HTTPS web management is unavailable. Use HTTPS or a local SSH tunnel.'), 403
         try:
+            app.extensions['settle_operations'](force=True)
             value = control.snapshot()
             job = control.result()
             if job and job['phase'] == 'running' and time.time() - job['created'] > 210:
@@ -113,6 +114,7 @@ def register_https_settings(app, requires_auth, paths, audit):
                 except (OSError, subprocess.SubprocessError):
                     control.REQUEST.unlink(missing_ok=True)
                     raise
+                app.extensions['track_operation'](identifier, 'management_https', data['action'])
             return jsonify(id=identifier, queued=True), 202
         except (OSError, ValueError, TimeoutError, subprocess.SubprocessError):
             return jsonify(error='HTTPS maintenance could not be queued. Review the fixed system service.'), 409

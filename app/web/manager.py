@@ -568,17 +568,22 @@ def _safe_audit_value(value: Any, max_len: int = 200) -> str:
     return text
 
 
-def _audit_event(event: str, level: str = 'info', **details) -> None:
-    """Write structured audit logs for configuration changes."""
-    from_request = has_request_context()
+def _audit_event(event: str, level: str = 'info', *, actor: str | None = None, actor_role: str | None = None,
+                 **details) -> None:
+    """Write structured audit logs for configuration changes.
+
+    ``actor`` attributes an event to the account that requested an earlier
+    operation, instead of to the current request.
+    """
+    from_request = has_request_context() and actor is None
     safe_details = {
         'event': event,
         'node': AUDIT_NODE,
         'ip': _format_ip_for_logs(_client_ip()) if from_request else '-',
         'path': request.path if from_request else '-',
         'method': request.method if from_request else '-',
-        'role': current_role() if from_request else 'system',
-        'username': (session.get('user') or '-') if from_request else 'proxypermit-system'
+        'role': current_role() if from_request else (actor_role or 'system'),
+        'username': (session.get('user') or '-') if from_request else (actor or 'proxypermit-system')
     }
     for key, value in (details or {}).items():
         if key not in safe_details and not re.search(r'password|passwd|secret|token|cookie|authorization|otp', key, re.I):
@@ -3686,6 +3691,8 @@ register_https_settings(app, requires_auth, lambda: (Path(AUTH_ACCOUNTS_FILE) if
 register_i18n(app)
 from .updates import register_updates
 register_updates(app, requires_auth, _audit_event)
+from .operations import register_operations
+register_operations(app, lambda: Path(SESSION_STATE_FILE).with_name('operations.json'), _audit_event, current_role)
 
 
 @app.before_request
