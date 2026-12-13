@@ -112,6 +112,7 @@ platform.
 - [ ] Support additional virtualization platforms and physical hosts, documenting each platform's capabilities and limitations.
 - [ ] Extend cluster recovery checks for power loss, network partitions and nodes returning after a long absence before offering the full setup as production-ready.
 - [ ] Diagnose the cause of intermittent VIP monitor timeouts. See the [initial observation](verification.md#vip-moved-from-b-to-a-after-a-monitor-timeout).
+- [x] Keep the VIP movable after unattended updates: warn before fencing credentials expire, let a single VIP failure expire and keep needrestart from restarting cluster services. See the [lab incident](verification.md#vip-unavailable-after-automatic-updates-on-a-protected-proxmox-pair).
 
 B remains read-only for shared proxy policy after traffic takeover. A witness
 should not depend on the same point of failure as the proxy nodes. See the

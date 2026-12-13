@@ -1307,6 +1307,7 @@
   "Fencing configuration incomplete": "Fencing configuration incomplete",
   "Fencing readiness not confirmed": "Fencing readiness not confirmed",
   "Local Proxmox fencing credential expired": "Local Proxmox fencing credential expired",
+  "Local Proxmox fencing credential expires within 7 days. Have it renewed.": "Local Proxmox fencing credential expires within 7 days. Have it renewed.",
   "Cluster policy could not be verified": "Cluster policy could not be verified",
   "Virtual IP ownership or resource health could not be verified": "Virtual IP ownership or resource health could not be verified",
   "Cluster resource is stopped": "Cluster resource is stopped",

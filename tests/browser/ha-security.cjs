@@ -385,6 +385,17 @@ async function main() {
             await page.goto(base + '/settings?lang=' + language);
             await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor();
         }
+        writeFileSync(file('cluster-status.json'), JSON.stringify({
+            state: 'degraded', validFor: 20, quorate: true, witnessConnected: true,
+            fencingConfigured: true, fencingReady: true, policySafe: true, localFencingCredential: 'expiring'
+        }));
+        for (const [language, reason] of [
+            ['en', 'Local Proxmox fencing credential expires within 7 days. Have it renewed.'],
+            ['nl', 'Lokale Proxmox-fencingtoken verloopt binnen 7 dagen. Laat hem vernieuwen.']
+        ]) {
+            await page.goto(base + '/settings?lang=' + language);
+            await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor();
+        }
         writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'unsafe', validFor: 20 }));
         await page.reload();
         await page.locator('#ha-protection-status').filter({ hasText: 'Tegenstrijdig clusterbezit gedetecteerd' }).waitFor();

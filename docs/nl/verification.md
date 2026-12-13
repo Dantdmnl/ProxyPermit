@@ -2,6 +2,32 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 13 december 2026
+
+### VIP onbereikbaar na automatische updates op een beveiligd Proxmox-paar
+
+Het beveiligde Proxmox-paar (A 8104, B 8107, beide 1.4.1) draaide sinds
+5 december zonder toezicht. De lokale fencingtokens verliepen op 7 december om
+20:57 UTC; Instellingen meldde dat vanaf dat moment, maar niemand keek ernaar,
+en de fencingresource startte op 9 en 12 december op geen van beide nodes.
+Op 10 december om 06:59 UTC werkte unattended-upgrades dbus en libc bij op B,
+de eigenaar van het VIP. needrestart herstartte daarna binnen 23 seconden twee
+keer `pacemaker.service` en `keepalived.service` op B. B gaf het VIP netjes
+vrij, maar A kon het niet overnemen: één VIP-monitortime-out op A van
+6 december telde nog mee voor `migration-threshold=1`. Pacemaker probeerde B
+daarna tussen 07:00 en 07:15 tien keer uit te schakelen; elke poging liep vast
+op het verlopen token. Van 06:59:57 tot B rond 07:20 weer aansloot had geen
+enkele node het VIP, ongeveer 20 minuten. Op 13 december stond het VIP op B,
+was A nog uitgesloten en was de fencingresource gestopt.
+
+ProxyPermit waarschuwt nu zeven dagen voordat een lokaal fencingtoken verloopt,
+nieuwe clusters laten een VIP-fout na 10 minuten verlopen en beheerde
+installaties voorkomen dat needrestart Pacemaker, Corosync, het quorumapparaat
+en Keepalived herstart. Zie
+[Fouttime-out en automatische updates](hoge-beschikbaarheid.md#fouttime-out-en-automatische-updates).
+Het labpaar heeft nog nieuwe tokens nodig, een opschoning van het VIP op A en
+een nieuwe fencingtest.
+
 ## 6 december 2026
 
 ### TLS 1.3 en hybride post-quantum-sleuteluitwisseling

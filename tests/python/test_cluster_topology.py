@@ -289,10 +289,18 @@ class ClusterTopologyTests(unittest.TestCase):
         pairs = {p.get('name'):p.get('value') for p in cib.iter('nvpair')}
         self.assertEqual(pairs['target-role'], 'Stopped')
         self.assertEqual(pairs['requires'], 'fencing')
+        self.assertEqual(pairs['failure-timeout'], '10min')
         self.assertEqual(pairs['no-quorum-policy'], 'stop')
         self.assertEqual(pairs['stonith-action'], 'off')
         self.assertEqual(pairs['pcmk_host_map'], 'node-a:101;node-b:102')
         self.assertFalse(any('password' in key or 'token' in key for key in pairs))
+        # A cluster set up before the failure timeout keeps matching; another timeout does not.
+        options = cib.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes")
+        timeout = options.find("nvpair[@name='failure-timeout']")
+        timeout.set('value', '1s')
+        self.assertFalse(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
+        options.remove(timeout)
+        self.assertTrue(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
         cib.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes/nvpair[@name='requires']").set('value','nothing')
         self.assertFalse(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
 

@@ -1307,6 +1307,7 @@
   "Fencing configuration incomplete": "Fencingconfiguratie onvolledig",
   "Fencing readiness not confirmed": "Gereedheid van fencing niet bevestigd",
   "Local Proxmox fencing credential expired": "Lokale Proxmox-fencingtoken verlopen",
+  "Local Proxmox fencing credential expires within 7 days. Have it renewed.": "Lokale Proxmox-fencingtoken verloopt binnen 7 dagen. Laat hem vernieuwen.",
   "Cluster policy could not be verified": "Clusterbeleid kon niet worden gecontroleerd",
   "Virtual IP ownership or resource health could not be verified": "VIP-bezit of de werking van de VIP-service kon niet worden bevestigd",
   "Cluster resource is stopped": "De clusterresource is gestopt",

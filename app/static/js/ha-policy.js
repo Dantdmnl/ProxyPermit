@@ -65,6 +65,8 @@
         }
         if (state !== 'unknown' && state !== 'not-configured' && credentialExpired) {
             reasons.push('Local Proxmox fencing credential expired');
+        } else if (state !== 'unknown' && state !== 'not-configured' && evidence?.localFencingCredential === 'expiring') {
+            reasons.push('Local Proxmox fencing credential expires within 7 days. Have it renewed.');
         }
         protection.textContent = [protectionLabels[state], ...reasons].map(label => I18n.t(label)).join(' · ');
         const checked = document.getElementById('ha-protection-checked');

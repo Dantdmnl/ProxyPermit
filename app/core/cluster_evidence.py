@@ -110,10 +110,10 @@ def summarize(cib_text, monitor_text, device_text, crypto_text, local_vip, local
     fencing_configured, fencer_ready = fencing_coverage(fencers, ready, members)
     credential_status = {}
     if any(item.get('type') == 'fence_proxypermit_pve' for item in fencers):
-        if native_credential not in ('current', 'expired', 'unknown'):
+        if native_credential not in ('current', 'expiring', 'expired', 'unknown'):
             native_credential = 'unknown'
         credential_status['localFencingCredential'] = native_credential
-        fencer_ready = fencer_ready and native_credential == 'current'
+        fencer_ready = fencer_ready and native_credential in ('current', 'expiring')
     policy_safe = bool(enabled(options.get('stonith-enabled')) and enabled(options.get('startup-fencing'))
         and len(configuration.findall('nodes/node')) == 2
         and options.get('no-quorum-policy') == 'stop'
