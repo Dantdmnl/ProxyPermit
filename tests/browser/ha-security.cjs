@@ -79,6 +79,7 @@ async function main() {
         ].join('\n');
         child = spawn(python, ['-c', fixture], { cwd: root, stdio: 'ignore', env: {
             ...process.env, FLASK_SECRET_KEY: 'isolated-ha-browser-fixture', ENABLE_AUTH: 'true', ENABLE_RADIUS: 'false',
+            UPDATE_CHECK: 'false',
             AUTH_ACCOUNTS_FILE: file('accounts.json'), SESSION_COOKIE_SECURE: 'false', MANAGER_SCHEME: 'http',
             DEPLOYMENT_MODE: 'ha', PROXYPERMIT_MANAGED_HA: 'true', PROXYPERMIT_HA_NODE: 'a', DEMO_MODE: 'true',
             PROXYPERMIT_HA_INTERFACE: 'ens18',

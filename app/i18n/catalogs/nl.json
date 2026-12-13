@@ -1522,5 +1522,21 @@
   "This pairing code has expired, or the clock on this node is ahead of node A. Check both clocks with NTP and create a new pairing code.": "Deze koppelcode is verlopen, of de klok van deze node loopt voor op node A. Controleer beide klokken met NTP en maak een nieuwe koppelcode.",
   "The HA pairing code is invalid, expired, or for another cluster.": "De HA-koppelcode is ongeldig, verlopen of hoort bij een ander cluster.",
   "Venstergrootte aanpassen met de pijltjestoetsen": "Venstergrootte aanpassen met de pijltjestoetsen",
-  "Venstergrootte aanpassen: pijltjestoetsen, Shift voor grotere stappen, Home voor de standaardgrootte": "Venstergrootte aanpassen: pijltjestoetsen, Shift voor grotere stappen, Home voor de standaardgrootte"
+  "Venstergrootte aanpassen: pijltjestoetsen, Shift voor grotere stappen, Home voor de standaardgrootte": "Venstergrootte aanpassen: pijltjestoetsen, Shift voor grotere stappen, Home voor de standaardgrootte",
+  "Versie {0} beschikbaar": "Versie {0} beschikbaar",
+  "Je gebruikt de nieuwste release.": "Je gebruikt de nieuwste release.",
+  "Versie {0} is beschikbaar. Lees de release notes en werk bij met de installer.": "Versie {0} is beschikbaar. Lees de release notes en werk bij met de installer.",
+  "De updatecontrole staat uit (UPDATE_CHECK=false).": "De updatecontrole staat uit (UPDATE_CHECK=false).",
+  "UPDATE_SOURCE is geen geldige HTTPS-URL; de controle staat uit.": "UPDATE_SOURCE is geen geldige HTTPS-URL; de controle staat uit.",
+  "De releasebron was niet bereikbaar. ProxyPermit probeert het over een uur opnieuw.": "De releasebron was niet bereikbaar. ProxyPermit probeert het over een uur opnieuw.",
+  "De releasebron gaf geen bruikbare release terug.": "De releasebron gaf geen bruikbare release terug.",
+  "Controleren lukte niet. Probeer het later opnieuw.": "Controleren lukte niet. Probeer het later opnieuw.",
+  "Updates": "Updates",
+  "ProxyPermit controleert dagelijks of er een nieuwere release is en installeert nooit zelf iets.": "ProxyPermit controleert dagelijks of er een nieuwere release is en installeert nooit zelf iets.",
+  "Nu controleren": "Nu controleren",
+  "Geïnstalleerde versie": "Geïnstalleerde versie",
+  "Nieuwste release": "Nieuwste release",
+  "Releasebron": "Releasebron",
+  "Laatst gecontroleerd": "Laatst gecontroleerd",
+  "Release notes": "Release notes"
 }

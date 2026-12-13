@@ -1,0 +1,149 @@
+"""Optional check for a newer ProxyPermit release; it never downloads or installs anything.
+
+UPDATE_SOURCE names a "latest release" JSON endpoint compatible with GitHub, Gitea
+or Forgejo, so a fork or a successor maintainer can point installations at its own
+releases. UPDATE_CHECK=false disables the check, for example on offline networks.
+"""
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .files import file_lock
+from .tinyproxy import atomic_write
+
+DEFAULT_SOURCE = 'https://api.github.com/repos/Dantdmnl/ProxyPermit/releases/latest'
+CACHE = Path('/var/lib/proxypermit/update-check.json')
+FRESH = 24 * 3600
+RETRY = 3600
+MANUAL_INTERVAL = 60
+MAX_RESPONSE = 256 * 1024
+VERSION = re.compile(r'v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})(?:-dev\.(\d{1,4}))?')
+
+
+class SourceError(ValueError):
+    pass
+
+
+def settings(values=None):
+    """Whether the check is enabled and its validated source; an invalid source disables it."""
+    values = os.environ if values is None else values
+    enabled = values.get('UPDATE_CHECK', 'true').strip().lower() not in ('false', '0', 'no', 'off')
+    source = values.get('UPDATE_SOURCE', '').strip() or DEFAULT_SOURCE
+    try:
+        parts = urlsplit(source)
+        valid = (parts.scheme == 'https' and parts.hostname and not parts.username and not parts.password
+                 and not parts.fragment and len(source) <= 512 and source.isascii() and not any(c.isspace() for c in source))
+    except ValueError:
+        valid = False
+    return dict(enabled=enabled and bool(valid), source=source if valid else None,
+                host=parts.hostname if valid else None, invalid=enabled and not valid)
+
+
+def parse_version(text):
+    """Comparable key for X.Y.Z or X.Y.Z-dev.N; a stable release sorts after its development builds."""
+    match = VERSION.fullmatch(text.strip()) if isinstance(text, str) else None
+    if not match:
+        return None
+    major, minor, patch, dev = match.groups()
+    return (int(major), int(minor), int(patch), 1 if dev is None else 0, int(dev or 0))
+
+
+def fetch(source, current, timeout=5):
+    """Read the latest release from the source and keep only validated fields."""
+    request = urllib.request.Request(source, headers={'Accept': 'application/json',
+                                                      'User-Agent': f'ProxyPermit/{current} update-check'})
+    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - source is validated HTTPS
+        body = response.read(MAX_RESPONSE + 1)
+    if len(body) > MAX_RESPONSE:
+        raise SourceError('The release source returned too much data.')
+    try:
+        release = json.loads(body)
+    except ValueError:
+        raise SourceError('The release source did not return JSON.') from None
+    if not isinstance(release, dict) or release.get('draft') is True:
+        raise SourceError('The release source did not return a published release.')
+    tag, url = release.get('tag_name'), release.get('html_url')
+    if parse_version(tag) is None:
+        raise SourceError('The release source returned an unrecognized version.')
+    if not isinstance(url, str) or len(url) > 512 or urlsplit(url).scheme != 'https' or not urlsplit(url).hostname:
+        url = None
+    return dict(version=tag.lstrip('v'), url=url, prerelease=release.get('prerelease') is True)
+
+
+def status(current, values=None, *, cache=None, now=None, refresh=False, reader=None):
+    """The update state shown to system administrators, checked at most once a day."""
+    config = settings(values)
+    now = time.time() if now is None else now
+    reader = reader or fetch
+    cache = Path(cache or CACHE)
+    result = dict(enabled=config['enabled'], current=current, host=config['host'], invalidSource=config['invalid'],
+                  latest=None, newer=False, url=None, checked=None, error=None)
+    if not config['enabled']:
+        return result
+    saved = read_cache(cache, config['source'])
+    if due(saved, now, refresh):
+        try:
+            with file_lock(str(cache) + '.lock', timeout=0):
+                saved = read_cache(cache, config['source'])  # Another worker may have just checked.
+                if due(saved, now, refresh):
+                    saved = check(config['source'], current, now, reader)
+                    write_cache(cache, saved)
+        except (OSError, TimeoutError):
+            # Another request is checking, or the cache cannot be written; show what is known.
+            saved = saved or dict(source=config['source'], checked=int(now), latest=None, error='unavailable')
+    result.update(checked=saved.get('checked'), error=saved.get('error'))
+    latest = saved.get('latest')
+    if latest:
+        result.update(latest=latest['version'], url=latest.get('url'))
+        mine, theirs = parse_version(current), parse_version(latest['version'])
+        # A pre-release is offered only to installations that already run one.
+        offer = not latest.get('prerelease') or (mine is not None and mine[3] == 0)
+        result['newer'] = bool(mine and theirs and theirs > mine and offer)
+    return result
+
+
+def due(saved, now, refresh):
+    """Check daily, retry an hour after a failure, and allow a manual check once a minute."""
+    if saved is None:
+        return True
+    age = now - saved['checked']
+    if age < 0:
+        return True  # The clock moved back; do not trust the cached time.
+    if refresh:
+        return age >= MANUAL_INTERVAL
+    return age >= (RETRY if saved.get('error') else FRESH)
+
+
+def check(source, current, now, reader):
+    try:
+        return dict(source=source, checked=int(now), latest=reader(source, current), error=None)
+    except SourceError:
+        return dict(source=source, checked=int(now), latest=None, error='invalid-response')
+    except (OSError, urllib.error.URLError, TimeoutError, ValueError):
+        return dict(source=source, checked=int(now), latest=None, error='unreachable')
+
+
+def read_cache(path, source):
+    try:
+        if path.is_symlink() or path.stat().st_size > 16384:
+            return None
+        value = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    if (not isinstance(value, dict) or value.get('source') != source or type(value.get('checked')) is not int
+            or value.get('error') not in (None, 'unreachable', 'invalid-response')):
+        return None
+    latest = value.get('latest')
+    if latest is not None and (not isinstance(latest, dict) or parse_version(latest.get('version')) is None
+                               or not isinstance(latest.get('url'), (str, type(None)))):
+        return None
+    return value
+
+
+def write_cache(path, value):
+    atomic_write(path, json.dumps(value), 0o640)

@@ -1522,5 +1522,21 @@
   "This pairing code has expired, or the clock on this node is ahead of node A. Check both clocks with NTP and create a new pairing code.": "This pairing code has expired, or the clock on this node is ahead of node A. Check both clocks with NTP and create a new pairing code.",
   "The HA pairing code is invalid, expired, or for another cluster.": "The HA pairing code is invalid, expired, or for another cluster.",
   "Venstergrootte aanpassen met de pijltjestoetsen": "Resize the window with the arrow keys",
-  "Venstergrootte aanpassen: pijltjestoetsen, Shift voor grotere stappen, Home voor de standaardgrootte": "Resize the window: arrow keys, Shift for larger steps, Home for the default size"
+  "Venstergrootte aanpassen: pijltjestoetsen, Shift voor grotere stappen, Home voor de standaardgrootte": "Resize the window: arrow keys, Shift for larger steps, Home for the default size",
+  "Versie {0} beschikbaar": "Version {0} available",
+  "Je gebruikt de nieuwste release.": "You are using the latest release.",
+  "Versie {0} is beschikbaar. Lees de release notes en werk bij met de installer.": "Version {0} is available. Read the release notes and upgrade with the installer.",
+  "De updatecontrole staat uit (UPDATE_CHECK=false).": "The update check is turned off (UPDATE_CHECK=false).",
+  "UPDATE_SOURCE is geen geldige HTTPS-URL; de controle staat uit.": "UPDATE_SOURCE is not a valid HTTPS URL; the check is turned off.",
+  "De releasebron was niet bereikbaar. ProxyPermit probeert het over een uur opnieuw.": "The release source could not be reached. ProxyPermit tries again in an hour.",
+  "De releasebron gaf geen bruikbare release terug.": "The release source did not return a usable release.",
+  "Controleren lukte niet. Probeer het later opnieuw.": "The check failed. Try again later.",
+  "Updates": "Updates",
+  "ProxyPermit controleert dagelijks of er een nieuwere release is en installeert nooit zelf iets.": "ProxyPermit checks daily for a newer release and never installs anything itself.",
+  "Nu controleren": "Check now",
+  "Geïnstalleerde versie": "Installed version",
+  "Nieuwste release": "Latest release",
+  "Releasebron": "Release source",
+  "Laatst gecontroleerd": "Last checked",
+  "Release notes": "Release notes"
 }
