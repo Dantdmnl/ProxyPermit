@@ -40,7 +40,8 @@
         </div>
         {% include "_theme_toggle.html" %}
     </div>
-    <p class="sidebar-footer">ProxyPermit {{ app_version }}</p>
+    <p class="sidebar-footer">ProxyPermit {{ app_version }}{% if permissions.admin %}
+        <a class="update-notice" id="updateNotice" href="/settings#updates" data-label="{{ _('Versie {0} beschikbaar') }}" hidden></a>{% endif %}</p>
 </aside>
 <script src="{{ url_for('static', filename='js/shell.js', v=app_version) }}"></script>
 {% include "_live_logs.html" %}

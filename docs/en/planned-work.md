@@ -245,7 +245,8 @@ them does not change what a role may do.
 These are design topics; the eventual implementation has not been decided.
 
 - [ ] **Optional account replication:** manage users across nodes, with explicit choices for existing usernames and preservation of local recovery accounts. Passwords and 2FA settings must not be silently overwritten.
-- [ ] **Update notice and guided updates:** show system administrators when a newer release is available, with a configurable release source so a fork or a successor maintainer can point installations at its own releases. Check signatures or checksums, keep the check optional for offline networks, and never install without an explicit administrator action; protected clusters keep their rolling maintenance workflow.
+- [x] **Update notice:** system administrators see when a newer release is available, from a configurable release source so a fork or a successor maintainer can point installations at its own releases. The daily check can be turned off for offline networks and never installs anything.
+- [ ] **Guided updates:** start an upgrade from the console after an explicit administrator action, and check signatures or checksums of the downloaded release first; protected clusters keep their rolling maintenance workflow.
 - [ ] **Post-quantum certificates (ML-DSA):** switch management and HA certificates once browsers, OpenSSL and the supported distributions support them broadly.
 - [ ] **Additional message signing:** assess whether it demonstrably strengthens the existing secure synchronization and what it means for key management and recovery.
 

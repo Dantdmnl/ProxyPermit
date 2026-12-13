@@ -139,6 +139,27 @@ bestanden worden teruggezet. Bewaar latere beleidswijzigingen als het plan
 oudere configuratie en filterregels terugzet. Test na herstel opnieuw of je
 kunt inloggen en of het proxyverkeer werkt.
 
+### Updatemelding
+
+De console vraagt eenmaal per dag de laatste release op bij de releasebron. Is er
+een nieuwere versie, dan zien systeembeheerders een melding in de zijbalk en de
+kaart **Updates** onder Instellingen, waar je ook direct kunt controleren. Er
+wordt niets geïnstalleerd: werk bij met de
+[installer](installatie.md#beheerde-installatie-bijwerken) en volg op een beveiligd
+cluster de rollende onderhoudsprocedure. Ontwikkelbuilds krijgen ook prereleases
+aangeboden; stabiele installaties alleen stabiele releases.
+
+De controle stuurt alleen de geïnstalleerde versie mee in de User-Agent en bewaart
+het resultaat in `/var/lib/proxypermit/update-check.json`. Een mislukte controle
+wordt na een uur opnieuw geprobeerd. Stel dit in via `/etc/proxypermit/.env` en
+herstart `proxypermit`:
+
+- `UPDATE_CHECK=false` zet de controle uit, bijvoorbeeld op een offline netwerk.
+- `UPDATE_SOURCE` laat een fork of opvolgende beheerder naar de eigen releases
+  wijzen. Gebruik een HTTPS-endpoint voor de laatste release in het antwoordformaat
+  van GitHub, Gitea of Forgejo, zoals
+  `https://git.example.org/api/v1/repos/team/proxypermit/releases/latest`.
+
 ## Grenzen van de huidige versie
 
 - Er zijn drie lokale rollen. Centrale identiteitsvoorzieningen en

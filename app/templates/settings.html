@@ -20,6 +20,7 @@
     <script src="{{ url_for('static', filename='js/ha-policy.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/cluster-setup.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/management-https.js', v=app_version) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/updates.js', v=app_version) }}" defer></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/connectivity.css', v=app_version) }}">
     <script src="{{ url_for('static', filename='js/connectivity.js', v=app_version) }}"></script>
 </head>
@@ -70,6 +71,25 @@
             <a class="settings-info-link" href="{{ url_for('privacy_notice') }}" target="_blank" rel="noopener">{{ _('Privacy en logging') }} <span aria-hidden="true">↗</span></a>
         </div>
     </section>
+    {% if permissions.admin and not sign_in %}
+    <section class="card settings-panel settings-info-panel" id="updates" aria-labelledby="updates-title"
+             data-current="{{ _('Je gebruikt de nieuwste release.') }}" data-newer="{{ _('Versie {0} is beschikbaar. Lees de release notes en werk bij met de installer.') }}"
+             data-disabled="{{ _('De updatecontrole staat uit (UPDATE_CHECK=false).') }}" data-invalid="{{ _('UPDATE_SOURCE is geen geldige HTTPS-URL; de controle staat uit.') }}"
+             data-unreachable="{{ _('De releasebron was niet bereikbaar. ProxyPermit probeert het over een uur opnieuw.') }}"
+             data-invalid-response="{{ _('De releasebron gaf geen bruikbare release terug.') }}" data-failed="{{ _('Controleren lukte niet. Probeer het later opnieuw.') }}">
+        <header><div><h2 id="updates-title">{{ _('Updates') }}</h2>
+            <p>{{ _('ProxyPermit controleert dagelijks of er een nieuwere release is en installeert nooit zelf iets.') }}</p></div>
+            <button type="button" class="button button-secondary" id="updateCheckButton">{{ _('Nu controleren') }}</button></header>
+        <dl class="settings-facts">
+            <div><dt>{{ _('Geïnstalleerde versie') }}</dt><dd><code>{{ app_version }}</code></dd></div>
+            <div><dt>{{ _('Nieuwste release') }}</dt><dd id="updateLatest">—</dd></div>
+            <div><dt>{{ _('Releasebron') }}</dt><dd id="updateSource">—</dd></div>
+            <div><dt>{{ _('Laatst gecontroleerd') }}</dt><dd id="updateChecked">—</dd></div>
+        </dl>
+        <div class="settings-panel-note"><p id="updateMessage" role="status"></p>
+            <a class="settings-info-link" id="updateNotes" target="_blank" rel="noopener noreferrer" hidden>{{ _('Release notes') }} <span aria-hidden="true">↗</span></a></div>
+    </section>
+    {% endif %}
     {% if sign_in %}
     <section class="card"><h2>{{ _('Inloggen') }}</h2><p>{{ _('Log in om instellingen te beheren.') }}</p>
         <a href="/">{{ _('Naar overzicht') }}</a>

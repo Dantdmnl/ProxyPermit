@@ -309,6 +309,7 @@ async function main() {
         processHandle = spawn(python, ['-m', 'flask', '--app', 'wsgi:app', 'run', '--port', String(port)], {
             cwd: root, stdio: 'ignore', env: {
                 ...process.env, FLASK_SECRET_KEY: 'playwright-isolated-fixture', ENABLE_AUTH: 'true',
+                UPDATE_CHECK: 'false', UPDATE_CHECK_CACHE: file('update-check.json'),
                 AUTH_ACCOUNTS_FILE: accounts, ENABLE_RADIUS: 'false', SESSION_COOKIE_SECURE: 'false',
                 MANAGER_SCHEME: 'http', DEPLOYMENT_MODE: 'standalone', DEMO_MODE: 'true',
                 WHITELIST_PATH: filter, TINYPROXY_CONFIG_PATH: config, SESSION_STATE_FILE: file('session.json'),
@@ -584,6 +585,36 @@ async function main() {
         assert.equal(await theme.inputValue(), 'light');
         await shellTheme.click();
         assert.equal(await theme.inputValue(), 'dark');
+        // Update notice with a mocked release source; the fixture itself never contacts a source.
+        let updateChecks = 0;
+        await page.route('**/api/updates**', route => {
+            if (route.request().method() === 'POST') updateChecks += 1;
+            return route.fulfill({ json: { enabled: true, current: '1.4.2', host: 'releases.example.test', invalidSource: false,
+                latest: '9.9.9', newer: true, url: 'https://releases.example.test/v9.9.9', checked: 1765600000, error: null } });
+        });
+        await page.reload();
+        await page.locator('.shell-nav a[href="/settings"][data-update]').waitFor();
+        assert.equal(await page.locator('#updateNotice').isHidden(), true, 'the footer stays hidden in a collapsed sidebar');
+        assert.equal(await page.locator('.shell-nav a[data-update]').getAttribute('title'), 'Settings: Version 9.9.9 available');
+        await page.locator('.shell-toggle').click();
+        await page.locator('#updateNotice').waitFor();
+        assert.equal(await page.locator('#updateNotice').textContent(), 'Version 9.9.9 available');
+        assert.equal(await page.locator('#updateNotice').getAttribute('href'), '/settings#updates');
+        await page.locator('#updateNotes:not([hidden])').waitFor();
+        assert.equal(await page.locator('#updateNotes').getAttribute('href'), 'https://releases.example.test/v9.9.9');
+        assert.match(await page.locator('#updateMessage').textContent(), /Version 9\.9\.9 is available/);
+        assert.equal(await page.locator('#updateSource').textContent(), 'releases.example.test');
+        await page.getByRole('button', { name: 'Check now' }).click();
+        await page.waitForFunction(() => !document.getElementById('updateCheckButton').disabled);
+        assert.equal(updateChecks, 1);
+        await page.unroute('**/api/updates**');
+        await page.reload();
+        await page.waitForFunction(() => document.getElementById('updateCheckButton').disabled);
+        assert.match(await page.locator('#updateMessage').textContent(), /turned off/);
+        assert.equal(await page.locator('#updateNotice').isHidden(), true);
+        assert.equal(await page.locator('.shell-nav a[data-update]').count(), 0);
+        await page.locator('.shell-toggle').click();
+        assert.equal(await page.locator('.shell-toggle').getAttribute('aria-expanded'), 'false');
         const settingsUrl = page.url();
         await page.getByRole('link', { name: 'Live logs' }).click();
         await page.locator('#loggingModal').waitFor();
@@ -1049,6 +1080,7 @@ async function main() {
         assert.equal(await monitorPage.locator('.entry-item[draggable="true"]').count(), 0);
         for (const locale of ['en', 'nl']) {
             await monitorPage.goto(base + '/settings?lang=' + locale);
+            assert.equal(await monitorPage.locator('#updates, #updateNotice').count(), 0);
             for (const mode of ['light', 'dark']) {
                 await monitorPage.locator('#themePreference').selectOption(mode);
                 await monitorPage.setViewportSize({ width: 390, height: 844 });

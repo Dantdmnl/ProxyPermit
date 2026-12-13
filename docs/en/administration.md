@@ -127,6 +127,26 @@ record the current policy. The installer prints the backup name. Before
 files and save any newer policy. Verify sign-in and proxy traffic again after
 recovery.
 
+### Update notice
+
+Once a day the console asks the release source for its latest release. When a
+newer version exists, system administrators see a notice in the sidebar and the
+**Updates** card under Settings, which can also check immediately. Nothing is
+installed: upgrade with the [installer](installation.md#upgrade-a-managed-installation),
+and on a protected cluster follow the rolling maintenance workflow. Development
+builds are also offered prereleases; stable installations only stable releases.
+
+The check sends only the installed version in its User-Agent and stores the
+result in `/var/lib/proxypermit/update-check.json`. A failed check is retried
+after an hour. Configure it in `/etc/proxypermit/.env` and restart
+`proxypermit`:
+
+- `UPDATE_CHECK=false` turns the check off, for example on an offline network.
+- `UPDATE_SOURCE` points a fork or a successor maintainer at its own releases. It
+  must be an HTTPS "latest release" endpoint with the GitHub, Gitea or Forgejo
+  response format, such as
+  `https://git.example.org/api/v1/repos/team/proxypermit/releases/latest`.
+
 ## Current limits
 
 - Three local roles are supported. Central identity and account replication
