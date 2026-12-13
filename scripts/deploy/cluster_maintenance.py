@@ -278,11 +278,14 @@ def main(argv=None):
             complete(saved)
             print('Cluster maintenance completed; the original standby setting was restored.')
         return 0
-    except (OSError, ValueError, RuntimeError, ET.ParseError, RecursionError):
+    except (OSError, ValueError, RuntimeError, ET.ParseError, RecursionError) as error:
         if args.status:
             print('Cluster maintenance status is unavailable. Check the private checkpoint and OS cluster status.', file=sys.stderr)
             return 1
-        print('Cluster maintenance recovery was refused. Review local health, the private checkpoint and OS cluster status.', file=sys.stderr)
+        # ConfigError messages are fixed operator guidance, such as a missing checkpoint.
+        reason = f' {error}' if isinstance(error, ConfigError) else ''
+        print('Cluster maintenance recovery was refused.' + reason
+              + ' Review local health, the private checkpoint and OS cluster status.', file=sys.stderr)
         return 1
 
 

@@ -37,6 +37,20 @@ class MaintenanceTests(unittest.TestCase):
     def save(self, value):
         self.saved = deepcopy(value)
 
+    def test_recovery_refusal_names_a_missing_checkpoint_but_not_system_errors(self):
+        from contextlib import nullcontext
+        import io
+        from scripts.deploy import install
+        for load, expected, hidden in ((lambda: None, 'No local maintenance checkpoint exists.', None),
+                                       (PermissionError('/etc/proxypermit/private'), 'recovery was refused. Review', '/etc/proxypermit/private')):
+            with self.subTest(expected=expected), patch.object(install, 'maintenance_lock', nullcontext), \
+                    patch.object(maintenance, 'load', side_effect=load), patch('sys.stderr', new_callable=io.StringIO) as error:
+                self.assertEqual(maintenance.main(['--recover']), 1)
+            self.assertIn(expected, error.getvalue())
+            if hidden:
+                self.assertNotIn(hidden, error.getvalue())
+        self.audit.assert_not_called()
+
     def forget(self):
         self.saved = None
 

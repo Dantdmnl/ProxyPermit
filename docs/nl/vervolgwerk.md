@@ -159,7 +159,7 @@ certificaatbeheer zonder voor elke handeling de terminal te gebruiken.
 - [x] Ingeschakelde HSTS standaard tot de eigen hostnaam beperken, ongeldige waarden afvangen en uitleggen hoe je het beleid via vertrouwde HTTPS wist.
 - [ ] Cookies en doorverwijzingen met extra reverse-proxyopstellingen verifiëren.
 - [x] Controleren dat HTTPS voor beheer behouden blijft bij upgrade, rollback en herstel op zelfstandige nodes. Zie de [proef op Proxmox](verification.md#beheer-https-bij-upgrade-vernieuwing-en-rollback-op-een-zelfstandige-node).
-- [ ] Hetzelfde controleren op beschermde HA-paren, zoals al is gecontroleerd voor Keepalived-paren.
+- [x] Hetzelfde controleren op beschermde HA-paren, zoals al is gecontroleerd voor Keepalived-paren. Zie de [proef met het beveiligde paar](verification.md#beheer-https-bij-beveiligde-upgrades-en-rollback-op-proxmox).
 
 Een lokaal uitgegeven certificaat moet eerst worden vertrouwd op de computers
 waarmee je de beheerinterface gebruikt. Zie [HTTPS voor beheer](beheer-https.md).
