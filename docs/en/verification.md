@@ -25,8 +25,14 @@ new clusters let a VIP failure expire after 10 minutes, and managed
 installations keep needrestart from restarting Pacemaker, Corosync, the
 quorum device and Keepalived. See
 [Failure timeout and automatic updates](high-availability.md#failure-timeout-and-automatic-updates).
-The lab pair still needs renewed credentials, a VIP cleanup on A and a new
-fencing test.
+Recovery the same day: the OS administrator extended both peer-only tokens on
+Proxmox by 30 days without changing their values, and only the `expires` field
+of each root-only local profile was updated. The agent reported each peer as
+`ON`. After capturing the failcounts, the fencing resource and then only A's
+VIP monitor failure were cleaned up. Fencing started on A, no failcounts
+remained, the VIP stayed on B, and both nodes reported `protected` with a
+current credential. The ten failed fencing actions remain in Pacemaker's
+history as evidence. A new fencing power-off test is still due.
 
 ## 6 December 2026
 
