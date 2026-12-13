@@ -56,7 +56,10 @@ records per source. Choose **Browse retained logs** for a larger scan without
 automatic refresh. **Search server** and **Date range** also search retained logs.
 A search counts only matching records toward each source's scan limit, so an
 older match in an archive is still found when many newer records do not match.
-The same applies to the level filter for audit records. Where systemd supports
+The same applies to the level filter: audit records are filtered while reading,
+and the journal selects records by priority. Console warnings and errors written
+at an ordinary priority are found by their level in the message, so they are
+not missed. Where systemd supports
 it, the journal performs the text match itself; searches that could match
 masked addresses, redacted values or the date, level or source columns use a
 regular scan instead.

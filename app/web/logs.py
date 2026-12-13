@@ -33,6 +33,12 @@ SOURCE_UNITS = {
 }
 LEVELS = ('DEBUG', 'INFO', 'WARNING', 'ERROR')
 LEVEL_NAMES = tuple(level.lower() for level in LEVELS)
+# Journal priorities per displayed level, so a level filter narrows the journal scan itself.
+LEVEL_PRIORITIES = {'ERROR': '0..3', 'WARNING': '4..4', 'INFO': '5..6', 'DEBUG': '7..7'}
+# The console embeds warnings and errors in ordinary-priority messages; these raise the displayed level.
+EMBEDDED_LEVEL = r'^\[[^\]\n]+\] \[\d+\] \[(WARNING|ERROR|CRITICAL)\] '
+EMBEDDED_LEVEL_PATTERNS = {'WARNING': r'^\[[^\]\n]+\] \[\d+\] \[WARNING\] ',
+                           'ERROR': r'^\[[^\]\n]+\] \[\d+\] \[(ERROR|CRITICAL)\] '}
 RECENT_SCAN_LIMIT = 1000
 LIVE_ANCHOR_MAX_AGE = 90
 AUDIT_ARCHIVE_SPANS = OrderedDict()
@@ -327,17 +333,22 @@ def journal_lines(command, *, no_match_status=False):
     return output, truncated
 
 
-def journal_records(namespace, since, until, maximum, *, service='all', pattern=None):
+def journal_records(namespace, since, until, maximum, *, service='all', pattern=None, priority=None, units=None,
+                    case_sensitive=False):
+    """Read journal records; pattern and priority only narrow the scan, callers still filter the result."""
     command = ['journalctl', '--no-pager', '--quiet', '-o', 'json', '--reverse', '-n', str(maximum + 1),
                '--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_PID',
                '--since=@' + str(since), '--until=@' + str(until)]
     if namespace:
         command.append('--namespace=' + namespace)
-    for unit in SOURCE_UNITS.get(service, UNITS):
+    if priority:
+        command.append('--priority=' + priority)
+    for unit in units or SOURCE_UNITS.get(service, UNITS):
         command.extend(['-u', unit])
     if pattern and journal_grep_supported():
         # Only matching messages count toward the limit.
-        lines, incomplete = journal_lines([*command, '--case-sensitive=false', '--grep=' + pattern], no_match_status=True)
+        case = '--case-sensitive=true' if case_sensitive else '--case-sensitive=false'
+        lines, incomplete = journal_lines([*command, case, '--grep=' + pattern], no_match_status=True)
     else:
         lines, incomplete = journal_lines(command)
     records = []
@@ -358,7 +369,7 @@ def journal_records(namespace, since, until, maximum, *, service='all', pattern=
                 service = 'proxy_traffic' if re.search(r'(?i)request \(|connect \(|filtered domain|unauthorized connection|established connection|opensock:', raw) else 'tinyproxy'
             priority = int(item.get('PRIORITY', 6))
             level = 'ERROR' if priority <= 3 else 'WARNING' if priority == 4 else 'DEBUG' if priority == 7 else 'INFO'
-            embedded = re.match(r'^\[[^\]\n]+\] \[\d+\] \[(WARNING|ERROR|CRITICAL)\] ', raw)
+            embedded = re.match(EMBEDDED_LEVEL, raw)
             if unit == 'proxypermit.service' and embedded and level != 'ERROR':
                 level = 'WARNING' if embedded[1] == 'WARNING' else 'ERROR'
             records.append(dict(timestamp=iso(timestamp), level=level, service=service, message=scrub_message(raw),
@@ -525,9 +536,15 @@ def query_logs(arguments, audit_path):
                 continue
             try:
                 items, partial = journal_records(namespace, journal_since, until, maximum, service=service,
-                                                 pattern=journal_pattern(query))
+                                                 pattern=journal_pattern(query), priority=LEVEL_PRIORITIES.get(level))
                 records.extend(items)
                 truncated |= partial
+                # Console warnings and errors can carry an ordinary priority; read them by their embedded level.
+                if level in EMBEDDED_LEVEL_PATTERNS and 'proxypermit.service' in SOURCE_UNITS.get(service, UNITS):
+                    items, partial = journal_records(namespace, journal_since, until, maximum, units=('proxypermit.service',),
+                                                     pattern=EMBEDDED_LEVEL_PATTERNS[level], case_sensitive=True)
+                    records.extend(items)
+                    truncated |= partial
             except (OSError, subprocess.SubprocessError):
                 errors.append(namespace or 'host journal')
     external_file = False
