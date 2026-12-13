@@ -56,6 +56,17 @@ class CertificateMetadataPermissionsTests(unittest.TestCase):
             subprocess.run([sys.executable, '-c', code], check=True, capture_output=True)
 
 
+def validity(expired):
+    """OpenSSL x509 options for a current or an already expired fixture certificate."""
+    if not expired:
+        return ['-days', '1']
+    # OpenSSL 3.4 and later take explicit dates; newer releases no longer accept -days 0.
+    usage = subprocess.run(['openssl', 'x509', '-help'], capture_output=True, text=True, check=False)
+    if '-not_after' in usage.stdout + usage.stderr:
+        return ['-not_before', '20200101000000Z', '-not_after', '20200102000000Z']
+    return ['-days', '0']
+
+
 @unittest.skipUnless(shutil.which('openssl'), 'OpenSSL required for generated TLS fixtures.')
 class PeerTlsTests(unittest.TestCase):
     @classmethod
@@ -67,7 +78,7 @@ class PeerTlsTests(unittest.TestCase):
             subprocess.run(['openssl', 'req', '-new', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=isolated-ha-test',
                             '-keyout', str(key), '-out', str(csr)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(['openssl', 'x509', '-req', '-in', str(csr), '-signkey', str(key),
-                            '-days', '0' if name == 'expired' else '1', '-out', str(cert)],
+                            *validity(name == 'expired'), '-out', str(cert)],
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(1.1)
 
