@@ -59,7 +59,10 @@ zonder automatisch verversen. **Zoek op server** en **Periode** doorzoeken
 eveneens de bewaarde logs. Bij een zoekopdracht tellen alleen passende records
 mee voor de scanlimiet per bron. Een oudere treffer in een archief wordt dus
 nog gevonden als veel nieuwere regels niet passen. Dat geldt ook voor het
-niveaufilter op auditregels. Waar systemd het ondersteunt, zoekt de journal
+niveaufilter: auditregels worden tijdens het lezen gefilterd en de journal kiest
+records op prioriteit. Waarschuwingen en fouten van de console met een gewone
+prioriteit worden gevonden op het niveau in het bericht, zodat ze niet wegvallen.
+Waar systemd het ondersteunt, zoekt de journal
 zelf op tekst; zoekopdrachten die gemaskeerde adressen, verwijderde waarden of
 de kolommen datum, niveau of bron kunnen raken, gebruiken een gewone scan.
 

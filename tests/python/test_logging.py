@@ -304,6 +304,69 @@ class LoggingTests(unittest.TestCase):
         self.assertEqual([item['message'] for item in result['logs']], ['Old failure'])
         self.assertFalse(result['pagination']['truncated'])
 
+    def fake_journal(self, entries):
+        """Apply journalctl's --priority, -u, --grep and -n to fixture entries, newest first."""
+        def read(command, no_match_status=False):
+            selected = [item for item in sorted(entries, key=lambda item: -int(item['__REALTIME_TIMESTAMP']))]
+            units = {command[index + 1] for index, arg in enumerate(command) if arg == '-u'}
+            selected = [item for item in selected if item['_SYSTEMD_UNIT'] in units]
+            for arg in command:
+                if arg.startswith('--priority='):
+                    low, high = map(int, arg.split('=', 1)[1].split('..'))
+                    selected = [item for item in selected if low <= int(item['PRIORITY']) <= high]
+                if arg.startswith('--grep='):
+                    flags = 0 if '--case-sensitive=true' in command else logs.re.IGNORECASE
+                    selected = [item for item in selected if logs.re.search(arg.split('=', 1)[1], item['MESSAGE'], flags)]
+            limit = int(command[command.index('-n') + 1])
+            return [json.dumps(item) for item in selected[:limit]], False
+        return read
+
+    def test_journal_level_filter_finds_older_warnings_beyond_the_scan_limit(self):
+        def entry(index, message, priority, age):
+            return dict(__REALTIME_TIMESTAMP=str(int((self.now - age) * 1000000)), MESSAGE=message, PRIORITY=str(priority),
+                        _SYSTEMD_UNIT='proxypermit.service', __CURSOR=f'cursor-{index}')
+        entries = [entry(index, f'GET /status {index}', 6, index / 100) for index in range(1500)]
+        entries += [entry('embedded', '[2026-12-13 10:00:00 +0000] [42] [WARNING] Worker timeout', 6, 3600),
+                    entry('priority', 'Certificate expires soon', 4, 7200),
+                    entry('embedded-error', '[2026-12-13 09:00:00 +0000] [42] [ERROR] Worker failed', 4, 7300)]
+        with patch.object(logs.sys, 'platform', 'linux'), patch.object(logs, 'journal_grep_supported', return_value=True), \
+                patch.object(logs, 'journal_lines', side_effect=self.fake_journal(entries)):
+            warnings = logs.query_logs({'service': 'manager', 'level': 'WARNING', 'scan_limit': '1000'}, self.path)
+            errors = logs.query_logs({'service': 'manager', 'level': 'ERROR', 'scan_limit': '1000'}, self.path)
+            browse = logs.query_logs({'service': 'manager', 'scan_limit': '1000'}, self.path)
+        self.assertEqual(sorted(item['message'] for item in warnings['logs']),
+                         ['Certificate expires soon', '[2026-12-13 10:00:00 +0000] [42] [WARNING] Worker timeout'])
+        self.assertFalse(warnings['pagination']['truncated'])
+        self.assertEqual([item['message'] for item in errors['logs']], ['[2026-12-13 09:00:00 +0000] [42] [ERROR] Worker failed'])
+        self.assertTrue(browse['pagination']['truncated'])
+
+    def test_journal_level_filter_keeps_embedded_levels_without_grep_support(self):
+        calls = []
+        def record(*args, **kwargs):
+            calls.append(kwargs)
+            return [], False
+        with patch.object(logs.sys, 'platform', 'linux'), patch.object(logs, 'journal_records', side_effect=record):
+            logs.query_logs({'service': 'manager', 'level': 'WARNING'}, self.path)
+        priorities = {call.get('priority') for call in calls}
+        self.assertEqual(priorities, {'4..4', None})
+        embedded = [call for call in calls if call.get('units') == ('proxypermit.service',)]
+        self.assertTrue(embedded and all(call['case_sensitive'] and 'WARNING' in call['pattern'] for call in embedded))
+        for level, service in (('INFO', 'manager'), ('WARNING', 'tinyproxy'), ('', 'manager')):
+            calls.clear()
+            with patch.object(logs.sys, 'platform', 'linux'), patch.object(logs, 'journal_records', side_effect=record), \
+                    patch.object(logs, 'proxy_file_records', return_value=([], False, False)):
+                logs.query_logs({'service': service, 'level': level}, self.path)
+            self.assertFalse(any(call.get('units') for call in calls), (level, service))
+            self.assertEqual({call.get('priority') for call in calls}, {logs.LEVEL_PRIORITIES.get(level)})
+        item = dict(__REALTIME_TIMESTAMP=str(int(self.now * 1000000)), MESSAGE='[x] [1] [WARNING] slow', PRIORITY='6',
+                    _SYSTEMD_UNIT='proxypermit.service', __CURSOR='plain')
+        with patch.object(logs, 'journal_grep_supported', return_value=False), \
+                patch.object(logs, 'journal_lines', return_value=([json.dumps(item)], False)) as read:
+            records, _ = logs.journal_records(None, self.now - 10, self.now, 20, units=('proxypermit.service',),
+                                              pattern=logs.EMBEDDED_LEVEL_PATTERNS['WARNING'], case_sensitive=True)
+        self.assertEqual(records[0]['level'], 'WARNING')
+        self.assertFalse(any(arg.startswith(('--grep', '--priority')) for arg in read.call_args.args[0]))
+
     def test_journal_pattern_only_narrows_when_the_raw_message_must_contain_the_query(self):
         self.assertEqual(logs.journal_pattern('filtered domain'), logs.re.escape('filtered domain'))
         self.assertEqual(logs.journal_pattern('example.com'), r'example\.com')
