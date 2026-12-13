@@ -131,7 +131,11 @@ For a fresh interactive installation, the wizard suggests **HTTPS** with a
 local CA on port 8444. On loopback, you can also choose **HTTP** on port 8080.
 Use **Edit management and firewall settings** to adjust your choices before
 applying the plan. Port 8443 is reserved for HA synchronization.
-Non-interactive installs use HTTP unless you set `--manager-tls`.
+Non-interactive installs use HTTP on loopback unless you set `--manager-tls`,
+and the plan says so. This default is deliberate: loopback HTTP never leaves the
+host, existing automation keeps its address and port, and a direct listener on
+a host address always requires HTTPS. Use it with an SSH tunnel or a TLS reverse
+proxy, or pass `--manager-tls local-ca` for direct HTTPS.
 
 With HTTPS, choose one of these certificate sources.
 
@@ -335,6 +339,11 @@ When upgrading to v1.3.0, upgrade **both** HA nodes before rotating their peer
 key or internal certificate. Existing HA remains Keepalived-based unless you
 separately provision the experimental protected cluster. Reload remains opt-in;
 existing HTTP management listeners are preserved.
+
+An upgrade never changes the management transport. When the console still uses
+HTTP without a trusted TLS reverse proxy, the plan points to the migration:
+[switch to HTTPS](management-https.md#use-the-web-interface) afterwards, through
+Settings or the OS fallback.
 
 For an installer-managed deployment, obtain the release you want and run the
 upgrade from that source directory. The installer uses the source in that

@@ -782,6 +782,28 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(plan['action'], 'install')
             self.assertEqual(list(Path(directory).iterdir()), [])
 
+    def test_unattended_http_console_and_http_upgrades_get_migration_guidance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            def notes(*options):
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    self.assertEqual(installer.main(['--plan', '--root', directory, *options]), 0)
+                return ' '.join(json.loads(output.getvalue())['notes'])
+            self.assertIn('Without --manager-tls the console uses HTTP on loopback', notes())
+            for choice in ('http', 'local-ca'):
+                self.assertNotIn('Without --manager-tls', notes('--manager-tls', choice))
+            env = Path(directory) / 'opt/proxypermit/.env'
+            env.parent.mkdir(parents=True)
+            base = 'FLASK_SECRET_KEY=keep-me\nDEPLOYMENT_MODE=standalone\n'
+            for extra, guided in (('MANAGER_SCHEME=http\n', True), ('', True), ('MANAGER_SCHEME=https\n', False),
+                                  ('GUNICORN_USE_TLS=true\n', False), ('PROXY_FIX_ENABLED=true\n', False),
+                                  ('NGINX_SSL_CERT=/etc/example/cert.pem\n', False)):
+                with self.subTest(extra=extra):
+                    env.write_text(base + extra)
+                    plan = installer.build_plan(directory, '/opt/proxypermit')
+                    self.assertEqual(plan['action'], 'upgrade')
+                    self.assertEqual(any('console still uses HTTP' in note for note in plan['notes']), guided)
+
     def test_existing_ha_topology_is_discovered_and_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
             env = Path(directory) / 'opt/proxypermit/.env'

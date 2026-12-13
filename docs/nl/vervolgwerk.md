@@ -150,7 +150,7 @@ certificaatbeheer zonder voor elke handeling de terminal te gebruiken.
 - [x] HTTPS met een eigen certificaatautoriteit (CA) per node aanbieden, inclusief gecontroleerde activering, vervalwaarschuwingen, vernieuwing en herstel.
 - [x] Systeembeheerders deze certificaathandelingen via de webinterface laten uitvoeren, met wachtwoordbevestiging en optionele 2FA.
 - [x] Bij nieuwe installaties via de wizard HTTPS met een lokale CA voorstellen.
-- [ ] De standaard voor installaties zonder wizard beoordelen en bestaande HTTP-installaties begeleiden bij de overstap.
+- [x] De standaard voor installaties zonder wizard beoordelen en bestaande HTTP-installaties begeleiden bij de overstap. Installaties zonder wizard houden HTTP op loopback, wat het plan nu vermeldt, en een upgrade van een HTTP-console verwijst naar de overstap op HTTPS.
 - [x] Tijdens installatie een lokale CA of een eigen PEM-certificaat aanbieden en beide opties testen op Ubuntu-VM’s in VMware.
 - [x] Tijdens installatie de console direct via HTTPS aanbieden op een gekozen IPv4-adres van de server, alleen met een actief en restrictief UFW-beleid.
 - [x] Controleren of een Keepalived-paar zijn HTTPS-instellingen behoudt bij een upgrade en bij het terugzetten van de stand-bynode. Zie de [VMware-proef](verification.md#upgrade-en-rollback-op-een-keepalived-paar-met-https).

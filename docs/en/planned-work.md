@@ -147,7 +147,7 @@ certificate administration without needing the terminal for every operation.
 - [x] Offer HTTPS with a certificate authority (CA) for each node, including controlled activation, expiry warnings, renewal and recovery.
 - [x] Let system administrators perform these certificate operations through the web interface, with password confirmation and optional 2FA.
 - [x] Suggest HTTPS with a local CA in the interactive wizard for new installations.
-- [ ] Review the default for unattended installations and guide existing HTTP installations through migration.
+- [x] Review the default for unattended installations and guide existing HTTP installations through migration. Unattended installations keep HTTP on loopback, which the plan now states, and upgrades of an HTTP console point to the HTTPS migration.
 - [x] Offer a local CA or an administrator-provided PEM certificate at installation and verify both in Ubuntu VMware guests.
 - [x] Serve the console directly over HTTPS on a selected server IPv4 address at installation, only with an active, restrictive UFW policy.
 - [x] Verify that a Keepalived pair retains its HTTPS configuration during an upgrade and when rolling back the standby. See the [VMware trial](verification.md#upgrade-and-rollback-on-a-keepalived-pair-with-https).

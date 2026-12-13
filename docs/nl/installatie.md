@@ -135,8 +135,12 @@ Bij een nieuwe interactieve installatie stelt de wizard **HTTPS** met een
 lokale CA voor op poort 8444. Voor loopback kun je ook **HTTP** op poort 8080
 kiezen. Via **Edit management and firewall settings** kun je je keuzes aanpassen
 voordat je het plan uitvoert. Poort 8443 is gereserveerd voor HA-synchronisatie.
-Bij een installatie zonder wizard gebruikt de installer HTTP, tenzij je
-`--manager-tls` opgeeft.
+Bij een installatie zonder wizard gebruikt de installer HTTP op loopback, tenzij
+je `--manager-tls` opgeeft; het plan meldt dat. Die standaard is bewust: HTTP op
+loopback verlaat de host niet, bestaande automatisering houdt haar adres en poort,
+en een direct luisteradres op de host vereist altijd HTTPS. Gebruik het met een
+SSH-tunnel of een TLS-reverse proxy, of geef `--manager-tls local-ca` op voor
+directe HTTPS.
 
 Bij HTTPS kun je kiezen uit twee opties.
 
@@ -359,6 +363,11 @@ Werk voor v1.3.0 **beide** HA-nodes bij voordat je hun peersleutel of interne
 certificaat vernieuwt. Bestaande HA blijft op Keepalived werken, tenzij je het
 experimentele beveiligde cluster afzonderlijk inricht. Reload blijft optioneel;
 bestaande HTTP-luisteradressen voor beheer blijven behouden.
+
+Een upgrade verandert het beheertransport nooit. Gebruikt de console nog HTTP
+zonder vertrouwde TLS-reverse proxy, dan verwijst het plan naar de migratie:
+[schakel daarna over op HTTPS](beheer-https.md#via-de-webinterface), via
+Instellingen of de OS-herstelroute.
 
 Voor een installatie die door dit installatieprogramma wordt beheerd, haal je
 eerst de gewenste release op en voer je vanuit die bronmap een upgrade uit.
