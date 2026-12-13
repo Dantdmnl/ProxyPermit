@@ -125,6 +125,7 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
         web = cluster_web_available()
         readiness = cluster_setup.read_readiness(include_plan=web)
         if web:
+            app.extensions['settle_operations'](force=True)
             readiness.update(webAvailable=True, job=cluster_setup.web_result())
         return jsonify(readiness)
 
@@ -246,6 +247,7 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
                 except (OSError, subprocess.SubprocessError):
                     pending.unlink(missing_ok=True)
                     raise
+                app.extensions['track_operation'](identifier, 'cluster_web_preparation', action)
             if action == 'stage':
                 session.pop('cluster_plan_review', None)
             return jsonify(id=identifier), 202
@@ -378,6 +380,7 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
                     pass
             session.pop('ha_setup_plan', None)
             audit('ha_setup_requested', setup_id=identifier, node=topology['node'])
+            app.extensions['track_operation'](identifier, 'ha_setup', 'setup')
             return jsonify(success=True, id=identifier), 202
         except (ValueError, OSError, TimeoutError, subprocess.SubprocessError):
             return jsonify(error='HA setup could not be started. Check the host service log.'), 409
@@ -385,6 +388,7 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
     @settings.get('/api/settings/ha/setup-status')
     @requires_auth
     def ha_setup_status():
+        app.extensions['settle_operations'](force=True)
         try:
             state = json.loads(HA_SETUP_RESULT.read_text()) if HA_SETUP_RESULT.is_file() else dict(phase='idle')
             if (state.get('phase') in ('queued', 'running', 'activating')

@@ -122,6 +122,28 @@ hiervoor zelf hoe ze worden gelezen en hoelang ze worden bewaard.
 Laat niet meerdere rotatietaken hetzelfde bestand beheren. Vermijd
 `copytruncate` voor auditlogs: [logrotate beschrijft het mogelijke gegevensverlies](https://man7.org/linux/man-pages/man5/logrotate.conf.5.html).
 
+## Beheeracties op de achtergrond
+
+Beheer-HTTPS, lokale clustervoorbereiding en HA-inrichting draaien in een
+rootservice nadat een systeembeheerder ze in de wachtrij zet. Het auditlog legt
+het verzoek direct vast (`management_https_queued`,
+`cluster_web_preparation_queued`, `ha_setup_requested`). Zodra de service een
+eindfase meldt, volgt precies één keer een tweede record
+`admin_operation_finished`. Daarin staan gebruikersnaam en rol van de aanvrager,
+de actie, het onderdeel, dezelfde `request_id` en een `outcome`:
+
+- `completed`: de actie is afgerond; een voorbereid HTTPS-certificaat telt als
+  afgerond.
+- `requires-recovery`: de actie is mislukt of meldt zich niet meer. Het record is
+  een waarschuwing; volg de herstelstappen voor die actie, zoals
+  [vernieuwen en herstellen van HTTPS](beheer-https.md#vernieuwen-en-herstellen).
+
+De uitkomst wordt vastgelegd zodra een beheerder een statuspagina opent, of
+binnen 30 seconden na het volgende consoleverzoek, ook nadat de console voor
+HTTPS-activering is herstart. Een actie zonder eindfase na een dag wordt als
+`requires-recovery` vastgelegd. De velden voor pad en IP zijn `-`, omdat het
+record niet uit het verzoek komt dat de actie startte.
+
 ## Persoonsgegevens en de melding
 
 Auditrecords bewaren de beheerdersnaam, gebeurtenis, tijd en noodzakelijke

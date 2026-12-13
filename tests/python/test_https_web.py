@@ -106,6 +106,23 @@ class HttpsWebTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             self.assertEqual(sorted(pool.map(queue, range(2))), [202, 409])
 
+    def test_the_outcome_is_audited_once_for_the_requesting_administrator(self):
+        client = self.login()
+        self.assertEqual(self.post(client).status_code, 202)
+        identifier = json.loads(control.REQUEST.read_text())['id']
+        pending = json.loads((self.root / 'operations.json').read_text())
+        self.assertEqual((pending[identifier]['username'], pending[identifier]['operation']), ('admin', 'management_https'))
+        finished = dict(id=identifier, phase='complete', created=int(time.time()))
+        with patch.object(control, 'result', return_value=finished), patch.object(manager.audit_logger, 'info') as info:
+            for _ in range(2):
+                self.assertEqual(client.get('/api/settings/https').status_code, 200)
+        events = [json.loads(call.args[0]) for call in info.call_args_list]
+        events = [event for event in events if event['event'] == 'admin_operation_finished']
+        self.assertEqual(len(events), 1)
+        self.assertEqual((events[0]['username'], events[0]['role'], events[0]['outcome'], events[0]['request_id'], events[0]['path']),
+                         ('admin', 'admin', 'completed', identifier, '-'))
+        self.assertEqual(json.loads((self.root / 'operations.json').read_text()), {})
+
     def test_completed_result_cannot_queue_while_root_unit_is_still_exiting(self):
         client = self.login()
         with patch.object(control, 'result', return_value={'phase': 'complete'}), \
