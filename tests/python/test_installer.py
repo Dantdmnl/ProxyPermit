@@ -775,6 +775,20 @@ class InstallerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, self.assertRaises(ValueError):
             installer.build_plan(directory, '/opt/proxypermit', 'ha')
 
+    def test_upgrades_append_only_settings_that_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            env = Path(directory) / '.env'
+            legacy = '# Local settings\nAPP_SERVER=granian\nDEPLOYMENT_MODE=standalone\nFLASK_SECRET_KEY=keep-me\n'
+            env.write_text(legacy)
+            unchanged = dict(APP_SERVER='granian', DEPLOYMENT_MODE='standalone')
+            self.assertEqual(installer.migrated_env(legacy, installer.env_values(env), unchanged), legacy)
+            changed = installer.migrated_env(legacy, installer.env_values(env), {**unchanged, 'APP_SERVER': 'gunicorn', 'LOG_IP_MODE': 'masked'})
+            self.assertTrue(changed.startswith(legacy.rstrip()))
+            self.assertEqual(changed[len(legacy.rstrip()):], '\n\n# ProxyPermit installer migration\nAPP_SERVER=gunicorn\nLOG_IP_MODE=masked\n')
+            env.write_text(changed)
+            self.assertEqual(installer.migrated_env(changed, installer.env_values(env), {'APP_SERVER': 'gunicorn'}), changed)
+            self.assertEqual(installer.migrated_env('', {}, {'APP_SERVER': 'granian'}), '\n\n# ProxyPermit installer migration\nAPP_SERVER=granian\n')
+
     def test_fresh_plan_is_standalone_and_read_only(self):
         with tempfile.TemporaryDirectory() as directory:
             plan = installer.build_plan(directory, '/opt/proxypermit')

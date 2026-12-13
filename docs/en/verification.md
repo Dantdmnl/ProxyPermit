@@ -4,6 +4,26 @@
 
 ## 13 December 2026
 
+### Management HTTPS through upgrade, renewal and rollback on a standalone node
+
+Standalone node 8105 on Proxmox ran 1.4.2 with Granian and direct HTTPS on
+10.0.0.240:8444 with a local CA and active UFW. It was upgraded from a source
+archive of the main branch: the release checks passed (503 tests), the
+listener, scheme and certificate fingerprint stayed the same, `/connection`
+answered 204 with validation against the node CA, and TLS 1.2 was now refused.
+The renewal timer stayed active and the needrestart drop-in was installed.
+A forced renewal (`renew --force --apply`) issued a new server certificate
+under the same CA without other changes. Rolling back with the upgrade backup
+restored the 1.4.2 release and removed the drop-in; the renewed certificate
+stayed bound and HTTPS kept working. `management_tls recover --apply` with
+nothing pending changed nothing.
+
+The upgrade appended the settings it already found in `.env` once more, under
+a second migration header. The values were identical, but each upgrade made
+the file longer, and a later duplicate overrides an administrator's edit of
+the first line. The installer now appends only settings whose effective value
+changes. The protected Proxmox pair showed three `APP_SERVER` lines.
+
 ### VIP unavailable after automatic updates on a protected Proxmox pair
 
 The protected Proxmox pair (A 8104, B 8107, both 1.4.1) was left running
