@@ -32,8 +32,20 @@ Na het vastleggen van de fouttellers zijn eerst de fencingresource en daarna
 alleen de VIP-monitorfout van A opgeschoond. Fencing startte op A, er bleven
 geen fouttellers over, het VIP bleef op B en beide nodes meldden `protected`
 met een geldig token. De tien mislukte fencingacties blijven als bewijs in de
-geschiedenis van Pacemaker staan. Een nieuwe uitschakeltest met fencing moet
-nog worden uitgevoerd.
+geschiedenis van Pacemaker staan.
+
+Daarna volgde de uitschakeltest. Een controle op A stuurde ongeveer elke seconde
+een proxyverzoek via het VIP. Om 14:20:21 UTC liet `stonith_admin --fence` op A
+Pacemaker node B uitschakelen, de eigenaar van het VIP. De agent schakelde
+VM 8107 in 8 seconden uit en Proxmox meldde de VM als gestopt. Het VIP startte
+om 14:20:40 op A. De controle mislukte van 14:20:22 tot 14:20:34 en slaagde
+weer vanaf 14:20:36: ongeveer 14 seconden zonder proxy. Daarna is VM 8107 via
+de Proxmox-API gestart en sloot B na ongeveer 50 seconden weer aan; het VIP
+bleef op A. Er kwamen geen nieuwe fouttellers bij, ProxyPermit, Tinyproxy en de
+clusterdiensten op B waren actief en beide nodes meldden `protected` met een
+geldig token. De klok van de Proxmox-host liep ongeveer twee minuten achter op
+de nodes; houd bij het vergelijken van host- en gastlogs rekening met dat
+verschil.
 
 ## 6 december 2026
 
