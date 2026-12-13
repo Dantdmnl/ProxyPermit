@@ -32,7 +32,19 @@ of each root-only local profile was updated. The agent reported each peer as
 VIP monitor failure were cleaned up. Fencing started on A, no failcounts
 remained, the VIP stayed on B, and both nodes reported `protected` with a
 current credential. The ten failed fencing actions remain in Pacemaker's
-history as evidence. A new fencing power-off test is still due.
+history as evidence.
+
+The power-off test followed. A probe on A sent one proxy request through the
+VIP about every second. At 14:20:21 UTC, `stonith_admin --fence` on A asked
+Pacemaker to fence B, the VIP owner. The agent powered off VM 8107 in
+8 seconds, and Proxmox reported it stopped. The VIP started on A at 14:20:40.
+The probe failed from 14:20:22 to 14:20:34 and succeeded again from 14:20:36:
+about 14 seconds without the proxy. VM 8107 was then started through the
+Proxmox API and B rejoined the cluster after about 50 seconds; the VIP stayed
+on A. No new failcounts appeared, B's ProxyPermit, Tinyproxy and cluster
+services were active, and both nodes reported `protected` with a current
+credential. The Proxmox host clock ran about two minutes behind the nodes;
+compare host and guest logs with that offset.
 
 ## 6 December 2026
 
