@@ -155,7 +155,8 @@ certificate administration without needing the terminal for every operation.
 - [ ] Investigate automated renewal for externally issued certificates, including ACME where appropriate.
 - [x] Use host-only HSTS by default when it is enabled, reject invalid policy values and document how to clear a host policy over trusted HTTPS.
 - [ ] Verify cookies and redirects with additional reverse-proxy deployments.
-- [ ] Verify that management HTTPS survives upgrade, rollback and recovery on standalone nodes and protected HA pairs, as already verified for Keepalived pairs.
+- [x] Verify that management HTTPS survives upgrade, rollback and recovery on standalone nodes. See the [Proxmox trial](verification.md#management-https-through-upgrade-renewal-and-rollback-on-a-standalone-node).
+- [ ] Verify the same on protected HA pairs, as already verified for Keepalived pairs.
 
 A locally issued certificate must first be trusted on the computers used to
 access the management interface. See [Management HTTPS](management-https.md).

@@ -171,6 +171,18 @@ def env_values(path):
     return values
 
 
+def migrated_env(legacy, values, additions):
+    """Preserve every legacy line and append only overrides that change the effective value.
+
+    Repeated upgrades would otherwise append the same settings again, and a later
+    duplicate would silently override an administrator's edit of the first line.
+    """
+    changed = {key: value for key, value in additions.items() if values.get(key) != value}
+    if not changed:
+        return legacy
+    return legacy.rstrip() + '\n\n# ProxyPermit installer migration\n' + ''.join(f'{key}={value}\n' for key, value in changed.items())
+
+
 def build_plan(root, install_dir, requested_mode=None, requested_server=None, ha=None):
     root = Path(root)
     def host(path):
@@ -1125,11 +1137,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             audit_path = Path(additions.get('AUDIT_LOG_PATH', values.get('AUDIT_LOG_PATH', '/var/log/proxypermit/audit.log')))
             if audit_path.parent != Path('/var/log/proxypermit'):
                 raise ValueError('Managed audit retention requires AUDIT_LOG_PATH under /var/log/proxypermit.')
-        # Preserve every legacy line and append only explicit overrides.
-        env_content = legacy.rstrip() + '\n\n# ProxyPermit installer migration\n'
-        for key, value in additions.items():
-            env_content += f'{key}={value}\n'
-        atomic_write(env_path, env_content)
+        atomic_write(env_path, migrated_env(legacy, values, additions))
         if managed:
             chown(env_path, 0, gid)
             os.chmod(env_path, 0o640)

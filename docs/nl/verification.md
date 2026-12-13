@@ -4,6 +4,27 @@
 
 ## 13 december 2026
 
+### Beheer-HTTPS bij upgrade, vernieuwing en rollback op een zelfstandige node
+
+De zelfstandige node 8105 op Proxmox draaide 1.4.2 met Granian en directe HTTPS
+op 10.0.0.240:8444, met een lokale CA en actieve UFW. De node is bijgewerkt
+vanuit een bronarchief van de main-branch: de releasecontroles slaagden
+(503 tests), luisteradres, schema en certificaatvingerafdruk bleven gelijk,
+`/connection` antwoordde 204 met controle tegen de node-CA en TLS 1.2 werd
+voortaan geweigerd. De vernieuwingstimer bleef actief en de needrestart-drop-in
+werd geplaatst. Een geforceerde vernieuwing (`renew --force --apply`) gaf een
+nieuw servercertificaat onder dezelfde CA zonder verdere wijzigingen. Een
+rollback met de back-up van de upgrade zette release 1.4.2 terug en verwijderde
+de drop-in; het vernieuwde certificaat bleef gekoppeld en HTTPS bleef werken.
+`management_tls recover --apply` zonder openstaande actie veranderde niets.
+
+De upgrade voegde de instellingen die al in `.env` stonden nog een keer toe,
+onder een tweede migratiekop. De waarden waren gelijk, maar het bestand werd bij
+elke upgrade langer, en een latere dubbele regel overschrijft een aanpassing van
+de beheerder in de eerste. De installer voegt nu alleen instellingen toe
+waarvan de werkelijke waarde verandert. Op het beveiligde Proxmox-paar stonden
+drie regels met `APP_SERVER`.
+
 ### VIP onbereikbaar na automatische updates op een beveiligd Proxmox-paar
 
 Het beveiligde Proxmox-paar (A 8104, B 8107, beide 1.4.1) draaide sinds
