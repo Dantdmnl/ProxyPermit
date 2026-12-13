@@ -8,7 +8,13 @@
                     <p>{{ _('Filter op bron of niveau en doorzoek de logregels.') }}</p>
                 </div>
                 <div class="log-window-actions">
-                    <button type="button" class="modal-close-btn log-dock-toggle" id="logDockToggle" aria-pressed="false"
+                    <button type="button" class="modal-close-btn log-window-tool log-window-resize" id="logWindowResize"
+                            aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home"
+                            aria-label="{{ _('Venstergrootte aanpassen met de pijltjestoetsen') }}"
+                            title="{{ _('Venstergrootte aanpassen: pijltjestoetsen, Shift voor grotere stappen, Home voor de standaardgrootte') }}">
+                        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M9.5 2.5h4v4M13.5 2.5l-4.5 4.5M6.5 13.5h-4v-4M2.5 13.5l4.5-4.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <button type="button" class="modal-close-btn log-window-tool log-dock-toggle" id="logDockToggle" aria-pressed="false"
                             data-dock-label="{{ _('Onderaan vastzetten') }}" data-float-label="{{ _('Als zwevend venster tonen') }}"
                             aria-label="{{ _('Onderaan vastzetten') }}" title="{{ _('Onderaan vastzetten') }}">
                         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor"/><rect x="2" y="9" width="12" height="4" fill="currentColor"/></svg>

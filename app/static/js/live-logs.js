@@ -73,6 +73,7 @@ const logDock = (() => {
     const wide = window.matchMedia('(min-width: 721px)');
     const toggle = document.getElementById('logDockToggle');
     const resizer = document.getElementById('logDockResizer');
+    const windowResize = document.getElementById('logWindowResize');
     const keys = { docked: 'proxypermit-log-docked', height: 'proxypermit-log-dock-height',
         open: 'proxypermit-log-dock-open', size: 'proxypermit-log-window-size' };
     const read = (store, key) => { try { return store.getItem(key); } catch { return null; } };
@@ -98,6 +99,7 @@ const logDock = (() => {
         toggle.setAttribute('aria-label', text);
         toggle.title = text;
         resizer.hidden = !isDocked;
+        windowResize.hidden = isDocked;
     }
     function rememberSize() {
         if (docked() || !wide.matches || !loggingDialog.style.width) return;
@@ -182,6 +184,29 @@ const logDock = (() => {
         setHeight(edge ?? Number(resizer.getAttribute('aria-valuenow')) + step);
     });
     setHeight(read(localStorage, keys.height), false);
+
+    // Keyboard alternative to the lower-right resize corner of the floating window.
+    windowResize.addEventListener('keydown', event => {
+        if (docked() || !wide.matches || event.altKey || event.ctrlKey || event.metaKey) return;
+        const step = event.shiftKey ? 96 : 24;
+        const change = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+        if (!change && event.key !== 'Home') return;
+        event.preventDefault();
+        if (event.key === 'Home') {
+            loggingDialog.style.width = '';
+            loggingDialog.style.height = '';
+            write(localStorage, keys.size, null);
+        } else {
+            const style = getComputedStyle(loggingDialog);
+            const box = loggingDialog.getBoundingClientRect();
+            const limit = (value, min, max) => Math.round(Math.min(max, Math.max(min, value)));
+            loggingDialog.style.width = limit(box.width + change[0], parseFloat(style.minWidth) || 0, window.innerWidth - 24) + 'px';
+            loggingDialog.style.height = limit(box.height + change[1], parseFloat(style.minHeight) || 0, window.innerHeight - 24) + 'px';
+            rememberSize();
+        }
+        // A moved window stays within the browser window after it grows.
+        loggingDialog.dispatchEvent(new Event('workspace-dialog-resized'));
+    });
 
     return {
         show: () => show(preferred()),

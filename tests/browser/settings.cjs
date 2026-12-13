@@ -597,7 +597,7 @@ async function main() {
         async function checkDialogLayout(dialog) {
             const layout = await dialog.evaluate(element => {
                 const header = element.querySelector('header').getBoundingClientRect();
-                const close = element.querySelector('.modal-close-btn:not(.log-dock-toggle)').getBoundingClientRect();
+                const close = element.querySelector('.modal-close-btn:not(.log-window-tool)').getBoundingClientRect();
                 const overflow = [...element.querySelectorAll('.workspace-panel, .workspace-dialog-body, .log-container')]
                     .filter(part => part.scrollWidth > part.clientWidth + 1)
                     .map(part => part.className);
@@ -625,7 +625,7 @@ async function main() {
             }).map(heading => heading.textContent.trim());
         });
         assert.deepEqual(lowContrastTitles, []);
-        await page.locator('#loggingModal .modal-close-btn:not(.log-dock-toggle)').click();
+        await page.locator('#loggingModal .modal-close-btn:not(.log-window-tool)').click();
         await page.waitForFunction(() => window.location.hash === '');
         // Dock the log window below the page: the page stays usable and the panel follows navigation.
         const logWindow = page.locator('#loggingModal');
@@ -635,6 +635,7 @@ async function main() {
         await page.locator('#logDockToggle').click();
         assert.deepEqual(await logState(), { open: true, modal: false, docked: true, width: '' });
         assert.equal(await page.locator('#logDockToggle').getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.locator('#logWindowResize').isVisible(), false);
         let dockBox = await logWindow.boundingBox();
         assert.ok(Math.abs(dockBox.y + dockBox.height - 900) <= 1 && Math.abs(dockBox.height - 360) <= 2, JSON.stringify(dockBox));
         assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflow), 'visible');
@@ -660,13 +661,28 @@ async function main() {
         await page.locator('#logDockToggle').click();
         assert.deepEqual(await logState(), { open: true, modal: true, docked: false, width: '' });
         const floating = await logWindow.boundingBox();
+        // Keyboard alternative to the resize corner: arrows resize, Shift takes larger steps, Home restores.
+        await page.locator('#logWindowResize').focus();
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('Shift+ArrowUp');
+        let keyed = await logWindow.boundingBox();
+        assert.ok(Math.abs(keyed.width - (floating.width - 48)) <= 1 && Math.abs(keyed.height - (floating.height - 96)) <= 1,
+            JSON.stringify({ floating, keyed }));
+        assert.ok(await page.evaluate(() => localStorage.getItem('proxypermit-log-window-size')));
+        for (let step = 0; step < 80; step += 1) await page.keyboard.press('Shift+ArrowRight');
+        keyed = await logWindow.boundingBox();
+        assert.ok(keyed.x >= 0 && keyed.x + keyed.width <= 1440 && keyed.width <= 1440 - 24 + 1, JSON.stringify(keyed));
+        await page.keyboard.press('Home');
+        assert.deepEqual(await logState(), { open: true, modal: true, docked: false, width: '' });
+        assert.equal(await page.evaluate(() => localStorage.getItem('proxypermit-log-window-size')), null);
         await page.mouse.move(floating.x + floating.width - 3, floating.y + floating.height - 3);
         await page.mouse.down();
         await page.mouse.move(floating.x + floating.width - 203, floating.y + floating.height - 103, { steps: 4 });
         await page.mouse.up();
         const resized = await logState();
         assert.ok(resized.width && parseFloat(resized.width) < floating.width, JSON.stringify(resized));
-        await page.locator('#loggingModal .modal-close-btn:not(.log-dock-toggle)').click();
+        await page.locator('#loggingModal .modal-close-btn:not(.log-window-tool)').click();
         await page.waitForFunction(() => !document.getElementById('loggingModal').open
             && localStorage.getItem('proxypermit-log-window-size'));
         await page.goto(proxyUrl);
@@ -681,7 +697,7 @@ async function main() {
         await page.waitForFunction(() => document.getElementById('loggingModal').classList.contains('is-docked'));
         assert.deepEqual(await logState(), { open: true, modal: false, docked: true, width: '' });
         await page.locator('#logDockToggle').click();
-        await page.locator('#loggingModal .modal-close-btn:not(.log-dock-toggle)').click();
+        await page.locator('#loggingModal .modal-close-btn:not(.log-window-tool)').click();
         await page.evaluate(() => localStorage.removeItem('proxypermit-log-window-size'));
         await page.waitForFunction(() => window.location.hash === '');
         const logRequests = [];

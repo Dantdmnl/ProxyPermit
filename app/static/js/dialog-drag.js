@@ -65,6 +65,9 @@
             if (!event.target.closest(interactive) && !dialog.classList.contains('is-docked')) reset(dialog);
         });
         dialog.addEventListener('close', () => reset(dialog));
+        dialog.addEventListener('workspace-dialog-resized', () => {
+            if (wide.matches && dialog.dataset.dragX) place(dialog, offset(dialog).x, offset(dialog).y);
+        });
         // Keyboard alternative: Alt+Shift+arrow keys move the window, Alt+Shift+Home recenters it.
         dialog.setAttribute('aria-keyshortcuts', 'Alt+Shift+ArrowUp Alt+Shift+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight Alt+Shift+Home');
         dialog.addEventListener('keydown', event => {
