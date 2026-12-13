@@ -4,6 +4,30 @@
 
 ## 13 December 2026
 
+### Management HTTPS through protected upgrades and rollback on Proxmox
+
+The protected Proxmox pair (A 8104, B 8107) was upgraded from 1.4.1 to a source
+archive of the main branch with `--upgrade --cluster-maintenance`, B first.
+A probe on the witness sent a proxy request through the VIP about every second.
+B's upgrade, without the VIP, caused no failed requests; A's upgrade moved the
+VIP to B with about 5 seconds without the proxy. The `.env` files stayed
+byte-identical; B already held four earlier migration blocks.
+
+`management_tls enable --dns localhost --ip 127.0.0.1 --apply` then switched
+each loopback console to HTTPS with its own node CA, without changing the
+listener or the cluster state. On B, which held the VIP:
+
+- a second protected upgrade moved the VIP to A with about 5 seconds without
+  the proxy and kept the certificate fingerprint;
+- a forced renewal issued a new certificate under the same CA;
+- a protected rollback with that upgrade's backup kept the renewed certificate,
+  HTTPS and `/connection` (204), without interrupting the proxy;
+- `management_tls recover --apply` with nothing pending changed nothing.
+
+Both nodes reported `protected` with a current credential and no failcounts
+afterwards. `cluster_maintenance --recover` without a local checkpoint refused
+with only a generic message; it now names the missing checkpoint.
+
 ### Management HTTPS through upgrade, renewal and rollback on a standalone node
 
 Standalone node 8105 on Proxmox ran 1.4.2 with Granian and direct HTTPS on

@@ -4,6 +4,31 @@
 
 ## 13 december 2026
 
+### Beheer-HTTPS bij beveiligde upgrades en rollback op Proxmox
+
+Het beveiligde Proxmox-paar (A 8104, B 8107) is met `--upgrade --cluster-maintenance`
+bijgewerkt van 1.4.1 naar een bronarchief van de main-branch, eerst B. Een
+controle op de witness stuurde ongeveer elke seconde een proxyverzoek via het
+VIP. De upgrade van B, zonder VIP, gaf geen mislukte verzoeken; bij de upgrade
+van A ging het VIP naar B en was de proxy ongeveer 5 seconden onbereikbaar. De
+`.env`-bestanden bleven byte voor byte gelijk; op B stonden al vier eerdere
+migratieblokken.
+
+Daarna zette `management_tls enable --dns localhost --ip 127.0.0.1 --apply`
+elke loopbackconsole om naar HTTPS met een eigen node-CA, zonder luisteradres
+of clusterstatus te wijzigen. Op B, dat het VIP had:
+
+- een tweede beveiligde upgrade verplaatste het VIP naar A met ongeveer
+  5 seconden zonder proxy en behield de certificaatvingerafdruk;
+- een geforceerde vernieuwing gaf een nieuw certificaat onder dezelfde CA;
+- een beveiligde rollback met de back-up van die upgrade behield het vernieuwde
+  certificaat, HTTPS en `/connection` (204), zonder onderbreking van de proxy;
+- `management_tls recover --apply` zonder openstaande actie veranderde niets.
+
+Daarna meldden beide nodes `protected` met een geldig token en zonder
+fouttellers. `cluster_maintenance --recover` zonder lokaal controlepunt weigerde
+met alleen een algemene melding; die noemt nu het ontbrekende controlepunt.
+
 ### Beheer-HTTPS bij upgrade, vernieuwing en rollback op een zelfstandige node
 
 De zelfstandige node 8105 op Proxmox draaide 1.4.2 met Granian en directe HTTPS
