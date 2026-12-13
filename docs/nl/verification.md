@@ -25,8 +25,15 @@ nieuwe clusters laten een VIP-fout na 10 minuten verlopen en beheerde
 installaties voorkomen dat needrestart Pacemaker, Corosync, het quorumapparaat
 en Keepalived herstart. Zie
 [Fouttime-out en automatische updates](hoge-beschikbaarheid.md#fouttime-out-en-automatische-updates).
-Het labpaar heeft nog nieuwe tokens nodig, een opschoning van het VIP op A en
-een nieuwe fencingtest.
+Herstel op dezelfde dag: de OS-beheerder verlengde beide tokens op Proxmox met
+30 dagen zonder hun waarde te wijzigen, en alleen het veld `expires` van elk
+lokaal root-profiel werd bijgewerkt. De agent meldde elke andere node als `ON`.
+Na het vastleggen van de fouttellers zijn eerst de fencingresource en daarna
+alleen de VIP-monitorfout van A opgeschoond. Fencing startte op A, er bleven
+geen fouttellers over, het VIP bleef op B en beide nodes meldden `protected`
+met een geldig token. De tien mislukte fencingacties blijven als bewijs in de
+geschiedenis van Pacemaker staan. Een nieuwe uitschakeltest met fencing moet
+nog worden uitgevoerd.
 
 ## 6 december 2026
 
