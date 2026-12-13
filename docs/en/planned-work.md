@@ -235,7 +235,7 @@ small ones alike.
 - [x] Dock the log window below the page, so you can follow logs while changing rules or settings. The panel keeps its height and stays open across pages in the same tab.
 - [x] Show one cluster overview with both nodes, the VIP owner, protection status and policy synchronization on the Overview page, with a link to the HA settings for system administrators.
 - [x] Move windows with Alt+Shift+arrow keys, recenter them with Alt+Shift+Home and change the docked log panel's height with the arrow keys on its upper edge.
-- [ ] Resize the floating log window from the keyboard.
+- [x] Resize the floating log window from the keyboard with a resize button next to the dock button.
 
 Windows remain dialogs with the existing confirmation for unsaved input; moving
 them does not change what a role may do.

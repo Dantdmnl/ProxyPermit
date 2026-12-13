@@ -218,7 +218,8 @@ body:has(.workspace-dialog:modal) { overflow: hidden; }
 .logs-dialog { width: min(1120px, calc(100% - 24px)); height: min(822px, calc(100dvh - 24px)); }
 .logs-dialog > .workspace-panel { height: 100%; max-height: none; overflow-y: auto; }
 .log-window-actions { display: flex; flex: none; gap: 8px; }
-.log-dock-toggle svg { display: block; }
+.log-window-tool svg { display: block; }
+@media (max-width: 720px) { .log-window-resize { display: none; } }
 
 @media (min-width: 721px) {
     /* The floating log window can be resized; its size is remembered per browser. */

@@ -1520,5 +1520,7 @@
   "Als zwevend venster tonen": "Show as a floating window",
   "This pairing code is valid for longer than node A allows. The clock on this node is probably behind node A. Synchronize both clocks with NTP and create a new pairing code.": "This pairing code is valid for longer than node A allows. The clock on this node is probably behind node A. Synchronize both clocks with NTP and create a new pairing code.",
   "This pairing code has expired, or the clock on this node is ahead of node A. Check both clocks with NTP and create a new pairing code.": "This pairing code has expired, or the clock on this node is ahead of node A. Check both clocks with NTP and create a new pairing code.",
-  "The HA pairing code is invalid, expired, or for another cluster.": "The HA pairing code is invalid, expired, or for another cluster."
+  "The HA pairing code is invalid, expired, or for another cluster.": "The HA pairing code is invalid, expired, or for another cluster.",
+  "Venstergrootte aanpassen met de pijltjestoetsen": "Resize the window with the arrow keys",
+  "Venstergrootte aanpassen: pijltjestoetsen, Shift voor grotere stappen, Home voor de standaardgrootte": "Resize the window: arrow keys, Shift for larger steps, Home for the default size"
 }
