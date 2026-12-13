@@ -514,6 +514,26 @@ A rolling cluster upgrade updates the installed VIP agent when it matches the
 previous ProxyPermit release. An agent customized by the OS administrator
 requires its own review and update.
 
+### Failure timeout and automatic updates
+
+A single VIP failure excludes that node from the VIP (`migration-threshold=1`).
+New clusters let that failure expire after 10 minutes (`failure-timeout=10min`),
+so one monitor timeout no longer excludes the node until someone cleans up the
+resource. On a cluster set up earlier, add the same timeout once on one node
+after capturing the evidence; ProxyPermit recognizes both layouts:
+
+```bash
+sudo crm_resource --resource proxypermit-vip --meta --set-parameter failure-timeout --parameter-value 10min
+```
+
+Automatic package updates must not restart cluster services on the node that
+holds the VIP. A restart releases the VIP, and without fencing or with an
+excluded peer no node takes it over. Managed installations add
+`/etc/needrestart/conf.d/proxypermit-cluster.conf`, so needrestart only lists
+Pacemaker, Corosync, the quorum device and Keepalived after an update. Restart
+them during planned [maintenance](administration.md#maintenance-on-an-os-protected-cluster),
+one node at a time.
+
 ### Check a replacement standby on Proxmox
 
 Run the check on A from the active release directory, using a root-only copy of the
@@ -539,7 +559,8 @@ the replacement.
 
 ### Recover after local Proxmox fencing credentials expire
 
-If Settings reports an expired local fencing credential, use that node’s own
+Settings warns seven days before the local fencing credential expires. Renew it
+then, so the cluster never runs without working fencing. If Settings reports an expired local fencing credential, use that node’s own
 management address and keep it out of the VIP role while restoring protection.
 Have the OS administrator renew the peer-only credential on the approved
 Proxmox endpoint. Keep the local profile root-only, retain the verified CA

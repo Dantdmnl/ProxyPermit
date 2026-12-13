@@ -538,6 +538,28 @@ Een clusterupgrade per node werkt de geïnstalleerde VIP-agent bij als die
 overeenkomt met de vorige ProxyPermit-release. De OS-beheerder controleert
 en actualiseert een aangepaste agent zelf.
 
+### Fouttime-out en automatische updates
+
+Eén VIP-fout sluit die node uit van het VIP (`migration-threshold=1`). Nieuwe
+clusters laten die fout na 10 minuten verlopen (`failure-timeout=10min`), zodat
+één monitortime-out de node niet meer uitsluit totdat iemand de resource
+opschoont. Voeg bij een eerder ingericht cluster na het vastleggen van de
+gegevens eenmalig op één node dezelfde time-out toe; ProxyPermit herkent beide
+indelingen:
+
+```bash
+sudo crm_resource --resource proxypermit-vip --meta --set-parameter failure-timeout --parameter-value 10min
+```
+
+Automatische pakketupdates mogen de clusterdiensten op de node met het VIP niet
+herstarten. Een herstart geeft het VIP vrij, en zonder fencing of met een
+uitgesloten andere node neemt geen enkele node het over. Beheerde installaties
+plaatsen `/etc/needrestart/conf.d/proxypermit-cluster.conf`, zodat needrestart
+Pacemaker, Corosync, het quorumapparaat en Keepalived na een update alleen nog
+meldt. Herstart ze tijdens gepland
+[onderhoud](beheer.md#onderhoud-aan-een-door-het-os-beveiligd-cluster), één node
+tegelijk.
+
 ### Een vervangende stand-bynode controleren op Proxmox
 
 Voer de controle uit op A vanuit de map van de actieve release. Gebruik een
@@ -564,6 +586,8 @@ VIP-overname met de vervanger testen.
 
 ### Herstellen na het verlopen van een lokaal Proxmox-fencingtoken
 
+Instellingen waarschuwt zeven dagen voordat het lokale fencingtoken verloopt.
+Laat het dan vernieuwen, zodat het cluster nooit zonder werkende fencing draait.
 Meldt Instellingen dat het lokale fencingtoken is verlopen? Gebruik het eigen
 beheeradres van die node en laat de node het VIP pas weer overnemen nadat de
 bescherming is hersteld. Laat de OS-beheerder het token op het goedgekeurde

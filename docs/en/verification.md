@@ -2,6 +2,32 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 13 December 2026
+
+### VIP unavailable after automatic updates on a protected Proxmox pair
+
+The protected Proxmox pair (A 8104, B 8107, both 1.4.1) was left running
+unattended from 5 December. Its local fencing credentials expired on 7 December
+at 20:57 UTC; Settings reported this from then on, but nobody looked, and the
+fencing resource failed to start on both nodes on 9 and 12 December.
+On 10 December at 06:59 UTC, unattended-upgrades updated dbus and libc on B, the
+VIP owner. needrestart then restarted `pacemaker.service` and
+`keepalived.service` on B twice within 23 seconds. B released the VIP cleanly,
+but A could not take it over: a single VIP monitor timeout on A from 6 December
+still counted against `migration-threshold=1`. Pacemaker then tried to fence B
+ten times between 07:00 and 07:15; every attempt failed on the expired
+credential. No node held the VIP from 06:59:57 until B rejoined at about
+07:20, roughly 20 minutes. On 13 December the VIP was on B, A was still
+excluded and the fencing resource was stopped.
+
+ProxyPermit now warns seven days before a local fencing credential expires,
+new clusters let a VIP failure expire after 10 minutes, and managed
+installations keep needrestart from restarting Pacemaker, Corosync, the
+quorum device and Keepalived. See
+[Failure timeout and automatic updates](high-availability.md#failure-timeout-and-automatic-updates).
+The lab pair still needs renewed credentials, a VIP cleanup on A and a new
+fencing test.
+
 ## 6 December 2026
 
 ### TLS 1.3 and hybrid post-quantum key exchange

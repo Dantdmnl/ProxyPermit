@@ -115,6 +115,7 @@ het gebruikte platform.
 - [ ] Aanvullende virtualisatieplatformen en fysieke hosts ondersteunen, met per platform de mogelijkheden en beperkingen.
 - [ ] Clusterherstel na stroomuitval, netwerkonderbrekingen en een lang offline gebleven node verder controleren voordat de volledige inrichting als productieklaar wordt aangeboden.
 - [ ] De oorzaak van incidentele time-outs van de VIP-monitor onderzoeken. Zie de [eerste observatie](verification.md#vip-van-b-naar-a-na-een-monitortime-out).
+- [x] Het VIP verplaatsbaar houden na automatische updates: waarschuwen voordat fencingtokens verlopen, een enkele VIP-fout laten verlopen en voorkomen dat needrestart clusterdiensten herstart. Zie het [labincident](verification.md#vip-onbereikbaar-na-automatische-updates-op-een-beveiligd-proxmox-paar).
 
 B blijft na verkeersovername alleen-lezen voor gedeeld proxybeleid. Een witness
 moet niet afhankelijk zijn van hetzelfde storingspunt als de proxynodes.

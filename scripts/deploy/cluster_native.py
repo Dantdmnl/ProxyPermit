@@ -369,6 +369,11 @@ def configuration_matches(cib, plan, host, pve_node, target_role='Stopped', targ
     except ValueError:
         return False
     candidate.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes/nvpair[@name='target-role']").set('value', target_role)
+    # Clusters set up before the VIP failure timeout existed keep their exact earlier layout.
+    timeout = "configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes/nvpair[@name='failure-timeout']"
+    if cib.find(timeout) is None:
+        options = candidate.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes")
+        options.remove(candidate.find(timeout))
     for xpath in ('configuration/resources', 'configuration/constraints', "configuration/crm_config/cluster_property_set[@id='proxypermit-bootstrap-options']"):
         if ET.canonicalize(ET.tostring(cib.find(xpath), encoding='unicode'), strip_text=True) != ET.canonicalize(ET.tostring(candidate.find(xpath), encoding='unicode'), strip_text=True):
             return False

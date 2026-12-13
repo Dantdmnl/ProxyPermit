@@ -14,6 +14,9 @@ from scripts.deploy import ha_resource
 
 MARKER = '# Managed by ProxyPermit cluster status\n'
 FENCING_PROFILE = Path('/etc/proxypermit/proxmox-fencing.json')
+# Warn this long before the local fencing credential stops working.
+CREDENTIAL_WARNING = 7 * 86400
+NEEDRESTART = Path('/etc/needrestart/conf.d')
 
 
 def command(*args, accepted=(0,)):
@@ -31,7 +34,10 @@ def native_credential_status(now=None):
         if isinstance(profile, dict) and type(profile.get('version')) is int and profile['version'] == 1:
             expires = profile.get('expires')
             if type(expires) is int and expires > 0:
-                return 'current' if expires > (time.time() if now is None else now) else 'expired'
+                now = time.time() if now is None else now
+                if expires <= now:
+                    return 'expired'
+                return 'expiring' if expires - now <= CREDENTIAL_WARNING else 'current'
     except (OSError, ValueError, RecursionError):
         pass
     return 'unknown'
@@ -117,6 +123,12 @@ def assets(release):
             '[Unit]\nDescription=Refresh ProxyPermit cluster evidence\n[Timer]\n'
             'OnBootSec=5s\nOnUnitActiveSec=5s\nAccuracySec=1s\n'
             '[Install]\nWantedBy=timers.target\n')}
+    if NEEDRESTART.is_dir():
+        # An automatic restart releases the virtual IP, and a protected node may then be
+        # unable to take it over; restart these services only during planned maintenance.
+        result[NEEDRESTART / 'proxypermit-cluster.conf'] = (
+            '# Keep automatic package updates from restarting cluster and VRRP services.\n'
+            '$nrconf{override_rc}->{qr(^(?:pacemaker|corosync|corosync-qdevice|keepalived)\\.service$)} = 0;\n')
     return {path: MARKER + content for path, content in result.items()}
 
 

@@ -127,7 +127,8 @@ def initial_configuration(cib, plan, fence_host, pve_node, targets=None):
     ET.SubElement(operations, 'op', id='proxypermit-fence-monitor', name='monitor', interval='30s', timeout='10s')
     vip = ET.SubElement(resources, 'primitive', {'id': 'proxypermit-vip', 'class': 'ocf', 'provider': 'proxypermit', 'type': 'vip'})
     metadata = ET.SubElement(vip, 'meta_attributes', id='proxypermit-vip-options')
-    for key, value in {'requires': 'fencing', 'migration-threshold': '1', 'resource-stickiness': '1000', 'target-role': 'Stopped'}.items():
+    for key, value in {'requires': 'fencing', 'migration-threshold': '1', 'failure-timeout': '10min',
+                       'resource-stickiness': '1000', 'target-role': 'Stopped'}.items():
         ET.SubElement(metadata, 'nvpair', id='proxypermit-vip-' + key, name=key, value=value)
     operations = ET.SubElement(vip, 'operations')
     for operation, interval, timeout in [('monitor', '5s', '10s'), ('start', '0s', '90s'), ('stop', '0s', '60s')]:

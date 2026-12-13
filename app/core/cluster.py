@@ -76,8 +76,8 @@ def read_status(now=None, *, include_migration=False):
             return unknown
         owners = value.get('owners')
         credential = value.get('localFencingCredential')
-        if credential is not None and (credential not in ('current', 'expired', 'unknown')
-                                       or (value['fencingReady'] and credential != 'current')):
+        if credential is not None and (credential not in ('current', 'expiring', 'expired', 'unknown')
+                                       or (value['fencingReady'] and credential not in ('current', 'expiring'))):
             return unknown
         if type(owners) is not int or not 0 <= owners <= 2:
             return unknown

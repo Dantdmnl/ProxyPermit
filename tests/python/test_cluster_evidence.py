@@ -1,6 +1,9 @@
 """Status is derived from quorum, TLS witness and resource evidence, never secrets."""
 import json
+from pathlib import Path
+import re
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -102,6 +105,9 @@ class ClusterEvidenceTests(unittest.TestCase):
             '<nvpair name="ssl" value="true"/>', 1)
         monitor = MONITOR.replace('fence_xvm', 'fence_proxypermit_pve')
         self.assertEqual(self.evidence(cib=cib, monitor=monitor, native_credential='current')['state'], 'protected')
+        expiring = self.evidence(cib=cib, monitor=monitor, native_credential='expiring')
+        self.assertEqual((expiring['state'], expiring['fencingReady'], expiring['localFencingCredential']),
+                         ('protected', True, 'expiring'))
         for status in ('expired', 'unknown'):
             result = self.evidence(cib=cib, monitor=monitor, native_credential=status)
             self.assertEqual(result['state'], 'degraded')
@@ -110,10 +116,26 @@ class ClusterEvidenceTests(unittest.TestCase):
             self.assertEqual(result['localFencingCredential'], status)
         self.assertNotIn('localFencingCredential', self.evidence(native_credential='expired'))
 
+    def test_needrestart_never_restarts_cluster_or_vrrp_services_automatically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory) / 'conf.d'
+            with patch.object(cluster_status, 'NEEDRESTART', folder):
+                self.assertFalse(any('needrestart' in str(path) for path in cluster_status.assets(Path('/opt/release'))))
+                folder.mkdir()
+                assets = cluster_status.assets(Path('/opt/release'))
+            content = assets[folder / 'proxypermit-cluster.conf']
+            self.assertTrue(content.startswith(cluster_status.MARKER))
+            rule = re.search(r'qr\((.*)\)\} = 0;', content).group(1)
+            for unit in ('pacemaker.service', 'corosync.service', 'corosync-qdevice.service', 'keepalived.service'):
+                self.assertRegex(unit, rule)
+            for unit in ('tinyproxy.service', 'pacemaker.service.d', 'xpacemaker.service', 'ssh.service'):
+                self.assertNotRegex(unit, rule)
+
     def test_local_expiry_reads_private_root_metadata_and_exports_only_state(self):
         with patch.object(cluster_status.cluster_setup, 'protected') as read:
-            for version, expires, result in ((1, 101, 'current'), (1, 100, 'expired'),
-                                             (1, True, 'unknown'), (True, 101, 'unknown')):
+            week = cluster_status.CREDENTIAL_WARNING
+            for version, expires, result in ((1, 101 + week, 'current'), (1, 100 + week, 'expiring'), (1, 101, 'expiring'),
+                                             (1, 100, 'expired'), (1, True, 'unknown'), (True, 101, 'unknown')):
                 read.return_value = dict(version=version, expires=expires, token='never exported')
                 self.assertEqual(cluster_status.native_credential_status(now=100), result)
             read.side_effect = PermissionError
