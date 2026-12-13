@@ -224,6 +224,11 @@ def build_plan(root, install_dir, requested_mode=None, requested_server=None, ha
         notes.append('Logging activation restarts local Tinyproxy and managed Keepalived. Existing host journals and external log files keep their own retention policy.')
     if mode == 'standalone':
         notes.append('Standalone mode omits Keepalived and the sync timer.')
+    if existing_env and not console_tls(values) and values.get('PROXY_FIX_ENABLED', 'false').lower() != 'true' \
+            and not values.get('NGINX_SSL_CERT'):
+        notes.append('The console still uses HTTP and the upgrade keeps it that way. To switch this node to HTTPS, open '
+                     'Settings > Management HTTPS through an SSH tunnel or run scripts.deploy.management_tls enable; '
+                     'see docs/en/management-https.md.')
     if ha:
         plan['ha'] = ha
         plan['firewallRules'] = ha_firewall_rules(ha)
@@ -631,14 +636,19 @@ def ufw_rule_fingerprints():
     return {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in UFW_RULE_FILES}
 
 
+def console_tls(values):
+    """Whether the manager itself serves TLS, including the legacy Gunicorn override."""
+    override = values.get('GUNICORN_USE_TLS', '').lower()
+    return override in ('true', '1', 'yes') or (not override and values.get('MANAGER_SCHEME') == 'https')
+
+
 def probe_manager(values, expected_fingerprint=None):
     """Check the configured HTTP listener, including legacy TLS/Unix sockets."""
     import http.client
     import socket
     import ssl
     bind = values.get('APP_BIND') or values.get('GUNICORN_BIND') or f"{values.get('MANAGER_BIND', '127.0.0.1')}:{values.get('MANAGER_PORT', '8080')}"
-    override = values.get('GUNICORN_USE_TLS', '').lower()
-    tls = override in ('true', '1', 'yes') or (not override and values.get('MANAGER_SCHEME') == 'https')
+    tls = console_tls(values)
     connection = None
     try:
         if bind.startswith('unix:'):
@@ -2008,6 +2018,9 @@ def plan_management(plan, args):
         raise ValueError('Additional certificate names require --manager-tls local-ca.')
     direct_tls = mode in ('local-ca', 'custom')
     remote = bind != '127.0.0.1'
+    if mode is None and not remote:
+        plan['notes'].append('Without --manager-tls the console uses HTTP on loopback, for an SSH tunnel or a TLS reverse proxy. '
+                             'Pass --manager-tls local-ca or custom for direct HTTPS.')
     if remote:
         if not direct_tls:
             raise ValueError('A direct management listener requires --manager-tls local-ca or custom.')
