@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Add a roadmap section on subscribed allow and block lists, with research into how Tinyproxy matches filter rules, measurements of filter size against memory and latency, and a proposed design with exclusions, review, change guards and limits.
 - Name the reason when `cluster_maintenance --recover` refuses because of a known condition, such as a missing local checkpoint, instead of only a generic message. System errors keep the generic message.
 - Stop upgrades from appending settings that `.env` already contains: the installer now adds a migration block only for settings whose effective value changes. Earlier upgrades repeated `DEPLOYMENT_MODE`, `TINYPROXY_CONFIG_PATH`, `APP_SERVER` and the managed defaults every time, and a later duplicate overrode an administrator's edit of the first line. Existing duplicates are left in place.
 - Keep a protected cluster able to move its VIP after unattended updates. Settings warns seven days before a local Proxmox fencing credential expires. New clusters let a VIP failure expire after 10 minutes (`failure-timeout=10min`), so one monitor timeout no longer excludes a node until someone cleans up the resource; existing clusters keep matching with or without the timeout. Managed installations add a needrestart drop-in, so automatic package updates no longer restart Pacemaker, Corosync, the quorum device or Keepalived. On the Proxmox lab pair, these three causes together left the proxy without a VIP for about 20 minutes.
