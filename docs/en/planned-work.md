@@ -6,7 +6,7 @@ Which improvements are coming, and what will they mean for administrators? The
 main development priority is HA with protection against unsafe takeover.
 Usability, HTTPS and logging are also areas of focus.
 
-Updated on 6 December 2026, using **v1.4.2** as the baseline for released
+Updated on 17 December 2026, using **v1.4.2** as the baseline for released
 features. There are no promised delivery dates, and the order may change.
 
 **How to read this page:** a checked item is an implemented or experimentally
@@ -288,8 +288,9 @@ matching fast, but memory still grows by about 6 KB per domain. Popular
 blocklists contain tens of thousands to several hundred thousand domains. For
 example, StevenBlack's unified hosts file has about 140,000 to 170,000 entries,
 and HaGeZi Light to Pro range from about 40,000 to more than 300,000.
-ProxyPermit should therefore enforce a limit and say plainly that a DNS filter
-in front of the proxy is the better fit for very large lists.
+With Tinyproxy, ProxyPermit should therefore enforce a limit and say plainly
+that a DNS filter in front of the proxy, or the Squid engine described below,
+is the better fit for very large lists.
 
 ### Proposed design
 
@@ -324,7 +325,7 @@ in front of the proxy is the better fit for very large lists.
   by default, because a compromised allowlist opens access. Block sources may
   be applied automatically within the change guard. Activation uses the
   existing validation, draft, activation and rollback steps.
-- [ ] **Limits:** the default limit is about 20,000 imported domains per node.
+- [ ] **Limits with Tinyproxy:** the default limit is about 20,000 imported domains per node.
   An adjustable hard limit sits around 50,000, together with a memory estimate
   in the console. Above the limit nothing is applied.
 - [ ] **Clarity:** the console shows the status of each source, a preview of
@@ -337,10 +338,48 @@ in front of the proxy is the better fit for very large lists.
   lists. A node without direct internet access can use a configured
   outbound proxy.
 
+### Squid as an optional engine
+
+Squid 7.7 was measured on the same machine with a domain list
+(`acl … dstdomain "/path/list"`), which Squid stores as a search tree.
+
+| Domains | Extra time per request | Memory (RSS) | Start time | Reconfiguration |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | not measurable | 26 MB | 0.08 s | 0.08 s |
+| 10,000 | not measurable | 27 MB | 0.1 s | 0.2 s |
+| 100,000 | not measurable | 35 MB | 0.9 s | 1.6 s |
+| 300,000 | not measurable | 54 MB | 2.9 s | 5.5 s |
+
+The reconfiguration column is the time until a new request was answered
+after `squid -k reconfigure`.
+
+Squid also evaluates allow and deny rules in a fixed order. An exclusion can
+therefore precede a blocklist (`http_access allow excluded`, then
+`http_access deny listed`), and excluding `cdn.example.com` keeps working
+while `example.com` stays blocked. It does not need the choice that
+Tinyproxy requires.
+
+Squid is much larger than Tinyproxy. A 2023 audit reported 55 vulnerabilities,
+many of which remained open at the time. The project says the high-impact
+issues were fixed by 6.8. In 2026 there were more advisories for 7.x, fixed in
+7.5 to 7.7, mostly in features that a filtering proxy does not need, such as
+ICP and cache digests. Tinyproxy has also had serious bugs, such as
+CVE-2023-49606 in 1.11.1. If ProxyPermit adds a Squid engine, it should
+disable caching, ICP, HTCP and cache digests, and depend on the security
+updates of the distribution.
+
+- [ ] **Decide on an engine choice:** keep Tinyproxy as the default and
+  investigate Squid as an optional engine for nodes that need large lists.
+  This affects the configuration, the conversion of existing regex rules
+  (Squid has `dstdom_regex`, which checks every rule in turn just as Tinyproxy
+  does), logging, installation, rollback, HA policy synchronization and the
+  verification on the Proxmox lab. Existing installations are not switched
+  automatically.
+
 Open questions before implementation: which role manages sources and which
 manages exclusions, whether URL filtering (`FilterURLs`) is supported, and
 whether a subscription should be able to switch the node's mode.
-[AdGuard Home filters](https://deepwiki.com/AdguardTeam/AdGuardHome/4.2-filter-lists-and-custom-rules) · [Adblock syntax](https://adguard-dns.io/kb/general/dns-filtering-syntax/) · [Pi-hole lists and priority](https://docs.pi-hole.net/database/domain-database/) · [Pi-hole allowlist and denylist](https://docs.pi-hole.net/guides/misc/allowlist-denylist/) · [Tinyproxy parsing large configurations](https://sabotage-linux.neocities.org/blog/7)
+[AdGuard Home filters](https://deepwiki.com/AdguardTeam/AdGuardHome/4.2-filter-lists-and-custom-rules) · [Adblock syntax](https://adguard-dns.io/kb/general/dns-filtering-syntax/) · [Pi-hole lists and priority](https://docs.pi-hole.net/database/domain-database/) · [Pi-hole allowlist and denylist](https://docs.pi-hole.net/guides/misc/allowlist-denylist/) · [Tinyproxy parsing large configurations](https://sabotage-linux.neocities.org/blog/7) · [Squid audit 2023](https://joshua.hu/squid-security-audit-35-0days-45-exploits) · [Squid advisories 2026](https://ml-archives.squid-cache.org/squid-announce/2026-March/000179.html)
 
 ## Topics for later investigation
 
