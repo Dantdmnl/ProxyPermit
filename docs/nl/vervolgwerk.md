@@ -6,7 +6,7 @@ Welke verbeteringen komen eraan en wat heb je daar als beheerder aan? De
 belangrijkste ontwikkelprioriteit is HA met bescherming tegen onveilige overname.
 Ook gebruiksgemak, HTTPS en logging krijgen aandacht.
 
-Bijgewerkt op 6 december 2026, met **v1.4.2** als uitgangspunt voor uitgebrachte
+Bijgewerkt op 17 december 2026, met **v1.4.2** als uitgangspunt voor uitgebrachte
 functies. Er zijn geen toegezegde opleverdatums; de volgorde kan veranderen.
 
 **Zo lees je deze pagina:** een vinkje betekent dat een ontwikkelstap is afgerond
@@ -296,9 +296,9 @@ vergelijken snel, maar het geheugen groeit nog steeds met ongeveer 6 KB per
 domein. Populaire blocklijsten bevatten tienduizenden tot enkele
 honderdduizenden domeinen. Zo heeft het unified hosts-bestand van StevenBlack
 ongeveer 140.000 tot 170.000 vermeldingen, en lopen HaGeZi Light tot Pro van
-ongeveer 40.000 tot meer dan 300.000. ProxyPermit moet daarom een limiet
-afdwingen en duidelijk zeggen dat een DNS-filter vóór de proxy beter past bij
-heel grote lijsten.
+ongeveer 40.000 tot meer dan 300.000. Met Tinyproxy moet ProxyPermit daarom
+een limiet afdwingen en duidelijk zeggen dat een DNS-filter vóór de proxy, of
+de hieronder beschreven Squid-engine, beter past bij heel grote lijsten.
 
 ### Voorgesteld ontwerp
 
@@ -338,7 +338,7 @@ heel grote lijsten.
   omdat een gecompromitteerde allowlist toegang opent. Blockbronnen mogen
   binnen de wijzigingsbewaking automatisch worden toegepast. Activeren gebruikt
   de bestaande stappen voor validatie, concept, activering en terugdraaien.
-- [ ] **Limieten:** de standaardlimiet is ongeveer 20.000 geïmporteerde domeinen
+- [ ] **Limieten met Tinyproxy:** de standaardlimiet is ongeveer 20.000 geïmporteerde domeinen
   per node. Een instelbare harde limiet ligt rond 50.000, samen met een
   geheugenschatting in de console. Boven de limiet wordt niets toegepast.
 - [ ] **Duidelijkheid:** de console toont de status van elke bron, een
@@ -352,10 +352,48 @@ heel grote lijsten.
   zijn eigen lijsten op. Een node zonder directe internettoegang kan een
   ingestelde uitgaande proxy gebruiken.
 
+### Squid als optionele engine
+
+Squid 7.7 is op dezelfde machine gemeten met een domeinlijst
+(`acl … dstdomain "/pad/lijst"`), die Squid opslaat als zoekboom.
+
+| Domeinen | Extra tijd per verzoek | Geheugen (RSS) | Starttijd | Herconfiguratie |
+| ---: | ---: | ---: | ---: | ---: |
+| 1.000 | niet meetbaar | 26 MB | 0,08 s | 0,08 s |
+| 10.000 | niet meetbaar | 27 MB | 0,1 s | 0,2 s |
+| 100.000 | niet meetbaar | 35 MB | 0,9 s | 1,6 s |
+| 300.000 | niet meetbaar | 54 MB | 2,9 s | 5,5 s |
+
+De kolom Herconfiguratie is de tijd tot een nieuw verzoek weer werd
+beantwoord na `squid -k reconfigure`.
+
+Squid beoordeelt allow- en denyregels ook in een vaste volgorde. Een
+uitsluiting kan daardoor vóór een blocklijst staan (`http_access allow
+uitgesloten`, daarna `http_access deny lijst`), en het uitsluiten van
+`cdn.example.com` blijft werken terwijl `example.com` geblokkeerd blijft. De
+keuze die Tinyproxy vereist, is dan niet nodig.
+
+Squid is veel groter dan Tinyproxy. Een audit uit 2023 meldde 55
+kwetsbaarheden, waarvan er toen veel open stonden. Volgens het project waren
+de ernstigste in 6.8 opgelost. In 2026 volgden nog adviezen voor 7.x,
+opgelost in 7.5 tot en met 7.7, vooral in functies die een filterende proxy
+niet nodig heeft, zoals ICP en cache digests. Ook Tinyproxy had ernstige
+fouten, zoals CVE-2023-49606 in 1.11.1. Als ProxyPermit een Squid-engine
+toevoegt, schakelt het caching, ICP, HTCP en cache digests uit, en is het
+afhankelijk van de beveiligingsupdates van de distributie.
+
+- [ ] **Besluiten over een keuze van engine:** Tinyproxy blijft de standaard,
+  en Squid wordt onderzocht als optionele engine voor nodes die grote lijsten
+  nodig hebben. Dit raakt de configuratie, de omzetting van bestaande
+  regex-regels (Squid heeft `dstdom_regex`, dat net als Tinyproxy elke regel
+  na elkaar controleert), logging, installatie, terugdraaien,
+  HA-beleidssynchronisatie en de verificatie op het Proxmox-lab. Bestaande
+  installaties worden niet automatisch omgezet.
+
 Open vragen vóór de uitvoering: welke rol bronnen beheert en welke
 uitsluitingen, of URL-filtering (`FilterURLs`) wordt ondersteund, en of een
 abonnement de modus van de node mag wijzigen.
-[Filters in AdGuard Home](https://deepwiki.com/AdguardTeam/AdGuardHome/4.2-filter-lists-and-custom-rules) · [Adblock-syntaxis](https://adguard-dns.io/kb/general/dns-filtering-syntax/) · [Lijsten en voorrang in Pi-hole](https://docs.pi-hole.net/database/domain-database/) · [Allowlist en denylist in Pi-hole](https://docs.pi-hole.net/guides/misc/allowlist-denylist/) · [Tinyproxy en grote configuraties](https://sabotage-linux.neocities.org/blog/7)
+[Filters in AdGuard Home](https://deepwiki.com/AdguardTeam/AdGuardHome/4.2-filter-lists-and-custom-rules) · [Adblock-syntaxis](https://adguard-dns.io/kb/general/dns-filtering-syntax/) · [Lijsten en voorrang in Pi-hole](https://docs.pi-hole.net/database/domain-database/) · [Allowlist en denylist in Pi-hole](https://docs.pi-hole.net/guides/misc/allowlist-denylist/) · [Tinyproxy en grote configuraties](https://sabotage-linux.neocities.org/blog/7) · [Squid-audit 2023](https://joshua.hu/squid-security-audit-35-0days-45-exploits) · [Squid-adviezen 2026](https://ml-archives.squid-cache.org/squid-announce/2026-March/000179.html)
 
 ## Later te onderzoeken
 
