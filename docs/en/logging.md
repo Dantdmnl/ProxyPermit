@@ -169,6 +169,17 @@ purpose-based minimization and storage limitation; it does not prescribe a
 universal log retention period. See [GDPR Articles 5 and 13](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/)
 and the [Data Protection Commission explanation](https://www.dataprotection.ie/en/faqs/responsibilities-data-controllers/how-long-should-personal-data-be-held-meet-obligations-imposed-gdpr).
 
+Logging the web traffic of employees is monitoring of staff. Before
+production, check whether a data protection impact assessment (DPIA) is
+required under [GDPR Article 35](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/):
+supervisory authorities, including the Dutch Autoriteit Persoonsgegevens, list
+systematic monitoring of employees among the processing that needs one. In the
+Netherlands, a works council must also consent to a system that can monitor
+staff behaviour and to rules on employee personal data
+([Article 27(1)(k) and (l) of the Works Councils Act](https://wetten.overheid.nl/BWBR0002747)).
+The retention periods and the `masked` and `hash` modes above help with
+minimization; they do not replace either step.
+
 ## Configure and verify
 
 Settings shows the configured periods. Change `/etc/proxypermit/.env` and run
