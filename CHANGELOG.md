@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Point out in the logging documentation that logging the web traffic of employees may require a DPIA (GDPR Article 35) and, in the Netherlands, the consent of the works council (Article 27(1)(k) and (l) of the Works Councils Act).
 - Add a roadmap section on subscribed allow and block lists, with research into how Tinyproxy matches filter rules, measurements of filter size against memory and latency for Tinyproxy and Squid, a proposed design with exclusions, review, change guards and limits, and Squid as a possible optional engine for large lists.
 - Name the reason when `cluster_maintenance --recover` refuses because of a known condition, such as a missing local checkpoint, instead of only a generic message. System errors keep the generic message.
 - Stop upgrades from appending settings that `.env` already contains: the installer now adds a migration block only for settings whose effective value changes. Earlier upgrades repeated `DEPLOYMENT_MODE`, `TINYPROXY_CONFIG_PATH`, `APP_SERVER` and the managed defaults every time, and a later duplicate overrode an administrator's edit of the first line. Existing duplicates are left in place.

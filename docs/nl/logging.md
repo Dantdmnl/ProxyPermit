@@ -180,6 +180,17 @@ en opslagbeperking, maar schrijft geen universele logtermijn voor. Zie
 [AVG-artikelen 5 en 13](https://eur-lex.europa.eu/eli/reg/2016/679/oj/nld/)
 en de [uitleg van de Data Protection Commission](https://www.dataprotection.ie/en/faqs/responsibilities-data-controllers/how-long-should-personal-data-be-held-meet-obligations-imposed-gdpr).
 
+Het loggen van webverkeer van medewerkers is personeelsmonitoring. Ga vóór
+productie na of een gegevensbeschermingseffectbeoordeling (DPIA) nodig is
+volgens [AVG-artikel 35](https://eur-lex.europa.eu/eli/reg/2016/679/oj/nld/):
+toezichthouders, waaronder de Autoriteit Persoonsgegevens, noemen stelselmatige
+monitoring van werknemers als verwerking waarvoor dat verplicht is. Een
+ondernemingsraad heeft bovendien instemmingsrecht bij een systeem waarmee
+gedrag van medewerkers kan worden gecontroleerd en bij regels over hun
+persoonsgegevens ([artikel 27 lid 1 sub k en l WOR](https://wetten.overheid.nl/BWBR0002747)).
+De bewaartermijnen en de modi `masked` en `hash` hierboven helpen bij
+minimalisatie, maar vervangen geen van beide stappen.
+
 ## Instellen en controleren
 
 Instellingen toont de geconfigureerde termijnen. Pas `/etc/proxypermit/.env`
