@@ -64,6 +64,14 @@ class RevisionConflict(ConfigError):
     pass
 
 
+class PolicyCompletionError(ConfigError):
+    """The new policy is active, but its checkpoint could not be durably removed."""
+
+    MESSAGE = ('The new policy is active, but ProxyPermit could not confirm that the publication completed. '
+               'Check free disk space and storage, then ask a system administrator to check the policy. '
+               'Until then, a restart of Tinyproxy may restore the previous policy.')
+
+
 def revision(content):
     return hashlib.sha256(content.encode('utf-8')).hexdigest()
 
@@ -238,7 +246,10 @@ class TinyproxyConfigStore:
         if self.pending_path.exists():
             self.pending_path.unlink()
             sync_directory(self.backup_dir)
-        self.rollback_path.unlink(missing_ok=True)
+        try:
+            self.rollback_path.unlink(missing_ok=True)
+        except OSError:
+            pass  # Without a checkpoint, the reserved copy is unused; the next publication replaces it.
 
     def restore_pending(self, *, keep_checkpoint=False):
         """Restore the last activated baseline, including saves before activation."""
@@ -291,9 +302,37 @@ class TinyproxyConfigStore:
 
     def _draft(self):
         try:
-            return json.loads(self.draft_path.read_text(encoding='utf-8'))
+            draft = json.loads(self.draft_path.read_text(encoding='utf-8'))
         except FileNotFoundError:
             return None
+        # A publication interrupted after activation can leave its draft
+        # behind. A draft identical to the live file holds no unpublished
+        # change, so it is not reported and is removed by the next change.
+        if draft.get('content') == self._live_content():
+            return None
+        return draft
+
+    def finish_after_commit(self, *, draft=True):
+        """Clean up a filter after the configuration checkpoint committed both files.
+
+        Returns False when a checkpoint or draft remains. That no longer changes
+        the outcome: start-up recovery finishes it, and the console asks for
+        recovery until then.
+        """
+        try:
+            self.finish_activation()
+            if draft:
+                self.draft_path.unlink(missing_ok=True)
+        except OSError:
+            return False
+        return True
+
+    def has_draft(self):
+        return self._draft() is not None
+
+    def _drop_published_draft(self):
+        if self.draft_path.exists() and self._draft() is None:
+            self.draft_path.unlink(missing_ok=True)
 
     def read(self):
         draft = self._draft()
@@ -359,6 +398,7 @@ class TinyproxyConfigStore:
                 raise RevisionConflict('Configuration has changed. Reload and compare your changes.')
             self.backup_dir.mkdir(exist_ok=True, mode=0o700)
             live = self._live_content()
+            self._drop_published_draft()
             self._check_baseline(self._draft(), live)
             stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
             backup = self.backup_dir / (stamp + '.conf')
@@ -390,7 +430,15 @@ class TinyproxyConfigStore:
                     else:
                         recovery = 'The service is running again.' if recovered else 'Check the service on the server.'
                     raise ConfigError('Activation failed. The previous configuration was restored. ' + recovery)
-                self.finish_activation()
-                self.draft_path.unlink(missing_ok=True)
+                try:
+                    self.finish_activation()
+                except OSError as error:
+                    # Removing the checkpoint commits the publication. Without
+                    # it, start-up recovery would restore the previous policy.
+                    raise PolicyCompletionError(PolicyCompletionError.MESSAGE) from error
+                try:
+                    self.draft_path.unlink(missing_ok=True)
+                except OSError:
+                    pass  # A draft identical to the live file is ignored and removed later.
             return dict(revision=revision(content), backup=backup.name, activated=activate is not None,
                         warnings=checks['warnings'])

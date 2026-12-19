@@ -1,5 +1,6 @@
 {
   "Policy recovery required": "Policy recovery required",
+  "The new policy is active, but ProxyPermit could not confirm that the publication completed. Check free disk space and storage, then ask a system administrator to check the policy. Until then, a restart of Tinyproxy may restore the previous policy.": "The new policy is active, but ProxyPermit could not confirm that the publication completed. Check free disk space and storage, then ask a system administrator to check the policy. Until then, a restart of Tinyproxy may restore the previous policy.",
   "A policy publication was interrupted. Ask a system administrator to recover the previous policy before continuing.": "A policy publication was interrupted. Ask a system administrator to recover the previous policy before continuing.",
   "Diagnostics": "Diagnostics",
   "Download a snapshot of service and cluster status for troubleshooting.": "Download a snapshot of service and cluster status for troubleshooting.",

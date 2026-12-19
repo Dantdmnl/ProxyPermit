@@ -59,7 +59,15 @@ Bij een beheerde installatie probeert ProxyPermit het laatst bevestigde
 beleid terug te zetten voordat Tinyproxy start. Bij een normale publicatie
 mag Tinyproxy herstarten zodra beide beleidsbestanden zijn geschreven.
 Raakt de publicatie onderbroken, dan gebruikt het herstel de opgeslagen
-kopieën van de configuratie en de filterregels.
+kopieën van de configuratie en de filterregels. Het verwijdert ook tijdelijke
+bestanden die een onderbroken schrijfactie in `/etc/tinyproxy` heeft
+achtergelaten.
+
+Meldt een publicatie dat **het nieuwe beleid actief is, maar ProxyPermit niet
+kon bevestigen dat de publicatie is voltooid**? Dan raakte de schijf meestal vol
+of faalde de laatste stap. Maak eerst ruimte vrij. Tot een systeembeheerder de
+node heeft gecontroleerd, kan een herstart van Tinyproxy het vorige beleid
+terugzetten.
 
 Staat er **Beleidsherstel nodig** bij **Proxyconfiguratie**? Concepten blijven
 bewaard. Je kunt weer wijzigingen aanbrengen nadat een systeembeheerder de

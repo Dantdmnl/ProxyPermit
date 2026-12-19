@@ -2,6 +2,38 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 19 December 2026
+
+### Policy publication under crashes, full disks, simultaneous writers and power loss
+
+`scripts/dev/check_policy_faults.py` publishes a configuration and filter pair
+the way the console does, on isolated files. In WSL and on the lab node 8105:
+
+- **Crashes:** stopping the publication with `os._exit` before each of its 45
+  file operations, then running the start-up recovery, left the complete
+  previous pair 38 times and the complete new pair 7 times, never a mix. A
+  later publication succeeded every time. Two defects were found and fixed. A
+  draft left by a crash after activation blocked the next publication as
+  changed outside ProxyPermit. Temporary files and unused rollback copies
+  accumulated in `/etc/tinyproxy`.
+- **Disk full:** an injected ENOSPC at each of the 45 operations kept a
+  complete pair live. Failures after activation used to report a generic save
+  error while the new policy was already running. Cleanup failures no longer
+  fail a publication. A failure at the commit step now says that the new policy
+  is active but unconfirmed. On a real 256 KiB tmpfs, 40 publications failed for
+  lack of space and kept the previous pair.
+- **Simultaneous writers:** 6, 8 and 10 processes published from the same
+  revision and retried on conflicts. Each activated one complete pair, in a
+  linear order.
+- **Power loss:** on 8105 the checker published numbered policies without end,
+  and `echo b > /proc/sysrq-trigger` rebooted the VM without writing its page
+  cache. That was done four times, after 4 to 20 seconds and 21 to 238
+  confirmed publications. Every time, the live pair was complete and no older
+  than the last confirmed publication. Twice the cut fell inside a publication
+  and recovery restored the previous pair. Tinyproxy and ProxyPermit started
+  normally. The Proxmox API was not used, because 8105 has no disposable-lab
+  marker.
+
 ## 13 December 2026
 
 ### Management HTTPS through protected upgrades and rollback on Proxmox

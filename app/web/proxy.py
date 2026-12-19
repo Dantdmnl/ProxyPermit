@@ -18,7 +18,7 @@ from ..core.files import LockTimeout, file_lock
 from ..core.access_safety import ensure_access, read_profile
 from ..core.ha_policy import MAX_TRANSFER, baseline, issue_invite, merge_policy, parse_invite, sign_policy, verify_policy
 
-from ..core.tinyproxy import (ConfigError, DIRECTIVES, PolicyCheckpointError, RevisionConflict,
+from ..core.tinyproxy import (ConfigError, DIRECTIVES, PolicyCheckpointError, PolicyCompletionError, RevisionConflict,
                              TinyproxyConfigStore, atomic_write, summary, validate, revision as config_revision)
 from . import ha_replication as replication
 from .permissions import POLICY_DIRECTIVES, PolicyPermissionError, ensure_policy_only
@@ -32,7 +32,12 @@ def config_store():
 
 
 def is_staged(store):
-    return store.pending_path.exists() or store.draft_path.exists()
+    return store.pending_path.exists() or store.has_draft()
+
+
+def complete_filter_publication(filters, logger, *, draft=True):
+    if not filters.finish_after_commit(draft=draft):
+        logger.warning('The filter checkpoint could not be removed after publication; policy recovery will finish it.')
 
 
 def policy_recovery_required(config, filters):
@@ -229,8 +234,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
 
                 result = store.save(data['content'], data['revision'], activate if activating else None)
                 if activating:
-                    filters.finish_activation()
-                    filters.draft_path.unlink(missing_ok=True)
+                    complete_filter_publication(filters, app.logger)
                     record_published_policy(manager.whitelist_path, app.logger)
             if activating:
                 result['activationAction'] = action
@@ -240,6 +244,10 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
             return jsonify(error=str(exc)), 409
         except PolicyPermissionError as exc:
             return jsonify(error=str(exc)), 403
+        except PolicyCompletionError as exc:
+            app.logger.error('The published policy is active, but its checkpoint could not be removed.')
+            audit('tinyproxy_config_completion_unconfirmed', level='warning')
+            return jsonify(error=str(exc)), 500
         except ConfigError as exc:
             return jsonify(error=str(exc)), 400
         except (OSError, TimeoutError):
@@ -282,7 +290,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 return manager.reload_tinyproxy() if action == 'reload' else manager.restart_tinyproxy()
 
         result = store.save(updated, config_revision(config), apply_and_recover)
-        filters.finish_activation()
+        complete_filter_publication(filters, app.logger, draft=False)
         audit('ha_policy_activated', revision=result['revision'], policy_backup=backup_name)
         return dict(success=True, policyBackup=backup_name, **result)
 
