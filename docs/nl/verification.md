@@ -2,6 +2,41 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 19 december 2026
+
+### Beleidspublicatie bij crashes, volle schijven, gelijktijdige schrijvers en stroomuitval
+
+`scripts/dev/check_policy_faults.py` publiceert een paar van configuratie en
+filter zoals de console dat doet, op geïsoleerde bestanden. In WSL en op de
+labnode 8105:
+
+- **Crashes:** de publicatie werd met `os._exit` gestopt vóór elk van haar 45
+  bestandsbewerkingen, waarna het herstel bij het starten draaide. Dat liet 38
+  keer het volledige vorige paar en 7 keer het volledige nieuwe paar achter,
+  nooit een mengvorm. Een volgende publicatie slaagde elke keer. Twee fouten
+  zijn gevonden en opgelost. Een concept dat achterbleef na een crash na de
+  activering, blokkeerde de volgende publicatie als gewijzigd buiten
+  ProxyPermit. Tijdelijke bestanden en ongebruikte rollbackkopieën stapelden
+  zich op in `/etc/tinyproxy`.
+- **Volle schijf:** een geïnjecteerde ENOSPC bij elk van de 45 bewerkingen hield
+  een volledig paar actief. Fouten na de activering meldden eerder een
+  algemene opslagfout terwijl het nieuwe beleid al draaide. Fouten bij het
+  opruimen laten een publicatie niet meer mislukken. Een fout bij de
+  vastleggingsstap meldt nu dat het nieuwe beleid actief maar onbevestigd is.
+  Op een echte tmpfs van 256 KiB mislukten 40 publicaties door ruimtegebrek en
+  bleef het vorige paar actief.
+- **Gelijktijdige schrijvers:** 6, 8 en 10 processen publiceerden vanaf
+  dezelfde revisie en probeerden het opnieuw bij conflicten. Elk activeerde
+  één volledig paar, in een lineaire volgorde.
+- **Stroomuitval:** op 8105 publiceerde de controle doorlopend genummerd
+  beleid, en `echo b > /proc/sysrq-trigger` herstartte de VM zonder de
+  paginacache weg te schrijven. Dat gebeurde vier keer, na 4 tot 20 seconden en
+  21 tot 238 bevestigde publicaties. Elke keer was het actieve paar volledig en
+  niet ouder dan de laatst bevestigde publicatie. Twee keer viel de onderbreking
+  midden in een publicatie en zette het herstel het vorige paar terug. Tinyproxy
+  en ProxyPermit startten normaal. De Proxmox-API is niet gebruikt, omdat 8105
+  geen markering als wegwerplab heeft.
+
 ## 13 december 2026
 
 ### Beheer-HTTPS bij beveiligde upgrades en rollback op Proxmox

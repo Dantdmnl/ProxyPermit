@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Keep policy publication recoverable at every step. A draft left by an interrupted cleanup no longer blocks the next publication as an outside change. When the last step fails after activation, the console now says that the new policy is active but unconfirmed, instead of reporting a failed save, and cleanup failures after that step no longer fail the publication. Start-up recovery removes temporary files and unused rollback copies that interrupted writes left behind. `scripts/dev/check_policy_faults.py` checks crashes at each file operation, full disks, simultaneous writers and, on a disposable VM, power loss.
 - Point out in the logging documentation that logging the web traffic of employees may require a DPIA (GDPR Article 35) and, in the Netherlands, the consent of the works council (Article 27(1)(k) and (l) of the Works Councils Act).
 - Add a roadmap section on subscribed allow and block lists, with research into how Tinyproxy matches filter rules, measurements of filter size against memory and latency for Tinyproxy and Squid, a proposed design with exclusions, review, change guards and limits, and Squid as a possible optional engine for large lists.
 - Name the reason when `cluster_maintenance --recover` refuses because of a known condition, such as a missing local checkpoint, instead of only a generic message. System errors keep the generic message.

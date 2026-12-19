@@ -194,7 +194,8 @@ uitkomst, ook als de verbinding tussentijds wegvalt.
 - [x] Automatische beleidssynchronisatie en optioneel herladen van filters met behoud van bestaande verbindingen ondersteunen.
 - [x] Peersleutels en interne HA-certificaten gecontroleerd vernieuwen en daarna het vertrouwen in de oude sleutels of certificaten intrekken.
 - [x] Het intrekken en opnieuw koppelen verder beveiligen, inclusief bescherming tegen hergebruik van uitnodigingen.
-- [ ] Herstel bij het wegschrijven van beleid verder controleren: volle schijven, onderbroken overdrachten, gelijktijdige wijzigingen en stroomuitval tijdens het schrijven.
+- [x] Herstel bij het wegschrijven van beleid verder controleren: crashes bij elke bestandsbewerking, volle schijven, gelijktijdige wijzigingen en stroomuitval tijdens het schrijven. Zie de [verificatie](verification.md#beleidspublicatie-bij-crashes-volle-schijven-gelijktijdige-schrijvers-en-stroomuitval).
+- [ ] Een beleidsoverdracht tussen de beveiligde labnodes onderbreken. Unittests weigeren al ingekorte of gewijzigde inhoud voordat er iets wordt geschreven.
 - [x] Voor iedere beheerhandeling duidelijk registreren wie die uitvoerde en of ze is voltooid of herstel nodig heeft. HTTPS-onderhoud, clustervoorbereiding en HA-inrichting op de achtergrond krijgen nu een [uitkomstrecord](logging.md#beheeracties-op-de-achtergrond) op naam van de aanvrager.
 - [ ] Herladen van filters pas standaard inschakelen zodra de resterende betrouwbaarheidscontroles zijn afgerond.
 

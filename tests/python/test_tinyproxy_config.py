@@ -6,7 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from app.core.tinyproxy import ConfigError, PolicyCheckpointError, RevisionConflict, TinyproxyConfigStore, parse, summary, validate
+from app.core.tinyproxy import (ConfigError, PolicyCheckpointError, PolicyCompletionError, RevisionConflict,
+                                TinyproxyConfigStore, parse, summary, validate)
 from app.core.files import file_lock
 from app.runtime.policy_recovery import recover
 
@@ -161,6 +162,82 @@ ErrorFile 403 "/usr/share/tinyproxy/403.html"
             self.assertEqual(config.path.read_text(), changed)
             self.assertEqual(filters.path.read_text(), 'changed\n')
             self.assertTrue(config.pending_path.is_file() and filters.pending_path.is_file())
+
+    def test_draft_left_by_an_interrupted_cleanup_is_not_a_conflict(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TinyproxyConfigStore(Path(directory) / 'tinyproxy.conf')
+            store.path.write_text(BASE, encoding='utf-8')
+            store.save(BASE + 'Timeout 40\n', store.read()['revision'])
+            # A crash after activation leaves the published draft behind.
+            store.path.write_text(BASE + 'Timeout 40\n', encoding='utf-8')
+            self.assertFalse(store.read()['draft'])
+            self.assertFalse(store.has_draft())
+            store.save(BASE + 'Timeout 50\n', store.read()['revision'], Mock(return_value=(True, None)))
+            self.assertEqual(store.path.read_text(encoding='utf-8'), BASE + 'Timeout 50\n')
+            self.assertFalse(store.draft_path.exists())
+
+    def test_unconfirmed_commit_reports_the_active_policy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TinyproxyConfigStore(Path(directory) / 'tinyproxy.conf')
+            store.path.write_text(BASE, encoding='utf-8')
+            original = Path.unlink
+
+            def unlink(path, *args, **kwargs):
+                if path == store.pending_path:
+                    raise OSError(errno.ENOSPC, 'test disk full')
+                return original(path, *args, **kwargs)
+
+            with patch.object(Path, 'unlink', unlink), self.assertRaises(PolicyCompletionError) as error:
+                store.save(BASE + 'Timeout 40\n', store.read()['revision'], Mock(return_value=(True, None)))
+            self.assertIn('The new policy is active', str(error.exception))
+            self.assertEqual(store.path.read_text(encoding='utf-8'), BASE + 'Timeout 40\n')
+            self.assertTrue(store.pending_path.exists())
+            self.assertTrue(recover(store.path, Path(directory) / 'filters'))
+            self.assertEqual(store.path.read_text(encoding='utf-8'), BASE)
+
+    def test_cleanup_after_the_commit_does_not_fail_a_publication(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TinyproxyConfigStore(Path(directory) / 'tinyproxy.conf')
+            filters = TinyproxyConfigStore(Path(directory) / 'filters')
+            store.path.write_text(BASE, encoding='utf-8')
+            filters.path.write_text('original\n', encoding='utf-8')
+            original = Path.unlink
+            blocked = {store.rollback_path, filters.pending_path}
+
+            def unlink(path, *args, **kwargs):
+                if path in blocked:
+                    raise OSError(errno.ENOSPC, 'test disk full')
+                return original(path, *args, **kwargs)
+
+            def activate():
+                filters._publish('changed\n', 'original\n')
+                return True, None
+
+            with patch.object(Path, 'unlink', unlink):
+                store.save(BASE + 'Timeout 40\n', store.read()['revision'], activate)
+                self.assertFalse(filters.finish_after_commit())
+            self.assertFalse(store.pending_path.exists())
+            self.assertTrue(filters.pending_path.exists())
+            self.assertFalse(recover(store.path, filters.path))
+            self.assertEqual((store.path.read_text(), filters.path.read_text()), (BASE + 'Timeout 40\n', 'changed\n'))
+            self.assertFalse(filters.pending_path.exists())
+
+    def test_prestart_removes_only_temporary_files_of_interrupted_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = TinyproxyConfigStore(Path(directory) / 'tinyproxy.conf')
+            filters = TinyproxyConfigStore(Path(directory) / 'filters')
+            config.path.write_text(BASE, encoding='utf-8')
+            config.backup_dir.mkdir()
+            stale = [Path(directory) / '.tinyproxy.confab12_x9z', Path(directory) / '.filtersq0w9e8r7',
+                     config.backup_dir / ('.' + config.pending_path.name + 'abcdefgh'),
+                     config.backup_dir / '.20261219T164623626987Z.confk3j4h5g6', config.rollback_path]
+            kept = [Path(directory) / '.tinyproxy.conf.bak', Path(directory) / '.tinyproxy.confABCDEFGH',
+                    Path(directory) / 'notes12345678', config.backup_dir / '20260101T000000000000Z.conf']
+            for path in stale + kept:
+                path.write_text('x', encoding='utf-8')
+            self.assertFalse(recover(config.path, filters.path))
+            self.assertEqual([path for path in stale if path.exists()], [])
+            self.assertEqual([path for path in kept if not path.exists()], [])
 
     @unittest.skipIf(os.name == 'nt', 'Linux flock error check.')
     def test_prestart_does_not_mistake_flock_failure_for_an_active_publisher(self):

@@ -54,7 +54,13 @@ again. Do not overwrite a newer version just to dismiss a conflict message.
 Managed installations attempt to restore the last confirmed policy before
 Tinyproxy starts. A normal publication may restart Tinyproxy after both
 policy files have been written. If the publication process was interrupted,
-recovery uses the saved configuration and filter copies.
+recovery uses the saved configuration and filter copies. It also removes
+temporary files that an interrupted write left in `/etc/tinyproxy`.
+
+If a publication reports that **the new policy is active, but ProxyPermit could
+not confirm that the publication completed**, the disk usually ran out of space
+or failed at the last step. Free space first. Until a system administrator has
+checked the node, a restart of Tinyproxy may restore the previous policy.
 
 If **Proxy configuration** shows **Policy recovery required**, the editor
 keeps any drafts and pauses changes until a system administrator checks the node.

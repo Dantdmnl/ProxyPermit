@@ -1,5 +1,6 @@
 {
   "Policy recovery required": "Beleidsherstel nodig",
+  "The new policy is active, but ProxyPermit could not confirm that the publication completed. Check free disk space and storage, then ask a system administrator to check the policy. Until then, a restart of Tinyproxy may restore the previous policy.": "Het nieuwe beleid is actief, maar ProxyPermit kon niet bevestigen dat de publicatie is voltooid. Controleer de vrije schijfruimte en de opslag, en laat daarna een systeembeheerder het beleid controleren. Tot dan kan een herstart van Tinyproxy het vorige beleid terugzetten.",
   "A policy publication was interrupted. Ask a system administrator to recover the previous policy before continuing.": "Een beleidspublicatie is onderbroken. Laat een systeembeheerder het vorige beleid herstellen voordat je verdergaat.",
   "Diagnostics": "Diagnose",
   "Download a snapshot of service and cluster status for troubleshooting.": "Download een momentopname van de proxy- en clusterstatus om storingen te onderzoeken.",
