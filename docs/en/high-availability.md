@@ -520,11 +520,23 @@ A single VIP failure excludes that node from the VIP (`migration-threshold=1`).
 New clusters let that failure expire after 10 minutes (`failure-timeout=10min`),
 so one monitor timeout no longer excludes the node until someone cleans up the
 resource. On a cluster set up earlier, add the same timeout once on one node
-after capturing the evidence; ProxyPermit recognizes both layouts:
+after capturing the evidence; ProxyPermit recognizes both layouts. Name the
+attribute set and attribute as shown. Without `--set-name`, Pacemaker creates a
+separate set that ProxyPermit does not recognize as its own configuration:
 
 ```bash
-sudo crm_resource --resource proxypermit-vip --meta --set-parameter failure-timeout --parameter-value 10min
+sudo crm_resource --resource proxypermit-vip --meta --set-name proxypermit-vip-options \
+  --nvpair proxypermit-vip-failure-timeout --set-parameter failure-timeout --parameter-value 10min
 ```
+
+The VIP monitor checks Keepalived, the address and the local proxy every
+5 seconds and normally finishes within a second. A health probe that stalls for
+2 seconds gets one more attempt, so a briefly paused guest no longer moves the
+VIP. A probe that answers with an error still fails immediately. New clusters
+allow the monitor 20 seconds; clusters set up earlier keep 10 seconds and
+receive the repeated probe with the next upgrade. Give protected nodes at least
+2 vCPUs: on the 1-vCPU Proxmox lab pair, host contention paused the guests for
+15 to 38 seconds.
 
 Automatic package updates must not restart cluster services on the node that
 holds the VIP. A restart releases the VIP, and without fencing or with an

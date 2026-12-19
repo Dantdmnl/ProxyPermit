@@ -131,7 +131,9 @@ def initial_configuration(cib, plan, fence_host, pve_node, targets=None):
                        'resource-stickiness': '1000', 'target-role': 'Stopped'}.items():
         ET.SubElement(metadata, 'nvpair', id='proxypermit-vip-' + key, name=key, value=value)
     operations = ET.SubElement(vip, 'operations')
-    for operation, interval, timeout in [('monitor', '5s', '10s'), ('start', '0s', '90s'), ('stop', '0s', '60s')]:
+    # The monitor needs at most about 8 seconds, including a repeated health
+    # probe; 20 seconds leaves room for a briefly paused single-vCPU guest.
+    for operation, interval, timeout in [('monitor', '5s', '20s'), ('start', '0s', '90s'), ('stop', '0s', '60s')]:
         ET.SubElement(operations, 'op', id='proxypermit-vip-' + operation, name=operation, interval=interval, timeout=timeout)
     ET.SubElement(constraints, 'rsc_location', id='proxypermit-prefer-a', rsc='proxypermit-vip', node=hosts[0]['name'], score='100')
     return cib

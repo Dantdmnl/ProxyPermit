@@ -4,6 +4,43 @@
 
 ## 19 december 2026
 
+### Time-outs van de VIP-monitor herleid tot gepauzeerde gasten
+
+De Pacemaker-logs van het beveiligde Proxmox-paar (A 8104, B 8107, elk 1 vCPU
+en 2 GB) bevatten sinds 22 november zes time-outs van de VIP-monitor van
+10 seconden, en op 18 december een gezondheidscontrole die haar grens van
+2 seconden overschreed. Die laatste fout verplaatste het VIP naar B. Zonder
+fouttime-out in de lab-CIB bleef A tot 19 december uitgesloten.
+
+- Een monitorrun duurt normaal 0,1 tot 0,7 seconden, en de
+  gezondheidscontrole ongeveer 0,1 seconde.
+- Vóór elke time-out is het journal van de gast 15 tot 38 seconden stil. De
+  statustimer van 5 seconden ging niet af en een statusrun duurde 16 seconden
+  in plaats van minder dan 1. Om 16:02 op 13 december meldde de kernel van de
+  gast workqueue-taken die de CPU langer dan 10 ms vasthielden.
+- De maxima per 30 minuten van de host tonen CPU-drukte bij de voorvallen in
+  november (84% bezet, CPU-druk 18% tegenover een mediaan van 17% en 1,1) en
+  tijdens de upgrades van 13 december (75%). Bij de voorvallen van 6 december
+  was in deze grove metingen geen druk op de host te zien. De eigen CPU-druk
+  van de gasten is in rust 6 tot 13%.
+- Proxmox maakte op die momenten geen back-up of snapshot van deze VM's.
+
+Conclusie: de gasten met 1 vCPU pauzeerden, meestal door drukte op de host, en
+één pauze van meer dan 2 seconden was genoeg voor een failover. De agent geeft
+een vastgelopen gezondheidscontrole nu nog één poging en beëindigt een
+verlopen opdracht met haar hele procesgroep. Eerder kon een kleinkind dat de
+uitvoerpipe openhield een run onbeperkt verlengen. Nieuwe clusters geven de
+monitor 20 seconden, en de HA-documentatie raadt minstens 2 vCPU's aan.
+
+Op het labpaar is `failure-timeout=10min` toegevoegd aan de eigen attributenset
+van ProxyPermit en zijn de fouten van A opgeschoond; het VIP bleef op B en beide
+nodes meldden `protected`. Het gedocumenteerde commando voor de time-out maakte
+een aparte attributenset aan die ProxyPermit niet herkende; het noemt nu de set
+en het attribuut, en de volgorde van attributen maakt niet meer uit. De monitor
+van de nieuwe agent draaide 20 keer per node met de verwachte uitkomsten (A niet
+actief, B actief) in een mediaan van 0,1 en 0,2 seconden. De lab-CIB houdt de
+monitor van 10 seconden tot de nodes de nieuwe release draaien.
+
 ### Beleidspublicatie bij crashes, volle schijven, gelijktijdige schrijvers en stroomuitval
 
 `scripts/dev/check_policy_faults.py` publiceert een paar van configuratie en

@@ -114,7 +114,7 @@ het gebruikte platform.
 - [x] Het VIP na herstel alleen via een expliciete, gecontroleerde actie naar A terugzetten (`scripts.deploy.cluster_vip`).
 - [ ] Aanvullende virtualisatieplatformen en fysieke hosts ondersteunen, met per platform de mogelijkheden en beperkingen.
 - [ ] Clusterherstel na stroomuitval, netwerkonderbrekingen en een lang offline gebleven node verder controleren voordat de volledige inrichting als productieklaar wordt aangeboden.
-- [ ] De oorzaak van incidentele time-outs van de VIP-monitor onderzoeken. Zie de [eerste observatie](verification.md#vip-van-b-naar-a-na-een-monitortime-out).
+- [x] De oorzaak van incidentele time-outs van de VIP-monitor onderzoeken: de labgasten met 1 vCPU pauzeerden 15 tot 38 seconden bij drukte op de host. Een vastgelopen gezondheidscontrole krijgt nu nog één poging, en nieuwe clusters geven de monitor 20 seconden. Zie de [diagnose](verification.md#time-outs-van-de-vip-monitor-herleid-tot-gepauzeerde-gasten).
 - [x] Het VIP verplaatsbaar houden na automatische updates: waarschuwen voordat fencingtokens verlopen, een enkele VIP-fout laten verlopen en voorkomen dat needrestart clusterdiensten herstart. Zie het [labincident](verification.md#vip-onbereikbaar-na-automatische-updates-op-een-beveiligd-proxmox-paar).
 
 B blijft na verkeersovername alleen-lezen voor gedeeld proxybeleid. Een witness
