@@ -304,6 +304,31 @@ class ClusterTopologyTests(unittest.TestCase):
         cib.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes/nvpair[@name='requires']").set('value','nothing')
         self.assertFalse(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
 
+    def test_vip_monitor_allows_a_paused_guest_and_keeps_earlier_clusters_matching(self):
+        cib = topology.initial_configuration(empty_cib(), PLAN, 'pve.example', 'pve')
+        monitor = cib.find("configuration/resources/primitive[@id='proxypermit-vip']/operations/op[@id='proxypermit-vip-monitor']")
+        self.assertEqual((monitor.get('interval'), monitor.get('timeout')), ('5s', '20s'))
+        # Clusters set up with the earlier 10-second timeout keep matching; another value does not.
+        monitor.set('timeout', '10s')
+        self.assertTrue(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
+        monitor.set('timeout', '60s')
+        self.assertFalse(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
+
+    def test_documented_failure_timeout_command_layout_is_recognized(self):
+        cib = topology.initial_configuration(empty_cib(), PLAN, 'pve.example', 'pve')
+        options = cib.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes")
+        timeout = options.find("nvpair[@name='failure-timeout']")
+        # crm_resource --set-name proxypermit-vip-options appends the attribute.
+        options.remove(timeout)
+        options.append(timeout)
+        self.assertTrue(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
+        # The plain command creates a separate set, which is not ProxyPermit's layout.
+        options.remove(timeout)
+        primitive = cib.find("configuration/resources/primitive[@id='proxypermit-vip']")
+        separate = ET.SubElement(primitive, 'meta_attributes', id='proxypermit-vip-meta_attributes')
+        ET.SubElement(separate, 'nvpair', id='proxypermit-vip-meta_attributes-failure-timeout', name='failure-timeout', value='10min')
+        self.assertFalse(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
+
     def test_existing_resources_constraints_and_admin_policy_are_never_adopted(self):
         for section, xml in [('resources','<primitive id="foreign"/>'),
                              ('constraints','<rsc_location id="foreign"/>'),

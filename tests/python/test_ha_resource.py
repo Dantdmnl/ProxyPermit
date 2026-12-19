@@ -41,6 +41,43 @@ class ProtectedResourceTests(unittest.TestCase):
                     patch.object(agent, 'command', side_effect=self.runner(active, vip, healthy)):
                 self.assertEqual(agent.monitor(self.value), expected)
 
+    def test_a_stalled_health_probe_gets_one_more_attempt(self):
+        healthy = self.runner()
+        for outcomes, expected in ((['stall', 'ok'], 0), (['stall', 'fail'], 1), (['fail', 'ok'], 1)):
+            remaining = list(outcomes)
+            probes = []
+
+            def command(*args, remaining=remaining, probes=probes, **options):
+                if args[0] != 'runuser':
+                    return healthy(*args, **options)
+                probes.append(args)
+                outcome = remaining.pop(0)
+                if outcome == 'stall':
+                    raise TimeoutExpired(list(args), 2)
+                return CompletedProcess(args, 0 if outcome == 'ok' else 1, '', '')
+
+            with self.subTest(outcomes=outcomes), patch.object(agent, 'command', side_effect=command):
+                self.assertEqual(agent.monitor(self.value), expected)
+                # A probe that answered, healthy or not, is never repeated.
+                self.assertEqual(len(probes), 2 if outcomes[0] == 'stall' else 1)
+
+    def test_two_stalled_health_probes_fail_the_monitor_with_a_reason(self):
+        def command(*args, **options):
+            if args[0] == 'runuser':
+                raise TimeoutExpired(list(args), 2)
+            return self.runner()(*args, **options)
+
+        with patch.object(agent, 'command', side_effect=command), self.assertRaises(TimeoutExpired):
+            agent.monitor(self.value)
+
+    @unittest.skipIf(os.name == 'nt', 'POSIX process groups.')
+    def test_command_timeout_ends_grandchildren_that_hold_its_output(self):
+        import time  # pylint: disable=import-outside-toplevel
+        started = time.monotonic()
+        with self.assertRaises(TimeoutExpired):
+            agent.command('sh', '-c', 'sleep 30 & sleep 30', timeout=0.5)
+        self.assertLess(time.monotonic() - started, 5)
+
     def test_leftover_vip_or_failed_stop_never_counts_as_safe_stop(self):
         for vip, stop, expected in ((True, True, 1), (False, False, 1), (False, True, 0)):
             with patch.object(agent, 'command', side_effect=self.runner(False, vip, stop=stop)):

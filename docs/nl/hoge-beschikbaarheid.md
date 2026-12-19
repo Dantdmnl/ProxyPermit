@@ -545,11 +545,23 @@ clusters laten die fout na 10 minuten verlopen (`failure-timeout=10min`), zodat
 één monitortime-out de node niet meer uitsluit totdat iemand de resource
 opschoont. Voeg bij een eerder ingericht cluster na het vastleggen van de
 gegevens eenmalig op één node dezelfde time-out toe; ProxyPermit herkent beide
-indelingen:
+indelingen. Geef de attributenset en het attribuut op zoals hieronder. Zonder
+`--set-name` maakt Pacemaker een aparte set aan, die ProxyPermit niet als de
+eigen configuratie herkent:
 
 ```bash
-sudo crm_resource --resource proxypermit-vip --meta --set-parameter failure-timeout --parameter-value 10min
+sudo crm_resource --resource proxypermit-vip --meta --set-name proxypermit-vip-options \
+  --nvpair proxypermit-vip-failure-timeout --set-parameter failure-timeout --parameter-value 10min
 ```
+
+De VIP-monitor controleert elke 5 seconden Keepalived, het adres en de lokale
+proxy, en is normaal binnen een seconde klaar. Een gezondheidscontrole die
+2 seconden blijft hangen, krijgt nog één poging, zodat een kort gepauzeerde
+gast het VIP niet meer verplaatst. Een controle die met een fout antwoordt,
+faalt nog steeds direct. Nieuwe clusters geven de monitor 20 seconden; eerder
+ingerichte clusters houden 10 seconden en krijgen de herhaalde controle bij de
+volgende upgrade. Geef beveiligde nodes minstens 2 vCPU's: op het Proxmox-labpaar
+met 1 vCPU pauzeerde drukte op de host de gasten 15 tot 38 seconden.
 
 Automatische pakketupdates mogen de clusterdiensten op de node met het VIP niet
 herstarten. Een herstart geeft het VIP vrij, en zonder fencing of met een

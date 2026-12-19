@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import stat
 import subprocess
 import sys
@@ -21,7 +22,39 @@ SUCCESS, ERROR, INVALID, NOT_RUNNING = 0, 1, 6, 7
 
 
 def command(*args, timeout=2):
-    return subprocess.run(args, capture_output=True, text=True, check=False, timeout=timeout)
+    """Run a bounded command; on timeout, end its whole process group.
+
+    subprocess.run only kills the direct child and then waits without a limit
+    for pipes that a grandchild, such as the health probe under runuser, may
+    still hold open.
+    """
+    process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                               start_new_session=True)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)  # pylint: disable=no-member
+        except ProcessLookupError:
+            pass
+        try:
+            process.communicate(timeout=1)
+        except subprocess.TimeoutExpired:
+            pass
+        raise
+    return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+
+
+def proxy_healthy():
+    """A probe that stalls gets one more attempt; a probe that answers is final.
+
+    A single vCPU guest can pause for a few seconds under host contention. One
+    stalled probe then moved the VIP and excluded the node.
+    """
+    try:
+        return command('runuser', '-u', 'proxypermit', '--', HEALTH).returncode == 0
+    except subprocess.TimeoutExpired:
+        return command('runuser', '-u', 'proxypermit', '--', HEALTH).returncode == 0
 
 
 def report_failure(reason):
@@ -75,7 +108,7 @@ def monitor(value, *, report=False):
         reason = 'The virtual IP is missing from the protected interface.'
     else:
         # Probe as the existing unprivileged account using the root-installed helper.
-        if command('runuser', '-u', 'proxypermit', '--', HEALTH).returncode == 0:
+        if proxy_healthy():
             return SUCCESS
         reason = 'The local Tinyproxy health check failed.'
     if report:
@@ -130,7 +163,7 @@ def main(argv=None):
 <actions>
 <action name="start" timeout="90s"/>
 <action name="stop" timeout="60s"/>
-<action name="monitor" timeout="10s" interval="5s"/>
+<action name="monitor" timeout="20s" interval="5s"/>
 <action name="validate-all" timeout="10s"/>
 <action name="meta-data" timeout="5s"/>
 </actions></resource-agent>''')

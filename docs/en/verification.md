@@ -4,6 +4,42 @@
 
 ## 19 December 2026
 
+### VIP monitor timeouts traced to paused guests
+
+The Pacemaker logs of the protected Proxmox pair (A 8104, B 8107, each 1 vCPU and
+2 GB) contain six VIP monitor timeouts of 10 seconds since 22 November, and on
+18 December a health probe that exceeded its 2-second limit. That last failure
+moved the VIP to B. Without a failure timeout in the lab CIB, A stayed excluded
+until 19 December.
+
+- A monitor run normally takes 0.1 to 0.7 seconds, and the health probe about
+  0.1 seconds.
+- Before each timeout, the guest journal is silent for 15 to 38 seconds. The
+  5-second status timer did not fire and a status run took 16 seconds instead
+  of under 1. At 16:02 on 13 December, the guest kernel reported workqueue items
+  that held the CPU for more than 10 ms.
+- The host's 30-minute maxima show CPU contention at the November incidents
+  (84% busy, CPU pressure 18% against a median of 17% and 1.1) and during the
+  13 December upgrades (75%). The 6 December incidents had no host pressure in
+  these coarse samples. The guests' own CPU pressure is 6 to 13% at rest.
+- Proxmox ran no backup or snapshot of these VMs at those times.
+
+Conclusion: the single vCPU guests paused, mostly because of host contention,
+and one pause of more than 2 seconds was enough for a failover. The agent now
+gives a stalled health probe one more attempt and ends a timed-out command with
+its whole process group. Previously a grandchild that held the output pipe
+could extend a run without limit. New clusters allow the monitor 20 seconds,
+and the HA documentation recommends at least 2 vCPUs.
+
+On the lab pair, `failure-timeout=10min` was added to ProxyPermit's own attribute
+set and A's failures were cleaned up; the VIP stayed on B and both nodes reported
+`protected`. The documented command for adding the timeout created a separate
+attribute set that ProxyPermit did not recognize; it now names the set and
+attribute, and attribute order no longer matters. The new agent's monitor ran
+20 times on each node with the expected results (A not running, B running) in a
+median of 0.1 and 0.2 seconds. The lab CIB keeps the 10-second monitor until
+the nodes run the new release.
+
 ### Policy publication under crashes, full disks, simultaneous writers and power loss
 
 `scripts/dev/check_policy_faults.py` publishes a configuration and filter pair

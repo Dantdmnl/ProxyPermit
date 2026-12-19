@@ -111,7 +111,7 @@ platform.
 - [x] Return the VIP to A after recovery only through an explicit, checked action (`scripts.deploy.cluster_vip`).
 - [ ] Support additional virtualization platforms and physical hosts, documenting each platform's capabilities and limitations.
 - [ ] Extend cluster recovery checks for power loss, network partitions and nodes returning after a long absence before offering the full setup as production-ready.
-- [ ] Diagnose the cause of intermittent VIP monitor timeouts. See the [initial observation](verification.md#vip-moved-from-b-to-a-after-a-monitor-timeout).
+- [x] Diagnose the cause of intermittent VIP monitor timeouts: the 1-vCPU lab guests paused for 15 to 38 seconds under host contention. A stalled health probe now gets one more attempt, and new clusters allow the monitor 20 seconds. See the [diagnosis](verification.md#vip-monitor-timeouts-traced-to-paused-guests).
 - [x] Keep the VIP movable after unattended updates: warn before fencing credentials expire, let a single VIP failure expire and keep needrestart from restarting cluster services. See the [lab incident](verification.md#vip-unavailable-after-automatic-updates-on-a-protected-proxmox-pair).
 
 B remains read-only for shared proxy policy after traffic takeover. A witness

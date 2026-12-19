@@ -374,8 +374,19 @@ def configuration_matches(cib, plan, host, pve_node, target_role='Stopped', targ
     if cib.find(timeout) is None:
         options = candidate.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes")
         options.remove(candidate.find(timeout))
+    # Clusters set up with the earlier 10-second VIP monitor timeout keep it.
+    monitor = "configuration/resources/primitive[@id='proxypermit-vip']/operations/op[@id='proxypermit-vip-monitor']"
+    if cib.find(monitor) is not None and cib.find(monitor).get('timeout') == '10s':
+        candidate.find(monitor).set('timeout', '10s')
+    # crm_resource appends a meta attribute that an administrator adds later,
+    # such as the documented failure timeout, so their order does not matter.
+    current = ET.fromstring(ET.tostring(cib))
+    for tree in (current, candidate):
+        options = tree.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes[@id='proxypermit-vip-options']")
+        if options is not None:
+            options[:] = sorted(options, key=lambda item: item.get('id') or '')
     for xpath in ('configuration/resources', 'configuration/constraints', "configuration/crm_config/cluster_property_set[@id='proxypermit-bootstrap-options']"):
-        if ET.canonicalize(ET.tostring(cib.find(xpath), encoding='unicode'), strip_text=True) != ET.canonicalize(ET.tostring(candidate.find(xpath), encoding='unicode'), strip_text=True):
+        if ET.canonicalize(ET.tostring(current.find(xpath), encoding='unicode'), strip_text=True) != ET.canonicalize(ET.tostring(candidate.find(xpath), encoding='unicode'), strip_text=True):
             return False
     return True
 
