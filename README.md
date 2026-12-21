@@ -75,7 +75,11 @@ choosing a production setup.
 
 ## What's new in v1.4
 
-In **v1.4.2**, an OS administrator can replace the standby of a protected
+In **v1.4.3**, the console and the internal HA endpoint require TLS 1.3, which
+enables post-quantum key exchange with OpenSSL 3.5. System administrators see
+when a newer release is available. A protected cluster can return the VIP to
+node A automatically, and the console shows when no standby is available.
+In v1.4.2, an OS administrator can replace the standby of a protected
 Proxmox cluster with guided, checked steps and return the VIP to node A with one
 command. The console adds a Cluster panel on the Overview page, movable dialogs
 and a log window you can dock below the page. In v1.4.1, the guided installer

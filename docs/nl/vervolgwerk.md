@@ -6,7 +6,7 @@ Welke verbeteringen komen eraan en wat heb je daar als beheerder aan? De
 belangrijkste ontwikkelprioriteit is HA met bescherming tegen onveilige overname.
 Ook gebruiksgemak, HTTPS en logging krijgen aandacht.
 
-Bijgewerkt op 17 december 2026, met **v1.4.2** als uitgangspunt voor uitgebrachte
+Bijgewerkt op 21 december 2026, met **v1.4.3** als uitgangspunt voor uitgebrachte
 functies. Er zijn geen toegezegde opleverdatums; de volgorde kan veranderen.
 
 **Zo lees je deze pagina:** een vinkje betekent dat een ontwikkelstap is afgerond
@@ -18,7 +18,7 @@ proefresultaten en beperkingen.
 
 ## Wat je nu kunt gebruiken
 
-De volgende mogelijkheden zitten in v1.4.2:
+De volgende mogelijkheden zitten in v1.4.3:
 
 | Mogelijkheid | Wat betekent dit voor jou? |
 | --- | --- |
@@ -37,6 +37,14 @@ HA-wizard richt dit cluster nog niet voor je in.
     niet uitsluiten. Een upgrade schakelt aanvullende bescherming niet automatisch
     in. Lees [HA instellen en de beperkingen](hoge-beschikbaarheid.md#begrijp-de-bescherming-bij-overname)
     voordat je een productieopstelling kiest.
+
+## Nieuw in v1.4.3
+
+- **TLS 1.3 voor beheer en HA:** de console en het interne HA-eindpunt accepteren alleen TLS 1.3, zodat OpenSSL 3.5 en nieuwer hybride post-quantum-sleuteluitwisseling gebruiken. Zet `MANAGER_TLS_MIN_VERSION=1.2` als een oudere reverse proxy of monitoring nog TLS 1.2 nodig heeft. Zie [TLS 1.3 en post-quantum-sleuteluitwisseling](beheer-https.md#tls-13-en-post-quantum-sleuteluitwisseling).
+- **Updatemelding:** systeembeheerders zien wanneer er een nieuwere release is. Er wordt niets automatisch geïnstalleerd. Zie [Updatemelding](beheer.md#updatemelding).
+- **Automatische terugkeer van het VIP (optioneel):** op een beveiligd cluster kan A het VIP na een stabiele periode zelf terugnemen, met bescherming tegen heen en weer verhuizen. Zie [automatische terugkeer](hoge-beschikbaarheid.md#het-vip-automatisch-terugzetten).
+- **Melding bij geen standby:** Instellingen en het Overzicht tonen wanneer de bescherming staat maar failover niet mogelijk is, bijvoorbeeld terwijl de andere node uit staat.
+- **Betrouwbaardere beveiligde clusters en beleidswijzigingen:** een kort gepauzeerde node verliest het VIP niet meer, automatische updates herstarten geen clusterservices meer, en elke stap van een beleidspublicatie is te herstellen na een crash, een volle schijf of stroomuitval.
 
 ## Nieuw in v1.4.2
 
@@ -60,7 +68,7 @@ HA-wizard richt dit cluster nog niet voor je in.
 - **Beleidsherstel en diagnose:** ProxyPermit controleert de herstelkopieën voordat Tinyproxy start. De console meldt wanneer lokaal herstel de beleidssynchronisatie pauzeert en wanneer Corosync op beide proxynodes wacht voordat quorum kan ontstaan.
 
 Clusterinrichting met Corosync/Pacemaker blijft experimenteel in
-[v1.4.2](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.2). Gebruik
+[v1.4.3](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.3). Gebruik
 een herstelbare testomgeving voor de inrichting en migratie van een beschermd
 cluster.
 
