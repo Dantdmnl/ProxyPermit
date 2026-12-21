@@ -28,7 +28,8 @@ def main(argv=None):
         'cluster_quorum_recovered', 'cluster_standby_fencing_retargeted', 'cluster_standby_bundle_created',
         'cluster_standby_joining', 'cluster_standby_joined', 'cluster_standby_key_installed',
         'cluster_standby_key_rotation_started', 'cluster_standby_started', 'cluster_standby_replaced',
-        'cluster_vip_return_requested', 'cluster_vip_returned'))
+        'cluster_vip_return_requested', 'cluster_vip_returned', 'cluster_vip_auto_return_requested',
+        'cluster_vip_auto_returned', 'cluster_vip_auto_return_suspended'))
     parser.add_argument('operation')
     parser.add_argument('actor_uid', type=int)
     parser.add_argument('--requested-by')
@@ -44,7 +45,8 @@ def main(argv=None):
     event = dict(timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
         id=secrets.token_hex(16), event=args.event, message=args.event, level='INFO',
         operation=args.operation, initiated_by_uid=args.actor_uid, role='system',
-        username='os-administrator', node=socket.gethostname(), ip='-', path='-', method='-')
+        username='automatic' if args.event.startswith('cluster_vip_auto_') else 'os-administrator',
+        node=socket.gethostname(), ip='-', path='-', method='-')
     if args.requested_by:
         event.update(requested_by=args.requested_by, request_id=args.request_id)
     handler = StrictAuditHandler(os.getenv('AUDIT_LOG_PATH', '/var/log/proxypermit/audit.log'),

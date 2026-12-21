@@ -469,6 +469,39 @@ its cause first; `status` shows the cleanup command. Never use
 `crm_resource --move` or `pcs resource move`: they leave a permanent placement
 rule behind.
 
+#### Return the VIP automatically
+
+Policy changes are made on A. If your management network reaches only the VIP,
+you can let A take the VIP back by itself. Set this in `/etc/proxypermit/.env`
+on node A:
+
+```ini
+VIP_AUTO_RETURN=true
+VIP_AUTO_RETURN_DELAY=15
+```
+
+A timer checks every minute and needs no restart after a change. The return
+uses the same checks and the same temporary rule as `return-to-a`, and also
+requires that:
+
+- every check has passed without a break for `VIP_AUTO_RETURN_DELAY` minutes
+  (5 to 1440, default 15);
+- Pacemaker on A has been running at least as long, so a restarted or fenced A
+  waits for a full period;
+- B confirmed the policy revision that A published within the last 90 seconds,
+  without a publication error.
+
+Clients notice the same short interruption as with a manual return, so choose
+a delay that fits your users. The audit log records `cluster_vip_auto_return_requested`
+and `cluster_vip_auto_returned`, attributed to `automatic`.
+
+If the VIP leaves A again within an hour of an automatic return, A stops
+returning it and records `cluster_vip_auto_return_suspended`. A failed
+automatic move does the same. Planned maintenance or standby of A does not
+count. Find the cause, then run `return-to-a`; a successful manual return
+re-enables the automatic return. `status` shows the setting, any suspension and
+when the next return is possible.
+
 ### Check a stopped or failing VIP
 
 Open an SSH connection to each node's own address. Compare cluster membership,

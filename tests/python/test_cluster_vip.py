@@ -1,4 +1,5 @@
-"""The explicit VIP return to node A."""
+"""The explicit and automatic VIP return to node A."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -100,6 +101,116 @@ class VipReturnTests(unittest.TestCase):
         self.assertIsNone(self.rule())
         self.assertEqual([call.args[0] for call in self.audit.call_args_list], ['cluster_vip_return_requested'])
 
+
+
+class AutomaticReturnTests(VipReturnTests):
+    """Timer ticks on A: a stable window, current policy and no back-and-forth."""
+    def setUp(self):
+        super().setUp()
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        root = Path(self.folder.name)
+        self.values = dict(VIP_AUTO_RETURN='true', VIP_AUTO_RETURN_DELAY='10',
+                           SESSION_STATE_FILE=str(root / 'session-state.json'))
+        self.state = {}
+        patch.object(vip, 'read_auto_state', side_effect=lambda: dict(self.state)).start()
+        patch.object(vip, 'write_auto_state', side_effect=self.store).start()
+        patch.object(vip.cluster, 'reserved', return_value=True).start()
+        patch.object(vip, 'pacemaker_since', return_value=0).start()
+        self.policy(revision='r1', checked=100000)
+
+    def store(self, value):
+        self.state = dict(value)
+
+    def policy(self, revision, checked, published='r1'):
+        root = Path(self.folder.name)
+        (root / 'ha-published-policy.json').write_text(json.dumps(dict(revision=published)))
+        (root / 'ha-replication-status.json').write_text(json.dumps(dict(state='reported', revision=revision,
+                                                                          checked=checked)))
+
+    def tick(self, now, fresh=True):
+        if fresh:
+            self.policy(revision='r1', checked=now - 5)  # B reports regularly.
+        return vip.auto(self.values, now=now)
+
+    def test_settings_are_off_by_default_and_reject_unsafe_delays(self):
+        self.assertEqual(vip.auto_settings({}), (False, 15))
+        self.assertEqual(vip.auto_settings(dict(VIP_AUTO_RETURN='TRUE', VIP_AUTO_RETURN_DELAY='5')), (True, 5))
+        for delay in ('4', '1441', '-5', '10min', ''):
+            with self.subTest(delay=delay):
+                self.assertEqual(vip.auto_settings(dict(VIP_AUTO_RETURN='true', VIP_AUTO_RETURN_DELAY=delay))[1],
+                                 None if delay else 15)
+        self.assertEqual(vip.auto({**self.values, 'VIP_AUTO_RETURN': 'false'}, now=100000)['action'], 'none')
+        self.assertEqual(vip.auto({**self.values, 'VIP_AUTO_RETURN_DELAY': '1'}, now=100000)['action'], 'invalid-delay')
+        self.assertEqual(self.owner, 'node-b')
+
+    def test_returns_only_after_a_full_healthy_window(self):
+        self.assertEqual(self.tick(100000)['returnAfter'], 100600)
+        self.assertEqual(self.tick(100300)['action'], 'waiting')
+        self.assertEqual(self.tick(100600)['action'], 'returned')
+        self.assertEqual(self.owner, 'node-a')
+        self.assertIsNone(self.rule())
+        self.assertEqual([call.args[0] for call in self.audit.call_args_list],
+                         ['cluster_vip_auto_return_requested', 'cluster_vip_auto_returned'])
+        self.assertEqual(self.state, dict(returned=100600))
+
+    def test_any_failed_check_restarts_the_window(self):
+        self.tick(100000)
+        with patch.object(vip, 'proxy_healthy', return_value=False):
+            self.assertEqual(self.tick(100300)['blocked'], ['proxy-unhealthy'])
+        self.assertEqual(self.tick(100600)['returnAfter'], 101200)
+        self.assertEqual(self.owner, 'node-b')
+
+    def test_stale_or_different_policy_and_a_recent_restart_of_a_block_the_return(self):
+        self.policy(revision='r0', checked=100000)
+        self.assertIn('policy-not-current', self.tick(100000, fresh=False)['blocked'])
+        self.policy(revision='r1', checked=100000)
+        self.assertIn('policy-not-current', self.tick(100100, fresh=False)['blocked'])
+        Path(self.folder.name, 'ha-publication-error.json').write_text('{}')
+        self.assertIn('policy-not-current', self.tick(100010)['blocked'])
+        Path(self.folder.name, 'ha-publication-error.json').unlink()
+        with patch.object(vip, 'pacemaker_since', return_value=99800):
+            self.assertEqual(self.tick(100010)['blocked'], ['a-recently-started'])
+        with patch.object(vip, 'pacemaker_since', return_value=None):
+            self.assertEqual(self.tick(100010)['blocked'], ['a-recently-started'])
+        self.assertNotIn('clearSince', self.state)
+
+    def test_a_vip_that_leaves_a_soon_after_a_return_suspends_until_an_administrator_returns_it(self):
+        self.state = dict(returned=100000)
+        self.owner = 'node-a'
+        self.assertEqual(self.tick(100500)['action'], 'none')
+        self.owner = 'node-b'
+        self.assertEqual(self.tick(101000)['action'], 'suspended')
+        self.assertEqual(self.audit.call_args_list[-1].args[0], 'cluster_vip_auto_return_suspended')
+        self.assertEqual(self.tick(110000)['action'], 'remains-suspended')
+        self.assertEqual(self.owner, 'node-b')
+        self.assertTrue(vip.auto_status(self.values)['suspended'])
+
+    def test_planned_maintenance_or_standby_of_a_is_not_a_bounce(self):
+        self.state = dict(returned=100000)
+        self.cib.append(ET.fromstring(CIB.replace('<node id="1" uname="node-a"/>',
+            '<node id="1" uname="node-a"><instance_attributes id="s"><nvpair id="s1" name="standby" value="on"/>'
+            '</instance_attributes></node>')))
+        self.assertNotEqual(self.tick(100500)['action'], 'suspended')
+        self.assertNotIn('suspended', self.state)
+
+    def test_a_failed_automatic_move_suspends_and_never_leaves_the_rule(self):
+        self.tick(100000)
+        def stuck(root):
+            self.cib.append(root)
+            return True
+        with patch.object(vip.cluster_maintenance, 'replace', side_effect=stuck), patch.object(vip, 'TIMEOUT', 0), \
+                self.assertRaises(vip.StepRefused):
+            self.tick(100600)
+        self.assertIsNone(self.rule())
+        self.assertIn('suspended', self.state)
+
+    def test_node_b_and_unprotected_nodes_do_nothing(self):
+        with patch.object(vip, 'primary', side_effect=vip.StepRefused('B')):
+            self.assertEqual(self.tick(100000)['action'], 'not-node-a')
+        with patch.object(vip.cluster, 'reserved', return_value=False):
+            self.assertEqual(self.tick(100000)['action'], 'none')
+        self.assertEqual(self.state, {})
 
 if __name__ == '__main__':
     unittest.main()

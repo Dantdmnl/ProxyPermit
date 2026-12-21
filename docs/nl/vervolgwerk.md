@@ -225,7 +225,7 @@ beschermde opstelling kan B het verkeer blijven bedienen nadat A hersteld is.
 Gedeeld beleid wijzigen kan alleen op A. Een beheerder die via het VIP op B
 uitkomt, kan daardoor geen regel toevoegen.
 
-- [ ] A na herstel weer de voorkeursnode voor beheer maken. Ontwerp automatische terugkeer van het VIP naar A nadat de node een tijd stabiel is en quorum, fencing en actueel beleid zijn bevestigd. Test dat het VIP niet heen en weer verhuist als A steeds kort uitvalt.
+- [x] A na herstel weer de voorkeursnode voor beheer maken. Ontwerp automatische terugkeer van het VIP naar A nadat de node een tijd stabiel is en quorum, fencing en actueel beleid zijn bevestigd. Test dat het VIP niet heen en weer verhuist als A steeds kort uitvalt. Zie [automatische terugkeer](hoge-beschikbaarheid.md#het-vip-automatisch-terugzetten).
 - [ ] Beleidsbeheer via het VIP mogelijk houden zolang A onbereikbaar is. Zorg dat maar één geauthenticeerde node tegelijk mag publiceren. Geef B pas schrijfrecht als quorum en fencing bevestigen dat A niet meer kan schrijven. Trek beleidsrevisies gelijk voordat A het schrijfrecht terugkrijgt.
 - [ ] Testen vanuit een beheernetwerk dat alleen het VIP toestaat. Controleer of een systeembeheerder na overname en na terugkeer van A een regel kan toevoegen, met lokale aanmelding, rolcontrole, auditregistratie en bescherming tegen dubbele publicatie.
 

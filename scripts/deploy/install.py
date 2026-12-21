@@ -961,7 +961,8 @@ def _apply_locked(plan, args, frozen=False, source=None):
     if managed:
         auxiliary_units.extend(('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer',
                                 'systemd-journald@proxypermit.service', 'systemd-journald@proxypermit-traffic.service',
-                                'proxypermit-cluster-status.timer', 'proxypermit-cluster-status.service'))
+                                'proxypermit-cluster-status.timer', 'proxypermit-cluster-status.service',
+                                'proxypermit-vip-return.timer', 'proxypermit-vip-return.service'))
     if getattr(args, 'manager_tls', None) == 'local-ca':
         auxiliary_units.extend((management_tls.RENEW + '.timer', management_tls.RECOVER))
     auxiliary = {unit: service_state(unit) for unit in auxiliary_units}
@@ -1278,7 +1279,8 @@ def _apply_locked(plan, args, frozen=False, source=None):
         if tls_profile:
             run_captured('systemctl', 'enable', '--now', 'proxypermit-management-tls-renew.timer')
         if managed:
-            for timer in ('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-cluster-status.timer'):
+            for timer in ('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-cluster-status.timer',
+                          'proxypermit-vip-return.timer'):
                 run_captured('systemctl', 'enable', '--now', timer)
             run('systemctl', 'start', 'proxypermit-audit-retention.service', 'proxypermit-journal-retention.service')
             # Restart locally to attach the selected journal namespace. On HA,
@@ -1488,7 +1490,8 @@ def uninstall(install_dir, *, detached=False, purge=False):
         previous: dict[str, Any] = service_state(unit)
         if str(HA_CERT_RECOVERY_UNIT) in plan['paths']:
             previous['auxiliary'] = {HA_CERT_RECOVERY_UNIT.name: service_state(HA_CERT_RECOVERY_UNIT.name)}
-        for name in ('proxypermit-cluster-status.timer', 'proxypermit-cluster-status.service', cluster_setup.WEB_UNIT):
+        for name in ('proxypermit-cluster-status.timer', 'proxypermit-cluster-status.service',
+                     'proxypermit-vip-return.timer', 'proxypermit-vip-return.service', cluster_setup.WEB_UNIT):
             if str(Path('/etc/systemd/system') / name) in plan['paths']:
                 previous.setdefault('auxiliary', {})[name] = service_state(name)
         for name in ('proxypermit-management-tls-renew.timer', 'proxypermit-management-tls-renew.service',

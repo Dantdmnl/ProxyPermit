@@ -22,7 +22,8 @@ from ..core.audit import audit_lock, audit_paths, bounded_setting, open_audit, r
 SERVICES = ('manager', 'tinyproxy', 'proxy_traffic', 'keepalived', 'audit')
 UNITS = ('proxypermit.service', 'proxypermit-ha-policy.service', 'proxypermit-ha-tls.service',
          'proxypermit-ha-setup.service', 'proxypermit-ha-retire.service', 'proxypermit-ha-cert-recover.service',
-         'proxypermit-cluster-status.service', 'tinyproxy.service', 'keepalived.service')
+         'proxypermit-cluster-status.service', 'proxypermit-vip-return.service', 'tinyproxy.service',
+         'keepalived.service')
 UNITS += ('proxypermit-management-tls-renew.service', 'proxypermit-management-tls-recover.service',
           'proxypermit-management-tls-web.service')
 SOURCE_UNITS = {
@@ -31,6 +32,16 @@ SOURCE_UNITS = {
     'proxy_traffic': ('tinyproxy.service',),
     'keepalived': ('keepalived.service',),
 }
+# Start and finish lines of frequent timer services; hidden unless routine records are requested.
+ROUTINE_UNIT_LINES = {
+    unit: (f'{unit}: Deactivated successfully.', f'Starting {unit} - {description}...', f'Finished {unit} - {description}.')
+    for unit, description in (
+        ('proxypermit-cluster-status.service', 'Export private ProxyPermit cluster status'),
+        ('proxypermit-vip-return.service', 'Return the ProxyPermit VIP to node A when enabled'))}
+# The VIP return timer runs the proxy health check as the service account every minute.
+ROUTINE_HEALTH_SESSION = re.compile(
+    r'pam_unix\(runuser:session\): session (?:opened for user proxypermit\(uid=\d+\) by \(uid=0\)'
+    r'|closed for user proxypermit)')
 LEVELS = ('DEBUG', 'INFO', 'WARNING', 'ERROR')
 LEVEL_NAMES = tuple(level.lower() for level in LEVELS)
 # Journal priorities per displayed level, so a level filter narrows the journal scan itself.
@@ -67,10 +78,8 @@ def presentation_records(records, include_routine=False):
         raw = item.get('_raw', '')
         unit = item.get('_unit', '')
         if not include_routine and item['level'] in ('DEBUG', 'INFO') and (
-                unit == 'proxypermit-cluster-status.service' and raw in (
-                    'proxypermit-cluster-status.service: Deactivated successfully.',
-                    'Starting proxypermit-cluster-status.service - Export private ProxyPermit cluster status...',
-                    'Finished proxypermit-cluster-status.service - Export private ProxyPermit cluster status.')):
+                raw in ROUTINE_UNIT_LINES.get(unit, ())
+                or (unit == 'proxypermit-vip-return.service' and ROUTINE_HEALTH_SESSION.fullmatch(raw))):
             hidden += 1
             continue
         alert = MANAGEMENT_TLS_ALERT.fullmatch(raw) if unit == 'proxypermit.service' else None

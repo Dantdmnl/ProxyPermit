@@ -122,6 +122,16 @@ def assets(release):
         Path('/etc/systemd/system/proxypermit-cluster-status.timer'): (
             '[Unit]\nDescription=Refresh ProxyPermit cluster evidence\n[Timer]\n'
             'OnBootSec=5s\nOnUnitActiveSec=5s\nAccuracySec=1s\n'
+            '[Install]\nWantedBy=timers.target\n'),
+        # Exits at once unless VIP_AUTO_RETURN=true on node A of a protected cluster.
+        Path('/etc/systemd/system/proxypermit-vip-return.service'): (
+            '[Unit]\nDescription=Return the ProxyPermit VIP to node A when enabled\nAfter=network.target pacemaker.service\n'
+            '[Service]\nType=oneshot\nUser=root\nLogNamespace=proxypermit\n'
+            f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m scripts.deploy.cluster_vip auto\n'
+            'UMask=0077\nProtectHome=yes\nPrivateTmp=yes\nTimeoutStartSec=180\n'),
+        Path('/etc/systemd/system/proxypermit-vip-return.timer'): (
+            '[Unit]\nDescription=Check whether the ProxyPermit VIP can return to node A\n[Timer]\n'
+            'OnBootSec=2min\nOnUnitActiveSec=1min\nAccuracySec=5s\n'
             '[Install]\nWantedBy=timers.target\n')}
     if NEEDRESTART.is_dir():
         # An automatic restart releases the virtual IP, and a protected node may then be

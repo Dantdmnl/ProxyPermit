@@ -220,7 +220,7 @@ Some management networks allow access only to the VIP. In the current protected
 setup, B can keep serving traffic after A recovers, while shared policy edits
 remain on A. An administrator who reaches B through the VIP cannot add a rule.
 
-- [ ] Make A the preferred node for management after recovery. Design automatic return of the VIP to A after a stable health window with confirmed quorum, fencing and current policy. Test that a node repeatedly dropping offline does not move the VIP back and forth.
+- [x] Make A the preferred node for management after recovery. Design automatic return of the VIP to A after a stable health window with confirmed quorum, fencing and current policy. Test that a node repeatedly dropping offline does not move the VIP back and forth. See [automatic return](high-availability.md#return-the-vip-automatically).
 - [ ] Keep policy management available through the VIP while A is unavailable. Design a single authenticated writer at a time. Let B take write authority only after quorum and fencing confirm that A cannot write, and reconcile policy revisions before handing authority back.
 - [ ] Test from a management network that allows only the VIP. Verify that a system administrator can add a rule after takeover and after A returns, with local sign-in, role checks, audit attribution and protection against duplicate publication.
 

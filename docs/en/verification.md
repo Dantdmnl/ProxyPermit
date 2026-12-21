@@ -4,6 +4,24 @@
 
 ## 21 December 2026
 
+### Automatic VIP return on the protected Proxmox pair
+
+Both nodes were upgraded to the feature branch, A first. A got
+`VIP_AUTO_RETURN=true` with the shortest delay of 5 minutes, and a probe on the
+witness sent a proxy request through the VIP every second.
+
+| Step | Result |
+| --- | --- |
+| VIP moved to B through a temporary standby of A | A started its window at the first tick after leaving standby |
+| End of the window | A returned the VIP after exactly 5 minutes; 2 probe requests missed (about 5 s); no temporary rule left behind |
+| Simulated VIP failure on A within the hour (`crm_resource --fail`) | VIP on B; A suspended automatic return at the next tick and recorded `cluster_vip_auto_return_suspended` |
+| Failure cleaned up on A | the VIP stayed on B while suspended |
+| `cluster_vip return-to-a` | VIP on A, suspension lifted |
+
+The audit log attributed the automatic events to `automatic`. Afterwards the
+setting was removed again. The health check that runs every minute wrote two
+PAM session lines per minute to the log; the console now hides them as routine.
+
 ### Missing standby on the protected Proxmox pair
 
 The pair (A 8104, B 8107, witness 8106) was upgraded to the main branch with
