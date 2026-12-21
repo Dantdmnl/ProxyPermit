@@ -4,6 +4,26 @@
 
 ## 21 december 2026
 
+### Ontbrekende standby op het beveiligde Proxmox-paar
+
+Het paar (A 8104, B 8107, witness 8106) is met
+`--upgrade --cluster-maintenance` bijgewerkt naar de main-branch, A eerst. A
+legde elke 2 seconden de waarde `standby` uit zijn statusexport vast. De
+statuslezer van de console gaf dezelfde waarde.
+
+| Situatie | Status op A | Proxy via het VIP |
+| --- | --- | --- |
+| Beide nodes online | `protected`, standby `available` | bediend |
+| B in standby tijdens de upgrade | `protected`, standby `standby` | bediend door A |
+| B uitgeschakeld via de Proxmox-API | `protected`, standby `offline` | bediend door A |
+| B weer gestart | standby `available` na terugkeer in het cluster | bediend door A |
+| Gesimuleerde VIP-fout op B (`crm_resource --fail`) | `protected`, standby `excluded` | bediend door A |
+| Na `crm_resource --cleanup` | standby `available` | bediend door A |
+
+Vóór deze wijziging meldde A in al deze situaties alleen `protected`. Door de
+fout stond de bescherming enkele seconden op `degraded`, tot Pacemaker die had
+afgehandeld.
+
 ### Partities, stroomuitval en een lange afwezigheid op het beveiligde Proxmox-paar
 
 Het beveiligde paar (A 8104, B 8107, witness 8106) is eerst met

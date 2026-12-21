@@ -4,6 +4,26 @@
 
 ## 21 December 2026
 
+### Missing standby on the protected Proxmox pair
+
+The pair (A 8104, B 8107, witness 8106) was upgraded to the main branch with
+`--upgrade --cluster-maintenance`, A first. A recorded the `standby` value of its
+status export every 2 seconds. The console's own status reader returned the
+same value.
+
+| Situation | Status on A | Proxy through the VIP |
+| --- | --- | --- |
+| Both nodes online | `protected`, standby `available` | served |
+| B in standby during its upgrade | `protected`, standby `standby` | served by A |
+| B shut down through the Proxmox API | `protected`, standby `offline` | served by A |
+| B started again | standby `available` after it rejoined | served by A |
+| A simulated VIP failure on B (`crm_resource --fail`) | `protected`, standby `excluded` | served by A |
+| After `crm_resource --cleanup` | standby `available` | served by A |
+
+Before this change, A reported only `protected` in each of these situations.
+The failure marked protection as `degraded` for a few seconds, until Pacemaker had
+handled it.
+
 ### Partitions, power loss and a long absence on the protected Proxmox pair
 
 The protected pair (A 8104, B 8107, witness 8106) was first upgraded with
