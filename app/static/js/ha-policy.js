@@ -34,6 +34,13 @@
         ['status-data', 'Cluster status data could not be read']
     ]);
 
+    const standbyLabels = new Map([
+        ['offline', 'No standby available: the other node is offline. Failover is not possible until it rejoins.'],
+        ['standby', 'No standby available: the other node is in standby.'],
+        ['maintenance', 'No standby available: the other node is in maintenance mode.'],
+        ['excluded', 'No standby available: the other node is excluded from the virtual IP after a failure. Check the node, then clean up the resource.']
+    ]);
+
     function showProtection(evidence) {
         clearTimeout(protectionExpiry);
         let state = Object.hasOwn(protectionLabels, evidence?.state) ? evidence.state : 'unknown';
@@ -62,6 +69,10 @@
             if (evidence.policySafe === false) reasons.push('Cluster policy could not be verified');
             if (evidence.owners === 0) reasons.push('No node currently holds the virtual IP');
             if (state === 'degraded' && !reasons.length) reasons.push('Virtual IP ownership or resource health could not be verified');
+        }
+        if (state === 'protected' || state === 'degraded') {
+            const standby = standbyLabels.get(evidence.standby);
+            if (standby) reasons.push(standby);
         }
         if (state !== 'unknown' && state !== 'not-configured' && credentialExpired) {
             reasons.push('Local Proxmox fencing credential expired');

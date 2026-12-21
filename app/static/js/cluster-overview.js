@@ -102,9 +102,12 @@
             : I18n.msg`${local.vip_address} niet op deze node`;
         vip.dataset.state = owner ? 'active' : 'unknown';
         const protectionElement = document.getElementById('clusterProtection');
-        protectionElement.textContent = I18n.t(protectionLabels[protection]);
-        protectionElement.dataset.state = protection === 'protected' ? 'active'
-            : ['degraded', 'stopped', 'unsafe'].includes(protection) ? 'fault' : 'unknown';
+        const noStandby = ['protected', 'degraded'].includes(protection)
+            && ['offline', 'standby', 'maintenance', 'excluded'].includes(overview.protection.standby);
+        protectionElement.textContent = I18n.t(protectionLabels[protection])
+            + (noStandby ? ` · ${I18n.t('No standby available')}` : '');
+        protectionElement.dataset.state = protection === 'protected' && !noStandby ? 'active'
+            : noStandby || ['degraded', 'stopped', 'unsafe'].includes(protection) ? 'fault' : 'unknown';
         const policy = fresh ? overview.policy : null;
         const policyElement = document.getElementById('clusterPolicy');
         const policyText = !policy ? 'Synchronisatiestatus kon niet worden geladen.'

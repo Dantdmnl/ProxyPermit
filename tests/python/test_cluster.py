@@ -100,6 +100,11 @@ class ClusterBoundaryTests(unittest.TestCase):
         for invalid in ({**waiting, 'waitingForAll': 1}, {**good, 'waitingForAll': True}):
             self.status.write_text(json.dumps(invalid))
             self.assertNotIn('waitingForAll', cluster.read_status(now=1001))
+        self.status.write_text(json.dumps({**good, 'standby': 'offline'}))
+        self.assertEqual(cluster.read_status(now=1001)['standby'], 'offline')
+        for invalid in ({**good, 'standby': 'private detail'}, {**waiting, 'standby': 'offline'}):
+            self.status.write_text(json.dumps(invalid))
+            self.assertNotIn('standby', cluster.read_status(now=1001))
         self.status.write_text(json.dumps(good))
         self.status.chmod(0o666)
         self.assertEqual(cluster.read_status(now=1001)['state'], 'unknown')

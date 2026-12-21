@@ -1,5 +1,6 @@
 """Reduce local cluster evidence to a small status without CIB credentials."""
 import re
+import time
 from xml.etree import ElementTree as ET
 
 RESOURCE = 'proxypermit-vip'
@@ -89,8 +90,69 @@ def fencing_coverage(fencers, ready, members):
     return covered == members and len(members) == 2, available == members and len(members) == 2
 
 
+INFINITY = 1000000
+STANDBY_STATES = frozenset(('available', 'offline', 'standby', 'maintenance', 'excluded'))
+
+
+def duration(value):
+    """Seconds in a Pacemaker interval such as 600, 600s, 10min or 1h; None when unknown."""
+    match = re.fullmatch(r'\s*([0-9]{1,9})\s*(ms|msec|s|sec|m|min|h|hr)?\s*', value or '')
+    if not match:
+        return None
+    unit = match.group(2) or 's'
+    if unit in ('ms', 'msec'):
+        return int(match.group(1)) // 1000
+    return int(match.group(1)) * {'s': 1, 'sec': 1, 'm': 60, 'min': 60, 'h': 3600, 'hr': 3600}[unit]
+
+
+def vip_excluded(cib, node, resource_options, now):
+    """True when unexpired VIP failures on a node reach the migration threshold."""
+    threshold = resource_options.get('migration-threshold', 'INFINITY')
+    threshold = INFINITY if threshold.upper() in ('INFINITY', '+INFINITY') else int(threshold) if threshold.isdigit() else None
+    if threshold is None or threshold <= 0:
+        return False  # 0 disables the threshold; anything else is not proof of exclusion.
+    failures, last = 0, 0
+    for state in cib.findall('status/node_state'):
+        if state.get('uname') != node:
+            continue
+        for pair in state.iter('nvpair'):
+            name, value = pair.get('name') or '', pair.get('value') or ''
+            if name.startswith(f'fail-count-{RESOURCE}#'):
+                failures += INFINITY if value.upper() in ('INFINITY', '+INFINITY') else int(value) if value.isdigit() else 0
+            elif name.startswith(f'last-failure-{RESOURCE}#') and value.isdigit():
+                last = max(last, int(value))
+    expiry = duration(resource_options.get('failure-timeout', '0'))
+    if expiry and last and last + expiry <= now:
+        return False
+    return failures >= threshold
+
+
+def standby(cib, monitor, members, owner, resource_options, now):
+    """Whether the node that does not hold the VIP could take it over now.
+
+    Returns None when crm_mon does not describe the peer, so missing evidence
+    never produces a warning of its own.
+    """
+    peers = members - {owner}
+    if len(peers) != 1:
+        return None
+    peer = peers.pop()
+    node = next((item for item in monitor.findall('nodes/node') if item.get('name') == peer), None)
+    if node is None:
+        return None
+    if (not enabled(node.get('online')) or any(enabled(node.get(key)) for key in ('unclean', 'pending', 'shutdown'))):
+        return 'offline'
+    if enabled(node.get('standby')) or enabled(node.get('standby_onfail')):
+        return 'standby'
+    if enabled(node.get('maintenance')):
+        return 'maintenance'
+    if vip_excluded(cib, peer, resource_options, now):
+        return 'excluded'
+    return 'available'
+
+
 def summarize(cib_text, monitor_text, device_text, crypto_text, local_vip, local_name, *,
-              quorum_text, native_credential='unknown'):
+              quorum_text, native_credential='unknown', now=None):
     cib, monitor = xml(cib_text), xml(monitor_text)
     configuration = cib.find('configuration')
     if configuration is None:
@@ -158,6 +220,12 @@ def summarize(cib_text, monitor_text, device_text, crypto_text, local_vip, local
         state = 'degraded'
     else:
         state = 'protected'
+    standby_status = {}
+    if state in ('protected', 'degraded') and len(nodes) == 1 and len(members) == 2:
+        peer = standby(cib, monitor, members, nodes[0].get('name'), resource_options,
+                       time.time() if now is None else now)
+        if peer is not None:
+            standby_status['standby'] = peer
     return dict(state=state, owners=max(owners, 1 if local_vip else 0), quorate=quorate,
                 witnessConnected=witness, fencingConfigured=fencing_configured, fencingReady=fencer_ready,
-                policySafe=policy_safe, **quorum_status, **credential_status)
+                policySafe=policy_safe, **quorum_status, **credential_status, **standby_status)

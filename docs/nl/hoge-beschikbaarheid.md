@@ -172,6 +172,15 @@ de witness kan bijvoorbeeld wegvallen terwijl beide proxynodes samen nog quorum
 hebben. Zie [onderhoud aan een beveiligd cluster](beheer.md#onderhoud-aan-een-door-het-os-beveiligd-cluster)
 en de [roadmap](vervolgwerk.md) voor de ondersteunde grenzen en resterende stappen.
 
+De bescherming kan staan terwijl failover niet mogelijk is: met de witness
+houdt één node quorum en het VIP als de andere uit staat. Instellingen toont dan
+ook **Geen standby beschikbaar** met de reden, en het clusteroverzicht op de
+pagina Overzicht vraagt aandacht. De andere node is offline, staat in standby of
+in onderhoudsmodus, of is na een fout uitgesloten van het VIP. Zo'n uitsluiting
+vervalt vanzelf na de `failure-timeout` (10 minuten bij nieuwe clusters). Wil je
+dat eerder, controleer dan eerst de node en voer daarna
+`sudo crm_resource --cleanup --resource proxypermit-vip` uit.
+
 ### Een beschermd cluster voorbereiden (experimenteel)
 
 Systeembeheerders kunnen **Instellingen → Hoge beschikbaarheid →

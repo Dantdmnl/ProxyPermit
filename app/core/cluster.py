@@ -6,6 +6,7 @@ import re
 import stat
 import time
 
+from .cluster_evidence import STANDBY_STATES
 from .tinyproxy import ConfigError
 
 PROFILE = Path('/etc/proxypermit/cluster-protection.json')
@@ -91,6 +92,8 @@ def read_status(now=None, *, include_migration=False):
             result['waitingForAll'] = True
         if credential is not None:
             result['localFencingCredential'] = credential
+        if state in ('protected', 'degraded') and value.get('standby') in STANDBY_STATES:
+            result['standby'] = value['standby']
         if include_migration and valid_for and value.get('migrationPhase') in MIGRATION_PHASES:
             result['migrationPhase'] = value['migrationPhase']
             result.update(migration_reference(value.get('operation'), value.get('planHash')))

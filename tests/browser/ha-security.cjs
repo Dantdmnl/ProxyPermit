@@ -396,6 +396,24 @@ async function main() {
             await page.goto(base + '/settings?lang=' + language);
             await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor();
         }
+        writeFileSync(file('cluster-status.json'), JSON.stringify({
+            state: 'protected', validFor: 20, owners: 1, quorate: true, witnessConnected: true,
+            fencingConfigured: true, fencingReady: true, policySafe: true, standby: 'offline'
+        }));
+        for (const [language, reason] of [
+            ['en', 'No standby available: the other node is offline. Failover is not possible until it rejoins.'],
+            ['nl', 'Geen standby beschikbaar: de andere node is offline. Failover is pas weer mogelijk als die terug in het cluster is.']
+        ]) {
+            await page.goto(base + '/settings?lang=' + language);
+            await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor();
+        }
+        writeFileSync(file('cluster-status.json'), JSON.stringify({
+            state: 'protected', validFor: 20, owners: 1, quorate: true, witnessConnected: true,
+            fencingConfigured: true, fencingReady: true, policySafe: true, standby: 'available'
+        }));
+        await page.goto(base + '/settings?lang=nl');
+        await page.locator('#ha-protection-status').filter({ hasText: 'Quorum bevestigd; fencing ingesteld' }).waitFor();
+        assert.ok(!(await page.locator('#ha-protection-status').textContent()).includes('Geen standby'));
         writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'unsafe', validFor: 20 }));
         await page.reload();
         await page.locator('#ha-protection-status').filter({ hasText: 'Tegenstrijdig clusterbezit gedetecteerd' }).waitFor();
@@ -432,6 +450,18 @@ async function main() {
                     assert.ok(width < 651 ? b.y >= a.y + a.height : Math.abs(a.y - b.y) < 1, JSON.stringify({ width, a, b }));
                 }
             }
+        }
+        writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'protected', checked: Math.floor(Date.now() / 1000),
+            validFor: 20, owners: 1, quorate: true, witnessConnected: true, fencingConfigured: true, fencingReady: true,
+            policySafe: true, standby: 'excluded' }));
+        for (const [language, note, summary] of [
+            ['en', 'No standby available', 'The cluster needs attention.'],
+            ['nl', 'Geen standby beschikbaar', 'Het cluster vraagt aandacht.']
+        ]) {
+            await page.goto(base + '/?lang=' + language);
+            await page.locator('#clusterProtection').filter({ hasText: note }).waitFor();
+            assert.equal(await page.locator('#clusterProtection').getAttribute('data-state'), 'fault');
+            await page.locator('#clusterSummary').filter({ hasText: summary }).waitFor();
         }
         contact(600);
         await page.goto(base + '/?lang=en');

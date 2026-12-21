@@ -162,6 +162,14 @@ as healthy indefinitely. When protection needs attention, Settings identifies
 which checks could not be confirmed. For example, the witness connection can be
 unconfirmed while the two proxy nodes together still have quorum. Use an actual
 fencing test to validate takeover.
+
+Protection can hold while no failover is possible: with the witness, one node
+keeps quorum and the VIP when the other is off. Settings then adds **No standby
+available** with the reason, and the cluster overview on the Overview page asks
+for attention. The other node is offline, in standby or in maintenance mode, or
+is excluded from the VIP after a failure. An exclusion ends by itself after the
+`failure-timeout` (10 minutes on new clusters). To end it sooner, check the node
+first, then run `sudo crm_resource --cleanup --resource proxypermit-vip`.
 See [protected-cluster maintenance](administration.md#maintenance-on-an-os-protected-cluster)
 and the [roadmap](planned-work.md) for the supported boundary and remaining work.
 
