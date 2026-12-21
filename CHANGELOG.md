@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Record the missing-standby test on the protected Proxmox pair in the verification report.
 - Show when a protected cluster has no standby. With the witness, one node keeps quorum and the VIP while the other is off, so protection still holds but failover is not possible. Settings now adds "No standby available" with the reason: the other node is offline, in standby or in maintenance mode, or is excluded from the VIP after a failure that has not yet expired. The cluster overview on the Overview page asks for attention in that case.
 
 - Record partition, power-loss and long-absence tests on the protected Proxmox pair in the verification report, and add roadmap items for showing a missing standby and shortening failover.
