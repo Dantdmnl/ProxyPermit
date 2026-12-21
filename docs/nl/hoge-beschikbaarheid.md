@@ -493,6 +493,41 @@ onderbreking merken. Staat er een fout op A geregistreerd, zoek dan eerst de
 oorzaak; `status` toont het opschoonbevel. Gebruik nooit `crm_resource --move` of
 `pcs resource move`: die laten een blijvende plaatsingsregel achter.
 
+#### Het VIP automatisch terugzetten
+
+Beleidswijzigingen doe je op A. Bereikt je beheernetwerk alleen het VIP, dan
+kun je A het VIP zelf laten terugnemen. Zet daarvoor in `/etc/proxypermit/.env`
+op node A:
+
+```ini
+VIP_AUTO_RETURN=true
+VIP_AUTO_RETURN_DELAY=15
+```
+
+Een timer controleert elke minuut; na een wijziging is geen herstart nodig. De
+terugkeer gebruikt dezelfde controles en dezelfde tijdelijke regel als
+`return-to-a`, en vereist daarnaast dat:
+
+- alle controles zonder onderbreking `VIP_AUTO_RETURN_DELAY` minuten slagen
+  (5 tot 1440, standaard 15);
+- Pacemaker op A minstens zo lang draait, zodat een herstarte of gefencete A
+  een volledige periode wacht;
+- B in de afgelopen 90 seconden de beleidsrevisie heeft bevestigd die A heeft
+  gepubliceerd, zonder publicatiefout.
+
+Clients merken dezelfde korte onderbreking als bij een handmatige terugkeer;
+kies dus een vertraging die bij je gebruikers past. Het auditlog legt
+`cluster_vip_auto_return_requested` en `cluster_vip_auto_returned` vast, op naam
+van `automatic`.
+
+Verlaat het VIP A binnen een uur na een automatische terugkeer opnieuw, dan zet
+A het VIP niet meer zelf terug en legt `cluster_vip_auto_return_suspended` vast.
+Een mislukte automatische verplaatsing doet hetzelfde. Gepland onderhoud of
+standby van A telt niet mee. Zoek de oorzaak en voer daarna `return-to-a` uit;
+een geslaagde handmatige terugkeer zet de automatische terugkeer weer aan.
+`status` toont de instelling, een eventuele schorsing en wanneer de volgende
+terugkeer mogelijk is.
+
 ### Een gestopt of haperend VIP onderzoeken
 
 Maak via SSH verbinding met het eigen adres van elke node. Vergelijk welke

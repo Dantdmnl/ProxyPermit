@@ -4,6 +4,25 @@
 
 ## 21 december 2026
 
+### Automatische terugkeer van het VIP op het beveiligde Proxmox-paar
+
+Beide nodes zijn bijgewerkt naar de feature-branch, A eerst. A kreeg
+`VIP_AUTO_RETURN=true` met de kortste vertraging van 5 minuten, en een probe op
+de witness stuurde elke seconde een proxyverzoek via het VIP.
+
+| Stap | Resultaat |
+| --- | --- |
+| VIP naar B verplaatst via een tijdelijke standby van A | A begon zijn wachttijd bij de eerste controle na de standby |
+| Einde van de wachttijd | A nam het VIP na precies 5 minuten terug; 2 probeverzoeken gemist (ongeveer 5 s); geen tijdelijke regel achtergebleven |
+| Gesimuleerde VIP-fout op A binnen het uur (`crm_resource --fail`) | VIP op B; A schortte de automatische terugkeer bij de volgende controle op en legde `cluster_vip_auto_return_suspended` vast |
+| Fout op A opgeruimd | het VIP bleef op B zolang de terugkeer was opgeschort |
+| `cluster_vip return-to-a` | VIP op A, opschorting opgeheven |
+
+Het auditlog schreef de automatische gebeurtenissen toe aan `automatic`. Daarna
+is de instelling weer verwijderd. De gezondheidscontrole die elke minuut draait,
+schreef per minuut twee PAM-sessieregels naar het log; de console verbergt die
+nu als routine.
+
 ### Ontbrekende standby op het beveiligde Proxmox-paar
 
 Het paar (A 8104, B 8107, witness 8106) is met

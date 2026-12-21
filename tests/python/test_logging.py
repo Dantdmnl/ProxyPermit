@@ -16,6 +16,22 @@ from scripts.deploy.logging_policy import assets
 
 
 class LoggingTests(unittest.TestCase):
+    def test_routine_timer_lines_match_the_installed_unit_descriptions(self):
+        from scripts.deploy.cluster_status import assets as cluster_assets
+        units = {path.name: text for path, text in cluster_assets(Path('/opt/proxypermit/current')).items()}
+        for unit, lines in logs.ROUTINE_UNIT_LINES.items():
+            description = next(line.split('=', 1)[1] for line in units[unit].splitlines()
+                               if line.startswith('Description='))
+            self.assertEqual(lines[1], f'Starting {unit} - {description}...')
+            self.assertEqual(lines[2], f'Finished {unit} - {description}.')
+            self.assertIn(unit, logs.UNITS)
+        for raw, hidden in (('pam_unix(runuser:session): session opened for user proxypermit(uid=999) by (uid=0)', True),
+                            ('pam_unix(runuser:session): session closed for user proxypermit', True),
+                            ('pam_unix(runuser:session): session opened for user root(uid=0) by (uid=0)', False)):
+            with self.subTest(raw=raw):
+                item = dict(level='INFO', _raw=raw, message=raw, _unit='proxypermit-vip-return.service', _time=1.0)
+                self.assertEqual(not logs.presentation_records([item])[0], hidden)
+
     def test_tls_warning_priority_and_grouping_preserve_raw_search(self):
         raw = '[2026-11-17 11:12:44 +0000] [42] [WARNING] Invalid request from ip=10.0.0.4: [SSL: SSLV3_ALERT_CERTIFICATE_UNKNOWN] sslv3 alert certificate unknown (_ssl.c:2570)'
         timestamp = int(self.now // 60) * 60 - 59
