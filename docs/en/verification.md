@@ -2,6 +2,50 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 21 December 2026
+
+### Partitions, power loss and a long absence on the protected Proxmox pair
+
+The protected pair (A 8104, B 8107, witness 8106) was first upgraded with
+`--upgrade --cluster-maintenance` to the main branch, A first. Both upgrades
+replaced the VIP agent, because it matched the previous release. B's upgrade
+moved the VIP to A, and the probe missed 2 requests (about 4 seconds). The CIB
+then received the 20-second VIP monitor, and ProxyPermit's own comparison
+recognized the result as its configuration. Throughout the tests, a probe on the
+witness sent a proxy request through the VIP every second.
+
+To create a partition, an nftables table on one node dropped only Corosync
+(UDP 5405) and the quorum device (TCP 5403). SSH stayed reachable, and the table
+disappeared with the fenced node's restart.
+
+| Test | Membership lost | Fenced | VIP served again | Proxy requests missed |
+| --- | --- | --- | --- | --- |
+| Partition of B, without the VIP | after 6.3 s | after 16 s (fence 2.5 s) | stayed on A | none |
+| Partition of A, the VIP owner | after 6.4 s | after 15 s (fence 3 s) | on B after 21 s | 2 (about 5 s) |
+| Hard stop of B, the VIP owner | after about 5 s | after about 12 s (fence 0.7 s) | on A after about 17 s | 6 (about 16 s) |
+
+A partitioned VIP owner kept serving until it was fenced, so the proxy was only
+unavailable between the power-off and the VIP start on the peer. In every test
+the node without quorum was powered off by the other node and the VIP was never
+served twice. Each fenced node was started through the Proxmox API and rejoined
+after 40 to 52 seconds, without moving the VIP back.
+
+After the hard stop, B stayed off for 15 minutes. A kept quorum with the
+witness, and the probe missed no requests. B rejoined 47 seconds after its
+start, the VIP stayed on A, both nodes reported `protected` with a current
+fencing credential, and B's policy was `synchronized` at A's revision.
+
+Two points for follow-up work came up:
+
+- In all three tests, Pacemaker requested fencing about 6 seconds after losing
+  the member, and the VIP start then took another 5 to 6 seconds while
+  Keepalived waited as backup. Together these account for most of the 16
+  seconds without a proxy after a power loss.
+- While B was off, A reported cluster protection as `protected`. That state means
+  that no unsafe takeover is possible, not that a standby is available. The
+  console showed the peer as out of contact, but the protection label did not
+  say that a failover was impossible.
+
 ## 19 December 2026
 
 ### VIP monitor timeouts traced to paused guests

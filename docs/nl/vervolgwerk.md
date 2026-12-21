@@ -113,7 +113,9 @@ het gebruikte platform.
 - [x] De timer voor het ophalen van beleid aanmaken wanneer node B via de commandoregel wordt geïnstalleerd, en een klokverschil benoemen wanneer een koppelcode wordt geweigerd.
 - [x] Het VIP na herstel alleen via een expliciete, gecontroleerde actie naar A terugzetten (`scripts.deploy.cluster_vip`).
 - [ ] Aanvullende virtualisatieplatformen en fysieke hosts ondersteunen, met per platform de mogelijkheden en beperkingen.
-- [ ] Clusterherstel na stroomuitval, netwerkonderbrekingen en een lang offline gebleven node verder controleren voordat de volledige inrichting als productieklaar wordt aangeboden.
+- [x] Clusterherstel na stroomuitval, netwerkonderbrekingen en een lang offline gebleven node verder controleren. Zie de [labtests](verification.md#partities-stroomuitval-en-een-lange-afwezigheid-op-het-beveiligde-proxmox-paar).
+- [ ] In de console tonen wanneer de clusterbescherming staat maar er geen standby beschikbaar is, bijvoorbeeld terwijl de andere node uit staat.
+- [ ] Failover na stroomuitval verkorten: Pacemaker vraagt ongeveer 6 seconden na het verlies van een lid om fencing, en Keepalived wacht daarna nog 5 tot 6 seconden als back-up voordat het het VIP bedient.
 - [x] De oorzaak van incidentele time-outs van de VIP-monitor onderzoeken: de labgasten met 1 vCPU pauzeerden 15 tot 38 seconden bij drukte op de host. Een vastgelopen gezondheidscontrole krijgt nu nog één poging, en nieuwe clusters geven de monitor 20 seconden. Zie de [diagnose](verification.md#time-outs-van-de-vip-monitor-herleid-tot-gepauzeerde-gasten).
 - [x] Het VIP verplaatsbaar houden na automatische updates: waarschuwen voordat fencingtokens verlopen, een enkele VIP-fout laten verlopen en voorkomen dat needrestart clusterdiensten herstart. Zie het [labincident](verification.md#vip-onbereikbaar-na-automatische-updates-op-een-beveiligd-proxmox-paar).
 
