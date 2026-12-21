@@ -76,6 +76,20 @@ class LocaleTests(unittest.TestCase):
         for source, translated in CATALOGS['en'].items():
             self.assertEqual(sorted(re.findall(r'\{\d+\}', source)), sorted(re.findall(r'\{\d+\}', translated)), source)
 
+    def test_literal_browser_strings_are_in_the_english_catalog(self):
+        import re
+        # Text that reads the same in both languages needs no entry.
+        neutral = {'⚠', 'HOST:', 'SYS:'}
+        missing = []
+        for path in sorted(Path('app/static/js').glob('*.js')):
+            text = path.read_text(encoding='utf-8')
+            for kind, quote, body in re.findall(r"I18n\.(t|fragment)\((['\"])((?:\\.|(?!\2).)*)\2\)", text):
+                body = body.replace("\\'", "'")
+                parts = [body] if kind == 't' else re.findall(r'(?:^|>)([^<>]+)(?=<|$)', body)
+                missing.extend(f'{path.name}: {part.strip()}' for part in parts
+                               if part.strip() and part.strip() not in neutral and part.strip() not in CATALOGS['en'])
+        self.assertEqual(missing, [])
+
     def test_unknown_user_text_remains_unchanged(self):
         with main.app.test_request_context('/?lang=en'):
             main.app.preprocess_request()
