@@ -435,7 +435,8 @@ sudo bash install.sh --uninstall --apply
 
 Gebruik de getoonde back-upnaam om de
 [beheerconsole te herstellen](#terugzetten-vanuit-een-back-up).
-Configuratie, accounts, logs, releases en back-ups blijven beschikbaar. Tinyproxy, Keepalived,
+Configuratie, accounts, logs, releases en back-ups blijven beschikbaar; de
+retentietimers laten de eigen logs verder verlopen. Tinyproxy, Keepalived,
 het serviceaccount en de systeempakketten blijven op de host. Plan bij bestaande
 HA-synchronisatie eerst een onderhoudsmoment. De synchronisatie kan afhankelijk
 zijn van de beheer-API op deze node.
@@ -453,7 +454,8 @@ ProxyPermit-logs, releases en herstelback-ups. Exporteer vooraf wat je wilt
 bewaren. Tinyproxy kan kort herstarten om terug te schakelen naar de
 systeemlogging. SSH-instellingen, vaste regels voor beheertoegang,
 UFW-configuratie, Tinyproxy-configuratie en systeempakketten blijven behouden.
-Neem een HA-node eerst uit bedrijf. Gebruik bij een beveiligd HA-cluster ook
+Een latere installatie begint daardoor met de bestaande Tinyproxy-filterlijst;
+vervang die eerst als je leeg wilt beginnen. Neem een HA-node eerst uit bedrijf. Gebruik bij een beveiligd HA-cluster ook
 `--detached-ha` na het loskoppelen en uit bedrijf nemen van de node.
 
 ## Opslaan en activeren
