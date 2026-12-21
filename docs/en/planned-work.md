@@ -110,7 +110,9 @@ platform.
 - [x] Create the policy pull timer when node B is installed from the command line, and name a clock difference when a pairing code is rejected.
 - [x] Return the VIP to A after recovery only through an explicit, checked action (`scripts.deploy.cluster_vip`).
 - [ ] Support additional virtualization platforms and physical hosts, documenting each platform's capabilities and limitations.
-- [ ] Extend cluster recovery checks for power loss, network partitions and nodes returning after a long absence before offering the full setup as production-ready.
+- [x] Extend cluster recovery checks for power loss, network partitions and nodes returning after a long absence. See the [lab tests](verification.md#partitions-power-loss-and-a-long-absence-on-the-protected-proxmox-pair).
+- [ ] Show in the console when cluster protection holds but no standby is available, for example while the peer is off.
+- [ ] Shorten failover after a power loss: Pacemaker requests fencing about 6 seconds after losing a member, and Keepalived then waits 5 to 6 seconds as backup before serving the VIP.
 - [x] Diagnose the cause of intermittent VIP monitor timeouts: the 1-vCPU lab guests paused for 15 to 38 seconds under host contention. A stalled health probe now gets one more attempt, and new clusters allow the monitor 20 seconds. See the [diagnosis](verification.md#vip-monitor-timeouts-traced-to-paused-guests).
 - [x] Keep the VIP movable after unattended updates: warn before fencing credentials expire, let a single VIP failure expire and keep needrestart from restarting cluster services. See the [lab incident](verification.md#vip-unavailable-after-automatic-updates-on-a-protected-proxmox-pair).
 

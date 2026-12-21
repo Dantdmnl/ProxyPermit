@@ -2,6 +2,51 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 21 december 2026
+
+### Partities, stroomuitval en een lange afwezigheid op het beveiligde Proxmox-paar
+
+Het beveiligde paar (A 8104, B 8107, witness 8106) is eerst met
+`--upgrade --cluster-maintenance` bijgewerkt naar de main-branch, eerst A.
+Beide upgrades vervingen de VIP-agent, omdat die overeenkwam met de vorige
+release. De upgrade van B verplaatste het VIP naar A, en de controle miste
+2 verzoeken (ongeveer 4 seconden). Daarna kreeg de CIB de VIP-monitor van
+20 seconden, en de eigen vergelijking van ProxyPermit herkende het resultaat als
+de eigen configuratie. Tijdens alle tests stuurde een controle op de witness
+elke seconde een proxyverzoek via het VIP.
+
+Voor een partitie blokkeerde een nftables-tabel op één node alleen Corosync
+(UDP 5405) en het quorumapparaat (TCP 5403). SSH bleef bereikbaar, en de tabel
+verdween met de herstart van de gefencete node.
+
+| Test | Lidmaatschap verloren | Gefenced | VIP weer bediend | Gemiste proxyverzoeken |
+| --- | --- | --- | --- | --- |
+| Partitie van B, zonder VIP | na 6,3 s | na 16 s (fence 2,5 s) | bleef op A | geen |
+| Partitie van A, de VIP-eigenaar | na 6,4 s | na 15 s (fence 3 s) | op B na 21 s | 2 (ongeveer 5 s) |
+| Harde stop van B, de VIP-eigenaar | na ongeveer 5 s | na ongeveer 12 s (fence 0,7 s) | op A na ongeveer 17 s | 6 (ongeveer 16 s) |
+
+Een afgesneden VIP-eigenaar bleef bedienen tot hij werd gefenced, dus de proxy
+was alleen onbereikbaar tussen het uitschakelen en de start van het VIP op de
+andere node. In elke test zette de andere node de node zonder quorum uit, en
+het VIP werd nooit dubbel bediend. Elke gefencete node is via de Proxmox-API
+gestart en sloot na 40 tot 52 seconden weer aan, zonder het VIP terug te nemen.
+
+Na de harde stop bleef B 15 minuten uit. A hield quorum met de witness, en de
+controle miste geen verzoeken. B sloot 47 seconden na de start weer aan, het VIP
+bleef op A, beide nodes meldden `protected` met een geldige fencingsleutel, en
+het beleid van B was `synchronized` op de revisie van A.
+
+Twee punten voor vervolgwerk kwamen naar voren:
+
+- In alle drie de tests vroeg Pacemaker ongeveer 6 seconden na het verlies van
+  het lid om fencing, en de start van het VIP duurde daarna nog 5 tot
+  6 seconden, terwijl Keepalived als back-up wachtte. Samen verklaren deze het
+  grootste deel van de 16 seconden zonder proxy na stroomuitval.
+- Terwijl B uit stond, meldde A de clusterbescherming als `protected`. Die status
+  betekent dat geen onveilige overname mogelijk is, niet dat er een standby
+  beschikbaar is. De console toonde de andere node als zonder contact, maar het
+  label van de bescherming zei niet dat failover onmogelijk was.
+
 ## 19 december 2026
 
 ### Time-outs van de VIP-monitor herleid tot gepauzeerde gasten
