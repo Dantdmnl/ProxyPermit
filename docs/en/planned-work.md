@@ -6,7 +6,7 @@ Which improvements are coming, and what will they mean for administrators? The
 main development priority is HA with protection against unsafe takeover.
 Usability, HTTPS and logging are also areas of focus.
 
-Updated on 17 December 2026, using **v1.4.2** as the baseline for released
+Updated on 21 December 2026, using **v1.4.3** as the baseline for released
 features. There are no promised delivery dates, and the order may change.
 
 **How to read this page:** a checked item is an implemented or experimentally
@@ -17,7 +17,7 @@ technical test results and limitations.
 
 ## What you can use today
 
-The following capabilities are included in v1.4.2:
+The following capabilities are included in v1.4.3:
 
 | Capability | What it means for you |
 | --- | --- |
@@ -36,6 +36,14 @@ The normal HA wizard does not yet configure that cluster for you.
     out. Upgrading does not enable additional protection automatically. Read
     [HA setup and its limits](high-availability.md#understand-failover-protection)
     before choosing a production deployment.
+
+## Added in v1.4.3
+
+- **TLS 1.3 for management and HA:** the console and the internal HA endpoint accept only TLS 1.3, so OpenSSL 3.5 and later negotiate hybrid post-quantum key exchange. Set `MANAGER_TLS_MIN_VERSION=1.2` if an older reverse proxy or monitoring system still needs TLS 1.2. See [TLS 1.3 and post-quantum key exchange](management-https.md#tls-13-and-post-quantum-key-exchange).
+- **Update notice:** system administrators see when a newer release is available. Nothing is installed automatically. See [Update notice](administration.md#update-notice).
+- **Automatic VIP return (optional):** on a protected cluster, A can take the VIP back by itself after a stable period, with protection against moving back and forth. See [automatic return](high-availability.md#return-the-vip-automatically).
+- **No standby notice:** Settings and the Overview page show when protection holds but no failover is possible, for example while the other node is off.
+- **More reliable protected clusters and policy changes:** a briefly paused node no longer loses the VIP, unattended updates no longer restart cluster services, and every step of a policy publication can be recovered after a crash, a full disk or power loss.
 
 ## Added in v1.4.2
 
@@ -59,7 +67,7 @@ The normal HA wizard does not yet configure that cluster for you.
 - **Policy recovery and diagnostics:** ProxyPermit checks the recovery copies before Tinyproxy starts. The console shows when local recovery pauses policy synchronization and when Corosync is waiting for both proxy nodes before forming quorum.
 
 Protected Corosync/Pacemaker setup remains experimental in
-[v1.4.2](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.2). Use a
+[v1.4.3](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.3). Use a
 recoverable test deployment for protected cluster provisioning and migration.
 
 ## HA with protection against unsafe takeover
