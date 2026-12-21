@@ -1540,5 +1540,10 @@
   "Nieuwste release": "Nieuwste release",
   "Releasebron": "Releasebron",
   "Laatst gecontroleerd": "Laatst gecontroleerd",
-  "Release notes": "Release notes"
+  "Release notes": "Release notes",
+  "No standby available": "Geen standby beschikbaar",
+  "No standby available: the other node is offline. Failover is not possible until it rejoins.": "Geen standby beschikbaar: de andere node is offline. Failover is pas weer mogelijk als die terug in het cluster is.",
+  "No standby available: the other node is in standby.": "Geen standby beschikbaar: de andere node staat in standby.",
+  "No standby available: the other node is in maintenance mode.": "Geen standby beschikbaar: de andere node staat in onderhoudsmodus.",
+  "No standby available: the other node is excluded from the virtual IP after a failure. Check the node, then clean up the resource.": "Geen standby beschikbaar: de andere node is na een fout uitgesloten van het virtuele IP. Controleer de node en ruim daarna de resource op."
 }

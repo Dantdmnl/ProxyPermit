@@ -232,6 +232,53 @@ class ClusterEvidenceTests(unittest.TestCase):
                        cib.replace('name="lanplus" value="1"', 'name="lanplus" value="0"')):
             self.assertFalse(self.evidence(cib=unsafe)['fencingConfigured'])
 
+    def test_reports_whether_the_peer_can_take_over_the_vip(self):
+        def nodes(**peer):
+            attributes = dict(online='true', standby='false', standby_onfail='false', maintenance='false',
+                              pending='false', unclean='false', shutdown='false')
+            attributes.update(peer)
+            listed = ' '.join(f'{key}="{value}"' for key, value in attributes.items())
+            return MONITOR.replace('<resources>', '<nodes><node name="node-a" online="true"/>'
+                                   f'<node name="node-b" {listed}/></nodes><resources>', 1)
+        def failures(count, last=1000):
+            return CIB.replace('</cib>', '<status><node_state uname="node-b"><transient_attributes><instance_attributes>'
+                               f'<nvpair name="fail-count-proxypermit-vip#monitor_5000" value="{count}"/>'
+                               f'<nvpair name="last-failure-proxypermit-vip#monitor_5000" value="{last}"/>'
+                               '</instance_attributes></transient_attributes></node_state></status></cib>')
+        def options(*pairs):
+            return CIB.replace('<nvpair name="requires" value="fencing"/>', '<nvpair name="requires" value="fencing"/>'
+                               + ''.join(f'<nvpair name="{key}" value="{value}"/>' for key, value in pairs))
+        def standby(cib=CIB, monitor=MONITOR, now=2000, **values):
+            return summarize(cib, monitor, DEVICE, CRYPTO, True, 'node-a', quorum_text=QUORUM, now=now,
+                             **values).get('standby')
+        self.assertIsNone(standby())
+        self.assertEqual(standby(monitor=nodes()), 'available')
+        for peer, expected in (({'online': 'false'}, 'offline'), ({'unclean': 'true'}, 'offline'),
+                               ({'pending': 'true'}, 'offline'), ({'shutdown': 'true'}, 'offline'),
+                               ({'standby': 'true'}, 'standby'), ({'standby_onfail': 'true'}, 'standby'),
+                               ({'maintenance': 'true'}, 'maintenance')):
+            with self.subTest(peer=peer):
+                self.assertEqual(standby(monitor=nodes(**peer)), expected)
+        self.assertEqual(standby(monitor=nodes(), cib=failures(5)), 'available')
+        self.assertEqual(standby(monitor=nodes(), cib=failures('INFINITY')), 'excluded')
+        failed = failures(1).replace('<nvpair name="requires" value="fencing"/>',
+                                     '<nvpair name="requires" value="fencing"/>'
+                                     '<nvpair name="migration-threshold" value="1"/>'
+                                     '<nvpair name="failure-timeout" value="10min"/>')
+        self.assertEqual(standby(monitor=nodes(), cib=failed, now=1000), 'excluded')
+        self.assertEqual(standby(monitor=nodes(), cib=failed, now=1599), 'excluded')
+        self.assertEqual(standby(monitor=nodes(), cib=failed, now=1600), 'available')
+        self.assertEqual(standby(monitor=nodes(), cib=failed.replace('value="1"/><nvpair name="failure', 'value="2"/>'
+                                                                    '<nvpair name="failure'), now=1000), 'available')
+        self.assertEqual(standby(monitor=nodes(), cib=failed.replace('value="1"/><nvpair name="failure', 'value="0"/>'
+                                                                    '<nvpair name="failure'), now=1000), 'available')
+        self.assertEqual(standby(monitor=nodes(), cib=options(('migration-threshold', '3')).replace(
+            '</cib>', failures(3).split('</configuration>')[1])), 'excluded')
+        self.assertNotIn('standby', summarize(CIB, nodes(online='false').replace('with_quorum="true"', 'with_quorum="false"')
+                                              .replace('nodes_running_on="1">\n<node name="node-a"/>',
+                                                       'nodes_running_on="0">'),
+                                              DEVICE, CRYPTO, False, 'node-a', quorum_text=QUORUM))
+
     def test_xml_entities_are_never_expanded(self):
         with self.assertRaises(ValueError):
             xml('<!DOCTYPE cib [<!ENTITY secret "private-fixture">]><cib>&secret;</cib>')
