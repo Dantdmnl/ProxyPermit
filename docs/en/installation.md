@@ -409,7 +409,8 @@ sudo bash install.sh --uninstall --apply
 ```
 
 Use the printed backup name to [restore the console](#restore-from-a-backup). Configuration, accounts,
-logs, releases, and backups are retained. Tinyproxy, Keepalived, the service
+logs, releases, and backups are retained; the retention timers keep expiring
+the dedicated logs. Tinyproxy, Keepalived, the service
 account, and system packages stay on the host. For an existing HA deployment
 with synchronization, schedule maintenance first because synchronization can
 depend on this node's management API.
@@ -426,7 +427,9 @@ Purge removes local accounts, manager settings, certificates, dedicated logs,
 releases and recovery backups. Export anything you need before applying it.
 Tinyproxy can briefly restart to return to host logging. SSH settings, pinned
 management access, UFW configuration, Tinyproxy configuration and system
-packages are retained. Retire an HA node first. For protected HA, use
+packages are retained. A later installation therefore starts with the
+existing Tinyproxy filter list; replace it first if you want to start empty.
+Retire an HA node first. For protected HA, use
 `--detached-ha` after completing OS detachment and retirement.
 
 ## Save and activate configuration

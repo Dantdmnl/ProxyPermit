@@ -4,6 +4,27 @@
 
 ## 21 December 2026
 
+### Release 1.4.3 on disposable Proxmox VMs
+
+The candidate archive was built from the release commit and checked with
+`sha256sum -c` on every VM. The published archive
+(`908fbe6426634ec3f6af75c67c89d3c920594429d644d769a02b78349eb24a04`) has the
+same content; it differs from the local Windows build only in line endings and
+one executable bit.
+
+| Test | Platform | Result |
+| --- | --- | --- |
+| Upgrade 1.4.2 → 1.4.3 | Standalone 8105, HTTPS console with Granian | Sign-in, filter list and Tinyproxy unchanged; `google.com` allowed, `example.com` blocked; TLS 1.2 now refused, TLS 1.3 accepted; no duplicate `.env` keys |
+| Rollback to 1.4.2 | Same VM | 1.4.2 active, TLS 1.2 accepted again, new timer units removed, sign-in and policy intact |
+| Rolling upgrade to 1.4.3 | Protected pair 8104/8107 | Both nodes on 1.4.3, `protected` with standby `available`, proxy served through the VIP |
+| Uninstall of 1.4.0-dev.2 with `--purge` | Ubuntu 24.04 VM 8100 | Data removed; SSH and the pinned management rules kept; new SSH session worked |
+| Clean installation of 1.4.3 | Same VM, HTTP on loopback | Wrong password refused, admin sign-in accepted; a rule added in the console allowed `kernel.org` (403 → 301) while `example.com` stayed blocked; audit records for sign-in, rule and activation |
+| Uninstall of 1.4.3 | Same VM | Services and timers removed; SSH and its firewall rule kept; retained logs keep their retention timers |
+
+The purge kept the Tinyproxy configuration as documented, so the clean
+installation started with the earlier filter list. The installation guide now
+says so. Afterwards VM 8100 was restored to its snapshot from before the test.
+
 ### Automatic VIP return on the protected Proxmox pair
 
 Both nodes were upgraded to the feature branch, A first. A got

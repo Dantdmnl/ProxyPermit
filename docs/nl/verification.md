@@ -4,6 +4,27 @@
 
 ## 21 december 2026
 
+### Release 1.4.3 op wegwerp-VM's in Proxmox
+
+Het kandidaatarchief is gebouwd vanaf de releasecommit en op elke VM met
+`sha256sum -c` gecontroleerd. Het gepubliceerde archief
+(`908fbe6426634ec3f6af75c67c89d3c920594429d644d769a02b78349eb24a04`) heeft
+dezelfde inhoud; het verschilt van de lokale Windows-build alleen in
+regeleinden en één uitvoerbit.
+
+| Test | Platform | Resultaat |
+| --- | --- | --- |
+| Upgrade 1.4.2 → 1.4.3 | Standalone 8105, HTTPS-console met Granian | Aanmelden, filterlijst en Tinyproxy ongewijzigd; `google.com` toegestaan, `example.com` geblokkeerd; TLS 1.2 nu geweigerd, TLS 1.3 geaccepteerd; geen dubbele `.env`-sleutels |
+| Rollback naar 1.4.2 | Dezelfde VM | 1.4.2 actief, TLS 1.2 weer geaccepteerd, nieuwe timers verwijderd, aanmelden en beleid intact |
+| Rolling upgrade naar 1.4.3 | Beveiligd paar 8104/8107 | Beide nodes op 1.4.3, `protected` met standby `available`, proxy bediend via het VIP |
+| Uninstall van 1.4.0-dev.2 met `--purge` | Ubuntu 24.04-VM 8100 | Gegevens verwijderd; SSH en de vaste beheerregels behouden; nieuwe SSH-sessie werkte |
+| Schone installatie van 1.4.3 | Dezelfde VM, HTTP op loopback | Fout wachtwoord geweigerd, admin-aanmelding geaccepteerd; een regel uit de console liet `kernel.org` toe (403 → 301) terwijl `example.com` geblokkeerd bleef; auditregels voor aanmelding, regel en activering |
+| Uninstall van 1.4.3 | Dezelfde VM | Services en timers verwijderd; SSH en de firewallregel behouden; bewaarde logs houden hun retentietimers |
+
+De purge liet de Tinyproxy-configuratie staan, zoals gedocumenteerd, waardoor
+de schone installatie met de eerdere filterlijst begon. De installatiehandleiding
+vermeldt dat nu. Daarna is VM 8100 teruggezet naar de snapshot van vóór de test.
+
 ### Automatische terugkeer van het VIP op het beveiligde Proxmox-paar
 
 Beide nodes zijn bijgewerkt naar de feature-branch, A eerst. A kreeg
