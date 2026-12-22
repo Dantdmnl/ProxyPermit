@@ -547,6 +547,23 @@ beide proxynodes draait en of ze elkaar via het clusternetwerk bereiken. Herstel
 een ontbrekende node of volg de herstelprocedure van het OS-cluster. Laat het
 VIP tijdens het herstel onder clusterbeheer. Zie [Corosync votequorum](https://manpages.debian.org/bookworm/corosync/votequorum.5.en.html).
 
+Dezelfde wachttoestand komt terug als één node alleen draait en de witness
+kwijtraakt, ook al is het maar enkele seconden. Het VIP blijft dan weg, ook als
+de witness weer bereikbaar is, totdat de andere node terug is. Start de andere
+node als dat kan. Moet B uit blijven en is A geblokkeerd, voer dan op A uit:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.cluster_replace status
+sudo .venv/bin/python -m scripts.deploy.cluster_replace recover-quorum --retired-vm B_VMID
+```
+
+Ga alleen verder als `status` als volgende stap `recover-quorum` noemt, en gebruik
+de `standbyTarget` daaruit als `B_VMID`. Het commando weigert als de witness niet
+verbonden is of Proxmox niet bevestigt dat B uit staat. B wordt niet verwijderd en
+kan later weer aansluiten. Voor B bestaat zo'n commando niet: is B geblokkeerd,
+breng dan A terug.
+
 Controleer bij een cluster dat je via het OS beheert welk quorumbeleid is
 ingesteld. In het libvirt-testprofiel kregen A en de witness al quorum terwijl
 B nog uitstond. Leg bij een koude start het ingestelde beleid en het aantal

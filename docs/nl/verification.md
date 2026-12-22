@@ -2,6 +2,54 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 22 december 2026
+
+### Duur van een failover na stroomuitval, en een node die alleen draait
+
+Gemeten op het beveiligde Proxmox-paar (A 8104, B 8107, witness 8106) met
+release 1.4.3. Een probe op de witness maakte ongeveer elke 0,1 seconde
+verbinding via het VIP, terwijl de node met het VIP via de Proxmox-API hard werd
+gestopt.
+
+Als een node wegvalt, heeft Corosync 6,6 seconden nodig om dat te bevestigen.
+Daarna wacht het op de stem van de quorum device. De witness geeft die stem pas
+als hij de dode node als verloren beschouwt: 1,5 keer de heartbeat van 8
+seconden, dus 12 seconden na het laatste bericht van die node. Pas daarna vraagt
+Pacemaker om fencing. Ter vergelijking is `quorum.device.timeout` in de test ook
+op 6 seconden gezet in plaats van de standaard 10. De heartbeat is dan 4,8
+seconden.
+
+| Timeout quorum device | Gestopte node | Wachten op de stem van de witness | Tijd zonder proxy |
+| --- | --- | --- | --- |
+| 10 s (standaard) | A | 3,4 s | 15,6 s |
+| 10 s (standaard) | B | 5,6 s | 19,1 s |
+| 6 s (alleen test) | A | 0,6 s | 13,5 s |
+| 6 s (alleen test) | B | 0,6 s | 13,5 s |
+
+De kortere timeout is **niet** overgenomen, vanwege wat er gebeurt als één node
+alleen draait. Terwijl B uit stond, is alleen de verbinding tussen A en de
+witness enkele seconden geblokkeerd:
+
+| Timeout quorum device | Verbinding geblokkeerd | Resultaat op A |
+| --- | --- | --- |
+| 6 s (alleen test) | 3 s | quorum kwijt na 3,7 s |
+| 10 s (standaard) | 7 s | quorum kwijt na 8,5 s |
+| 10 s (standaard), Corosync net gestart | 12 s | quorum kwijt na 12,9 s |
+
+In alle drie de gevallen kreeg A geen quorum terug toen de witness weer
+bereikbaar was. `wait_for_all` geldt opnieuw zodra het quorum verloren is. A had
+dus 2 van de 3 stemmen, maar bleef geblokkeerd en het VIP bleef weg.
+`cluster_replace recover-quorum` bevestigde via Proxmox dat B uit stond en bracht
+het VIP in 14 seconden terug op A. B sloot daarna gewoon weer aan en het VIP
+bleef op A. Elke onderbreking is één keer gemeten; de tijden geven dus een orde
+van grootte aan, geen grens.
+
+Tijdens de test is `corosync.conf` op A door de testprocedure zelf geleegd: de
+reservekopie stond nog niet op schijf toen de node hard werd gestopt. Het bestand
+is opnieuw opgebouwd en kwam overeen met de hash die bij de installatie is
+vastgelegd. Beide nodes eindigden de test met de oorspronkelijke configuratie, 3
+stemmen en het VIP op A.
+
 ## 21 december 2026
 
 ### Release 1.4.3 op wegwerp-VM's in Proxmox

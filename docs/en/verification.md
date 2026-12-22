@@ -2,6 +2,51 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 22 December 2026
+
+### Failover time after a power loss, and a node running alone
+
+Measured on the protected Proxmox pair (A 8104, B 8107, witness 8106) with
+release 1.4.3. A probe on the witness opened a connection through the VIP
+about every 0.1 seconds while the VIP owner was stopped hard through the
+Proxmox API.
+
+After losing a member, Corosync needs 6.6 seconds to confirm it. It then waits
+for the vote of the quorum device. The witness gives that vote only after it has
+declared the dead node lost: 1.5 times the heartbeat of 8 seconds, so 12
+seconds after the node's last message. Pacemaker requests fencing after that.
+For comparison, the test also set `quorum.device.timeout` to 6 seconds instead
+of the default 10, which gives a heartbeat of 4.8 seconds.
+
+| Quorum device timeout | Stopped node | Wait for the witness vote | Time without a proxy |
+| --- | --- | --- | --- |
+| 10 s (default) | A | 3.4 s | 15.6 s |
+| 10 s (default) | B | 5.6 s | 19.1 s |
+| 6 s (test only) | A | 0.6 s | 13.5 s |
+| 6 s (test only) | B | 0.6 s | 13.5 s |
+
+The shorter timeout is **not** adopted, because of what happens while one node
+runs alone. With B off, only the connection between A and the witness was
+blocked for a few seconds:
+
+| Quorum device timeout | Connection blocked | Result on A |
+| --- | --- | --- |
+| 6 s (test only) | 3 s | quorum lost after 3.7 s |
+| 10 s (default) | 7 s | quorum lost after 8.5 s |
+| 10 s (default), Corosync freshly started | 12 s | quorum lost after 12.9 s |
+
+In all three cases A did not regain quorum after the witness was reachable
+again. `wait_for_all` applies again once quorum is lost, so A had 2 of 3 votes
+but stayed blocked, and the VIP stayed down. `cluster_replace recover-quorum`
+confirmed through Proxmox that B was off and brought the VIP back on A in 14
+seconds. B then rejoined normally and the VIP stayed on A. Each interruption was
+measured once, so the times indicate the order of magnitude, not a limit.
+
+During the test, `corosync.conf` on A was emptied by the test procedure itself:
+its backup had not reached the disk before a hard stop. The file was rebuilt and
+matched the hash recorded at setup. Both nodes ended the test with the original
+configuration, 3 votes and the VIP on A.
+
 ## 21 December 2026
 
 ### Release 1.4.3 on disposable Proxmox VMs

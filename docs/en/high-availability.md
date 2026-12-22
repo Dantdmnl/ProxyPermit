@@ -522,6 +522,22 @@ the cluster network. If a node is unavailable, restore it or follow your OS
 cluster recovery procedure. Keep the VIP under cluster control throughout
 recovery. See [Corosync votequorum](https://manpages.debian.org/bookworm/corosync/votequorum.5.en.html).
 
+The same wait returns when one node runs alone and loses the witness, even for
+several seconds. The VIP then stays down after the witness is reachable again,
+until the other node is back. Start the other node if you can. If B has to stay
+off and A is blocked, run these steps on A:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.cluster_replace status
+sudo .venv/bin/python -m scripts.deploy.cluster_replace recover-quorum --retired-vm B_VMID
+```
+
+Continue only if `status` reports `recover-quorum` as the next step, and use its
+`standbyTarget` as `B_VMID`. The command refuses unless the witness is connected
+and Proxmox confirms that B is off. B is not removed and can rejoin later. There
+is no such command for B: if B is blocked, bring A back.
+
 For an OS-managed cluster, check its configured quorum policy. The libvirt
 test profile formed quorum with A and the witness while B was still off.
 Record the configured policy and the observed votes when testing cold starts.
