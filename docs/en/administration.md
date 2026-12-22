@@ -267,6 +267,32 @@ interrupted commit at boot. Use `recover` to retry it manually, then `activate`
 to obtain B's confirmation. An expired handover or changed peer may require
 out-of-band review and pairing again. Verification is never disabled.
 
+### Replace an expired internal certificate
+
+New certificates are valid for one year. The Overview page and **Settings** warn on
+both nodes from 30 days before the certificate expires; renew it then with the steps
+above. After it expires, B refuses the connection and keeps its last policy, and
+`stage` no longer works because B cannot learn the new certificate through the old
+one. Run on A:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.ha_certificates replace-expired
+```
+
+This works only when the certificate has expired or expires within eleven minutes.
+It activates a new certificate and prints its pin. Copy the pin through your own
+SSH connection and run on B:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.ha_certificates trust --pin NEW_PIN
+```
+
+B first connects to A with the new pin and its existing key, and saves the pin only
+after receiving a valid policy. Wait for the next synchronization, then run
+`activate` on A to confirm the replacement. The pairing itself does not change.
+
 Candidate keys, original certificate/key/environment backups and the recovery
 plan remain root-private under `/etc/proxypermit/ha-tls/maintenance`. Public
 handover metadata is stored separately in

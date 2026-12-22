@@ -289,6 +289,33 @@ B’s bevestiging. Bij een verlopen overgang of gewijzigde peer kan herstel via
 onafhankelijke beheertoegang en opnieuw koppelen nodig zijn. Certificaatcontrole
 wordt nooit uitgeschakeld.
 
+### Een verlopen intern certificaat vervangen
+
+Nieuwe certificaten zijn een jaar geldig. Vanaf 30 dagen voor het verlopen
+waarschuwen de overzichtspagina en **Instellingen** op beide nodes; vernieuw het
+certificaat dan met de stappen hierboven. Is het verlopen, dan weigert B de
+verbinding en houdt B het laatste beleid. `stage` werkt dan niet meer, omdat B het
+nieuwe certificaat niet via het oude kan ontvangen. Voer op A uit:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.ha_certificates replace-expired
+```
+
+Dit werkt alleen als het certificaat verlopen is of binnen elf minuten verloopt.
+Het activeert een nieuw certificaat en toont de pin daarvan. Neem de pin over via je
+eigen SSH-verbinding en voer op B uit:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.ha_certificates trust --pin NIEUWE_PIN
+```
+
+B maakt eerst met de nieuwe pin en de bestaande sleutel verbinding met A, en slaat de
+pin pas op nadat het geldig beleid heeft ontvangen. Wacht op de volgende
+synchronisatie en voer daarna op A `activate` uit om de vervanging te bevestigen. De
+koppeling zelf verandert niet.
+
 Nieuwe sleutels, back-ups van het oorspronkelijke certificaat, de sleutel en de
 omgeving, en het herstelplan blijven alleen voor root toegankelijk onder
 `/etc/proxypermit/ha-tls/maintenance`. Openbare overgangsmetadata staat apart in

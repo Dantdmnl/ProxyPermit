@@ -251,6 +251,7 @@
                 <div id="ha-policy-applied-row" hidden><dt>{{ _('Toegepaste revisie op B') }}</dt><dd><code id="ha-policy-applied"></code></dd></div>
                 <div id="ha-policy-checked-row" hidden><dt>{{ _('Laatste succesvolle contact') }}</dt><dd><time id="ha-policy-checked"></time></dd></div>
                 <div id="ha-key-state-row" hidden><dt>{{ _('Peer key') }}</dt><dd id="ha-key-state" role="status">—</dd></div>
+                <div id="ha-certificate-row" hidden><dt>{{ _('Internal HA certificate valid until') }}</dt><dd><time id="ha-certificate-expires"></time> <span id="ha-certificate-note" role="status" hidden></span></dd></div>
             </dl>
             {% if ha_policy_role == 'a' and permissions.admin %}
             <div class="settings-actions">

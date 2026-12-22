@@ -16,6 +16,8 @@ import unittest
 from unittest.mock import patch
 
 from app.web import ha_replication as replication
+from app.web.proxy import certificate_expired
+from app.core import ha_certificates as certificates
 from app.core.tinyproxy import ConfigError
 
 
@@ -172,9 +174,18 @@ class PeerTlsTests(unittest.TestCase):
 
     def test_expired_but_correctly_pinned_certificate_never_receives_bearer(self):
         port, seen = self.server('expired')
-        with self.assertRaises(ssl.SSLCertVerificationError):
+        with self.assertRaises(ssl.SSLCertVerificationError) as error:
             self.fetch(self.pin('expired'), [port, port])
         self.assertEqual(seen, [])
+        self.assertTrue(certificate_expired(error.exception))
+        self.assertFalse(certificate_expired(ConfigError('pin mismatch')))
+
+    def test_verified_connection_reports_the_validity_of_the_pinned_certificate(self):
+        port, _ = self.server('valid')
+        expires = self.fetch(self.pin('valid'), [port, port]).certificate_expires
+        self.assertEqual(expires, certificates.file_expires(self.root / 'valid.crt'))
+        self.assertLess(certificates.file_expires(self.root / 'expired.crt'), expires)
+        self.assertIsNone(certificates.file_expires(self.root / 'missing.crt'))
 
     def test_certificate_switch_between_handshakes_never_receives_bearer(self):
         first, seen_first = self.server('valid')

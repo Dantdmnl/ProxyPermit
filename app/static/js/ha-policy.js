@@ -116,9 +116,12 @@
             const current = result.status;
             showProtection(result.protection);
             const synchronized = current?.state === 'synchronized';
+            const certificate = result.paired ? result.certificate : null;
+            const certificateExpired = certificate?.state === 'expired' || current?.reason === 'certificate-expired';
             status.textContent = I18n.t(!result.paired ? 'Nodes zijn nog niet gekoppeld.'
                 : current?.reason === 'local-recovery' ? 'Policy synchronization paused for recovery on this node.'
                 : current?.reason === 'stale-primary' ? 'Policy history does not match. Review recovery on A before synchronizing.'
+                : result.paired && certificateExpired ? 'The internal HA certificate has expired. Replace it on A to resume synchronization.'
                 : synchronized ? 'Beleid gesynchroniseerd.' : 'Synchronisatie wacht op de andere node.');
             status.dataset.state = !result.paired ? '' : synchronized ? 'synchronized' : 'pending';
             for (const [name, value] of [['published', current?.primaryRevision ?? result.revision], ['applied', current?.revision]]) {
@@ -139,6 +142,13 @@
             if (rotate) {
                 rotate.hidden = !result.paired;
                 rotate.disabled = pending || !['idle', 'complete'].includes(credential);
+            }
+            document.getElementById('ha-certificate-row').hidden = !certificate;
+            if (certificate) {
+                showTime(document.getElementById('ha-certificate-expires'), certificate.expires);
+                const note = document.getElementById('ha-certificate-note');
+                note.textContent = I18n.t('Expires within 30 days. Renew it on A.');
+                note.hidden = certificate.state !== 'expiring';
             }
             const join = document.getElementById('ha-policy-join');
             if (join) join.hidden = result.paired;

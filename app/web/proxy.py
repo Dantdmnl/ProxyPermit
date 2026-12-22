@@ -3,6 +3,7 @@ import os
 import secrets
 import ipaddress
 import json
+import ssl
 import time
 from stat import S_IMODE
 from pathlib import Path
@@ -110,6 +111,11 @@ def record_published_policy(filter_path, logger):
 
 # Synchronization polls well within this window; older contact is not current.
 PEER_CONTACT_WINDOW = 90
+
+
+def certificate_expired(error):
+    """True when OpenSSL rejected the primary's pinned certificate because its validity ended."""
+    return isinstance(error, ssl.SSLCertVerificationError) and error.verify_code == 10  # X509_V_ERR_CERT_HAS_EXPIRED
 
 
 def register_proxy_api(app, requires_auth, authenticated, manager, audit):
@@ -304,7 +310,8 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 return
             previous = replication.read_state('applied-policy')
             last_status = replication.read_state('replication-status') or {}
-            primary = {key: last_status[key] for key in ('primaryRevision', 'primaryChecked') if key in last_status}
+            primary = {key: last_status[key] for key in ('primaryRevision', 'primaryChecked', 'certificateExpires')
+                       if key in last_status}
             try:
                 if peer.get('rotation'):
                     peer = replication.finish_key_rotation(peer)
@@ -345,6 +352,9 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                     replication.write_state('peer', peer)
                     audit('ha_peer_key_confirmed')
                 primary = dict(primaryRevision=policy['revision'], primaryChecked=int(time.time()))
+                expires = getattr(policy, 'certificate_expires', None)
+                if type(expires) is int:
+                    primary['certificateExpires'] = expires
                 with file_lock(str(manager.whitelist_path) + '.lock'):
                     store = config_store()
                     if policy_recovery_required(store, TinyproxyConfigStore(manager.whitelist_path)):
@@ -373,7 +383,8 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
             except (OSError, ValueError, KeyError, TimeoutError, EOFError) as error:
                 replication.write_state('replication-status', dict(state='pending',
                     revision=previous['revision'] if previous else None, checked=int(time.time()),
-                    reason='stale-primary' if isinstance(error, PolicyOrderError) else 'request-failed', **primary))
+                    reason='stale-primary' if isinstance(error, PolicyOrderError)
+                    else 'certificate-expired' if certificate_expired(error) else 'request-failed', **primary))
                 raise
 
     app.extensions['ha_policy_reconcile'] = reconcile_policy
@@ -403,7 +414,10 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                         status = {**(status or {}), 'state': 'pending', 'reason': 'local-recovery'}
             except LockTimeout:
                 pass
-        return dict(paired=bool(peer), credential=credential, status=status, revision=policy.get('revision'))
+        # A reads its own certificate; B keeps the validity it verified during its last successful contact.
+        expires = certificates.file_expires(replication.CERTIFICATE) if role == 'a' else (status or {}).get('certificateExpires')
+        return dict(paired=bool(peer), credential=credential, status=status, revision=policy.get('revision'),
+                    certificate=certificates.public_expiry(expires))
 
     @routes.get('/api/cluster/overview')
     @requires_auth
@@ -430,7 +444,8 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
             policy = dict(paired=summary['paired'], state=status.get('state') if summary['paired'] else 'unpaired',
                           reason=status.get('reason'), checked=status.get('checked'),
                           revision=revision[:12] if isinstance(revision, str) else None,
-                          credential=summary['credential'].get('state'))
+                          credential=summary['credential'].get('state'),
+                          certificate=(summary['certificate'] or {}).get('state'))
         evidence = cluster.read_status()
         fields = ('state', 'checked', 'validFor', 'owners', 'quorate', 'witnessConnected', 'fencingConfigured',
                   'fencingReady', 'policySafe', 'localFencingCredential', 'waitingForAll', 'evidenceUnavailable',
