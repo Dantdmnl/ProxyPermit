@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Let a protected node that runs alone recover its quorum after briefly losing the witness, as an option. With `VIP_SURVIVOR_RECOVERY=true` in `/etc/proxypermit/.env` on both nodes, a timer lifts Corosync's `wait_for_all` only when the node had quorum earlier in the same Corosync run, the other node is not a member, the witness is connected, no maintenance is in progress and the node's fencing agent confirms through Proxmox that the other VM is off. Otherwise the node stays blocked, as before. The audit log attributes a recovery to `automatic`. On the Proxmox lab pair, a 12-second loss of the witness interrupted the VIP for 21 to 28 seconds.
 - Explain how to recover the VIP when a node running alone briefly loses the witness: `wait_for_all` then keeps it blocked until the other node returns, or until `cluster_replace recover-quorum` on A confirms that B is off. Record the failover timing measurements behind this, and why the quorum device timeout stays at its default.
 - Record the release tests of 1.4.3 in the verification report, and explain in the installation guide that a later installation keeps the Tinyproxy filter list after a purge and that retained logs keep expiring after an uninstall.
 
