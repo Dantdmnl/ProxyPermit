@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Explain how to recover the VIP when a node running alone briefly loses the witness: `wait_for_all` then keeps it blocked until the other node returns, or until `cluster_replace recover-quorum` on A confirms that B is off. Record the failover timing measurements behind this, and why the quorum device timeout stays at its default.
 - Record the release tests of 1.4.3 in the verification report, and explain in the installation guide that a later installation keeps the Tinyproxy filter list after a purge and that retained logs keep expiring after an uninstall.
 
 ## [1.4.3] - 2026-12-21
