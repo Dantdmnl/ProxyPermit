@@ -132,6 +132,17 @@ def assets(release):
         Path('/etc/systemd/system/proxypermit-vip-return.timer'): (
             '[Unit]\nDescription=Check whether the ProxyPermit VIP can return to node A\n[Timer]\n'
             'OnBootSec=2min\nOnUnitActiveSec=1min\nAccuracySec=5s\n'
+            '[Install]\nWantedBy=timers.target\n'),
+        # Exits at once unless VIP_SURVIVOR_RECOVERY=true on a node of a protected cluster.
+        Path('/etc/systemd/system/proxypermit-survivor.service'): (
+            '[Unit]\nDescription=Recover ProxyPermit quorum on a node running alone when enabled\n'
+            'After=network.target corosync.service\n'
+            '[Service]\nType=oneshot\nUser=root\nLogNamespace=proxypermit\n'
+            f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m scripts.deploy.cluster_survivor\n'
+            'UMask=0077\nProtectHome=yes\nPrivateTmp=yes\nTimeoutStartSec=90\n'),
+        Path('/etc/systemd/system/proxypermit-survivor.timer'): (
+            '[Unit]\nDescription=Check whether a ProxyPermit node running alone lost its quorum\n[Timer]\n'
+            'OnBootSec=1min\nOnUnitActiveSec=15s\nAccuracySec=1s\n'
             '[Install]\nWantedBy=timers.target\n')}
     if NEEDRESTART.is_dir():
         # An automatic restart releases the virtual IP, and a protected node may then be

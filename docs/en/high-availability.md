@@ -538,6 +538,30 @@ Continue only if `status` reports `recover-quorum` as the next step, and use its
 and Proxmox confirms that B is off. B is not removed and can rejoin later. There
 is no such command for B: if B is blocked, bring A back.
 
+#### Recover a node running alone automatically
+
+A or B can lift this wait by itself. Set this in `/etc/proxypermit/.env` on both
+nodes:
+
+```ini
+VIP_SURVIVOR_RECOVERY=true
+```
+
+A timer checks every 15 seconds and needs no restart after a change. A node
+releases the wait only when:
+
+- it had quorum earlier in the same Corosync run, so after a restart it still
+  waits for the other node;
+- the other node is not a cluster member, and the witness is connected;
+- no cluster maintenance is in progress;
+- its own fencing agent confirms through Proxmox that the other VM is off.
+
+If Proxmox is unreachable or the other VM is running, the node stays blocked. The
+VIP is still interrupted until the witness is reachable again and the checks have
+passed. The audit log records `cluster_quorum_auto_recovery_requested` and
+`cluster_quorum_auto_recovered`, attributed to `automatic`. After three releases
+that Corosync does not confirm, the node stops trying until it has quorum again.
+
 For an OS-managed cluster, check its configured quorum policy. The libvirt
 test profile formed quorum with A and the witness while B was still off.
 Record the configured policy and the observed votes when testing cold starts.

@@ -564,6 +564,31 @@ verbonden is of Proxmox niet bevestigt dat B uit staat. B wordt niet verwijderd 
 kan later weer aansluiten. Voor B bestaat zo'n commando niet: is B geblokkeerd,
 breng dan A terug.
 
+#### Een node die alleen draait automatisch laten herstellen
+
+A of B kan deze wachttoestand zelf opheffen. Zet daarvoor op beide nodes in
+`/etc/proxypermit/.env`:
+
+```ini
+VIP_SURVIVOR_RECOVERY=true
+```
+
+Een timer controleert elke 15 seconden; na een wijziging is geen herstart nodig.
+Een node heft de wachttoestand alleen op als:
+
+- hij eerder in dezelfde Corosync-run quorum had, zodat hij na een herstart nog
+  steeds op de andere node wacht;
+- de andere node geen lid van het cluster is en de witness verbonden is;
+- er geen clusteronderhoud bezig is;
+- zijn eigen fencingagent via Proxmox bevestigt dat de andere VM uit staat.
+
+Is Proxmox onbereikbaar of draait de andere VM, dan blijft de node geblokkeerd.
+Het VIP is nog steeds onderbroken totdat de witness weer bereikbaar is en de
+controles zijn geslaagd. Het auditlog legt `cluster_quorum_auto_recovery_requested`
+en `cluster_quorum_auto_recovered` vast, op naam van `automatic`. Na drie
+vrijgaven die Corosync niet bevestigt, stopt de node met proberen totdat hij weer
+quorum heeft.
+
 Controleer bij een cluster dat je via het OS beheert welk quorumbeleid is
 ingesteld. In het libvirt-testprofiel kregen A en de witness al quorum terwijl
 B nog uitstond. Leg bij een koude start het ingestelde beleid en het aantal
