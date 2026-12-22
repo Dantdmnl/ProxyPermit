@@ -29,7 +29,8 @@ def main(argv=None):
         'cluster_standby_joining', 'cluster_standby_joined', 'cluster_standby_key_installed',
         'cluster_standby_key_rotation_started', 'cluster_standby_started', 'cluster_standby_replaced',
         'cluster_vip_return_requested', 'cluster_vip_returned', 'cluster_vip_auto_return_requested',
-        'cluster_vip_auto_returned', 'cluster_vip_auto_return_suspended'))
+        'cluster_vip_auto_returned', 'cluster_vip_auto_return_suspended',
+        'cluster_quorum_auto_recovery_requested', 'cluster_quorum_auto_recovered'))
     parser.add_argument('operation')
     parser.add_argument('actor_uid', type=int)
     parser.add_argument('--requested-by')
@@ -45,7 +46,7 @@ def main(argv=None):
     event = dict(timestamp=datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
         id=secrets.token_hex(16), event=args.event, message=args.event, level='INFO',
         operation=args.operation, initiated_by_uid=args.actor_uid, role='system',
-        username='automatic' if args.event.startswith('cluster_vip_auto_') else 'os-administrator',
+        username='automatic' if args.event.startswith(('cluster_vip_auto_', 'cluster_quorum_auto_')) else 'os-administrator',
         node=socket.gethostname(), ip='-', path='-', method='-')
     if args.requested_by:
         event.update(requested_by=args.requested_by, request_id=args.request_id)

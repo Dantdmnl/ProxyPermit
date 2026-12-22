@@ -22,8 +22,8 @@ from ..core.audit import audit_lock, audit_paths, bounded_setting, open_audit, r
 SERVICES = ('manager', 'tinyproxy', 'proxy_traffic', 'keepalived', 'audit')
 UNITS = ('proxypermit.service', 'proxypermit-ha-policy.service', 'proxypermit-ha-tls.service',
          'proxypermit-ha-setup.service', 'proxypermit-ha-retire.service', 'proxypermit-ha-cert-recover.service',
-         'proxypermit-cluster-status.service', 'proxypermit-vip-return.service', 'tinyproxy.service',
-         'keepalived.service')
+         'proxypermit-cluster-status.service', 'proxypermit-vip-return.service', 'proxypermit-survivor.service',
+         'tinyproxy.service', 'keepalived.service')
 UNITS += ('proxypermit-management-tls-renew.service', 'proxypermit-management-tls-recover.service',
           'proxypermit-management-tls-web.service')
 SOURCE_UNITS = {
@@ -37,7 +37,8 @@ ROUTINE_UNIT_LINES = {
     unit: (f'{unit}: Deactivated successfully.', f'Starting {unit} - {description}...', f'Finished {unit} - {description}.')
     for unit, description in (
         ('proxypermit-cluster-status.service', 'Export private ProxyPermit cluster status'),
-        ('proxypermit-vip-return.service', 'Return the ProxyPermit VIP to node A when enabled'))}
+        ('proxypermit-vip-return.service', 'Return the ProxyPermit VIP to node A when enabled'),
+        ('proxypermit-survivor.service', 'Recover ProxyPermit quorum on a node running alone when enabled'))}
 # The VIP return timer runs the proxy health check as the service account every minute.
 ROUTINE_HEALTH_SESSION = re.compile(
     r'pam_unix\(runuser:session\): session (?:opened for user proxypermit\(uid=\d+\) by \(uid=0\)'
