@@ -202,7 +202,8 @@ connection drops during an operation.
 - [x] Renew peer keys and internal HA certificates through a controlled process, then remove trust in the previous keys or certificates.
 - [x] Further secure revocation and re-pairing, including protection against invitation reuse.
 - [x] Extend recovery checks for policy writes: crashes at every file operation, full disks, simultaneous changes and power loss during a write. See the [verification](verification.md#policy-publication-under-crashes-full-disks-simultaneous-writers-and-power-loss).
-- [ ] Interrupt a policy transfer between the protected lab nodes. Unit tests already reject truncated or changed payloads before anything is written.
+- [x] Interrupt a policy transfer between the protected lab nodes, including a power loss of B. See the [verification](verification.md#expired-internal-ha-certificate-and-interrupted-policy-transfers).
+- [x] Warn 30 days before the internal HA certificate expires and [replace an expired one](administration.md#replace-an-expired-internal-certificate) without pairing again.
 - [x] Clearly record who performed each administrative operation and whether it completed or requires recovery. Queued HTTPS, cluster preparation and HA setup jobs now get an [outcome record](logging.md#administrative-background-operations) attributed to their requester.
 - [ ] Enable filter reload by default only after the remaining reliability checks are complete.
 

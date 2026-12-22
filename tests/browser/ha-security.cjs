@@ -275,6 +275,32 @@ async function main() {
             writeFileSync(checkpoint, '{}');
         }
         rmSync(checkpoint);
+        // Validity of the internal HA certificate: a warning ahead of time and a clear reason afterwards.
+        const now = Math.floor(Date.now() / 1000);
+        let validity = { state: 'expiring', expires: now + 86400 };
+        const withValidity = async route => {
+            const response = await route.fetch();
+            await route.fulfill({ response, json: { ...await response.json(), certificate: validity } });
+        };
+        await page.route('**/api/proxy/ha-replication/status', withValidity);
+        for (const [language, warning, expired] of [
+            ['en', 'Expires within 30 days. Renew it on A.', 'The internal HA certificate has expired. Replace it on A to resume synchronization.'],
+            ['nl', 'Verloopt binnen 30 dagen. Vernieuw het op A.', 'Het interne HA-certificaat is verlopen. Vervang het op A om de synchronisatie te hervatten.']
+        ]) {
+            validity = { state: 'expiring', expires: now + 86400 };
+            await page.goto(base + '/settings?lang=' + language);
+            await page.locator('#ha-certificate-note').filter({ hasText: warning }).waitFor();
+            assert.equal(await page.locator('#ha-policy-status').getAttribute('data-state'), 'synchronized');
+            validity = { state: 'expired', expires: now - 60 };
+            await page.reload();
+            await page.locator('#ha-policy-status').filter({ hasText: expired }).waitFor();
+            assert.equal(await page.locator('#ha-certificate-note').isHidden(), true);
+            validity = null;
+            await page.reload();
+            await page.locator('#ha-policy-status[data-state="synchronized"]').waitFor();
+            assert.equal(await page.locator('#ha-certificate-row').isHidden(), true);
+        }
+        await page.unroute('**/api/proxy/ha-replication/status', withValidity);
         rmSync(syncStatus);
         await page.goto(base + '/settings?lang=nl');
         await page.locator('#https-renew').click();
@@ -451,6 +477,27 @@ async function main() {
                 }
             }
         }
+        let certificateState = 'expiring';
+        const overviewValidity = async route => {
+            const response = await route.fetch();
+            const value = await response.json();
+            await route.fulfill({ response, json: { ...value, policy: { ...value.policy, certificate: certificateState } } });
+        };
+        await page.route('**/api/cluster/overview', overviewValidity);
+        for (const [language, expiring, expired, summary] of [
+            ['en', 'Internal HA certificate expires within 30 days. Renew it on A.', 'The internal HA certificate has expired.', 'The cluster needs attention.'],
+            ['nl', 'Intern HA-certificaat verloopt binnen 30 dagen. Vernieuw het op A.', 'Het interne HA-certificaat is verlopen.', 'Het cluster vraagt aandacht.']
+        ]) {
+            for (const [value, text] of [['expiring', expiring], ['expired', expired]]) {
+                certificateState = value;
+                seed();
+                contact(5);
+                await page.goto(base + '/?lang=' + language);
+                await page.locator('#clusterPolicy').filter({ hasText: text }).waitFor();
+                await page.locator('#clusterSummary').filter({ hasText: summary }).waitFor();
+            }
+        }
+        await page.unroute('**/api/cluster/overview', overviewValidity);
         writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'protected', checked: Math.floor(Date.now() / 1000),
             validFor: 20, owners: 1, quorate: true, witnessConnected: true, fencingConfigured: true, fencingReady: true,
             policySafe: true, standby: 'excluded' }));

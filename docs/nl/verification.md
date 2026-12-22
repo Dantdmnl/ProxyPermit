@@ -4,6 +4,36 @@
 
 ## 22 december 2026
 
+### Verlopen intern HA-certificaat en onderbroken beleidsoverdrachten
+
+Tijdens deze tests verliep het interne HA-certificaat van het labpaar, dat voor 30
+dagen was gemaakt. B weigerde daarna elke synchronisatie en hield het laatste
+beleid, maar de console had niet gewaarschuwd en B meldde alleen `request-failed`.
+Het paar is met het verlopen certificaat bijgewerkt naar de feature-branch:
+
+| Stap | Resultaat |
+| --- | --- |
+| Volgende synchronisatie van B | geweigerd, nu met de reden `certificate-expired` |
+| `replace-expired` op B | geweigerd: werkt alleen op A |
+| `replace-expired` op A | nieuw certificaat actief, een jaar geldig |
+| `trust` op B met een verkeerde of onvolledige pin | geweigerd; eerdere vertrouwde pin behouden |
+| `trust` op B met de pin van A | geaccepteerd na een gecontroleerd beleidsantwoord; B gesynchroniseerd |
+| `activate` op A | vervanging bevestigd door B |
+| Nogmaals `replace-expired` op A | geweigerd: het certificaat is nog geldig |
+
+Daarna bood A een gewijzigd beleid van ongeveer 184 KB met 4.000 extra regels aan,
+zonder A's eigen actieve bestanden te wijzigen. Op B liet een firewallregel de
+pakketten van A na een ingesteld aantal bytes vallen.
+
+| Onderbreking | Resultaat op B |
+| --- | --- |
+| Na 500, 3.500, 9.000, 30.000, 100.000 en 170.000 bytes | elke poging mislukte na ongeveer 6 s; configuratie, filter, koppeling en toegepaste revisie ongewijzigd; geen restbestanden; Tinyproxy bleef draaien |
+| Pakketten ongeveer 3 s geblokkeerd, daarna hersteld | dezelfde overdracht liep door en het beleid werd geactiveerd |
+| VM hard gestopt terwijl een overdracht op 100.000 bytes stilstond | na de herstart haalde B het volledige nieuwe beleid op en activeerde het |
+
+Daarna is het oorspronkelijke beleid opnieuw aangeboden. Beide nodes hadden
+hetzelfde filter, de status `protected` en het VIP op A.
+
 ### Automatisch quorumherstel op een node die alleen draait
 
 Beide nodes van het beveiligde paar zijn bijgewerkt naar de feature-branch, A
