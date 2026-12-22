@@ -4,6 +4,36 @@
 
 ## 22 December 2026
 
+### Expired internal HA certificate and interrupted policy transfers
+
+During these tests the internal HA certificate of the lab pair, created for 30
+days, expired. B then refused every synchronization and kept its last policy, but
+the console had given no warning and B reported only `request-failed`. The pair
+was upgraded to the feature branch with the certificate still expired:
+
+| Step | Result |
+| --- | --- |
+| B's next synchronization | refused, now with the reason `certificate-expired` |
+| `replace-expired` on B | refused: runs only on A |
+| `replace-expired` on A | new certificate active, valid for one year |
+| `trust` on B with a wrong or incomplete pin | refused; previous trust kept |
+| `trust` on B with the pin from A | accepted after a verified policy reply; B synchronized |
+| `activate` on A | replacement confirmed by B |
+| `replace-expired` on A again | refused: the certificate is still valid |
+
+A then offered B a changed policy of about 184 KB with 4,000 extra rules, without
+changing A's own active files. On B, a firewall rule dropped A's packets after a
+set number of bytes.
+
+| Interruption | Result on B |
+| --- | --- |
+| After 500, 3,500, 9,000, 30,000, 100,000 and 170,000 bytes | every attempt failed after about 6 s; configuration, filter, pairing and applied revision unchanged; no leftover files; Tinyproxy kept running |
+| Packets dropped for about 3 s, then restored | the same transfer completed and the policy was activated |
+| VM stopped hard while a transfer was stalled at 100,000 bytes | after the restart B fetched and activated the complete new policy |
+
+Afterwards the original policy was offered again. Both nodes had the same filter,
+`protected` status and the VIP on A.
+
 ### Automatic quorum recovery on a node running alone
 
 Both nodes of the protected pair were upgraded to the feature branch, A first,

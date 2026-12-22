@@ -124,6 +124,14 @@ class CertificateMaintenanceTests(unittest.TestCase):
             self.replace()
         self.assertFalse(self.finished)
 
+    def test_stage_names_the_recovery_step_before_it_asks_for_synchronization(self):
+        with patch.object(maintenance, 'load_plan', return_value=None), \
+                patch.object(maintenance, 'peer_state', return_value=self.peer), \
+                patch.object(maintenance, 'active_pin', return_value='c' * 64), \
+                patch.object(maintenance, 'expiring', return_value=True), \
+                self.assertRaisesRegex(ConfigError, 'replace-expired'):
+            maintenance.stage(self.private, {}, self.plan['service'], Path('/opt/proxypermit'), 0)
+
     def trust(self, value, **fetch):
         peer = {'pin': 'c' * 64, 'key': 'a' * 64, 'certificatePending': {'id': 'x'}}
         with patch.object(maintenance, 'peer_state', return_value=peer), \

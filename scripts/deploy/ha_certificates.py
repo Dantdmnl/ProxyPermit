@@ -138,11 +138,11 @@ def stage(private, values, service, base, gid):
         raise ConfigError('An HA certificate transition already exists. Complete or cancel it first.')
     peer = peer_state()
     no_key_rotation(peer)
-    if peer.get('certificateProtocol') != 1 or not 0 <= time.time() - peer.get('credentialChecked', 0) < 90:
-        raise ConfigError('Upgrade both nodes and wait for successful synchronization first.')
     old_pin = active_pin(values)
     if expiring(FOLDER / 'cert.pem'):
         raise ConfigError('The HA certificate has expired or expires within eleven minutes. Use replace-expired instead.')
+    if peer.get('certificateProtocol') != 1 or not 0 <= time.time() - peer.get('credentialChecked', 0) < 90:
+        raise ConfigError('Upgrade both nodes and wait for successful synchronization first.')
     check_pair(FOLDER / 'cert.pem', FOLDER / 'key.pem')
     run('systemctl', 'is-active', '--quiet', service)
     plan = candidate(private, values, service, old_pin, peer)
@@ -218,7 +218,8 @@ def replace_expired(private, values, service, base, gid):
     audit('ha_certificate_expired_replaced', plan)
     finish(private, plan, gid)
     print('The expired HA certificate was replaced. On node B, run:\n'
-          '  ha_certificates trust --pin ' + plan['newPin'] + '\n'
+          '  cd ' + str(base) + '/current && sudo .venv/bin/python -m scripts.deploy.ha_certificates trust --pin '
+          + plan['newPin'] + '\n'
           'Then run activate on this node to confirm.')
 
 
