@@ -1,9 +1,38 @@
 """Bounded pin handover learned through the previously authenticated TLS peer."""
+from functools import lru_cache
 import re
+import ssl
+import subprocess
 import time
 
 from .ha_credentials import valid_key
 from .tinyproxy import ConfigError
+
+EXPIRY_WARNING = 30 * 86400  # New certificates last a year; warn this long before one stops synchronization.
+
+
+@lru_cache(maxsize=4)
+def _expires(path, _modified, _size):
+    result = subprocess.run(['openssl', 'x509', '-in', path, '-noout', '-enddate'], capture_output=True, text=True,
+                            timeout=5, check=True)
+    return int(ssl.cert_time_to_seconds(result.stdout.strip().removeprefix('notAfter=')))
+
+
+def file_expires(path):
+    """Expiry of a local certificate file as a Unix time, or None when it cannot be read."""
+    try:
+        info = path.stat()
+        return _expires(str(path), info.st_mtime_ns, info.st_size)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def public_expiry(expires, now=None):
+    """Browser-safe validity of the internal HA certificate, or None when unknown."""
+    if type(expires) is not int or expires <= 0:
+        return None
+    remaining = expires - (time.time() if now is None else now)
+    return dict(expires=expires, state='expired' if remaining <= 0 else 'expiring' if remaining <= EXPIRY_WARNING else 'current')
 
 
 def validate(offer):

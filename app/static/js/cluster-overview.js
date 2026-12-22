@@ -114,9 +114,14 @@
             : !policy.paired ? 'Nodes zijn nog niet gekoppeld.'
             : policy.reason === 'local-recovery' ? 'Policy synchronization paused for recovery on this node.'
             : policy.reason === 'stale-primary' ? 'Policy history does not match. Review recovery on A before synchronizing.'
+            : policy.certificate === 'expired' || policy.reason === 'certificate-expired'
+                ? 'The internal HA certificate has expired. Replace it on A to resume synchronization.'
             : policy.state === 'synchronized' ? 'Beleid gesynchroniseerd.' : 'Synchronisatie wacht op de andere node.';
-        policyElement.textContent = I18n.t(policyText) + (policy?.revision ? ` · ${policy.revision}` : '');
-        policyElement.dataset.state = !policy?.paired ? 'unknown' : policy.state === 'synchronized' ? 'active' : 'fault';
+        const expiring = policy?.paired && policy.certificate === 'expiring';
+        policyElement.textContent = I18n.t(policyText) + (policy?.revision ? ` · ${policy.revision}` : '')
+            + (expiring ? ` · ${I18n.t('Internal HA certificate expires within 30 days. Renew it on A.')}` : '');
+        policyElement.dataset.state = !policy?.paired ? 'unknown'
+            : policy.state === 'synchronized' && !expiring && policy.certificate !== 'expired' ? 'active' : 'fault';
 
         // One-line summary: healthy only when every part is confirmed.
         const problems = [localState[1] === 'fault', peerState[1] === 'fault', protectionElement.dataset.state === 'fault',

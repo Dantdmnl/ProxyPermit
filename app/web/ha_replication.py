@@ -23,11 +23,13 @@ from ..core import ha_certificates
 from ..core.files import file_lock
 
 CERTIFICATE_TRANSITION = Path('/etc/proxypermit/ha-certificate-transition.json')
+CERTIFICATE = Path('/etc/proxypermit/ha-tls/cert.pem')
 
 
 class PeerReply(dict):
     """Keep locally verified TLS identity separate from peer-controlled JSON."""
     verified_pin = None
+    certificate_expires = None
 
 
 def certificate_transition():
@@ -181,6 +183,7 @@ def pinned_connection(host, pin):
                 or not hmac.compare_digest(selected_pin, hashlib.sha256(verified_certificate).hexdigest())):
             raise ConfigError('The primary HA certificate changed during verification.')
         connection.ha_pin = selected_pin
+        connection.ha_expires = int(ssl.cert_time_to_seconds(connection.sock.getpeercert()['notAfter']))
         return connection
     except BaseException:
         connection.close()
@@ -212,6 +215,7 @@ def fetch_primary(pin, key, action, applied='', payload=None, credential_version
         if isinstance(decoded, dict):
             decoded = PeerReply(decoded)
             decoded.verified_pin = getattr(connection, 'ha_pin', None)
+            decoded.certificate_expires = getattr(connection, 'ha_expires', None)
         return decoded
     except http.client.HTTPException:
         # IncompleteRead can contain a partial body, including a rotation offer.

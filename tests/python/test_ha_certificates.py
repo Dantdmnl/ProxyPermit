@@ -50,3 +50,11 @@ class CertificateTransitionTests(unittest.TestCase):
         active = certificates.stage(peer, {**self.offer, 'phase': 'committed'}, 'd' * 64, now=9999)
         self.assertEqual(active['certificateVersion'], self.offer['id'])
         self.assertEqual(certificates.allowed_pins(active, now=9999), ['d' * 64])
+
+    def test_public_expiry_warns_a_month_ahead(self):
+        for remaining, state in ((31 * 86400, 'current'), (30 * 86400, 'expiring'), (1, 'expiring'), (0, 'expired'), (-5, 'expired')):
+            with self.subTest(remaining=remaining):
+                self.assertEqual(certificates.public_expiry(2000000000, now=2000000000 - remaining),
+                                 dict(expires=2000000000, state=state))
+        for unknown in (None, 0, True, '2000000000'):
+            self.assertIsNone(certificates.public_expiry(unknown))

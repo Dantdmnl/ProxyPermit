@@ -86,6 +86,18 @@ class ClusterOverviewTests(unittest.TestCase):
         self.assertEqual(result['policy']['state'], 'pending')
         self.assertEqual(result['policy']['revision'], 'd' * 12)
 
+    def test_certificate_validity_is_reported_on_both_nodes(self):
+        self.managed('b')
+        replication.write_state('peer', {'key': 'b' * 64, 'pin': 'c' * 64})
+        now = int(time.time())
+        for remaining, expected in ((60 * 86400, 'current'), (86400, 'expiring'), (-60, 'expired')):
+            replication.write_state('replication-status', {'state': 'synchronized', 'revision': 'd' * 64, 'checked': now,
+                                                           'certificateExpires': now + remaining})
+            self.assertEqual(self.overview()['policy']['certificate'], expected)
+        with patch.dict(os.environ, PROXYPERMIT_HA_NODE='a'), \
+                patch('app.web.proxy.certificates.file_expires', return_value=now + 86400):
+            self.assertEqual(self.overview()['policy']['certificate'], 'expiring')
+
     def test_unpaired_node_and_protection_fields_are_normalized(self):
         evidence = {'state': 'protected', 'checked': int(time.time()), 'validFor': 15, 'owners': 1, 'quorate': True,
                     'witnessConnected': True, 'fencingConfigured': True, 'fencingReady': True, 'policySafe': True,
@@ -109,7 +121,7 @@ class ClusterOverviewTests(unittest.TestCase):
             response = self.client.post('/api/proxy/ha-replication/status',
                                         headers={'X-CSRF-Token': self.csrf()}, base_url='https://localhost')
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.json), {'paired', 'credential', 'status', 'revision', 'protection'})
+        self.assertEqual(set(response.json), {'paired', 'certificate', 'credential', 'status', 'revision', 'protection'})
         self.assertTrue(response.json['paired'])
 
     def csrf(self):

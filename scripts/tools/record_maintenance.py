@@ -20,6 +20,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('event', choices=('ha_certificate_staged', 'ha_certificate_commit_requested',
         'ha_certificate_committed', 'ha_certificate_completed', 'ha_certificate_cancelled', 'ha_certificate_recovered',
+        'ha_certificate_expired_replaced', 'ha_certificate_pin_trusted',
         'cluster_maintenance_started', 'cluster_maintenance_verified', 'cluster_maintenance_recovered',
         'management_tls_requested', 'management_tls_enabled', 'management_tls_renewed', 'management_tls_recovered',
         'management_tls_prepared', 'cluster_setup_reserved', 'cluster_setup_transport_started',

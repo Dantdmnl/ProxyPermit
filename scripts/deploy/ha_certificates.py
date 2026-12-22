@@ -2,6 +2,9 @@
 
 Stage through the existing pinned connection, then commit only after B has saved
 the candidate. Management can restart; Tinyproxy and Keepalived are untouched.
+
+An expired certificate cannot authenticate its own successor. Then run
+replace-expired on A and trust --pin NEW_PIN on B, and finish with activate on A.
 """
 import argparse
 import hashlib
@@ -137,12 +140,43 @@ def stage(private, values, service, base, gid):
     no_key_rotation(peer)
     if peer.get('certificateProtocol') != 1 or not 0 <= time.time() - peer.get('credentialChecked', 0) < 90:
         raise ConfigError('Upgrade both nodes and wait for successful synchronization first.')
-    old_pin = pin(FOLDER / 'cert.pem')
-    if values.get('HA_POLICY_TLS_PIN') != old_pin:
-        raise ConfigError('The active HA certificate does not match the configured pin.')
+    old_pin = active_pin(values)
+    if expiring(FOLDER / 'cert.pem'):
+        raise ConfigError('The HA certificate has expired or expires within eleven minutes. Use replace-expired instead.')
     check_pair(FOLDER / 'cert.pem', FOLDER / 'key.pem')
-    run('openssl', 'x509', '-in', str(FOLDER / 'cert.pem'), '-checkend', '660', '-noout')
     run('systemctl', 'is-active', '--quiet', service)
+    plan = candidate(private, values, service, old_pin, peer)
+    root_write(private / 'plan.json', json.dumps(plan))
+    install_recovery(base)
+    write_public(plan, gid)
+    # Drain old browser workers before checking overlap. The internal machine
+    # listener cannot start key rotation; new browser workers see the root offer.
+    run('systemctl', 'restart', 'proxypermit.service')
+    no_key_rotation(peer_state())
+    audit('ha_certificate_staged', plan)
+    print('HA certificate staged. Run activate within ten minutes after B has synchronized.')
+
+
+def active_pin(values):
+    current = pin(FOLDER / 'cert.pem')
+    if values.get('HA_POLICY_TLS_PIN') != current:
+        raise ConfigError('The active HA certificate does not match the configured pin.')
+    return current
+
+
+def expiring(path):
+    """True when a certificate that pin() could read has too little validity left for a normal handover."""
+    try:
+        run('openssl', 'x509', '-in', str(path), '-checkend', '660', '-noout')
+        return False
+    except subprocess.CalledProcessError as error:
+        if error.returncode == 1:
+            return True
+        raise
+
+
+def candidate(private, values, service, old_pin, peer):
+    """Back up the active files and create a new leaf with its transition record."""
     local = str(ipaddress.IPv4Address(values['NODE0_ADDRESS']))
     identifier = secrets.token_hex(16)
     directory = private / identifier
@@ -161,18 +195,51 @@ def stage(private, values, service, base, gid):
     sync_directory(directory)
     sync_directory(private)
     now = int(time.time())
-    plan = dict(id=identifier, oldPin=old_pin, newPin=pin(directory / 'cert.pem'),
+    return dict(id=identifier, oldPin=old_pin, newPin=pin(directory / 'cert.pem'),
                 created=now, expires=now + 600, phase='offered', binding=key_binding(peer), service=service,
                 initiatedByUid=actor_uid())
-    root_write(private / 'plan.json', json.dumps(plan))
+
+
+def replace_expired(private, values, service, base, gid):
+    """Commit a new leaf on A without B's acknowledgement, which an expired leaf cannot obtain."""
+    current = load_plan(private)
+    if current and current['phase'] != 'complete':
+        raise ConfigError('An HA certificate transition already exists. Complete or cancel it first.')
+    peer = peer_state()
+    no_key_rotation(peer)
+    old_pin = active_pin(values)
+    if not expiring(FOLDER / 'cert.pem'):
+        raise ConfigError('The HA certificate is still valid. Use stage and activate, which need no manual step on B.')
+    plan = {**candidate(private, values, service, old_pin, peer), 'phase': 'committed', 'committedByUid': actor_uid()}
     install_recovery(base)
-    write_public(plan, gid)
-    # Drain old browser workers before checking overlap. The internal machine
-    # listener cannot start key rotation; new browser workers see the root offer.
-    run('systemctl', 'restart', 'proxypermit.service')
-    no_key_rotation(peer_state())
-    audit('ha_certificate_staged', plan)
-    print('HA certificate staged. Run activate within ten minutes after B has synchronized.')
+    audit('ha_certificate_commit_requested', plan)
+    # As in activate: the durable decision precedes replacing either active file.
+    root_write(private / 'plan.json', json.dumps(plan))
+    audit('ha_certificate_expired_replaced', plan)
+    finish(private, plan, gid)
+    print('The expired HA certificate was replaced. On node B, run:\n'
+          '  ha_certificates trust --pin ' + plan['newPin'] + '\n'
+          'Then run activate on this node to confirm.')
+
+
+def trust(value):
+    """On B, accept a pin the administrator copied from A after proving that A serves it and accepts our key."""
+    if not valid_key(value):
+        raise ConfigError('Copy the complete 64-character certificate pin from node A.')
+    with file_lock(ha_replication.state('pull-lock')):
+        peer = peer_state()
+        no_key_rotation(peer)
+        if peer.get('pin') == value:
+            print('Node B already trusts this HA certificate.')
+            return
+        policy = ha_replication.fetch_primary(value, peer['key'], 'policy',
+                                              credential_version=peer.get('credentialVersion', ''))
+        ha_replication.validate_published(policy, ha_replication.read_state('applied-policy'))
+        audit('ha_certificate_pin_trusted', dict(id=secrets.token_hex(16)))
+        updated = {**peer, 'pin': value}
+        updated.pop('certificatePending', None)
+        ha_replication.write_state('peer', updated)
+    print('Node B trusts the new HA certificate. Run activate on node A after the next synchronization.')
 
 
 def finish(private, plan, gid, restart=True):
@@ -251,7 +318,9 @@ def cancel(private):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', nargs='?', choices=('plan', 'stage', 'activate', 'recover', 'cancel'), default='plan')
+    parser.add_argument('action', nargs='?', choices=('plan', 'stage', 'activate', 'recover', 'cancel', 'replace-expired', 'trust'),
+                        default='plan')
+    parser.add_argument('--pin', help='trust: the certificate pin that replace-expired printed on node A.')
     parser.add_argument('--install-dir', default='/opt/proxypermit')
     parser.add_argument('--tls-service', choices=('proxypermit-ha-tls.service', 'nginx.service'), default='proxypermit-ha-tls.service')
     parser.add_argument('--no-restart', action='store_true', help='Recovery unit only: finish files before services start.')
@@ -268,9 +337,14 @@ def main(argv=None):
         BASE = Path(args.install_dir) / 'current'
         protected(ENVIRONMENT, 1024 * 1024)
         values = deploy.env_values(ENVIRONMENT)
-        if values.get('PROXYPERMIT_HA_NODE') != 'a' or values.get('PROXYPERMIT_MANAGED_HA') != 'true':
-            raise ConfigError('Run certificate maintenance on the managed primary HA node.')
+        expected = 'b' if args.action == 'trust' else 'a'
+        if values.get('PROXYPERMIT_HA_NODE') != expected or values.get('PROXYPERMIT_MANAGED_HA') != 'true':
+            raise ConfigError(f'Run this step on managed HA node {expected.upper()}.')
         os.environ.update(values)
+        if args.action == 'trust':
+            with deploy.maintenance_lock():
+                trust(args.pin)
+            return 0
         private = FOLDER / 'maintenance'
         if FOLDER.is_symlink() or FOLDER.stat().st_uid != 0 or FOLDER.stat().st_mode & 0o022:
             raise ConfigError('The HA TLS directory must be protected by root.')
@@ -281,6 +355,8 @@ def main(argv=None):
         with deploy.maintenance_lock(), file_lock(private / 'maintenance.lock'):
             if args.action == 'stage':
                 stage(private, values, args.tls_service, Path(args.install_dir), gid)
+            elif args.action == 'replace-expired':
+                replace_expired(private, values, args.tls_service, Path(args.install_dir), gid)
             elif args.action == 'activate':
                 activate(private, gid)
             elif args.action == 'recover':

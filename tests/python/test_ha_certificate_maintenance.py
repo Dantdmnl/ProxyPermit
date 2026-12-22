@@ -89,3 +89,69 @@ class CertificateMaintenanceTests(unittest.TestCase):
             maintenance.activate(self.private, 0)
             finish.assert_not_called()
             self.assertEqual(json.loads(write.call_args.args[1])['phase'], 'complete')
+
+    def replace(self, expiring=True, plan=None, peer=None):
+        with patch.object(maintenance, 'load_plan', return_value=plan), \
+                patch.object(maintenance, 'peer_state', return_value=peer or self.peer), \
+                patch.object(maintenance, 'active_pin', return_value='c' * 64), \
+                patch.object(maintenance, 'expiring', return_value=expiring), \
+                patch.object(maintenance, 'candidate', return_value=self.plan) as candidate, \
+                patch.object(maintenance, 'install_recovery'), \
+                patch.object(maintenance, 'root_write') as write, patch.object(maintenance, 'finish') as finish:
+            try:
+                maintenance.replace_expired(self.private, {}, self.plan['service'], Path('/opt/proxypermit'), 0)
+            finally:
+                self.created, self.finished = candidate.called, finish.called
+            return json.loads(write.call_args.args[1])
+
+    def test_expired_certificate_is_replaced_with_a_durable_commit(self):
+        self.assertEqual(self.replace()['phase'], 'committed')
+        self.assertTrue(self.finished)
+        self.assertIn('ha_certificate_expired_replaced', [call.args[0] for call in self.audit.call_args_list])
+
+    def test_valid_certificate_or_open_transition_is_not_replaced(self):
+        rotating = {**self.peer, 'rotation': {'state': 'prepared'}}
+        for options in (dict(expiring=False), dict(plan=self.plan), dict(plan={**self.plan, 'phase': 'committed'}),
+                        dict(peer=rotating)):
+            with self.subTest(options=options):
+                with self.assertRaises(ConfigError):
+                    self.replace(**options)
+                self.assertFalse(self.created or self.finished)
+
+    def test_replacement_without_an_audit_record_changes_nothing(self):
+        self.audit.side_effect = OSError('disk full')
+        with self.assertRaises(OSError):
+            self.replace()
+        self.assertFalse(self.finished)
+
+    def trust(self, value, **fetch):
+        peer = {'pin': 'c' * 64, 'key': 'a' * 64, 'certificatePending': {'id': 'x'}}
+        with patch.object(maintenance, 'peer_state', return_value=peer), \
+                patch.object(maintenance.ha_replication, 'state', side_effect=lambda name: self.private / name), \
+                patch.object(maintenance.ha_replication, 'read_state', return_value=None), \
+                patch.object(maintenance.ha_replication, 'validate_published') as validate, \
+                patch.object(maintenance.ha_replication, 'fetch_primary', **fetch) as primary, \
+                patch.object(maintenance.ha_replication, 'write_state') as write:
+            validate.side_effect = self.invalid
+            try:
+                maintenance.trust(value)
+            finally:
+                self.requested = primary.call_args
+                self.written = write.call_args
+
+    def test_standby_trusts_a_new_pin_only_after_a_verified_policy_reply(self):
+        self.invalid = None
+        self.trust('d' * 64, return_value={})
+        self.assertEqual(self.requested.args[0], 'd' * 64)
+        self.assertEqual(self.written.args, ('peer', {'pin': 'd' * 64, 'key': 'a' * 64}))
+
+    def test_wrong_pin_or_invalid_policy_keeps_the_previous_trust(self):
+        self.invalid = None
+        for value, options in (('short', {}), (None, {}), ('d' * 64, dict(side_effect=ConfigError('pin mismatch')))):
+            with self.subTest(value=value), self.assertRaises(ConfigError):
+                self.trust(value, **options)
+            self.assertIsNone(self.written)
+        self.invalid = ConfigError('changed policy')
+        with self.assertRaises(ConfigError):
+            self.trust('d' * 64, return_value={})
+        self.assertIsNone(self.written)
