@@ -4,6 +4,25 @@
 
 ## 22 december 2026
 
+### Automatisch quorumherstel op een node die alleen draait
+
+Beide nodes van het beveiligde paar zijn bijgewerkt naar de feature-branch, A
+eerst, en kregen `VIP_SURVIVOR_RECOVERY=true`. Eén node is hard gestopt, waarna
+de verbinding tussen de overgebleven node en de witness 12 seconden is
+geblokkeerd. Een probe op de witness volgde het VIP.
+
+| Situatie | Resultaat |
+| --- | --- |
+| A alleen, witness 12 s geblokkeerd | quorum ongeveer 7 s nadat de witness weer bereikbaar was vrijgegeven; VIP in totaal 20,6 s weg |
+| B alleen, witness 12 s geblokkeerd | quorum ongeveer 17 s nadat de witness weer bereikbaar was vrijgegeven; VIP in totaal 27,6 s weg |
+| B herstart terwijl A uit stond | de timer liep zeven keer zonder iets vrij te geven; B bleef met 2 van de 3 stemmen geblokkeerd totdat A terugkwam |
+
+Beide keren staan aanvraag en resultaat in het auditlog, op naam van
+`automatic`. Dat de node weigert als de andere node draait, Proxmox onbereikbaar
+is of er onderhoud loopt, is gedekt door unittests en niet door deze labtest.
+Daarna is de optie weer uitgezet, met beide nodes online, 3 stemmen en het VIP
+op A.
+
 ### Duur van een failover na stroomuitval, en een node die alleen draait
 
 Gemeten op het beveiligde Proxmox-paar (A 8104, B 8107, witness 8106) met

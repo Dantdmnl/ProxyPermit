@@ -4,6 +4,25 @@
 
 ## 22 December 2026
 
+### Automatic quorum recovery on a node running alone
+
+Both nodes of the protected pair were upgraded to the feature branch, A first,
+and got `VIP_SURVIVOR_RECOVERY=true`. One node was stopped hard, and the
+connection between the remaining node and the witness was then blocked for 12
+seconds. A probe on the witness watched the VIP.
+
+| Situation | Result |
+| --- | --- |
+| A alone, witness blocked for 12 s | quorum released about 7 s after the witness was reachable again; VIP away for 20.6 s in total |
+| B alone, witness blocked for 12 s | quorum released about 17 s after the witness was reachable again; VIP away for 27.6 s in total |
+| B restarted while A was off | the timer ran seven times without releasing anything; B stayed blocked with 2 of 3 votes until A returned |
+
+Both recoveries were recorded in the audit log as a request and a result,
+attributed to `automatic`. Refusals for a peer that is running, an unreachable
+Proxmox and ongoing maintenance are covered by unit tests, not by this lab run.
+Afterwards the option was switched off again, with both nodes online, 3 votes
+and the VIP on A.
+
 ### Failover time after a power loss, and a node running alone
 
 Measured on the protected Proxmox pair (A 8104, B 8107, witness 8106) with
