@@ -221,6 +221,8 @@ after an hour. Configure it in `/etc/proxypermit/.env` and restart
   must be an HTTPS "latest release" endpoint with the GitHub, Gitea or Forgejo
   response format, such as
   `https://git.example.org/api/v1/repos/team/proxypermit/releases/latest`.
+  Development builds read the list of recent releases at the same address,
+  without `/latest`, because that endpoint leaves out prereleases.
 
 ### Update from the console
 

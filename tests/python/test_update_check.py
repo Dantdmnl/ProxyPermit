@@ -122,6 +122,26 @@ class UpdateCheckTests(unittest.TestCase):
             with self.assertRaises(update_check.SourceError):
                 fetch(body)
 
+    def test_development_builds_read_recent_releases_because_latest_leaves_out_prereleases(self):
+        latest = 'https://git.example.org/api/v1/repos/team/proxypermit/releases/latest'
+
+        def read(body, current='1.5.0-dev.1', source=latest):
+            with patch.object(update_check.urllib.request, 'urlopen', return_value=Response(json.dumps(body).encode())) as opened:
+                return update_check.read_release(source, current)['version'], opened.call_args.args[0].full_url
+
+        def release(tag, **fields):
+            return dict(dict(tag_name=tag, html_url='https://example.test/' + tag, prerelease='dev' in tag, draft=False), **fields)
+        recent = [release('v1.4.9'), release('v1.5.0-dev.10'), release('v1.5.0-dev.9'), release('v1.6.0', draft=True),
+                  release('nightly'), 'text']
+        self.assertEqual(read(recent), ('1.5.0-dev.10', latest[:-len('/latest')] + '?per_page=10&limit=10'))
+        self.assertEqual(read([release('v1.5.0'), *recent])[0], '1.5.0')
+        self.assertEqual(read(release('v1.4.9'), current='1.4.8'), ('1.4.9', latest))
+        tagged = latest[:-len('latest')] + 'tags/v1.5.0-dev.2'
+        self.assertEqual(read(release('v1.5.0-dev.2'), source=tagged), ('1.5.0-dev.2', tagged))
+        for body in ([], release('v1.5.0'), [release('nightly')]):
+            with self.assertRaises(update_check.SourceError):
+                read(body)
+
 
 class UpdateRouteTests(unittest.TestCase):
     def setUp(self):
