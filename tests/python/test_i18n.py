@@ -90,6 +90,20 @@ class LocaleTests(unittest.TestCase):
                                if part.strip() and part.strip() not in neutral and part.strip() not in CATALOGS['en'])
         self.assertEqual(missing, [])
 
+    def test_toast_texts_are_in_the_english_catalog(self):
+        import re
+        # showToast translates its own arguments, so literals and default values need no I18n call.
+        missing = []
+        for path in sorted(Path('app/static/js').glob('*.js')):
+            for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+                found = re.findall(r"\b\w*(?:[tT]itle|[mM]essage)(?: = |: )'([A-Z][^']*)'", line)
+                if 'showToast(' in line:
+                    found += re.findall(r"'([A-Z](?:\\.|[^'])*)'", line)
+                    found += re.findall(r'(?<!msg)`([^`]*)`', line)
+                missing.extend(f'{path.name}:{number}: {text}' for text in found
+                               if text.replace("\\'", "'") not in CATALOGS['en'])
+        self.assertEqual(missing, [])
+
     def test_unknown_user_text_remains_unchanged(self):
         with main.app.test_request_context('/?lang=en'):
             main.app.preprocess_request()

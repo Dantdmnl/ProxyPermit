@@ -304,7 +304,7 @@ async function pollManualSyncStatus() {
         setManualSyncButtonState(false);
 
         if (state.last_success === true) {
-            showToast('success', I18n.t('Sync voltooid'), 'Synchronisatie afgerond');
+            showToast('success', I18n.t('Sync voltooid'), I18n.t('Synchronisatie afgerond'));
             loadEntriesDebounced(300);
         } else if (state.last_success === false) {
             showToast('error', I18n.t('Sync fout'), I18n.t('Synchronisatie mislukt'));
@@ -1219,7 +1219,7 @@ async function applyMerge() {
     const remoteAdded = mergedNorm.filter(l => !remoteLines.includes(l)).length;
     const remoteRemoved = remoteLines.filter(l => !mergedNorm.includes(l)).length;
     const remoteParts = [];
-    if (remoteAdded) remoteParts.push(`${remoteAdded} op peer toevoegen`);
+    if (remoteAdded) remoteParts.push(I18n.msg`${remoteAdded} op peer toevoegen`);
     if (remoteRemoved) remoteParts.push(I18n.msg`${remoteRemoved} op peer verwijderen`);
     const remoteSummary = remoteParts.length ? remoteParts.join(' • ') : I18n.t('Geen peer-wijzigingen');
 
@@ -1275,9 +1275,9 @@ async function applyMerge() {
         }
 
         if (result.data.peer_updated === false && result.data.peer_error) {
-            showToast('warning', I18n.t('Merge opgeslagen'), `Peer update faalde: ${result.data.peer_error}`);
+            showToast('warning', I18n.t('Merge opgeslagen'), I18n.msg`Peer update faalde: ${result.data.peer_error}`);
         } else if (result.data.peer_cleared === false && result.data.peer_clear_error) {
-            showToast('warning', I18n.t('Merge opgeslagen'), `Conflict status op peer niet gewist: ${result.data.peer_clear_error}`);
+            showToast('warning', I18n.t('Merge opgeslagen'), I18n.msg`Conflict status op peer niet gewist: ${result.data.peer_clear_error}`);
         } else {
             showToast('success', I18n.t('Merge opgeslagen'), I18n.t('Whitelist is bijgewerkt en gesynchroniseerd'));
         }
@@ -2563,7 +2563,7 @@ function handleApiError(error, context = '') {
         return;
     }
 
-    showToast('error', classified.title, classified.message + contextMsg);
+    showToast('error', I18n.t(classified.title), I18n.t(classified.message) + contextMsg);
 }
 
 // Fetch with timeout helper
@@ -2744,7 +2744,7 @@ async function apiRequest(url, options = {}, config = {}) {
     }
 }
 
-async function pollTinyproxyStatus(maxAttempts = 10, successTitle = 'Service actief', successMessage = 'Tinyproxy is weer actief') {
+async function pollTinyproxyStatus(maxAttempts = 10, successTitle = I18n.t('Service actief'), successMessage = I18n.t('Tinyproxy is weer actief')) {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
             const response = await fetchWithTimeout('/api/service/status', {}, 10);
