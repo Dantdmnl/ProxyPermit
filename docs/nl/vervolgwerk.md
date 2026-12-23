@@ -239,6 +239,27 @@ uitkomt, kan daardoor geen regel toevoegen.
 - [ ] Beleidsbeheer via het VIP mogelijk houden zolang A onbereikbaar is. Zorg dat maar één geauthenticeerde node tegelijk mag publiceren. Geef B pas schrijfrecht als quorum en fencing bevestigen dat A niet meer kan schrijven. Trek beleidsrevisies gelijk voordat A het schrijfrecht terugkrijgt.
 - [ ] Testen vanuit een beheernetwerk dat alleen het VIP toestaat. Controleer of een systeembeheerder na overname en na terugkeer van A een regel kan toevoegen, met lokale aanmelding, rolcontrole, auditregistratie en bescherming tegen dubbele publicatie.
 
+Voorgesteld ontwerp om regels op B te wijzigen (nog niet gebouwd):
+
+1. **Eén schrijver, vastgelegd door het cluster.** De gerepliceerde configuratie
+   van Pacemaker legt vast welke node mag schrijven. Alleen een deel van het cluster
+   met quorum kan dat wijzigen, dus beide nodes zien hetzelfde antwoord.
+2. **Een beheerder neemt bewust over.** Op B kiest een systeembeheerder om de regels
+   daar tijdelijk te beheren. Dit gebeurt nooit automatisch: misschien heeft B de
+   laatste wijziging van A niet ontvangen.
+3. **B heeft bewijs nodig dat A niet kan schrijven.** B moet quorum en het VIP hebben,
+   en de hypervisor moet bevestigen dat A uit staat of door fencing is herstart
+   sinds A het cluster verliet. Een onbereikbare A is geen bewijs.
+4. **A wacht na elke start.** Op een beveiligd cluster blijft A na het opstarten
+   alleen-lezen tot het cluster bevestigt dat A de schrijver is. A kan dus geen
+   wijziging aannemen voordat A de wijzigingen op B kent.
+5. **Alleen regels.** B kan filterregels wijzigen. Tinyproxy-instellingen, accounts
+   en HA-instellingen houden hun huidige eigenaar.
+6. **Terug zonder stil verlies.** Is A terug, dan biedt B zijn regels aan, met de versie
+   waarop ze zijn gebaseerd. A accepteert ze alleen als A zelf niets nieuwers heeft
+   gepubliceerd, en wordt pas dan weer de schrijver. Anders vergelijkt een beheerder
+   beide versies en maakt een keuze.
+
 Pacemaker combineert de voorkeur voor een node met de score voor het behouden
 van de huidige eigenaar. Met de huidige instellingen weegt behoud op een
 gezonde B zwaarder dan de voorkeur voor A. Terugkeer van het VIP en overdracht
