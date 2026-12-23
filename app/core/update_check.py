@@ -22,6 +22,8 @@ FRESH = 24 * 3600
 RETRY = 3600
 MANUAL_INTERVAL = 60
 MAX_RESPONSE = 256 * 1024
+MAX_LIST = 1024 * 1024
+LATEST = '/releases/latest'
 VERSION = re.compile(r'v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})(?:-dev\.(\d{1,4}))?')
 
 
@@ -73,17 +75,41 @@ def signed_assets(release, version):
 
 
 def read_release(source, current, timeout=5):
-    """Read the latest release from the source and keep only validated fields."""
-    request = urllib.request.Request(source, headers={'Accept': 'application/json',
-                                                      'User-Agent': f'ProxyPermit/{current} update-check'})
+    """Read the newest release for this installation and keep only validated fields.
+
+    A "latest release" endpoint leaves out prereleases, so a development build reads
+    the list of recent releases next to it and takes the highest version.
+    """
+    mine = parse_version(current)
+    if mine is None or mine[3] == 1 or not source.endswith(LATEST):
+        return validated(read_json(source, current, timeout, MAX_RESPONSE))
+    # GitHub reads per_page, Gitea and Forgejo read limit.
+    releases = read_json(source[:-len('/latest')] + '?per_page=10&limit=10', current, timeout, MAX_LIST)
+    found = []
+    for release in releases if isinstance(releases, list) else ():
+        try:
+            found.append(validated(release))
+        except SourceError:
+            continue  # A draft or a release with another naming scheme.
+    if not found:
+        raise SourceError('The release source did not return a published release.')
+    return max(found, key=lambda release: parse_version(release['version']))
+
+
+def read_json(address, current, timeout, limit):
+    request = urllib.request.Request(address, headers={'Accept': 'application/json',
+                                                       'User-Agent': f'ProxyPermit/{current} update-check'})
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - source is validated HTTPS
-        body = response.read(MAX_RESPONSE + 1)
-    if len(body) > MAX_RESPONSE:
+        body = response.read(limit + 1)
+    if len(body) > limit:
         raise SourceError('The release source returned too much data.')
     try:
-        release = json.loads(body)
+        return json.loads(body)
     except ValueError:
         raise SourceError('The release source did not return JSON.') from None
+
+
+def validated(release):
     if not isinstance(release, dict) or release.get('draft') is True:
         raise SourceError('The release source did not return a published release.')
     tag, url = release.get('tag_name'), release.get('html_url')

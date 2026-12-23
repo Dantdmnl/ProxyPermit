@@ -4,6 +4,8 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Offer prereleases to development builds, as documented. The default release source leaves them out, so a development build was only told about stable releases.
+
 ## [1.4.4-dev.1] - 2026-12-23
 
 - Trust the maintainer's release signing key. From the next version on, a system administrator can verify and install signed releases from the console; earlier versions need the installer once more.

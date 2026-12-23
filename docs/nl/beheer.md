@@ -234,6 +234,8 @@ herstart `proxypermit`:
   wijzen. Gebruik een HTTPS-endpoint voor de laatste release in het antwoordformaat
   van GitHub, Gitea of Forgejo, zoals
   `https://git.example.org/api/v1/repos/team/proxypermit/releases/latest`.
+  Ontwikkelbuilds lezen op hetzelfde adres, zonder `/latest`, de lijst met recente
+  releases, omdat dat endpoint prereleases weglaat.
 
 ### Bijwerken vanuit de console
 
