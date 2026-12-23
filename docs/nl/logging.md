@@ -48,9 +48,10 @@ grootte met de pijltjestoetsen; Shift geeft grotere stappen en Home zet de
 standaardgrootte terug. De browser onthoudt de
 grootte. Kies de
 dockknop naast de sluitknop om de logs onderaan vast te zetten, zoals een
-hypervisorconsole zijn takenlog toont. De pagina erboven blijft bruikbaar, het
-paneel blijft open als je in hetzelfde tabblad naar een andere pagina gaat, en
-je wijzigt de hoogte door de bovenrand te verslepen of met de pijltjestoetsen.
+hypervisorconsole zijn takenlog toont. De pagina erboven blijft bruikbaar. Ga
+je in hetzelfde tabblad naar een andere pagina, dan gaat het paneel verder zoals
+je het achterliet, met dezelfde filters, pauze en leespositie. Je wijzigt de
+hoogte door de bovenrand te verslepen of met de pijltjestoetsen.
 Op smalle schermen openen logs altijd als venster over de volle breedte.
 
 ## Zoeken, datums en archieven

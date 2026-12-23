@@ -47,8 +47,9 @@ focused, the arrow keys resize the window; Shift takes larger steps and Home
 restores the default size. The browser
 remembers the size. Choose the dock button next to the close
 button to pin the logs below the page, as a hypervisor console shows its task
-log. The page above stays usable, the panel stays open when you move to
-another page in the same tab, and you can drag its upper edge or use the arrow
+log. The page above stays usable, and the panel continues as you left it when
+you move to another page in the same tab, including filters, pause and reading
+position. You can drag its upper edge or use the arrow
 keys on it to change its height. On narrow screens, logs always open as a
 full-width window.
 

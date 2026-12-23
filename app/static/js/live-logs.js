@@ -65,7 +65,8 @@ loggingDialog.addEventListener('close', () => {
 });
 
 function openLogsFromNavigation() {
-    if (window.location.hash === '#live-logs' || logDock.reopen()) openLoggingModal();
+    if (logDock.reopen()) restoreDockedLogs();
+    else if (window.location.hash === '#live-logs') openLoggingModal();
 }
 
 // The log window either floats as a modal window or docks below the page, where the page stays usable.
@@ -223,15 +224,97 @@ const logDock = (() => {
     });
 
     return {
+        docked: () => loggingDialog.open && docked(),
+        // log-dock.js already placed the window; only the controls still have to match.
+        attach: () => {
+            if (!loggingDialog.open) show(true);
+            label();
+        },
         show: () => show(preferred()),
         reopen: () => preferred() && wide.matches && read(sessionStorage, keys.open) === 'true',
     };
 })();
 
+// A docked window continues on the next page of the same tab: filters, period, page, pause and scroll position.
+const logView = (() => {
+    const key = 'proxypermit-log-view';
+    const rowLifetime = 60000;
+    const fields = ['logService', 'logLevel', 'logFilter', 'logSince', 'logUntil'];
+    const checks = ['logHealthChecks', 'logRoutineMessages'];
+    let followedLink = 0;
+
+    window.addEventListener('click', event => {
+        const link = event.target.closest?.('a[href]');
+        if (link && !event.defaultPrevented && link.origin === window.location.origin) followedLink = Date.now();
+    });
+
+    function save() {
+        if (!logDock.docked()) return;
+        const view = {
+            fields: fields.map(id => document.getElementById(id).value),
+            checks: checks.map(id => document.getElementById(id).checked),
+            query: logServerQuery, period: logPeriod, history: logHistoryMode, live: logIsLivePage,
+            offset: logPageOffset, anchor: logAnchor, refresh: logAutoRefreshEnabled,
+            scrollLock: logAutoScrollEnabled, compact: logCompactMode,
+        };
+        // The lines themselves only travel along with a link inside the console, and are read once.
+        if (Date.now() - followedLink < 10000 && logLastRead) {
+            view.rows = { logs: allLogs, total: logTotalCount, more: logHasMore, read: logLastRead.getTime(),
+                saved: Date.now(), scroll: document.getElementById('logContainer').scrollTop };
+        }
+        try { sessionStorage.setItem(key, JSON.stringify(view)); } catch { /* Storage is optional. */ }
+    }
+
+    function take() {
+        try {
+            const view = JSON.parse(sessionStorage.getItem(key));
+            sessionStorage.removeItem(key);
+            if (!view || view.fields.length !== fields.length || view.checks.length !== checks.length) return null;
+            const age = Date.now() - view.rows?.saved;
+            if (!(age >= 0 && age < rowLifetime && Array.isArray(view.rows.logs))) delete view.rows;
+            return view;
+        } catch { return null; }
+    }
+
+    function apply(view) {
+        fields.forEach((id, index) => { document.getElementById(id).value = view.fields[index]; });
+        checks.forEach((id, index) => { document.getElementById(id).checked = view.checks[index]; });
+        // The period panel would hide the lines; its values stay available when it is opened.
+        logServerQuery = view.query;
+        logPeriod = view.period;
+        logHistoryMode = view.history;
+        logIsLivePage = view.live;
+        logPageOffset = view.offset;
+        logAnchor = view.live ? null : view.anchor;
+        logAutoRefreshEnabled = view.refresh;
+        logAutoScrollEnabled = view.scrollLock || !view.rows;
+        logCompactMode = view.compact;
+        if (!view.rows) return;
+        allLogs = view.rows.logs;
+        logTotalCount = view.rows.total;
+        logHasMore = view.rows.more;
+        logLastRead = new Date(view.rows.read);
+        filterLogs();
+        document.getElementById('logContainer').scrollTop = view.rows.scroll;
+    }
+
+    window.addEventListener('pagehide', save);
+    return { take, apply };
+})();
+
+function restoreDockedLogs() {
+    logDock.attach();
+    startLogs(logView.take());
+}
+
 function openLoggingModal() {
     if (loggingDialog.open) return;
     logDock.show();
     loggingDialog.querySelector('.modal-close-btn').focus();
+    startLogs(null);
+}
+
+function startLogs(view) {
     document.getElementById('logFilter').value = '';
     logServerQuery = '';
     logPeriod = {since: '', until: ''};
@@ -247,19 +330,24 @@ function openLoggingModal() {
     logAutoScrollEnabled = true;
     logIsLivePage = true;
     logHistoryMode = false;
+    resetLogPagination();
+    if (view) logView.apply(view);
     applyLogCompactMode();
     updateLogTimeZoneBadge();
     // Herstel opgeslagen refresh interval
     logRefreshIntervalMs = parseInt(localStorage.getItem('logRefreshInterval') || '5000', 10);
     const intervalSelect = document.getElementById('logRefreshInterval');
     if (intervalSelect) intervalSelect.value = String(logRefreshIntervalMs);
-    resetLogPagination();
+    updateLogPaginationUI();
+    updateLogFreshness();
     updateLiveBanner();
     updateAutoRefreshButton();
     updateAutoScrollButton();
     setLogLoadingState(false);
-    refreshLogs('open');
-    logAutoRefreshInterval = setInterval(() => refreshLogs('auto'), logRefreshIntervalMs);
+    // Lines that came along stay visible; an automatic refresh keeps the pause and reading position.
+    refreshLogs(view?.rows ? 'auto' : 'open');
+    clearInterval(logAutoRefreshInterval);
+    logAutoRefreshInterval = logAutoRefreshEnabled ? setInterval(() => refreshLogs('auto'), logRefreshIntervalMs) : null;
     // Scroll-lock detectie: eenmalig registreren zodat filterLogs dit niet steeds overschrijft
     const logContainer = document.getElementById('logContainer');
     if (logContainer) {

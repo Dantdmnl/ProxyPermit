@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Keep a docked log window as it was when you open another page: source, level, search, period, page, pause and reading position stay, the window and its lines no longer disappear while the page loads, and the focus stays on the page.
 - Show who signed in, when, from which IP address and with which browser, under **Settings → Sign-ins**. Administrators see every account, other users only their own. Failed attempts and a user's first sign-in from another address stand out. New installations record the full address of sign-in attempts (`SIGNIN_IP_MODE=full`); upgrades keep following `LOG_IP_MODE`. General logs keep hiding full addresses.
 - Give **Refresh status** feedback: the button shows that it is working, and the time of the last check or a failure appears next to it.
 - Show what changed in the filter rules and return to an earlier version. **History** on the Overview page, and each rule change under **Recent activity**, shows the added and removed rules and who made the change. Restoring first shows the difference from the current rules, is refused when someone changed them meanwhile, and can itself be undone. Every change now keeps the previous list, up to 50 versions; before, that was at most one per minute and ten in total. Imports are now recorded in the audit log.
