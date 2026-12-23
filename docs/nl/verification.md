@@ -85,6 +85,23 @@ met het toetsenbord kon verplaatsen. Deze release lost beide op. Echt slepen is 
 nagebootst: WebKit biedt daar in een test geen manier voor, dus daar stuurt de test de signalen die een
 vinger veroorzaakt.
 
+## 23 december 2026: meldingen
+
+Getest met een ontwikkelversie op een losse Ubuntu 24.04-server. De geïnstalleerde
+timer voerde de controles uit en een SMTP-server op dezelfde host ontving de berichten.
+
+| Tijd | Gebeurtenis |
+| --- | --- |
+| 17:27:17 | Tinyproxy en de console gestopt |
+| 17:29:14 | Twee e-mails: de proxy en de console draaien niet |
+| 17:29:15 | Beide diensten gestart |
+| 17:31:19 | Twee e-mails: beide problemen zijn voorbij |
+
+De controles staan los van de console, dus ook uitval van de console zelf wordt gemeld.
+Webhookberichten, versleutelde SMTP, aanmelden bij een mailserver en de andere
+voorwaarden zijn gedekt door automatische tests. Aflevering in een echt kanaal van
+Microsoft Teams, Slack, Mattermost of Discord is niet getest.
+
 ## 24 december 2026: instellingen en adrescontrole op een zelfstandige server
 
 Getest via de console van een zelfstandige Ubuntu-server met twee webworkers en een
