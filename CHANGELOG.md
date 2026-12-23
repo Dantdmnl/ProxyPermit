@@ -4,6 +4,8 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Receive a message by e-mail, Microsoft Teams, Slack, Mattermost, Discord or another webhook when the proxy, console, disk, cluster or a certificate needs attention, when sign-ins are blocked or when a new version is available, and again when a problem is over. Set it up under **Settings → Notifications**. A complete backup includes these settings.
+
 ## [1.4.4] - 2026-12-25
 
 This release makes a node easier to manage from the console: install updates, make and

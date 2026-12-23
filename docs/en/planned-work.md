@@ -66,6 +66,16 @@ when the network between them fails.
 You can already [back up and restore a node](administration.md#back-up-and-restore-from-the-console)
 yourself.
 
+## Fitting into the company network
+
+**What you gain:** ProxyPermit reports problems by itself and works with the systems
+your organization already uses. Planned for version 1.5, in this order.
+
+- [x] **Notifications:** [e-mail and webhook messages](administration.md#receive-notifications) about the proxy, HA, certificates, blocked sign-ins and new versions.
+- [ ] **Company sign-in:** sign in through OpenID Connect, for example Microsoft Entra ID, with roles from groups. A local recovery account stays available.
+- [ ] **Monitoring:** read-only metrics for Prometheus and similar systems.
+- [ ] **Audit forwarding:** send audit events to a central log server or SIEM.
+
 ## Subscribed filter lists
 
 **What you gain:** subscribe to allow or block lists by URL, as in AdGuard Home or Pi-hole.

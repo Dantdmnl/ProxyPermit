@@ -241,3 +241,18 @@
 .setting-group p { margin: 0; }
 .setting-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; align-items: end; }
 #serverSettingsMessage:empty { display: none; }
+
+/* Notifications */
+.notify-channel { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.notify-fields:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px 16px; margin: 12px 0 0; padding: 0; border: 0; min-width: 0; }
+.notify-fields > label, .notify-language { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.notify-fields .notify-wide { grid-column: 1 / -1; }
+.notify-fields :is(input, select), .notify-language select { width: 100%; min-width: 0; min-height: 40px; }
+.notify-fields small { color: var(--muted-text, #526976); }
+[data-theme="dark"] .notify-fields small { color: var(--muted); }
+.notify-topics { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0; padding: 0; border: 0; min-width: 0; }
+.notify-topics legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.notify-language { max-width: 210px; margin-bottom: 14px; }
+#notifyMessage { margin-top: 10px; }
+#notifyMessage:empty, #notifyStatus:empty { display: none; }
+#notifyMessage[data-state="error"] { color: var(--danger, #923428); }

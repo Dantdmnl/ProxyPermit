@@ -354,10 +354,18 @@ waarmee je account is gebruikt. Herken je iets niet, wijzig dan je wachtwoord en
 <figcaption>Mislukte pogingen en een eerste aanmelding vanaf een ander adres vallen op.</figcaption>
 </figure>
 
-Systeembeheerders kunnen [een back-up van de node downloaden en terugzetten](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
+Systeembeheerders kunnen [een bericht krijgen](beheer.md#meldingen-ontvangen) als de
+proxy, het cluster of een certificaat aandacht nodig heeft.
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Een back-up terugzetten met de verschillen per onderdeel](../assets/nl/backup.png){ loading=lazy width="672" height="814" }
+![Meldingen instellen voor e-mail en een webhook](../assets/nl/notifications.png){ loading=lazy width="851" height="891" }
+<figcaption>Kies waar berichten naartoe gaan en waarover, en verstuur daarna een testbericht.</figcaption>
+</figure>
+
+Systeembeheerders kunnen ook [een back-up van de node downloaden en terugzetten](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
+
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Een back-up terugzetten met de verschillen per onderdeel](../assets/nl/backup.png){ loading=lazy width="672" height="892" }
 <figcaption>Bekijk wat een back-up verandert voordat je hem terugzet, en kies de onderdelen.</figcaption>
 </figure>
 

@@ -64,13 +64,15 @@
 
     const encrypted = () => backup.elements.kind.value === 'encrypted';
     const contents = [...backup.querySelectorAll('[name=part]')];
-    const accounts = contents.find(box => box.value === 'accounts');
+    const secret = contents.filter(box => ['notifications', 'accounts'].includes(box.value));
     const saved = () => contents.filter(box => box.checked).map(box => box.value);
-    let withAccounts = true; // The choice returns when the file is encrypted again.
+    let left = new Set(); // Choices that return when the file is encrypted again.
     function choose(event) {
-        if (event?.target === accounts) withAccounts = accounts.checked;
-        accounts.disabled = !encrypted();
-        accounts.checked = encrypted() && withAccounts;
+        if (secret.includes(event?.target)) left[event.target.checked ? 'delete' : 'add'](event.target.value);
+        for (const box of secret) {
+            box.disabled = !encrypted();
+            box.checked = encrypted() && !left.has(box.value);
+        }
         part(find('backupSecret'), encrypted());
         contents[0].setCustomValidity(saved().length ? '' : t('Choose at least one part.'));
         find('backupPartial').hidden = saved().length === contents.length;
@@ -82,7 +84,7 @@
     find('backupOpen').addEventListener('click', () => {
         backup.reset();
         compare();
-        withAccounts = true;
+        left = new Set();
         choose();
         find('backupError').textContent = '';
         say();
@@ -103,7 +105,7 @@
         });
     });
 
-    const names = { rules: t('Filterregels'), proxy: t('Proxyconfiguratie'), branding: t('House style'), accounts: t('Gebruikers en rollen'), settings: t('Server settings') };
+    const names = { rules: t('Filterregels'), proxy: t('Proxyconfiguratie'), branding: t('House style'), accounts: t('Gebruikers en rollen'), notifications: t('Notifications'), settings: t('Server settings') };
     const boxes = () => [...parts.querySelectorAll('input[type=checkbox]')];
     const chosen = () => boxes().filter(box => box.checked).map(box => box.value);
 
@@ -117,6 +119,7 @@
             more.append(element('summary', '', t('Changes') + ' ' + (count.filter(Boolean).join(' ') || t('Order'))), window.ruleDifference(value.change));
             box.append(more);
         } else if (name === 'branding') box.append(element('p', '', [value.name || t('Default'), value.logo && t('with logo')].filter(Boolean).join(', ')));
+        else if (name === 'notifications') box.append(element('p', '', value.channels.map(channel => channel === 'email' ? t('E-mail') : t('Webhook')).join(', ') || t('Uit')));
         else if (name === 'accounts') {
             for (const [key, label] of [['added', t('Added')], ['removed', t('Removed')], ['changed', t('Changed')]]) {
                 if (value[key].length) box.append(element('p', '', label + ': ' + value[key].join(', ')));
@@ -151,7 +154,7 @@
         review = data;
         const made = new Intl.DateTimeFormat(I18n.tag, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(data.created));
         find('restoreOrigin').textContent = I18n.msg`Made on ${made} on ${data.node} with version ${data.version}.`;
-        parts.replaceChildren(...['rules', 'proxy', 'branding', 'accounts', 'settings'].filter(name => data.parts[name]).map(name => {
+        parts.replaceChildren(...['rules', 'proxy', 'branding', 'notifications', 'accounts', 'settings'].filter(name => data.parts[name]).map(name => {
             const value = data.parts[name];
             const row = element('div', 'restore-part');
             const label = element('label');

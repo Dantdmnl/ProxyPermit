@@ -9,7 +9,7 @@ import socket
 from flask import Blueprint, Response, jsonify, request, session
 
 from .. import __version__
-from ..core import backup, branding, console_settings
+from ..core import backup, branding, console_settings, notifications
 from ..core.access_safety import ensure_access
 from ..core.accounts import load_accounts
 from ..core.files import file_lock
@@ -21,7 +21,7 @@ from . import proxy
 STALE = 'Something changed on this node since the review. Review the backup again.'
 
 
-def register_backup(app, requires_auth, manager, audit, *, accounts_path, branding_path, settings_path, describe):
+def register_backup(app, requires_auth, manager, audit, *, accounts_path, branding_path, settings_path, alerts_path, describe):
     routes = Blueprint('backup', __name__)
 
     @routes.before_request
@@ -59,7 +59,8 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
 
     def live():
         config = proxy.config_store().path.read_text(encoding='utf-8-sig')
-        return config, manager.current_content(), branding.read(branding_path()), load_accounts(accounts_path()), saved_settings()
+        return config, manager.current_content(), branding.read(branding_path()), load_accounts(accounts_path()), saved_settings(), \
+            notifications.read(alerts_path())
 
     @routes.post('/api/settings/backup')
     @requires_auth
@@ -69,8 +70,8 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         if (not isinstance(secret, bool) or not isinstance(chosen, list) or not chosen
                 or any(part not in backup.PARTS for part in chosen)):
             raise backup.BackupError('Choose what goes in the backup first.')
-        if 'accounts' in chosen and not secret:
-            raise backup.BackupError('Accounts can only be saved in an encrypted backup.')
+        if backup.SECRET_PARTS & set(chosen) and not secret:
+            raise backup.BackupError('Accounts and notifications can only be saved in an encrypted backup.')
         if secret:
             if len(data.get('passphrase', '')) < backup.MIN_PASSPHRASE:
                 raise backup.BackupError('Use a passphrase of at least 12 characters.')
@@ -79,8 +80,8 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                 return error
         try:
             with file_lock(str(manager.whitelist_path) + '.lock'):
-                config, rules, style, accounts, saved = live()
-            document = backup.create(config=config, rules=rules, settings={**os.environ, **saved}, style=style,
+                config, rules, style, accounts, saved, alerts = live()
+            document = backup.create(config=config, rules=rules, alerts=alerts, settings={**os.environ, **saved}, style=style,
                                      node=socket.gethostname(), version=__version__, secret=secret, parts=chosen,
                                      accounts={name: backup.account(name, value) for name, value in accounts.items()} if 'accounts' in chosen else {})
             # Prove that the file can be read back before anyone relies on it.
@@ -96,7 +97,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         name = re.sub(r'[^A-Za-z0-9-]+', '-', document['node']).strip('-')[:40] or 'node'
         stamp = document['created'][:16].replace(':', '').replace('T', '-')
         missing = set(backup.PARTS) - set(chosen)
-        suffix = '' if not missing else '-without-accounts' if missing == {'accounts'} else '-partial'
+        suffix = '' if not missing else '-without-accounts' if missing == backup.SECRET_PARTS else '-partial'
         return Response(text, mimetype='application/json', headers={
             'Content-Disposition': f'attachment; filename="proxypermit-{name}-{stamp}{suffix}.json"'})
 
@@ -129,7 +130,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
 
     def plan(document, state):
         """What restoring each part would do now, and why a part cannot be restored."""
-        config, rules, style, accounts, saved = state
+        config, rules, style, accounts, saved, alerts = state
         parts, omitted = document['parts'], set(document['omitted'])
         obstacle = proxy.policy_obstacle() or (proxy.PENDING_CHANGES if proxy.has_pending_changes(manager.whitelist_path) else None)
         result, merged, merged_accounts, own = {}, config, None, {}
@@ -154,6 +155,9 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
             result['settings'] = dict(changed=bool(own), manual=not own, own=[f'{key}={value}' for key, value in own.items()], lines=lines)
         if 'branding' in parts:
             result['branding'] = dict(changed=parts['branding'] != style, name=parts['branding']['name'], logo=bool(parts['branding']['logo']))
+        if 'notifications' in parts:
+            result['notifications'] = dict(changed=parts['notifications'] != alerts,
+                                           channels=[channel for channel in notifications.CHANNELS if parts['notifications'][channel]])
         if 'accounts' in parts:
             merged_accounts = backup.merge_accounts(accounts, parts['accounts'], session['user'])
             listed = backup.account_changes(accounts, merged_accounts)
@@ -194,7 +198,8 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         undo, version = [], None
         try:
             with file_lock(str(manager.whitelist_path) + '.lock'), file_lock(str(accounts_path()) + '.lock'), \
-                    file_lock(str(branding_path()) + '.lock'), file_lock(str(settings_path()) + '.lock'):
+                    file_lock(str(branding_path()) + '.lock'), file_lock(str(settings_path()) + '.lock'), \
+                    file_lock(str(alerts_path()) + '.lock'):
                 state = live()
                 if not secrets.compare_digest(data.get('review', ''), fingerprint(document, state)):
                     return jsonify(error=STALE), 409
@@ -206,7 +211,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                     return jsonify(error='These rules were made for another filter mode. Restore the proxy settings as well.'), 409
                 if 'settings' in wanted and parts['settings']['manual']:
                     raise backup.BackupError('Choose what to restore first.')
-                config, rules, style, accounts, saved = state
+                config, rules, style, accounts, saved, alerts = state
                 try:
                     if 'settings' in wanted and parts['settings']['changed']:
                         undo.append(lambda: console_settings.write(settings_path(), saved))
@@ -214,6 +219,9 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                     if 'branding' in wanted and parts['branding']['changed']:
                         undo.append(lambda: branding.write(branding_path(), style))
                         branding.write(branding_path(), targets['branding'])
+                    if 'notifications' in wanted and parts['notifications']['changed']:
+                        undo.append(lambda: notifications.write(alerts_path(), alerts))
+                        notifications.write(alerts_path(), document['parts']['notifications'])
                     if 'accounts' in wanted and parts['accounts']['changed']:
                         undo.append(lambda: atomic_write(accounts_path(), json.dumps(accounts, indent=2)))
                         atomic_write(accounts_path(), json.dumps(targets['accounts'], indent=2))

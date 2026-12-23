@@ -347,10 +347,18 @@ your account. If you do not recognize one, change your password and tell your ad
 <figcaption>Failed attempts and a first sign-in from another address stand out.</figcaption>
 </figure>
 
-System administrators can [download a backup of the node and restore it](administration.md#back-up-and-restore-from-the-console).
+System administrators can [receive a message](administration.md#receive-notifications)
+when the proxy, the cluster or a certificate needs attention.
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Restoring a backup with the differences per part](../assets/en/backup.png){ loading=lazy width="672" height="814" }
+![Notification settings for e-mail and webhook](../assets/en/notifications.png){ loading=lazy width="851" height="864" }
+<figcaption>Choose where messages go and what they are about, then send a test message.</figcaption>
+</figure>
+
+System administrators can also [download a backup of the node and restore it](administration.md#back-up-and-restore-from-the-console).
+
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Restoring a backup with the differences per part](../assets/en/backup.png){ loading=lazy width="672" height="892" }
 <figcaption>See what a backup would change before you restore it, and choose the parts.</figcaption>
 </figure>
 

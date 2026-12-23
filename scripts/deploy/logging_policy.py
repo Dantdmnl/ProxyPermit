@@ -83,6 +83,19 @@ def assets(release, values):
         f'ExecStart=/usr/bin/journalctl --namespace=proxypermit --rotate --vacuum-time={management}d --vacuum-size=100M\n'
         f'ExecStart=/usr/bin/journalctl --namespace=proxypermit-traffic --rotate --vacuum-time={traffic}d --vacuum-size=32M\n'
         'PrivateTmp=true\nProtectHome=true\nTimeoutStartSec=120\n')
+    # Only runs after an administrator has saved notification settings.
+    result[Path('/etc/systemd/system/proxypermit-notify.service')] = MARKER + (
+        '[Unit]\nDescription=Check this ProxyPermit node and send notifications\n'
+        'After=network-online.target\nConditionPathExists=/var/lib/proxypermit/notifications.json\n'
+        '[Service]\nType=oneshot\nUser=proxypermit\nGroup=proxypermit\n'
+        'EnvironmentFile=/etc/proxypermit/.env\n'
+        f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m app.runtime.notify\n'
+        'LogNamespace=proxypermit\nUMask=0027\nPrivateTmp=true\nProtectHome=true\nProtectSystem=strict\n'
+        'ReadWritePaths=/var/lib/proxypermit\nNoNewPrivileges=true\nTimeoutStartSec=120\n')
+    result[Path('/etc/systemd/system/proxypermit-notify.timer')] = MARKER + (
+        '[Unit]\nDescription=Check this ProxyPermit node every minute\n'
+        '[Timer]\nOnBootSec=2min\nOnUnitActiveSec=1min\nAccuracySec=5s\n'
+        '[Install]\nWantedBy=timers.target\n')
     for name in ('audit', 'journal'):
         result[Path(f'/etc/systemd/system/proxypermit-{name}-retention.timer')] = MARKER + (
             f'[Unit]\nDescription=Hourly ProxyPermit {name} retention\n'

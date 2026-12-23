@@ -44,7 +44,7 @@
 [data-theme="dark"] :is(.help-text,.hint,.rules-heading p,.rule-description,.rule-pattern summary,
                        .settings-panel p,.settings-accounts small,details summary,#nodeHostname) { color: var(--muted); }
 [data-theme="dark"] .rule-card.comment .rule-title { color: var(--muted); }
-[data-theme="dark"] :is(input[type=text],input[type=password],input[type=number],input[type=url],input[type=search],select,textarea,
+[data-theme="dark"] :is(input[type=text],input[type=password],input[type=number],input[type=email],input[type=url],input[type=search],select,textarea,
                        .search-box input,.editor-card textarea,#filter) {
     background: var(--field);
     color: var(--ink);

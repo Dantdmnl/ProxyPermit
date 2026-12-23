@@ -1,0 +1,45 @@
+{# E-mail and webhook messages about this node. #}
+<section class="card settings-panel" id="notifications" aria-labelledby="notifications-title" data-csrf="{{ csrf }}">
+    <header><div><h2 id="notifications-title">{{ _('Notifications') }}</h2>
+        <p>{{ _('Get a message when this node needs attention, and when the problem is over.') }}</p></div>
+        <span class="settings-badge" id="notifyBadge" hidden></span></header>
+    <form id="notifyForm" autocomplete="off" hidden>
+        <div class="notify-channel">
+            <label class="branding-check"><input type="checkbox" name="useEmail" aria-controls="notifyEmail"> <strong>{{ _('E-mail') }}</strong></label>
+            <fieldset id="notifyEmail" class="notify-fields"><legend class="sr-only">{{ _('E-mail') }}</legend>
+                <label class="notify-wide">{{ _('Recipients') }}<input name="recipients" type="text" maxlength="3300" placeholder="beheer@example.com" required aria-describedby="notifyRecipientsHelp">
+                    <small id="notifyRecipientsHelp">{{ _('Separate several addresses with a comma.') }}</small></label>
+                <label>{{ _('Sender') }}<input name="sender" type="email" maxlength="320" placeholder="proxypermit@example.com" required></label>
+                <label>{{ _('Mail server') }}<input name="host" type="text" maxlength="253" placeholder="smtp.example.com" spellcheck="false" required></label>
+                <label>{{ _('Encryption') }}<select name="security">
+                    <option value="starttls">STARTTLS</option><option value="tls">TLS</option><option value="none">{{ _('None, only for a trusted network') }}</option></select></label>
+                <label>{{ _('Poort') }}<input name="port" type="number" min="1" max="65535" value="587" required></label>
+                <label>{{ _('User name (optional)') }}<input name="username" type="text" maxlength="256" autocomplete="off" spellcheck="false"></label>
+                <label>{{ _('Wachtwoord') }}<input name="password" type="password" maxlength="1024" autocomplete="new-password"></label>
+            </fieldset>
+        </div>
+        <div class="notify-channel">
+            <label class="branding-check"><input type="checkbox" name="useWebhook" aria-controls="notifyWebhook"> <strong>{{ _('Webhook') }}</strong></label>
+            <fieldset id="notifyWebhook" class="notify-fields"><legend class="sr-only">{{ _('Webhook') }}</legend>
+                <label>{{ _('Kind') }}<select name="format"><option value="teams">Microsoft Teams</option><option value="slack">Slack, Mattermost</option>
+                    <option value="discord">Discord</option><option value="json">{{ _('Other (JSON)') }}</option></select></label>
+                <label class="notify-wide">{{ _('Address') }}<input name="url" type="url" maxlength="2048" pattern="https://.+" placeholder="https://…" spellcheck="false" autocomplete="off" aria-describedby="notifyUrlHelp">
+                    <small id="notifyUrlHelp">{{ _('Treat this address as a password. It is not shown again after saving.') }}</small></label>
+            </fieldset>
+        </div>
+        <fieldset class="notify-topics"><legend>{{ _('Notify me about') }}</legend>
+            <label class="branding-check"><input type="checkbox" name="topic" value="service"> {{ _('Proxy, console and disk space') }}</label>
+            <label class="branding-check"><input type="checkbox" name="topic" value="ha"> {{ _('High availability') }}</label>
+            <label class="branding-check"><input type="checkbox" name="topic" value="certificates"> {{ _('Expiring certificates') }}</label>
+            <label class="branding-check"><input type="checkbox" name="topic" value="security"> {{ _('Blocked sign-ins') }}</label>
+            <label class="branding-check"><input type="checkbox" name="topic" value="updates"> {{ _('New versions') }}</label>
+        </fieldset>
+        <label class="notify-language">{{ _('Language of the messages') }}<select name="language"><option value="nl">Nederlands</option><option value="en">English</option></select></label>
+        <div class="settings-actions">
+            <button type="submit" class="button button-primary" id="notifySave">{{ _('Save notifications') }}</button>
+            <button type="button" class="button-secondary" id="notifyTest" disabled>{{ _('Send test message') }}</button>
+        </div>
+    </form>
+    <p id="notifyMessage" role="status">{{ _('Laden...') }}</p>
+    <p class="settings-source-help" id="notifyStatus"></p>
+</section>

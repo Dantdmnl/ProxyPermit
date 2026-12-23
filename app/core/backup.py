@@ -8,13 +8,14 @@ import secrets
 import zlib
 from datetime import datetime, timezone
 
-from . import branding, console_settings
+from . import branding, console_settings, notifications
 from .accounts import ROLES, account_role
 from .ha_policy import POLICY, portable_config
 from .tinyproxy import ConfigError, parse, summary, validate
 
 FORMAT, SCHEMA = 'proxypermit-backup', 1
-PARTS = ('rules', 'proxy', 'settings', 'branding', 'accounts')
+PARTS = ('rules', 'proxy', 'settings', 'branding', 'notifications', 'accounts')
+SECRET_PARTS = frozenset({'notifications', 'accounts'})  # Only in an encrypted file.
 MAX_FILE, MAX_TEXT = 4 * 1024 * 1024, 8 * 1024 * 1024
 MIN_PASSPHRASE = 12
 # Fixed work factor: a file cannot ask for more memory, or for a weaker key.
@@ -51,12 +52,12 @@ def policy_lines(config, secret):
     return '\n'.join(kept), sorted(found)
 
 
-def create(*, config, rules, settings, style, accounts, node, version, secret, parts=PARTS):
-    """The chosen parts. Accounts and proxy passwords are present only when the file will be encrypted."""
+def create(*, config, rules, settings, style, accounts, alerts, node, version, secret, parts=PARTS):
+    """The chosen parts. Accounts, notifications and proxy passwords are present only when the file will be encrypted."""
     proxy, omitted = policy_lines(config, secret)
     mode = summary(config)
     content = dict(rules=rules, proxy=proxy, settings={key: settings[key] for key in SETTINGS if settings.get(key)}, branding=style,
-                   accounts=accounts if secret else None)
+                   accounts=accounts if secret else None, notifications=alerts if secret else None)
     return dict(format=FORMAT, schema=SCHEMA, version=version, node=node, omitted=omitted if 'proxy' in parts else [],
                 created=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                 filterType=mode['filterType'].lower(), filterMode=mode['filterMode'],
@@ -156,6 +157,8 @@ def checked(document):
             style = parts['branding']
             result['branding'] = dict(branding.clean(style['name'], style['accent'], style['plate'], style['size'], style['showName'],
                                                      style['message']), logo=branding.logo(style['logo']['data']) if style['logo'] else None)
+        if 'notifications' in parts:
+            result['notifications'] = notifications.clean(parts['notifications'], parts['notifications'])
         if 'accounts' in parts:
             result['accounts'] = {name: account(name, value) for name, value in parts['accounts'].items()}
             if not result['accounts']:
