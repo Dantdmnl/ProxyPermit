@@ -17,6 +17,7 @@ You can also inspect logs and use two servers for automatic takeover.
 | I want two servers to take over from each other | [High availability](high-availability.md) |
 | Something is not working | [Troubleshooting](troubleshooting.md) |
 | I need to recover a host or an interrupted cluster operation over SSH | [Recovery commands](recovery.md) |
+| I found a security problem | [Report it privately](https://github.com/Dantdmnl/ProxyPermit/security/policy) |
 | I do not recognize a technical term | [Terms explained](glossary.md) |
 
 ## For the administrator

@@ -4,6 +4,24 @@
 
 ## 23 December 2026
 
+### Upgrade, removal and clean installation on Ubuntu 24.04
+
+A standalone Proxmox VM (8100) that still ran 1.4.0-dev.2 was upgraded to a source
+build of 1.4.4-dev.1. ProxyPermit was then removed with `--uninstall --purge`, and
+installed again without existing configuration, with direct HTTPS and a local CA.
+
+| Trial | Result |
+| --- | --- |
+| Upgrade from 1.4.0-dev.2 | Services active, no failed units. Accounts, 121 filter rules and the Tinyproxy configuration were unchanged |
+| Installation during automatic Ubuntu updates | The first attempt stopped after two minutes because apt was locked, without installing anything. The installer now waits and says so; a held lock of 8 seconds was waited for |
+| Clean installation | Completed in 2 minutes and 12 seconds with all 651 release checks. HTTPS verified against the local CA, filter reload enabled |
+| Empty allowlist, then one rule | Every destination was refused (403). After adding `example.com` that name was reachable and `www.example.com` was still refused |
+| Reload with `LogLevel Notice` | A rule was added while an HTTPS tunnel was open. Tinyproxy kept the same process and the tunnel kept working |
+| Removal of the clean installation | No failed service, unit file or drop-in folder of ProxyPermit was left. The first removal had left a failed certificate renewal and six empty folders; this was corrected. Installing again worked |
+
+Tinyproxy itself stayed installed; its previous configuration was moved aside, so
+this did not test the installation of the package.
+
 ### Managing the cluster through the VIP only
 
 The same Proxmox pair was managed by a client whose firewall refused both node

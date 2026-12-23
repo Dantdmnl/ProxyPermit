@@ -17,6 +17,7 @@ Je kunt ook logs bekijken en twee servers gebruiken die elkaar bij uitval overne
 | Ik wil twee servers die elkaar kunnen overnemen | [Hoge beschikbaarheid](hoge-beschikbaarheid.md) |
 | Iets werkt niet | [Problemen oplossen](problemen-oplossen.md) |
 | Ik moet een host of onderbroken clusterbewerking via SSH herstellen | [Herstelcommando’s](noodprocedures.md) |
+| Ik heb een beveiligingsprobleem gevonden | [Meld het vertrouwelijk](https://github.com/Dantdmnl/ProxyPermit/security/policy) |
 | Ik begrijp een technische term niet | [Begrippen uitgelegd](begrippen.md) |
 
 ## Voor de systeembeheerder

@@ -4,6 +4,25 @@
 
 ## 23 december 2026
 
+### Upgrade, verwijdering en schone installatie op Ubuntu 24.04
+
+Een zelfstandige Proxmox-VM (8100) met nog 1.4.0-dev.2 is bijgewerkt naar een
+bronbuild van 1.4.4-dev.1. Daarna is ProxyPermit verwijderd met
+`--uninstall --purge` en opnieuw geïnstalleerd zonder bestaande configuratie, met
+rechtstreekse HTTPS en een lokale CA.
+
+| Proef | Resultaat |
+| --- | --- |
+| Upgrade vanaf 1.4.0-dev.2 | Services actief, geen mislukte units. Accounts, 121 filterregels en de Tinyproxy-configuratie bleven gelijk |
+| Installatie tijdens automatische Ubuntu-updates | De eerste poging stopte na twee minuten omdat apt bezet was, zonder iets te installeren. De installer wacht nu en meldt dat; op een vergrendeling van 8 seconden is gewacht |
+| Schone installatie | Klaar in 2 minuten en 12 seconden met alle 651 releasecontroles. HTTPS gecontroleerd met de lokale CA, herladen van filters ingeschakeld |
+| Lege allowlist, daarna één regel | Elke bestemming werd geweigerd (403). Na het toevoegen van `example.com` was die naam bereikbaar en `www.example.com` nog steeds niet |
+| Herladen met `LogLevel Notice` | Er is een regel toegevoegd terwijl een HTTPS-tunnel openstond. Tinyproxy hield hetzelfde proces en de tunnel bleef werken |
+| Verwijdering van de schone installatie | Er bleef geen mislukte service, unitbestand of drop-inmap van ProxyPermit achter. De eerste verwijdering liet een mislukte certificaatvernieuwing en zes lege mappen achter; dat is hersteld. Opnieuw installeren lukte |
+
+Tinyproxy zelf bleef geïnstalleerd; de oude configuratie is opzijgezet. De
+installatie van dat pakket is hiermee dus niet getest.
+
 ### Het cluster beheren via alleen het VIP
 
 Hetzelfde Proxmox-paar is beheerd vanaf een client waarvan de firewall beide

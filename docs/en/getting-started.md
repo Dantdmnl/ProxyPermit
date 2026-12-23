@@ -70,8 +70,12 @@ A rule therefore has a different effect depending on the active mode.
    and check that B has applied the revision published on A. Synchronization can
    take a little time.
 
-A plain domain such as `example.com` matches that domain. `*.example.com` also
-includes its subdomains. These are examples, not websites you must permit.
+A plain domain such as `example.com` matches only that name, so not
+`www.example.com`. `*.example.com` includes all subdomains. These are examples,
+not websites you must permit. See [How filter rules work](user-guide.md#how-filter-rules-work).
+
+Made a mistake? Choose **History** above the rules to see each change and
+[undo it](user-guide.md#review-and-undo-rule-changes).
 
 ## 5. Know what saving means
 

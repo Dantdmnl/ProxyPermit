@@ -6,7 +6,7 @@ Which improvements are coming, and what will they mean for administrators? The
 main development priority is HA with protection against unsafe takeover.
 Usability, HTTPS and logging are also areas of focus.
 
-Updated on 21 December 2026, using **v1.4.3** as the baseline for released
+Updated on 23 December 2026, using **v1.4.3** as the baseline for released
 features. There are no promised delivery dates, and the order may change.
 
 **How to read this page:** a checked item is an implemented or experimentally
@@ -284,6 +284,20 @@ small ones alike.
 
 Windows remain dialogs with the existing confirmation for unsaved input; moving
 them does not change what a role may do.
+
+## Backup and restore of a complete node
+
+**What you gain:** download one file with everything you configured, and put it
+back after a mistake or on a new server.
+
+- [ ] **One file:** filter rules, the Tinyproxy configuration, console settings, the house style and accounts with their roles, with the version that made it.
+- [ ] **Secrets only when encrypted:** password hashes, 2FA secrets and private keys are included only in a backup protected with a passphrase.
+- [ ] **Review before restoring:** see what would change, choose the parts, and confirm with your password. If applying fails, the node returns to its previous state.
+- [ ] **Safe on another server:** the listener address, certificates, anti-lockout profile and HA pairing belong to the machine and are not replaced without a separate choice.
+- [ ] **HA:** shared policy is restored on the node that manages the rules; accounts on each node.
+
+Until then, export the filter rules in the console and follow
+[Backup, upgrade, and recovery](administration.md#backup-upgrade-and-recovery) for the other files.
 
 ## Subscribed filter lists
 

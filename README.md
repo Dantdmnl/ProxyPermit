@@ -14,7 +14,8 @@
   <a href="https://dantdmnl.github.io/ProxyPermit/nl/">
     Nederlandse documentatie</a> ·
   <a href="https://github.com/Dantdmnl/ProxyPermit/releases">Releases</a> ·
-  <a href="https://github.com/Dantdmnl/ProxyPermit/issues">Report an issue</a>
+  <a href="https://github.com/Dantdmnl/ProxyPermit/issues">Report an issue</a> ·
+  <a href="SECURITY.md">Security</a>
 </p>
 <!-- markdownlint-enable MD033 MD041 -->
 

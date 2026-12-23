@@ -73,8 +73,12 @@ Het effect van een regel hangt dus af van de actieve filtermodus.
    (HA) → Beleid synchroniseren** of de gepubliceerde revisie op A overeenkomt
    met de toegepaste revisie op B. Synchronisatie kan even duren.
 
-De regel `example.com` geldt voor dat domein. `*.example.com` neemt ook de
-subdomeinen mee. Dit zijn voorbeelden, geen websites die je moet toestaan.
+De regel `example.com` geldt alleen voor precies die naam, dus niet voor
+`www.example.com`. `*.example.com` neemt alle subdomeinen mee. Dit zijn voorbeelden,
+geen websites die je moet toestaan. Zie [Hoe filterregels werken](werkinstructie.md#hoe-filterregels-werken).
+
+Iets fout gedaan? Kies **Geschiedenis** boven de regels om elke wijziging te bekijken
+en [terug te draaien](werkinstructie.md#regelwijzigingen-bekijken-en-terugdraaien).
 
 ## 5. Weet wat opslaan doet
 
