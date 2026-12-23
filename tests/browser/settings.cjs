@@ -226,11 +226,21 @@ async function captureFeatures(page, base, locale) {
     await open('/settings?lang=' + locale);
     await page.locator('#signInList li').first().waitFor();
     await shot(page.locator('#sign-ins'), 'sign-ins.png');
+    await answer('/api/settings/notifications', { revision: 'example', problems: [], waiting: 0, scheduled: true, checked: Date.UTC(2026, 11, 14, 9, 30) / 1000,
+        delivery: { email: { time: Date.UTC(2026, 11, 14, 9, 2) / 1000, error: null } }, settings: { language: locale, topics: ['service', 'ha', 'certificates', 'security'],
+            email: { host: 'smtp.example.com', port: 587, security: 'starttls', username: 'proxypermit', hasPassword: true, sender: 'proxypermit@example.com', recipients: [nl ? 'beheer@example.com' : 'admin@example.com'] },
+            webhook: { host: 'example.webhook.office.com', format: 'teams' } } });
+    await page.reload();
+    await page.addStyleTag({ content: '#demoBanner { display: none !important; }' });
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    await page.locator('#notifyForm [name=useEmail]:checked').waitFor();
+    await shot(page.locator('#notifications'), 'notifications.png');
     await answer('/api/settings/backup/inspect', { review: 'example', version: '1.4.4', node: 'proxy-01', created: at(12, 7, 0), parts: {
         rules: { changed: true, blocked: null, needsProxy: false, change: difference([old], [portal]) },
         proxy: { changed: false, blocked: null, omitted: [], change: difference([], []) },
         branding: { changed: true, name: nl ? 'Gemeente Voorbeeldstad' : 'Example City Council', logo: true },
         accounts: { changed: true, added: ['m.jansen'], removed: [], changed: ['j.visser'], kept: 's.bakker' },
+        notifications: { changed: true, channels: ['email'] },
         settings: { changed: false, manual: true, lines: [] } } });
     await page.setViewportSize({ width: 1360, height: 1100 });
     await page.locator('#serverSettingsOpen').click();
@@ -760,8 +770,8 @@ async function checkNodeBackup(page, base, filterPath) {
     const original = readFileSync(filterPath, 'utf8');
     const passphrase = 'browser backup passphrase';
     writeFileSync(filterPath, '^one\\.example$  # Portal\n^two\\.example$\n');
-    for (const [locale, words] of [['en', { wrong: /incorrect/, same: /same as on this node/, done: /was restored/, plain: /Not in this backup: Filter rules, Users and roles\./ }],
-        ['nl', { wrong: /onjuist/, same: /Gelijk aan deze node/, done: /is teruggezet/, plain: /Niet in deze back-up: Filterregels, Gebruikers en rollen\./ }]]) {
+    for (const [locale, words] of [['en', { wrong: /incorrect/, same: /same as on this node/, done: /was restored/, plain: /Not in this backup: Filter rules, Notifications, Users and roles\./ }],
+        ['nl', { wrong: /onjuist/, same: /Gelijk aan deze node/, done: /is teruggezet/, plain: /Niet in deze back-up: Filterregels, Meldingen, Gebruikers en rollen\./ }]]) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(base + '/settings?lang=' + locale);
         await page.locator('#backupOpen').click();
@@ -829,7 +839,7 @@ async function checkNodeBackup(page, base, filterPath) {
         await page.keyboard.press('Enter');
         await page.locator('#restoreParts').waitFor();
         const box = name => restore.locator(`[type=checkbox][value=${name}]`);
-        assert.deepEqual(await Promise.all(['rules', 'proxy', 'branding', 'accounts'].map(name => box(name).isChecked())), [true, false, true, false]);
+        assert.deepEqual(await Promise.all(['rules', 'proxy', 'branding', 'notifications', 'accounts'].map(name => box(name).isChecked())), [true, false, true, false, false]);
         await restore.getByText(words.same).first().waitFor();
         await restore.locator('summary').click();
         assert.deepEqual((await restore.locator('.history-diff code').allTextContents()), ['three.example', 'one.example']);
@@ -857,6 +867,78 @@ async function checkNodeBackup(page, base, filterPath) {
         writeFileSync(filterPath, '^one\\.example$  # Portal\n^two\\.example$\n');
     }
     writeFileSync(filterPath, original);
+    await page.goto(base + '/?lang=en');
+}
+
+// Save, reload and test notifications against a mail server that really receives the message.
+async function checkNotifications(page, base) {
+    const received = [];
+    const server = require('node:net').createServer(socket => {
+        let data = false;
+        socket.on('error', () => {});
+        socket.write('220 test\r\n');
+        require('node:readline').createInterface({ input: socket }).on('line', line => {
+            if (data) {
+                if (line === '.') { data = false; socket.write('250 ok\r\n'); } else received.push(line);
+            } else if (line === 'data' || line === 'DATA') { data = true; socket.write('354 go\r\n'); }
+            else if (/^quit/i.test(line)) socket.end('221 bye\r\n');
+            else socket.write('250 ok\r\n');
+        });
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const form = page.locator('#notifyForm'), message = page.locator('#notifyMessage');
+    try {
+        for (const [locale, words] of [['en', { saved: /^Saved\. Send/, sent: 'E-mail: sent.', subject: 'Test message from ProxyPermit', off: /are off/ }],
+            ['nl', { saved: /^Opgeslagen\. Verstuur/, sent: 'E-mail: verstuurd.', subject: 'Testbericht van ProxyPermit', off: /staan uit/ }]]) {
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await page.goto(base + '/settings?lang=' + locale);
+            await form.waitFor();
+            assert.equal(await page.locator('#notifyEmail').isVisible(), false);
+            assert.equal(await page.locator('#notifyTest').isDisabled(), true);
+            await form.locator('[name=useEmail]').check();
+            await form.locator('[name=security]').selectOption('tls');
+            assert.equal(await form.locator('[name=port]').inputValue(), '465');
+            await form.locator('[name=security]').selectOption('none');
+            await form.locator('[name=recipients]').fill('one@example.com, two@example.com');
+            await form.locator('[name=sender]').fill('proxypermit@example.com');
+            await form.locator('[name=host]').fill('127.0.0.1');
+            await form.locator('[name=port]').fill(String(server.address().port));
+            await form.locator('[value=updates]').uncheck();
+            await page.locator('#notifySave').click();
+            await message.filter({ hasText: words.saved }).waitFor();
+            await page.reload();
+            await form.locator('[name=useEmail]:checked').waitFor();
+            assert.equal(await form.locator('[name=recipients]').inputValue(), 'one@example.com, two@example.com');
+            assert.equal(await form.locator('[value=updates]').isChecked(), false);
+            // The server allows one test message every ten seconds, for all sessions together.
+            for (let attempt = 0; ; attempt += 1) {
+                const answer = page.waitForResponse(response => response.url().endsWith('/notifications/test'));
+                await page.locator('#notifyTest').click();
+                if ((await answer).status() !== 429 || attempt > 12) break;
+                await wait(1000);
+            }
+            await message.filter({ hasText: words.sent }).waitFor();
+            assert.ok(received.some(line => line.includes(words.subject)), received.join('\n'));
+            await form.locator('[name=useWebhook]').check();
+            await form.locator('[name=url]').fill('https://hooks.example.com/services/secret-part');
+            await page.locator('#notifySave').click();
+            await message.filter({ hasText: words.saved }).waitFor();
+            assert.match(await form.locator('[name=url]').getAttribute('placeholder'), /hooks\.example\.com$/);
+            assert.equal((await page.content()).includes('secret-part'), false);
+            for (const theme of ['light', 'dark']) for (const width of [320, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+                assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `notifications at ${width}`);
+                if (process.env.PP_NOTIFY_SHOTS) await page.locator('#notifications').screenshot({ path: `${process.env.PP_NOTIFY_SHOTS}/${locale}-${theme}-${width}.png` });
+            }
+            await form.locator('[name=useEmail]').uncheck();
+            await form.locator('[name=useWebhook]').uncheck();
+            await page.locator('#notifySave').click();
+            await message.filter({ hasText: words.off }).waitFor();
+        }
+    } finally {
+        server.close();
+    }
     await page.goto(base + '/?lang=en');
 }
 
@@ -1439,6 +1521,7 @@ async function main() {
         if (part !== 'console') await checkFilterHistory(page, base);
         if (part !== 'console') await checkRegexRule(page, base, filter);
         if (part !== 'console') await checkSignIns(page, base);
+        if (part !== 'console') await checkNotifications(page, base);
         if (part !== 'console') await checkNodeBackup(page, base, filter);
         if (part !== 'console') await checkHouseStyle(page, base);
         if (part === 'workspace') {

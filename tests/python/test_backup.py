@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from werkzeug.security import generate_password_hash
 
-from app.core import backup, branding, console_settings
+from app.core import backup, branding, console_settings, notifications
 from app.core.filter_history import FilterHistory
 from app.web import manager as main
 
@@ -15,6 +15,7 @@ EVERYTHING = list(backup.PARTS)
 PASSWORD, PASSPHRASE = 'correct-horse-battery', 'a long backup passphrase'
 HASH = generate_password_hash(PASSWORD)
 RULES = '# Office\n^one\\.example(:[0-9]+)?$  # Portal\n'
+ALERTS = dict(notifications.DEFAULT, webhook=dict(url='https://hooks.example.com/hidden-part', format='slack', key='k'))
 STYLE = dict(branding.DEFAULT, name='Voorbeeld')
 
 
@@ -24,7 +25,7 @@ def config(path, extra='', listen='127.0.0.1', mode='Yes'):
 
 
 def document(secret=True, extra='', **changes):
-    values = dict(config=config('/etc/tinyproxy/whitelist.txt', extra), rules=RULES, style=STYLE, node='proxy-01', version='1.4.4',
+    values = dict(config=config('/etc/tinyproxy/whitelist.txt', extra), rules=RULES, style=STYLE, alerts=ALERTS, node='proxy-01', version='1.4.4',
                   settings=dict(AUTH_LOGIN_MAX_ATTEMPTS='3', FLASK_SECRET_KEY='never-export'), secret=secret,
                   accounts=dict(admin=dict(password_hash=HASH, role='admin'), old=dict(password_hash=HASH, role='monitor')))
     return backup.create(**{**values, **changes})
@@ -47,7 +48,7 @@ class BackupFileTests(unittest.TestCase):
 
     def test_host_settings_and_secrets_stay_out(self):
         plain = backup.seal(document(secret=False, extra='BasicAuth client hunter2\nUpstream http user:pw@10.0.0.9:3128\n'))
-        for secret in ('hunter2', 'user:pw', HASH, 'never-export', 'Listen', 'Port 3128', 'whitelist.txt', '"accounts"'):
+        for secret in ('hunter2', 'user:pw', HASH, 'hidden-part', 'never-export', 'Listen', 'Port 3128', 'whitelist.txt', '"accounts"'):
             self.assertNotIn(secret, plain)
         self.assertEqual(backup.unseal(plain)['omitted'], ['basicauth', 'upstream'])
 
@@ -65,7 +66,7 @@ class BackupFileTests(unittest.TestCase):
 
     def test_every_part_of_a_file_is_checked(self):
         for part, value in (('proxy', 'Listen 0.0.0.0'), ('proxy', 'User root'), ('proxy', 'Allow nonsense!'), ('proxy', None), ('rules', 5),
-                            ('branding', dict(STYLE, accent='red')), ('settings', []), ('accounts', {}), ('accounts', {'../x': dict(password_hash=HASH, role='admin')}),
+                            ('branding', dict(STYLE, accent='red')), ('settings', []), ('notifications', {}), ('notifications', dict(ALERTS, webhook=dict(url='http://x', format='json'))), ('accounts', {}), ('accounts', {'../x': dict(password_hash=HASH, role='admin')}),
                             ('accounts', dict(admin=dict(password_hash='plain', role='admin'))), ('accounts', dict(admin=dict(password_hash=HASH, role='root'))),
                             ('accounts', dict(admin=dict(password_hash=HASH, role='admin', totp_secret='x')))):
             damaged = document()
@@ -108,7 +109,7 @@ class BackupApiTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
         self.accounts, self.rules, self.config = root / 'accounts.json', root / 'filter.txt', root / 'tinyproxy.conf'
-        self.style = root / 'branding.json'
+        self.style, self.alerts = root / 'branding.json', root / 'notifications.json'
         self.settings = root / console_settings.NAME
         self.accounts.write_text(json.dumps(dict(me=dict(password_hash=HASH, revision='mine', role='admin'),
                                                  left=dict(password_hash=HASH, revision='l', role='monitor'))))
@@ -165,10 +166,12 @@ class BackupApiTests(unittest.TestCase):
         review = self.post('/inspect', content=content, passphrase=PASSPHRASE)
         self.assertNotIn('hunter2', review.get_data(as_text=True))
         self.assertNotIn(HASH, review.get_data(as_text=True))
+        self.assertNotIn('hidden-part', review.get_data(as_text=True))
         listed = review.json['parts']['accounts']
         self.assertEqual((listed['added'], listed['removed'], listed['kept']), (['admin', 'old'], ['left'], 'me'))
         self.assertEqual(review.json['parts']['settings']['own'], ['AUTH_LOGIN_MAX_ATTEMPTS=3'])
-        self.restore(content, ['rules', 'proxy', 'branding', 'accounts'])
+        self.restore(content, ['rules', 'proxy', 'branding', 'notifications', 'accounts'])
+        self.assertEqual(notifications.read(self.alerts), ALERTS)
         text = self.config.read_text()
         self.assertIn('Listen 192.0.2.1', text)
         self.assertIn('BasicAuth client hunter2', text)
@@ -182,10 +185,11 @@ class BackupApiTests(unittest.TestCase):
 
     def test_download_with_a_choice_of_parts(self):
         for body in (dict(), dict(encrypted=False), dict(encrypted=False, parts=[]), dict(encrypted=False, parts=['keys']), dict(encrypted=False, parts=[[]]),
-                     dict(encrypted='yes', parts=['rules']), dict(encrypted=False, parts=['rules', 'accounts'])):
+                     dict(encrypted='yes', parts=['rules']), dict(encrypted=False, parts=['rules', 'accounts']),
+                     dict(encrypted=False, parts=['rules', 'notifications'])):
             with self.subTest(body=body):
                 self.post(status=400, **body)
-        without = [part for part in EVERYTHING if part not in ('rules', 'accounts')]
+        without = [part for part in EVERYTHING if part not in ('rules', 'notifications', 'accounts')]
         for parts, suffix in ((without, '-partial'), ([*without, 'rules'], '-without-accounts')):
             response = self.post(encrypted=False, parts=parts)
             self.assertIn(suffix + '.json', response.headers['Content-Disposition'])
@@ -219,8 +223,9 @@ class BackupApiTests(unittest.TestCase):
 
     def test_a_failed_activation_returns_every_part(self):
         before, self.outcome = self.state(), False
-        self.assertIn('previous configuration was restored', self.restore(backup.seal(document(), PASSPHRASE), ['rules', 'proxy', 'branding', 'accounts'], 409)['error'])
+        self.assertIn('previous configuration was restored', self.restore(backup.seal(document(), PASSPHRASE), ['rules', 'proxy', 'branding', 'notifications', 'accounts'], 409)['error'])
         after = self.state()
+        self.assertEqual(notifications.read(self.alerts), notifications.DEFAULT)
         self.assertEqual((json.loads(after[0]), after[1:3], branding.read(self.style)), (json.loads(before[0]), before[1:3], branding.DEFAULT))
 
     def test_only_the_chosen_parts_change(self):

@@ -24,6 +24,7 @@
         ['account_remove', I18n.t('Account removed')],
         ['account_role', I18n.t('Account role changed')],
         ['branding_changed', I18n.t('House style changed')],
+        ['notifications_changed', I18n.t('Notifications changed')],
         ['backup_created', I18n.t('Backup downloaded')],
         ['backup_restored', I18n.t('Backup restored')],
         ['login_success', I18n.t('Signed in')],

@@ -66,6 +66,16 @@ als het netwerk ertussen uitvalt.
 
 Je kunt nu al zelf [een node back-uppen en terugzetten](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
 
+## Aansluiten op het bedrijfsnetwerk
+
+**Wat heb je eraan?** ProxyPermit meldt problemen uit zichzelf en werkt samen met de
+systemen die je organisatie al gebruikt. Gepland voor versie 1.5, in deze volgorde.
+
+- [x] **Meldingen:** [berichten via e-mail en webhook](beheer.md#meldingen-ontvangen) over de proxy, HA, certificaten, geblokkeerde aanmeldingen en nieuwe versies.
+- [ ] **Aanmelden met je bedrijfsaccount:** inloggen via OpenID Connect, bijvoorbeeld Microsoft Entra ID, met rollen op basis van groepen. Een lokaal herstelaccount blijft beschikbaar.
+- [ ] **Monitoring:** alleen-lezen meetwaarden voor Prometheus en vergelijkbare systemen.
+- [ ] **Auditlog doorsturen:** auditgebeurtenissen naar een centrale logserver of SIEM sturen.
+
 ## Geabonneerde filterlijsten
 
 **Wat heb je eraan?** Abonneer je via een URL op allow- of blocklijsten, zoals in AdGuard

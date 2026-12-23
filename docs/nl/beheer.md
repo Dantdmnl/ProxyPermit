@@ -11,6 +11,7 @@ maken en updates installeren. Voor het dagelijkse werk met regels is er de
 | Een nieuwe installatie controleren | [Voordat je begint](#voordat-je-begint) |
 | Bepalen wanneer iemand wordt geblokkeerd | [Inlogbeveiliging en privacy](#inlogbeveiliging-en-privacy) |
 | Je eigen naam en logo gebruiken | [Huisstijl](#je-eigen-huisstijl-gebruiken) |
+| Een bericht krijgen als er iets mis is | [Meldingen](#meldingen-ontvangen) |
 | Een back-up maken of terugzetten | [Back-up en herstel](#back-up-en-herstel) |
 | Een nieuwe versie installeren | [Updates](#updates) |
 | Toegang tot de server en console houden | [Anti-lockoutprofiel](#anti-lockoutprofiel) |
@@ -158,6 +159,40 @@ Wijzigingen staan als `branding_changed` in het auditlog. De huisstijl staat op 
 node in `/var/lib/proxypermit/branding.json`; stel hem bij een HA-paar op beide nodes
 in. `MANAGER_LOGO_URL` blijft werken en toont een apart logo in de paginakop.
 
+## Meldingen ontvangen
+
+Onder **Instellingen → Meldingen** stelt een systeembeheerder berichten in via
+e-mail, een webhook of allebei. De node stuurt één bericht als een probleem begint,
+een dagelijkse herinnering zolang het duurt, en een bericht als het voorbij is.
+
+| Onderwerp | Je krijgt bericht als |
+| --- | --- |
+| Proxy, console en schijfruimte | Tinyproxy twee controles achter elkaar niet antwoordt, de console dan niet draait, of minder dan 5% van de schijf vrij is |
+| Hoge beschikbaarheid | de failoverbescherming niet volledig is, er geen standby-node is, of de nodes geen beleid uitwisselen |
+| Verlopende certificaten | het certificaat voor HTTPS-beheer of interne HA, of de fencing-toegang, binnenkort verloopt (wekelijkse herinnering) |
+| Geblokkeerde aanmeldingen | aanmelden is geblokkeerd na herhaalde mislukte pogingen; hooguit één bericht per uur zolang dit doorgaat |
+| Nieuwe versies | er een nieuwere release is, als de updatecontrole aanstaat |
+
+- **E-mail:** gebruik STARTTLS (meestal poort 587) of TLS (465). Het certificaat van de mailserver wordt gecontroleerd. Zonder versleuteling kun je geen gebruikersnaam en wachtwoord gebruiken.
+- **Webhook:** kies Microsoft Teams, Slack of Mattermost, of Discord. **Anders (JSON)** stuurt `event`, `state`, `topic`, `title`, `text`, `node`, `version` en `time`. Het adres moet HTTPS gebruiken en doorverwijzingen worden niet gevolgd.
+- **Testbericht versturen** gebruikt de opgeslagen instellingen en toont het antwoord van de mailserver of webhook.
+
+Een systemd-timer, `proxypermit-notify.timer`, controleert de node elke minuut, los van
+de console. Een mislukt bericht wordt maximaal een dag opnieuw geprobeerd. Een node die
+uitstaat kan niets versturen: bij een HA-paar meldt de andere node dat, dus stel
+meldingen op beide in. Bewaak een losse server ook vanaf een ander systeem.
+
+De instellingen, met het mailwachtwoord en het webhookadres, staan in
+`/var/lib/proxypermit/notifications.json` en zijn alleen leesbaar voor het
+serviceaccount. De console toont het wachtwoord en het adres niet meer. Wijzig je de
+mailserver, dan vul je het wachtwoord opnieuw in. Berichten bevatten de naam van de node;
+die over geblokkeerde aanmeldingen ook een bestaande accountnaam en het IP-adres zoals het
+in het auditlog staat.
+
+Bij **Anders (JSON)** heeft elk verzoek de headers `X-ProxyPermit-Timestamp` en
+`X-ProxyPermit-Signature`: `sha256=` gevolgd door de HMAC-SHA256 van het tijdstip, een
+punt en de inhoud. De sleutel is de waarde `key` van de webhook in het instellingenbestand.
+
 ## Back-up en herstel
 
 Een back-up uit de console bevat je instellingen en regels. Een kopie van de bestanden op de
@@ -173,6 +208,7 @@ bestand met de configuratie van deze node:
 | Filterregels | De volledige lijst met omschrijvingen | Ja |
 | Proxyconfiguratie | Limieten, toegangsregels, filtermodus, upstreams en logging. Proxywachtwoorden alleen in een versleutelde back-up | Ja |
 | Huisstijl | Naam, logo, kleur en inlogtekst | Ja |
+| Meldingen | Alleen in een versleutelde back-up, met het mailwachtwoord en webhookadres | Ja |
 | Gebruikers en rollen | Alleen in een versleutelde back-up, met wachtwoordhashes en 2FA-sleutels | Ja |
 | Serverinstellingen | Overdraagbare keuzes uit `.env`, zoals bewaartermijnen en aanmeldlimieten | De updateserver, inlogbeveiliging en privacy; voor de rest toont de console de regels die je instelt |
 
@@ -195,7 +231,7 @@ elk onderdeel terug naar de vorige toestand. De vorige regels blijven ook staan 
 - Je eigen account blijft zoals het is. Accounts die niet in de back-up staan worden verwijderd, en gewijzigde accounts moeten opnieuw inloggen.
 - Regels voor een andere filtermodus zet je alleen samen met de proxyconfiguratie terug. Anders kan een allowlist een blocklist worden. Staat er geen proxyconfiguratie in de back-up, stel dan eerst dezelfde modus in.
 - Luisteradressen, poorten, bestandspaden, certificaten, encryptiesleutels, het anti-lockoutprofiel, de HA-koppeling, logs en de wijzigingsgeschiedenis staan niet in het bestand. Op een nieuwe server regelt de installer die.
-- Zet op een gekoppeld cluster filterregels en proxyconfiguratie terug op de node die de regels beheert; de andere node ontvangt ze. Accounts en huisstijl zet je op elke node terug.
+- Zet op een gekoppeld cluster filterregels en proxyconfiguratie terug op de node die de regels beheert; de andere node ontvangt ze. Accounts, huisstijl en meldingen zet je op elke node terug.
 
 Wil je een server vervangen? Installeer ProxyPermit op de nieuwe server, log in met het
 account dat de installer maakt en zet de volledige back-up terug. Stel daarna de getoonde

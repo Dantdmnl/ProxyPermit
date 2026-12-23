@@ -11,6 +11,7 @@ backups and install updates. For the daily work with rules, see the
 | Check a new installation | [Before you put it into use](#before-you-put-it-into-use) |
 | Decide when someone is locked out | [Sign-in protection and privacy](#sign-in-protection-and-privacy) |
 | Use your own name and logo | [House style](#use-your-own-house-style) |
+| Get a message when something is wrong | [Notifications](#receive-notifications) |
 | Make or restore a backup | [Backup and restore](#backup-and-restore) |
 | Install a new version | [Updates](#updates) |
 | Keep access to the server and console | [Anti-lockout profile](#anti-lockout-profile) |
@@ -155,6 +156,39 @@ the audit log as `branding_changed`. The house style is stored on this node in
 `/var/lib/proxypermit/branding.json`; on an HA pair, set it on both nodes.
 `MANAGER_LOGO_URL` keeps working and shows a separate logo in the page header.
 
+## Receive notifications
+
+Under **Settings → Notifications**, a system administrator sets up messages by
+e-mail, by webhook, or both. The node sends one message when a problem starts, a
+daily reminder while it lasts, and one when it is over.
+
+| Subject | You get a message when |
+| --- | --- |
+| Proxy, console and disk space | Tinyproxy does not answer or the console is not running for two checks in a row, or less than 5% of the disk is free |
+| High availability | failover protection is incomplete, no standby node is available, or the nodes do not exchange policy |
+| Expiring certificates | the certificate for management HTTPS or internal HA, or the fencing credential, expires soon (weekly reminder) |
+| Blocked sign-ins | sign-in is blocked after repeated failures; at most one message per hour while it continues |
+| New versions | a newer release is available, if the update check is on |
+
+- **E-mail:** use STARTTLS (usually port 587) or TLS (465). The certificate of the mail server is verified. Without encryption, no user name or password can be used.
+- **Webhook:** choose Microsoft Teams, Slack or Mattermost, or Discord. **Other (JSON)** sends `event`, `state`, `topic`, `title`, `text`, `node`, `version` and `time`. The address must use HTTPS and redirects are not followed.
+- **Send test message** uses the saved settings and shows the answer of the mail server or webhook.
+
+A systemd timer, `proxypermit-notify.timer`, checks the node every minute, separately
+from the console. A failed message is tried again for up to a day. A node that is off
+cannot send anything: on an HA pair the other node reports it, so set up notifications
+on both. For a standalone server, also monitor it from another system.
+
+The settings, including the mail password and the webhook address, are in
+`/var/lib/proxypermit/notifications.json`, readable only by the service account. The
+console never shows the password or the address again. A changed mail server asks for
+the password again. Messages contain the name of the node; those about blocked sign-ins
+also contain an existing account name and the IP address as recorded in the audit log.
+
+For **Other (JSON)**, each request has the headers `X-ProxyPermit-Timestamp` and
+`X-ProxyPermit-Signature`: `sha256=` followed by the HMAC-SHA256 of the timestamp, a
+period and the body. The key is the `key` value of the webhook in the settings file.
+
 ## Backup and restore
 
 A backup from the console holds your settings and rules. A copy of the server files also
@@ -170,6 +204,7 @@ with the configuration of this node:
 | Filter rules | The complete list with descriptions | Yes |
 | Proxy configuration | Limits, access rules, filter mode, upstreams and logging. Proxy passwords only in an encrypted backup | Yes |
 | House style | Name, logo, colour and sign-in text | Yes |
+| Notifications | Encrypted backup only, with the mail password and webhook address | Yes |
 | Users and roles | Encrypted backup only, with password hashes and 2FA secrets | Yes |
 | Server settings | Portable choices from `.env`, such as retention periods and sign-in limits | The update server, sign-in protection and privacy; for the others the console shows the lines to set |
 
@@ -190,7 +225,7 @@ returns to its previous state. The previous rules also remain under **History**.
 - Your own account stays as it is. Accounts that are not in the backup are removed, and accounts that change have to sign in again.
 - Rules for another filter mode are restored only together with the proxy configuration. Otherwise an allowlist could become a blocklist. If the backup has no proxy configuration, set the same mode first.
 - Listener addresses, ports, file paths, certificates, encryption keys, the anti-lockout profile, the HA pairing, logs and change history are not in the file. A new server gets those from the installer.
-- On a paired cluster, restore filter rules and proxy configuration on the node that manages the rules; the other node receives them. Restore accounts and house style on each node.
+- On a paired cluster, restore filter rules and proxy configuration on the node that manages the rules; the other node receives them. Restore accounts, house style and notifications on each node.
 
 To replace a server, install ProxyPermit on the new one, sign in with the account the
 installer creates and restore the complete backup. Then set the server settings shown,

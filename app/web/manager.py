@@ -3761,7 +3761,10 @@ from .backup import register_backup
 register_backup(app, requires_auth, whitelist_manager, _audit_event,
                 accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,
                 branding_path=lambda: Path(SESSION_STATE_FILE).with_name('branding.json'),
-                settings_path=lambda: console_settings.location(SESSION_STATE_FILE), describe=app.extensions['describe_rule_changes'])
+                settings_path=lambda: console_settings.location(SESSION_STATE_FILE),
+                alerts_path=lambda: Path(SESSION_STATE_FILE).with_name('notifications.json'), describe=app.extensions['describe_rule_changes'])
+from .notifications import register_notifications
+register_notifications(app, requires_auth, lambda: Path(SESSION_STATE_FILE).parent, _audit_event)
 from .policy_writer import register_policy_writer
 register_policy_writer(app, requires_auth, whitelist_manager,
                        lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,
