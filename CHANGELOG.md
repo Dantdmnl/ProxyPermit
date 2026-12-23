@@ -4,6 +4,8 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+## [1.4.4-dev.1] - 2026-12-23
+
 - Trust the maintainer's release signing key. From the next version on, a system administrator can verify and install signed releases from the console; earlier versions need the installer once more.
 - Back up a node to one file under **Settings → Backup and restore**: filter rules, proxy configuration, house style and, encrypted with a passphrase, accounts and proxy passwords. Restoring shows the differences per part first, asks for your password and returns to the previous state when the proxy does not accept the result.
 - Show the name of a removed account in the sign-in list instead of **Unknown username**, and explain why sign-ins from before `SIGNIN_IP_MODE=full` show only a network. The first full address no longer counts as a new address when it belongs to a network that was recorded before.

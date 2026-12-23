@@ -66,7 +66,9 @@ def prepare(version, root=ROOT, date=None, dry_run=False):
     root = Path(root)
     validate_version(version)
     current = current_version(root)
-    if version_order(version) <= version_order(current):
+    # Development starts at -dev.1 before anything is published, so that number can still be released.
+    unreleased = version == current and '-dev.' in version
+    if version_order(version) <= version_order(current) and not unreleased:
         raise ValueError('A release must be newer than the current version.')
     changelog = (root / 'CHANGELOG.md').read_text(encoding='utf-8')
     marker = '## [Unreleased]\n'
