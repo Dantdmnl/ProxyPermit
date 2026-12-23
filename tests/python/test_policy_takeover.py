@@ -120,9 +120,8 @@ class HandbackTests(unittest.TestCase):
         self.assertEqual(self.released, [TOKEN])
         self.nodes['a']['state'] = self.nodes['b']['state'] = self.state()
         with self.on('b'):
-            takeover = replication.read_state('takeover')
-            replication.write_state('takeover', {**takeover, 'created': 1})
-            self.reconcile()
+            self.assertIsNone(main.app.extensions['policy_writer_overview']('b'))
+            self.reconcile()  # At once: the takeover was recorded, so its absence is final.
             self.assertIsNone(replication.read_state('takeover'))
             self.assertEqual(replication.read_state('replication-status')['state'], 'synchronized')
 

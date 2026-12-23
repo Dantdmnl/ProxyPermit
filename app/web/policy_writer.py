@@ -143,11 +143,18 @@ def register_policy_writer(app, requires_auth, manager, accounts_path, audit, de
         """Part of the reconciliation on node B. True while B must not fetch the rules of A."""
         if not cluster.reserved():
             return False
+        # Read the job first: a job that completes meanwhile must not make the older state look final.
+        try:
+            job = control.result()
+        except (OSError, ValueError):
+            job = None
         state, takeover = control.read(), replication.read_state('takeover')
         previous = replication.read_state('applied-policy')
         if state and state['owner'] == 'local':
             if not takeover or takeover.get('token') != state['token']:
                 takeover = dict(token=state['token'], base=state['base'], created=int(time.time()))
+            if not takeover.get('recorded'):
+                takeover = {**takeover, 'recorded': True}
                 replication.write_state('takeover', takeover)
             status = replication.read_state('replication-status') or {}
             replication.write_state('replication-status', {**status, 'state': 'pending', 'reason': 'local-writer',
@@ -157,12 +164,10 @@ def register_policy_writer(app, requires_auth, manager, accounts_path, audit, de
             return True
         if not takeover:
             return False
-        try:
-            job = control.result()
-        except (OSError, ValueError):
-            job = None
-        failed = bool(job and job['id'] == takeover['token'] and job['phase'] == 'failed')
-        if not failed and time.time() - takeover['created'] < CLAIM_AGE:
+        phase = job['phase'] if job and job['id'] == takeover['token'] else None
+        failed = phase == 'failed'
+        recorded = takeover.get('recorded') or phase == 'complete'
+        if not failed and not recorded and time.time() - takeover['created'] < CLAIM_AGE:
             return True  # The root job may still record it.
         if not control.fresh(state) or not state['confirmed'] or not state['quorate']:
             return True  # Without quorum, the end of the takeover is not certain.
@@ -261,7 +266,8 @@ def register_policy_writer(app, requires_auth, manager, accounts_path, audit, de
             return dict(state='writer' if local_writer() else 'conflict' if result == 'conflict'
                         else 'returning' if state['peerOnline'] else 'paused', blocked=result == 'blocked',
                         since=state.get('created'))
-        if takeover and job and job['id'] == takeover['token'] and job['phase'] != 'failed' or takeover and pending():
+        phase = job['phase'] if takeover and job and job['id'] == takeover['token'] else None
+        if takeover and not takeover.get('recorded') and (phase == 'running' or pending()):
             return dict(state='starting')
         if state['peerOnline']:
             return None
