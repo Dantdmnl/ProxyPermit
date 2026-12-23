@@ -164,8 +164,44 @@ in. `MANAGER_LOGO_URL` blijft werken en toont een apart logo in de paginakop.
 
 ## Back-up, upgrade en herstel
 
-Neem de installatie-instellingen, Tinyproxy-configuratie, filterregels,
-accountbestand, sleutels en relevante servicestatus op in je back-up. Controleer
+### Back-uppen en terugzetten vanuit de console
+
+Onder **Instellingen → Back-up en herstel** downloadt een systeembeheerder één
+bestand met de configuratie van deze node:
+
+| Onderdeel | In het bestand | Terug te zetten vanuit de console |
+| --- | --- | --- |
+| Filterregels | Altijd | Ja |
+| Proxyconfiguratie | Limieten, toegangsregels, filtermodus, upstreams en logging. Proxywachtwoorden alleen in een volledige back-up | Ja |
+| Huisstijl | Altijd | Ja |
+| Gebruikers en rollen | Alleen in een volledige back-up, met wachtwoordhashes en 2FA-sleutels | Ja |
+| Serverinstellingen | Overdraagbare keuzes uit `.env`, zoals bewaartermijnen en aanmeldlimieten | Nee; de console toont de regels die je instelt |
+
+**Volledig, versleuteld** beveiligt het hele bestand met een wachtwoordzin van minstens
+12 tekens (scrypt en AES-256-GCM). Bewaar de wachtwoordzin apart: zonder kan niemand
+het bestand openen. **Zonder accounts en wachtwoorden** is leesbare tekst en toont nog
+steeds je filterregels en netwerkbereiken.
+
+Kies voor herstel **Back-up terugzetten** en selecteer het bestand. De console toont per
+onderdeel wat er verandert. Er wijzigt niets totdat je de onderdelen kiest en bevestigt
+met je wachtwoord en eventueel 2FA. Accepteert Tinyproxy het resultaat niet, dan keert
+elk onderdeel terug naar de vorige toestand. De vorige regels blijven ook staan onder
+**Geschiedenis**.
+
+- Je eigen account blijft zoals het is. Accounts die niet in de back-up staan worden verwijderd, en gewijzigde accounts moeten opnieuw inloggen.
+- Regels voor een andere filtermodus zet je alleen samen met de proxyconfiguratie terug. Anders kan een allowlist een blocklist worden.
+- Luisteradressen, poorten, bestandspaden, certificaten, encryptiesleutels, het anti-lockoutprofiel, de HA-koppeling, logs en de wijzigingsgeschiedenis staan niet in het bestand. Op een nieuwe server regelt de installer die.
+- Zet op een gekoppeld cluster filterregels en proxyconfiguratie terug op de node die de regels beheert; de andere node ontvangt ze. Accounts en huisstijl zet je op elke node terug.
+
+Wil je een server vervangen? Installeer ProxyPermit op de nieuwe server, log in met het
+account dat de installer maakt en zet de volledige back-up terug. Stel daarna de getoonde
+serverinstellingen in en test het inloggen en het proxyverkeer. Downloads en herstel staan
+in het auditlog als `backup_created` en `backup_restored`.
+
+### De bestanden van de server back-uppen
+
+De back-up uit de console vervangt geen back-up van de host. Neem de
+installatie-instellingen, Tinyproxy-configuratie, filterregels, accountbestand, sleutels en relevante servicestatus op in je back-up. Controleer
 de ingestelde paden in `/etc/proxypermit/.env`. Bij HA horen ook de
 Keepalived-configuratie en de gegevens per node erbij. Beperk toegang tot deze
 bestanden, want ze kunnen wachtwoordhashes, 2FA-sleutels en sync-secrets bevatten.

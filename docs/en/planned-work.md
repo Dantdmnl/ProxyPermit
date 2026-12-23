@@ -290,14 +290,14 @@ them does not change what a role may do.
 **What you gain:** download one file with everything you configured, and put it
 back after a mistake or on a new server.
 
-- [ ] **One file:** filter rules, the Tinyproxy configuration, console settings, the house style and accounts with their roles, with the version that made it.
-- [ ] **Secrets only when encrypted:** password hashes, 2FA secrets and private keys are included only in a backup protected with a passphrase.
-- [ ] **Review before restoring:** see what would change, choose the parts, and confirm with your password. If applying fails, the node returns to its previous state.
-- [ ] **Safe on another server:** the listener address, certificates, anti-lockout profile and HA pairing belong to the machine and are not replaced without a separate choice.
-- [ ] **HA:** shared policy is restored on the node that manages the rules; accounts on each node.
+- [x] **One file:** filter rules, the proxy configuration, portable server settings, the house style and accounts with their roles, with the version that made it.
+- [x] **Secrets only when encrypted:** password hashes, 2FA secrets and proxy passwords are included only in a backup protected with a passphrase.
+- [x] **Review before restoring:** see what would change, choose the parts, and confirm with your password. If applying fails, the node returns to its previous state.
+- [x] **Safe on another server:** the listener address, certificates, anti-lockout profile and HA pairing belong to the machine and are not in the file.
+- [ ] **Server settings:** apply the settings from `.env` from the console as well. For now the console shows the lines to set.
+- [ ] **Scheduled backups:** make an encrypted backup regularly and store it outside the node.
 
-Until then, export the filter rules in the console and follow
-[Backup, upgrade, and recovery](administration.md#backup-upgrade-and-recovery) for the other files.
+See [back up and restore from the console](administration.md#back-up-and-restore-from-the-console).
 
 ## Subscribed filter lists
 

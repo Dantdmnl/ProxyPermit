@@ -1,0 +1,62 @@
+{# Download everything that was configured on this node, and restore it after a review. #}
+<section class="card settings-panel" id="backup" aria-labelledby="backup-title" data-csrf="{{ csrf }}">
+    <header><div><h2 id="backup-title">{{ _('Backup and restore') }}</h2>
+        <p>{{ _('Save the filter rules, proxy settings, house style and accounts of this node in one file, and restore them here or on another server.') }}</p></div></header>
+    <div class="settings-actions">
+        <button type="button" class="button button-primary" id="backupOpen" aria-haspopup="dialog">{{ _('Download backup') }}</button>
+        <button type="button" class="button-secondary" id="backupChoose">{{ _('Restore backup') }}</button>
+        <input type="file" id="backupFile" accept="application/json,.json" aria-label="{{ _('Backup file') }}" hidden>
+    </div>
+    <p id="backupMessage" role="status"></p>
+    <p class="settings-source-help">{{ _('Network addresses, ports, certificates and the HA pairing belong to one server and are not in the file.') }}</p>
+
+    {% macro credentials() %}
+    <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+    {% if accounts.get(actor, {}).get('totp_secret') %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
+    {% endmacro %}
+    <dialog id="backupDialog" class="workspace-dialog credential-dialog" aria-labelledby="backupDialogTitle">
+        <form id="backupForm" class="workspace-panel">
+            <header class="workspace-dialog-header"><h3 id="backupDialogTitle">{{ _('Download backup') }}</h3></header>
+            <div class="workspace-dialog-body">
+                <fieldset class="backup-kinds"><legend class="sr-only">{{ _('Contents') }}</legend>
+                    <label><input type="radio" name="kind" value="complete" checked> <span><strong>{{ _('Complete, encrypted') }}</strong>
+                        <small>{{ _('With accounts, 2FA and proxy passwords. Needed to replace a server.') }}</small></span></label>
+                    <label><input type="radio" name="kind" value="plain"> <span><strong>{{ _('Without accounts and passwords') }}</strong>
+                        <small>{{ _('Readable text. Your filter rules and network ranges are visible in it.') }}</small></span></label>
+                </fieldset>
+                <fieldset id="backupSecret" class="backup-secret"><legend class="sr-only">{{ _('Passphrase') }}</legend>
+                    <label>{{ _('Passphrase for this file') }}<input name="passphrase" type="password" autocomplete="new-password" minlength="12" maxlength="256" required aria-describedby="backupPassphraseHelp"></label>
+                    <label>{{ _('Repeat passphrase') }}<input name="repeat" type="password" autocomplete="new-password" maxlength="256" required></label>
+                    <p id="backupPassphraseHelp" class="help-text">{{ _('At least 12 characters. Keep it somewhere safe: without it, nobody can open the file.') }}</p>
+                    {{ credentials() }}
+                </fieldset>
+                <p id="backupError" role="alert"></p>
+            </div>
+            <footer class="workspace-dialog-footer">
+                <button type="button" class="button-secondary" data-backup-close>{{ _('Annuleren') }}</button>
+                <button type="submit" class="button button-primary">{{ _('Download') }}</button>
+            </footer>
+        </form>
+    </dialog>
+    <dialog id="restoreDialog" class="workspace-dialog credential-dialog restore-dialog" aria-labelledby="restoreDialogTitle">
+        <form id="restoreForm" class="workspace-panel">
+            <header class="workspace-dialog-header"><h3 id="restoreDialogTitle">{{ _('Restore backup') }}</h3></header>
+            <div class="workspace-dialog-body">
+                <p id="restoreOrigin"></p>
+                <fieldset id="restoreUnlock" class="backup-secret"><legend class="sr-only">{{ _('Passphrase') }}</legend>
+                    <label>{{ _('Passphrase of this file') }}<input name="passphrase" type="password" autocomplete="off" maxlength="256" required></label>
+                </fieldset>
+                <div id="restoreParts" class="restore-parts" role="group" aria-label="{{ _('What to restore') }}"></div>
+                <fieldset id="restoreConfirm" class="backup-secret"><legend class="sr-only">{{ _('Bevestigen') }}</legend>
+                    <p class="help-text">{{ _('The chosen parts replace what is on this node now. If the proxy does not accept them, everything is put back.') }}</p>
+                    {{ credentials() }}
+                </fieldset>
+                <p id="restoreError" role="alert"></p>
+            </div>
+            <footer class="workspace-dialog-footer">
+                <button type="button" class="button-secondary" data-backup-close>{{ _('Annuleren') }}</button>
+                <button type="submit" class="button button-primary" id="restoreSubmit">{{ _('Continue') }}</button>
+            </footer>
+        </form>
+    </dialog>
+</section>

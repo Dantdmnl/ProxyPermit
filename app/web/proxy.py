@@ -284,7 +284,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
         return TinyproxyConfigStore(manager.whitelist_path,
                                     validator=lambda text: validate_filter(text, config['filterType'].lower()), mode=0o644), config
 
-    def activate_shared_policy(store, filters, config, content, updated, rules):
+    def activate_shared_policy(store, filters, config, content, updated, rules, event='ha_policy_activated'):
         ensure_access(updated)
         current = baseline(config, content)
         if current == baseline(updated, rules):
@@ -313,7 +313,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
 
         result = store.save(updated, config_revision(config), apply_and_recover)
         complete_filter_publication(filters, app.logger, draft=False)
-        audit('ha_policy_activated', revision=result['revision'], policy_backup=backup_name)
+        audit(event, revision=result['revision'], policy_backup=backup_name)
         return dict(success=True, policyBackup=backup_name, **result)
 
     def reconcile_policy():

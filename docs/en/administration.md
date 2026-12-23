@@ -154,7 +154,42 @@ the audit log as `branding_changed`. The house style is stored on this node in
 
 ## Backup, upgrade, and recovery
 
-Back up installation settings, Tinyproxy configuration, filter rules, the account
+### Back up and restore from the console
+
+Under **Settings → Backup and restore**, a system administrator downloads one file
+with the configuration of this node:
+
+| Part | In the file | Restored from the console |
+| --- | --- | --- |
+| Filter rules | Always | Yes |
+| Proxy configuration | Limits, access rules, filter mode, upstreams and logging. Proxy passwords only in a complete backup | Yes |
+| House style | Always | Yes |
+| Users and roles | Complete backup only, with password hashes and 2FA secrets | Yes |
+| Server settings | Portable choices from `.env`, such as retention periods and sign-in limits | No; the console shows the lines to set |
+
+**Complete, encrypted** protects the whole file with a passphrase of at least 12
+characters (scrypt and AES-256-GCM). Store the passphrase separately: without it,
+nobody can open the file. **Without accounts and passwords** is readable text and still
+shows your filter rules and network ranges.
+
+To restore, choose **Restore backup** and select the file. The console shows what
+would change per part; nothing changes until you choose the parts and confirm with
+your password and optional 2FA. If Tinyproxy does not accept the result, every part
+returns to its previous state. The previous rules also remain under **History**.
+
+- Your own account stays as it is. Accounts that are not in the backup are removed, and accounts that change have to sign in again.
+- Rules for another filter mode are restored only together with the proxy configuration. Otherwise an allowlist could become a blocklist.
+- Listener addresses, ports, file paths, certificates, encryption keys, the anti-lockout profile, the HA pairing, logs and change history are not in the file. A new server gets those from the installer.
+- On a paired cluster, restore filter rules and proxy configuration on the node that manages the rules; the other node receives them. Restore accounts and house style on each node.
+
+To replace a server, install ProxyPermit on the new one, sign in with the account the
+installer creates and restore the complete backup. Then set the server settings shown,
+and test sign-in and proxy traffic. Downloads and restores are in the audit log as
+`backup_created` and `backup_restored`.
+
+### Back up the files of the server
+
+The console backup does not replace a backup of the host. Back up installation settings, Tinyproxy configuration, filter rules, the account
 file, keys, and relevant service state. Verify the paths in
 `/etc/proxypermit/.env`. For HA, include Keepalived and node-specific state.
 Restrict access to the backups because they can contain password hashes, 2FA
