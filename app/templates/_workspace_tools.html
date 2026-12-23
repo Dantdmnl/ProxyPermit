@@ -12,10 +12,6 @@
     _('Paste or upload a list with Import. ProxyPermit checks every line before it saves anything.'),
     'geabonneerde-filterlijsten', 'subscribed-filter-lists') }}
 {% if permissions.admin %}
-{{ planned('guided-updates', _('Update from the console'),
-    _('Start an upgrade from Settings, after the downloaded release has been verified.'),
-    _('Settings shows when a newer release is available. An OS administrator installs it with the installer.'),
-    'later-te-onderzoeken', 'topics-for-later-investigation') }}
 {{ planned('account-sync', _('Synchronize accounts between nodes'),
     _('Manage users once for both HA nodes, without overwriting local recovery accounts.'),
     _('Accounts, passwords and 2FA are local. Create the account on each node.'),
@@ -56,12 +52,11 @@
         {{ option(_('Hoge beschikbaarheid (HA)'), _('Setting'), 'page', 'data-href="/settings#ha-title"', 'cluster vip keepalived') }}
         {{ option(_('Management HTTPS'), _('Setting'), 'page', 'data-href="/settings#management-tls-title"', 'tls certificate certificaat ca') }}
         {{ option(_('Gebruikers en rollen'), _('Setting'), 'page', 'data-href="/settings#accounts-title"', 'account user 2fa') }}
-        {{ option(_('Updates'), _('Setting'), 'page', 'data-href="/settings#updates"', 'version versie release') }}
+        {{ option(_('Updates'), _('Setting'), 'page', 'data-href="/settings#updates"', 'version versie release upgrade bijwerken') }}
         {% endif %}
         {{ option(_('Mijn account'), _('Setting'), 'page', 'data-href="/settings#profile-title"', 'password wachtwoord 2fa') }}
         {{ option(_('Filter lists by URL'), _('Planned'), 'planned', 'data-planned="filter-lists"', 'adguard blocklist subscription abonnement') }}
         {% if permissions.admin %}
-        {{ option(_('Update from the console'), _('Planned'), 'planned', 'data-planned="guided-updates"', 'upgrade bijwerken') }}
         {{ option(_('Synchronize accounts between nodes'), _('Planned'), 'planned', 'data-planned="account-sync"', 'users gebruikers replication') }}
         {% endif %}
         {% if management_node_role %}{{ option(_('Edit rules while node A is unavailable'), _('Planned'), 'planned', 'data-planned="policy-through-vip"', 'vip backup node b') }}{% endif %}

@@ -14,6 +14,7 @@ Makefile text eol=lf
 *.json text eol=lf
 *.toml text eol=lf
 *.txt text eol=lf
+deploy/release-signers text eol=lf
 
 # SHA-256-pinned upstream sources/licenses must retain their exact bytes.
 deploy/fence-agents/fence_pve.py.in -text

@@ -26,7 +26,7 @@ class UpdateCheckTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.cache = Path(folder.name) / 'update-check.json'
         self.calls = []
-        self.release = dict(version='1.5.0', url='https://example.test/releases/v1.5.0', prerelease=False)
+        self.release = dict(version='1.5.0', url='https://example.test/releases/v1.5.0', prerelease=False, signed=False)
 
     def reader(self, source, current):
         self.calls.append((source, current))
@@ -72,7 +72,7 @@ class UpdateCheckTests(unittest.TestCase):
         self.assertEqual(self.status()['error'], 'unreachable')
         self.status(now=1_000_000 + update_check.RETRY - 1)
         self.assertEqual(len(self.calls), 1)
-        self.release = dict(version='1.5.0', url=None, prerelease=False)
+        self.release = dict(version='1.5.0', url=None, prerelease=False, signed=False)
         self.assertTrue(self.status(now=1_000_000 + update_check.RETRY)['newer'])
         self.status(now=1_000_000 + update_check.RETRY + 10, refresh=True)
         self.assertEqual(len(self.calls), 2)
@@ -102,7 +102,7 @@ class UpdateCheckTests(unittest.TestCase):
         self.assertEqual(len(self.calls), 4)
 
     def test_prereleases_are_offered_only_to_development_installations(self):
-        self.release = dict(version='1.5.0-dev.2', url=None, prerelease=True)
+        self.release = dict(version='1.5.0-dev.2', url=None, prerelease=True, signed=False)
         self.assertFalse(self.status(current='1.4.2')['newer'])
         self.assertTrue(self.status(current='1.5.0-dev.1')['newer'])
 
@@ -115,7 +115,7 @@ class UpdateCheckTests(unittest.TestCase):
             return result
         good = dict(tag_name='v1.5.0', html_url='https://example.test/releases/v1.5.0', prerelease=False, draft=False)
         self.assertEqual(fetch(json.dumps(good).encode()),
-                         dict(version='1.5.0', url='https://example.test/releases/v1.5.0', prerelease=False))
+                         dict(version='1.5.0', url='https://example.test/releases/v1.5.0', prerelease=False, signed=False))
         self.assertIsNone(fetch(json.dumps(dict(good, html_url='javascript:alert(1)')).encode())['url'])
         for body in (b'not json', b'[]', json.dumps(dict(good, draft=True)).encode(),
                      json.dumps(dict(good, tag_name='latest')).encode(), b' ' * (update_check.MAX_RESPONSE + 1)):
@@ -140,7 +140,7 @@ class UpdateRouteTests(unittest.TestCase):
                                SESSION_STATE_FILE=str(root / 'session.json'), AUTH_LOGIN_RATE_LIMIT_ENABLED=False)
         state.start()
         self.addCleanup(state.stop)
-        reader = patch.object(update_check, 'fetch', return_value=dict(version='9.0.0', url=None, prerelease=False))
+        reader = patch.object(update_check, 'fetch', return_value=dict(version='9.0.0', url=None, prerelease=False, signed=False))
         self.fetch = reader.start()
         self.addCleanup(reader.stop)
 

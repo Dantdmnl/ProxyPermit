@@ -131,3 +131,9 @@
 
 .settings-info-panel .settings-source-help { margin-top:14px; font-size:12px; line-height:1.7; }
 @media (max-width:640px) { .settings-accounts li { display:flex; flex-wrap:wrap; } .settings-accounts li strong { flex-basis:100%; } }
+
+/* Verifying and installing a signed release from the Updates card */
+.update-install { margin-top: 16px; }
+.update-install h3 { margin: 0 0 6px; }
+.update-install dialog p code { overflow-wrap: anywhere; }
+.update-install dialog li { margin-block: 4px; }

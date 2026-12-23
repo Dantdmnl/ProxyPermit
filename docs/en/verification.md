@@ -4,6 +4,29 @@
 
 ## 23 December 2026
 
+### Update from the console with a signed release
+
+On the Ubuntu 24.04 lab VM (standalone, HTTPS), the console installed a test
+release 1.4.4 over a test build of 1.4.3. A local HTTPS server provided the
+release, signed with a temporary key. The requests used the console's own API.
+
+| Attempt | Result |
+| --- | --- |
+| Release without a signature | refused by the console |
+| Signature from another key | refused by the root service |
+| Correct signature | verified in 2 seconds; the plan was shown |
+| Installation with a wrong password | refused (401) |
+| Installation with the correct password | 1.4.4 active after 2 min 12 s, including 576 release tests |
+
+The console did not respond for about 15 seconds. The audit log recorded the
+attempts and their outcome. Afterwards two installer rollbacks restored the
+original release; settings, accounts, proxy configuration and rules were
+identical to the start. A failing installer was not provoked in this run, and no
+signed GitHub release exists yet.
+
+The published archive of 1.4.3 was also compared with the local tag: all 282 files
+and permissions matched.
+
 ### Shorter VIP start on the protected Proxmox pair
 
 The pair (A 8104, B 8107, witness 8106; Keepalived 2.2.8) received the

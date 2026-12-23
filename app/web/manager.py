@@ -3677,7 +3677,7 @@ register_https_settings(app, requires_auth, lambda: (Path(AUTH_ACCOUNTS_FILE) if
                                                    Path(SESSION_STATE_FILE)), _audit_event)
 register_i18n(app)
 from .updates import register_updates
-register_updates(app, requires_auth, _audit_event)
+register_updates(app, requires_auth, lambda: Path(AUTH_ACCOUNTS_FILE) if AUTH_ACCOUNTS_FILE else None, _audit_event)
 from .operations import register_operations
 register_operations(app, lambda: Path(SESSION_STATE_FILE).with_name('operations.json'), _audit_event, current_role)
 

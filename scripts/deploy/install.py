@@ -1011,7 +1011,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             phases.next('Installing system packages')
             print('      Updating package lists…', flush=True)
             run_captured('apt-get', '-qq', 'update', env=APT_ENV)
-            packages = ['python3-venv', 'tinyproxy', 'sudo', 'logrotate', 'ufw', 'acl']
+            packages = ['python3-venv', 'tinyproxy', 'sudo', 'logrotate', 'ufw', 'acl', 'openssh-client']
             if direct_tls:
                 packages.append('openssl')
             if ha:
@@ -1219,8 +1219,10 @@ def _apply_locked(plan, args, frozen=False, source=None):
             atomic_write(HA_SETUP_UNIT, ha_setup_unit_text(str(base)), 0o644)
             atomic_write(HA_SETUP_SUDOERS, HA_SETUP_RULE, 0o440)
             run_captured('visudo', '-cf', str(HA_SETUP_SUDOERS))
-            from scripts.deploy import cluster_web, management_tls_web
+            from scripts.deploy import cluster_web, console_update, management_tls_web
             helpers = [management_tls_web]
+            if (source / 'scripts/deploy/console_update.py').is_file():
+                helpers.append(console_update)
             if (source / 'scripts/deploy/cluster_web.py').is_file():
                 helpers.append(cluster_web)
             for helper in helpers:
@@ -1423,8 +1425,8 @@ def build_uninstall_plan(root, install_dir, *, purge=False):
         target = Path(root).resolve() / path.as_posix().lstrip('/')
         if not target.is_symlink() and target.is_file() and target.read_text(encoding='utf-8') == content:
             paths.append(target)
-    from scripts.deploy import cluster_web, management_tls_web
-    for helper in (management_tls_web, cluster_web):
+    from scripts.deploy import cluster_web, console_update, management_tls_web
+    for helper in (management_tls_web, cluster_web, console_update):
         for path, content in helper.assets(Path(install_dir)).items():
             target = Path(root).resolve() / path.as_posix().lstrip('/')
             if not target.is_symlink() and target.is_file() and target.read_text(encoding='utf-8') == content:
@@ -1462,7 +1464,7 @@ def build_uninstall_plan(root, install_dir, *, purge=False):
                 if unit_path.read_text(encoding='utf-8') == expected:
                     paths.append(unit_path)
         local_config = [config / name for name in ('.env', 'accounts.json', 'management-tls', 'ha-tls',
-                        'management-tls-web.json', 'ha-certificate-transition.json', 'ha-retired.json', 'sync-secret.key')]
+                        'management-tls-web.json', 'console-update.json', 'ha-certificate-transition.json', 'ha-retired.json', 'sync-secret.key')]
         data = [*local_config, root / 'var/lib/proxypermit', root / 'var/log/proxypermit',
                 marker.parent / 'releases', marker.parent / 'backups']
         machine_id = root / 'etc/machine-id'
@@ -1514,7 +1516,8 @@ def uninstall(install_dir, *, detached=False, purge=False):
             if str(Path('/etc/systemd/system') / name) in plan['paths']:
                 previous.setdefault('auxiliary', {})[name] = service_state(name)
         for name in ('proxypermit-management-tls-renew.timer', 'proxypermit-management-tls-renew.service',
-                     'proxypermit-management-tls-recover.service', 'proxypermit-management-tls-web.service'):
+                     'proxypermit-management-tls-recover.service', 'proxypermit-management-tls-web.service',
+                     'proxypermit-console-update.service'):
             if str(Path('/etc/systemd/system') / name) in plan['paths']:
                 previous.setdefault('auxiliary', {})[name] = service_state(name)
         if purge:

@@ -25,7 +25,7 @@ UNITS = ('proxypermit.service', 'proxypermit-ha-policy.service', 'proxypermit-ha
          'proxypermit-cluster-status.service', 'proxypermit-vip-return.service', 'proxypermit-survivor.service',
          'tinyproxy.service', 'keepalived.service')
 UNITS += ('proxypermit-management-tls-renew.service', 'proxypermit-management-tls-recover.service',
-          'proxypermit-management-tls-web.service')
+          'proxypermit-management-tls-web.service', 'proxypermit-console-update.service')
 SOURCE_UNITS = {
     'manager': tuple(unit for unit in UNITS if unit.startswith('proxypermit')),
     'tinyproxy': ('tinyproxy.service',),

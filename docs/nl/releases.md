@@ -139,6 +139,42 @@ artefacten verlopen, voer CI dan opnieuw uit op dezelfde tag; verplaats de tag n
 Alleen de publicatiejob heeft schrijfrechten voor releases. Actions-artefacten
 verlopen na 14 dagen en zijn tijdelijke bouwresultaten.
 
+### De release ondertekenen
+
+Consoles installeren alleen releases die met je eigen sleutel zijn ondertekend.
+GitHub en CI krijgen deze sleutel nooit. Maak hem één keer aan, op je eigen
+computer, met een sterke wachtwoordzin:
+
+```sh
+ssh-keygen -t ed25519 -a 100 -C "ProxyPermit release" -f ~/.ssh/proxypermit-release
+python scripts/release.py trust-key ~/.ssh/proxypermit-release.pub
+```
+
+`trust-key` zet alleen de publieke sleutel in `deploy/release-signers`. Controleer
+en commit die wijziging. Installaties vertrouwen de sleutel vanaf de eerste
+release waar hij in zit, en accepteren ondertekende releases daarna. Bewaar een
+offline back-up van de privésleutel en commit, deel of upload hem nooit.
+
+Haal na elke publicatie de tag op en onderteken de release:
+
+```sh
+git fetch --tags
+python scripts/release.py sign --tag v1.2.0 --key ~/.ssh/proxypermit-release
+```
+
+Dit vergelijkt elk bestand en elk bestandsrecht in het gepubliceerde archief met
+je lokale tag, ondertekent het archief, controleert de handtekening en voegt die
+als `.tar.gz.sig` toe aan de release. Bij een verschil stopt het zonder te
+ondertekenen. Met `--dry-run` wordt de handtekening niet gepubliceerd. Het
+commando heeft de GitHub CLI en OpenSSH nodig. Laat onveranderlijke releases
+(immutable releases) in GitHub uit: die accepteren achteraf geen handtekening.
+
+De sleutel vervangen? Publiceer één release waar beide publieke sleutels in
+zitten, ondertekend met de oude. Verwijder de oude sleutel in een latere release.
+Is de privésleutel kwijt of gestolen, verwijder dan de publieke sleutel en laat
+beheerders één keer bijwerken met de installer: tot dan blijven installaties de
+oude sleutel vertrouwen.
+
 Pages staat hier los van. De workflow **Documentation** controleert
 pull requests en kan `main` publiceren zodra Pages op GitHub Actions is ingesteld.
 Zie [GitHub Pages inschakelen](documentatiewebsite.md#github-pages-inschakelen).

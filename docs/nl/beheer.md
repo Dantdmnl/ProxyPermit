@@ -152,10 +152,10 @@ kunt inloggen en of het proxyverkeer werkt.
 
 De console vraagt eenmaal per dag de laatste release op bij de releasebron. Is er
 een nieuwere versie, dan zien systeembeheerders een melding in de zijbalk en de
-kaart **Updates** onder Instellingen, waar je ook direct kunt controleren. Er
-wordt niets geïnstalleerd: werk bij met de
-[installer](installatie.md#beheerde-installatie-bijwerken) en volg op een beveiligd
-cluster de rollende onderhoudsprocedure. Ontwikkelbuilds krijgen ook prereleases
+kaart **Updates** onder Instellingen, waar je ook direct kunt controleren.
+De controle installeert niets. Werk bij [vanuit de console](#bijwerken-vanuit-de-console)
+of met de [installer](installatie.md#beheerde-installatie-bijwerken); volg op een
+beveiligd cluster de rollende onderhoudsprocedure. Ontwikkelbuilds krijgen ook prereleases
 aangeboden; stabiele installaties alleen stabiele releases.
 
 De controle stuurt alleen de geïnstalleerde versie mee in de User-Agent en bewaart
@@ -168,6 +168,43 @@ herstart `proxypermit`:
   wijzen. Gebruik een HTTPS-endpoint voor de laatste release in het antwoordformaat
   van GitHub, Gitea of Forgejo, zoals
   `https://git.example.org/api/v1/repos/team/proxypermit/releases/latest`.
+
+### Bijwerken vanuit de console
+
+Een systeembeheerder kan een release installeren die de maker heeft ondertekend:
+
+1. Open **Instellingen → Updates** en lees de release notes.
+2. Kies **Downloaden en controleren**. De node downloadt het archief, controleert
+   de handtekening met de sleutels van de geïnstalleerde versie en toont het plan
+   van de installer. Er wordt nog niets geïnstalleerd.
+3. Kies binnen 30 minuten **Bekijken en installeren** en bevestig met je
+   wachtwoord en, als 2FA aan staat, je authenticatorcode.
+4. Wacht enkele minuten. De console herstart en de pagina gaat vanzelf verder.
+   Ook de proxy kan kort herstarten. Kies daarna **Pagina herladen**.
+
+De console voert de gewone installer uit, met dezelfde tests, back-up en
+automatisch herstel als de installatie mislukt. De naam van de back-up staat in
+het systeemlog, om later te kunnen [terugdraaien](noodprocedures.md). Het
+auditlogboek legt vast wie welke versie controleerde en installeerde, en hoe dat
+afliep.
+
+Dit werkt niet als:
+
+- de release geen handtekening heeft of niet nieuwer is dan de geïnstalleerde versie;
+- de node bij een beveiligd cluster hoort; gebruik het
+  [onderhoud per node](#onderhoud-aan-een-door-het-os-beveiligd-cluster);
+- de console via gewone HTTP is geopend, behalve via een lokale SSH-tunnel;
+- de geïnstalleerde versie 1.4.3 of ouder is, of geen sleutel bevat. Werk dan
+  eerst één keer bij met de installer.
+
+Werk bij een onbeveiligd HA-paar elke node bij vanuit zijn eigen console.
+
+Het webproces krijgt nooit rootrechten. Het kan alleen de vaste dienst
+`proxypermit-console-update.service` starten, die zelf de beheerder, versie en
+handtekening controleert. Een gewijzigde download, releasepagina of CI-omgeving
+kan daardoor geen geaccepteerde update leveren. De handtekening vervangt het
+vertrouwen in de maker niet: een release die met die sleutel is ondertekend,
+draait als root.
 
 ## Grenzen van de huidige versie
 
