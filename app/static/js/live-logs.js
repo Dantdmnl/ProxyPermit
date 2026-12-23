@@ -82,6 +82,7 @@ const logDock = (() => {
     };
     const preferred = () => read(localStorage, keys.docked) === 'true';
     const docked = () => loggingDialog.classList.contains('is-docked');
+    const maximized = () => loggingDialog.classList.contains('is-maximized');
 
     function percent(value) {
         return Math.min(80, Math.max(20, Math.round(Number(value) || 40)));
@@ -100,6 +101,17 @@ const logDock = (() => {
         toggle.title = text;
         resizer.hidden = !isDocked;
         windowResize.hidden = isDocked;
+        const isMaximized = maximized();
+        const size = isMaximized ? windowResize.dataset.restoreLabel : windowResize.dataset.maximizeLabel;
+        windowResize.setAttribute('aria-pressed', String(isMaximized));
+        windowResize.setAttribute('aria-label', size);
+        windowResize.title = size + '. ' + windowResize.dataset.keys;
+    }
+    function maximize(on) {
+        loggingDialog.classList.toggle('is-maximized', on);
+        label();
+        // A moved window stays within the browser window.
+        loggingDialog.dispatchEvent(new Event('workspace-dialog-resized'));
     }
     function rememberSize() {
         if (docked() || !wide.matches || !loggingDialog.style.width) return;
@@ -185,7 +197,9 @@ const logDock = (() => {
     });
     setHeight(read(localStorage, keys.height), false);
 
-    // Keyboard alternative to the lower-right resize corner of the floating window.
+    // A click switches between the largest and the chosen size. The arrow keys are the
+    // keyboard alternative to the lower-right resize corner of the floating window.
+    windowResize.addEventListener('click', () => maximize(!maximized()));
     windowResize.addEventListener('keydown', event => {
         if (docked() || !wide.matches || event.altKey || event.ctrlKey || event.metaKey) return;
         const step = event.shiftKey ? 96 : 24;
@@ -196,6 +210,7 @@ const logDock = (() => {
             loggingDialog.style.width = '';
             loggingDialog.style.height = '';
             write(localStorage, keys.size, null);
+            maximize(false);
         } else {
             const style = getComputedStyle(loggingDialog);
             const box = loggingDialog.getBoundingClientRect();
@@ -203,9 +218,8 @@ const logDock = (() => {
             loggingDialog.style.width = limit(box.width + change[0], parseFloat(style.minWidth) || 0, window.innerWidth - 24) + 'px';
             loggingDialog.style.height = limit(box.height + change[1], parseFloat(style.minHeight) || 0, window.innerHeight - 24) + 'px';
             rememberSize();
+            maximize(false);
         }
-        // A moved window stays within the browser window after it grows.
-        loggingDialog.dispatchEvent(new Event('workspace-dialog-resized'));
     });
 
     return {
