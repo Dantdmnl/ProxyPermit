@@ -38,13 +38,14 @@ passwords, 2FA and roles remain local to each node.
 On **Overview**, the counters above the rules filter the list: choose
 **Comments** to see only comments, and choose it again to see everything.
 **Recent activity** shows the latest rule, configuration and account changes and
-sign-ins from the audit log.
+sign-ins from the audit log. Choose a rule change to see
+[what changed and undo it](#review-and-undo-rule-changes).
 
 Functions marked **Planned** do not exist yet. Choose one to read what it will
 do, what you can use now and where it stands on the [roadmap](planned-work.md).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Overview of the console](../assets/en/overview.png){ loading=lazy width="1360" height="1127" }
+![Overview of the console](../assets/en/overview.png){ loading=lazy width="1360" height="1147" }
 <figcaption>The overview brings node status, service actions, destination rules and recent activity together.</figcaption>
 </figure>
 
@@ -105,6 +106,26 @@ If another administrator changes the list while you edit a rule or confirm a
 deletion, the action is refused. Your editor input stays available. Copy any
 text you want to keep, close the editor, refresh the list and reopen the intended
 rule. Check its current contents before trying again.
+
+## Review and undo rule changes
+
+1. Choose **History** above the rules, or a rule change under **Recent activity**.
+2. Select a change to see the added and removed rules, who made the change and when.
+3. To go back, choose **Restore these rules**. This returns the whole list to how
+   it was before the selected change, so newer changes are undone too. The window
+   first shows exactly which rules will change.
+
+Tinyproxy applies the restored rules immediately. Restoring is a new change in
+the history, so you can undo it as well. If someone changes the rules while the
+window is open, nothing is restored: check the refreshed comparison and try again.
+
+- The last 50 versions of the rule list are kept on the node, next to the filter file.
+- The user name comes from the audit log and disappears when that record expires.
+- Everyone who can view the rules can view the history. Restoring needs the proxy
+  manager or system administrator role. On a paired backup, restore on node A.
+- A publication of the filter file from **Proxy configuration** is included.
+  Other settings are not. If the file was changed outside the console, the
+  history says that other changes may be included.
 
 ## Import or export rules
 

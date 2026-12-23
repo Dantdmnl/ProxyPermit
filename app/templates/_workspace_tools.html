@@ -43,6 +43,7 @@
         {{ option(_('Importeren'), _('Action'), 'import', 'data-action="import" data-target="#openImport"', 'upload list lijst') }}
         {{ option(_('Exporteren'), _('Action'), 'export', 'data-action="export" data-target="#openExport"', 'download backup') }}
         {% endif %}
+        {{ option(_('Change history'), _('Action'), 'history', 'data-action="history" data-target="#openHistory"', 'undo restore revert difference terugdraaien herstellen ongedaan verschil') }}
         {{ option(_('Live logs'), _('Action'), 'logs', 'data-target="[data-open-live-logs]"', 'journal audit') }}
         {{ option(_('Overzicht'), _('Page'), 'page', 'data-href="/"', 'home status') }}
         {{ option(_('Filterregels'), _('Page'), 'page', 'data-href="/#filter-rules"', 'whitelist blocklist allowlist') }}

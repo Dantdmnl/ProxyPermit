@@ -22,12 +22,12 @@ def ensure_policy_only(previous, proposed):
 
 READ = frozenset({'api_config', 'get_logs', 'get_entries', 'get_status', 'service_status',
                   'sync_peer_status', 'run_sync_status', 'settings.ha_setup_status', 'health_check',
-                  'proxy.cluster_overview'})
+                  'proxy.cluster_overview', 'filter_history.changes', 'filter_history.change'})
 PROXY = frozenset({'merge_remote_preview', 'sync_merge_data', 'sync_merge_apply', 'run_sync_now',
                    'add_entry', 'update_entry', 'delete_entry', 'reorder_entries', 'validate_entry',
                    'restart_service', 'domain_to_regex', 'import_whitelist', 'export_whitelist',
                    'proxy.read_config', 'proxy.validate_config', 'proxy.save_config',
-                   'proxy.discard_draft', 'proxy.native_filter'})
+                   'proxy.discard_draft', 'proxy.native_filter', 'filter_history.restore'})
 ADMIN = frozenset({'auth_force_logout', 'settings.ha_network', 'settings.preview_ha',
                    'settings.apply_ha_setup', 'settings.retire_ha', 'proxy.ha_policy',
                    'https_settings.state', 'https_settings.ca', 'https_settings.queue', 'settings.cluster_readiness',

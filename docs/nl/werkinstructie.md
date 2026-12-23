@@ -40,14 +40,15 @@ wachtwoorden, 2FA en rollen blijven lokaal op iedere node.
 Op **Overzicht** filteren de tellers boven de regels de lijst: kies
 **Opmerkingen** om alleen opmerkingen te zien, en kies het nogmaals om alles te
 zien. **Recente activiteit** toont de laatste wijzigingen van regels,
-configuratie en accounts en de laatste aanmeldingen uit het auditlogboek.
+configuratie en accounts en de laatste aanmeldingen uit het auditlogboek. Kies een
+regelwijziging om te zien [wat er veranderde en die terug te draaien](#regelwijzigingen-bekijken-en-terugdraaien).
 
 Functies met het label **Gepland** bestaan nog niet. Kies er een om te lezen wat
 de functie gaat doen, wat je nu kunt gebruiken en wat de status is op de
 [roadmap](vervolgwerk.md).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1127" }
+![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1147" }
 <figcaption>Het overzicht brengt nodestatus, serviceacties, bestemmingsregels en recente activiteit samen.</figcaption>
 </figure>
 
@@ -112,6 +113,28 @@ verwijdering bevestigt? Dan wordt jouw actie geweigerd. Je invoer blijft in het
 bewerkvenster staan. Kopieer tekst die je wilt bewaren, sluit het venster, ververs
 de lijst en open de bedoelde regel opnieuw. Controleer de huidige inhoud voordat
 je het opnieuw probeert.
+
+## Regelwijzigingen bekijken en terugdraaien
+
+1. Kies **Geschiedenis** boven de regels, of een regelwijziging onder **Recente activiteit**.
+2. Selecteer een wijziging om te zien welke regels erbij kwamen en verdwenen, en
+   wie dat wanneer deed.
+3. Kies **Deze regels herstellen** om terug te gaan. De hele lijst wordt weer zoals
+   vóór de gekozen wijziging; nieuwere wijzigingen vervallen dus ook. Het venster
+   toont vooraf precies welke regels veranderen.
+
+Tinyproxy past de herstelde regels direct toe. Herstellen is een nieuwe wijziging in
+de geschiedenis, dus ook die kun je terugdraaien. Wijzigt iemand de regels terwijl het
+venster openstaat, dan wordt er niets hersteld: controleer de ververste vergelijking
+en probeer het opnieuw.
+
+- De laatste 50 versies van de regellijst blijven bewaard op de node, naast het filterbestand.
+- De gebruikersnaam komt uit het auditlogboek en verdwijnt als die regel verloopt.
+- Wie de regels mag bekijken, mag ook de geschiedenis bekijken. Herstellen kan met de
+  rol proxybeheerder of systeembeheerder. Herstel bij een gekoppelde back-up op node A.
+- Ook het publiceren van het filterbestand vanuit **Proxyconfiguratie** staat erin.
+  Andere instellingen niet. Is het bestand buiten de console gewijzigd, dan meldt de
+  geschiedenis dat er andere wijzigingen bij kunnen zitten.
 
 ## Regels importeren of exporteren
 

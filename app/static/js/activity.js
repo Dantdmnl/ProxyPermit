@@ -10,6 +10,8 @@
         ['whitelist_update', I18n.t('Filterregel gewijzigd')],
         ['whitelist_delete', I18n.t('Filterregel verwijderd')],
         ['whitelist_reorder', I18n.t('Filterregels opnieuw geordend')],
+        ['whitelist_import', I18n.t('Filter rules imported')],
+        ['whitelist_restore', I18n.t('Earlier filter rules restored')],
         ['tinyproxy_filter_saved', I18n.t('Filter file saved')],
         ['tinyproxy_config_saved', I18n.t('Proxy configuration saved')],
         ['account_create', I18n.t('Account created')],
@@ -19,18 +21,25 @@
         ['login_failed', I18n.t('Sign-in failed')],
         ['logout', I18n.t('Signed out')]
     ]);
+    window.activityLabels = labels;
     const warnings = new Set(['login_failed']);
     const time = new Intl.DateTimeFormat(I18n.tag, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     let pending = false;
 
     function row(log) {
         const item = document.createElement('li');
-        const title = document.createElement('strong');
+        const version = log.audit.filterVersion;
+        const title = document.createElement(version ? 'button' : 'strong');
         const detail = document.createElement('span');
         const stamp = document.createElement('time');
         const moment = new Date(log.timestamp);
         item.dataset.tone = warnings.has(log.audit.event) ? 'warning' : 'normal';
         title.textContent = labels.get(log.audit.event);
+        if (version) {
+            title.type = 'button';
+            title.dataset.filterVersion = version;
+            title.setAttribute('aria-haspopup', 'dialog');
+        }
         detail.textContent = log.audit.username;
         stamp.dateTime = log.timestamp;
         stamp.textContent = Number.isNaN(moment.getTime()) ? '' : time.format(moment);

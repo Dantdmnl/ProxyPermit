@@ -141,6 +141,9 @@
                         <button type="button" id="openExport" class="button button-secondary" onclick="openExportModal()" {% if not permissions.proxy %}hidden{% endif %} title="{{ _('Exporteer whitelist naar bestand') }}">
                             <svg class="icon" aria-hidden="true"><use href="#i-export"/></svg> {{ _('Exporteren') }}
                         </button>
+                        <button type="button" id="openHistory" class="button button-secondary" aria-haspopup="dialog" aria-controls="historyDialog">
+                            <svg class="icon" aria-hidden="true"><use href="#i-history"/></svg> {{ _('History') }}
+                        </button>
                         <button type="button" class="button button-secondary button-planned" data-planned="filter-lists" aria-haspopup="dialog" {% if not permissions.proxy %}hidden{% endif %}>
                             <svg class="icon" aria-hidden="true"><use href="#i-list"/></svg> {{ _('Filter lists') }} <span class="planned-badge">{{ _('Planned') }}</span>
                         </button>
@@ -294,6 +297,7 @@
         </div>
     </div>
 
+    {% include "_history.html" %}
     <dialog id="importModal" class="workspace-dialog import-dialog" aria-labelledby="importTitle">
         <form id="importForm" class="modal-content workspace-panel">
             <header class="modal-header workspace-dialog-header">
@@ -343,6 +347,7 @@
     <script src="{{ url_for('static', filename='js/cluster-overview.js', v=app_version) }}" defer></script>
     <script defer src="{{ url_for('static', filename='js/manager.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/activity.js', v=app_version) }}"></script>
+    <script defer src="{{ url_for('static', filename='js/history.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-dialog.js', v=app_version) }}"></script>
 
     <!-- Merge Modal -->

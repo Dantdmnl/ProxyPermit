@@ -8,9 +8,10 @@ accounts, passwords, 2FA and roles are not copied to the other HA node.
 | Task | Monitor | Proxy manager | System administrator |
 | --- | --- | --- | --- |
 | View status, filter rules and logs | Yes | Yes | Yes |
+| View the history of rule changes | Yes | Yes | Yes |
 | Export filter rules | No | Yes | Yes |
 | Change own password and optional 2FA | Yes | Yes | Yes |
-| Add, edit, import, remove or reorder rules | No | Yes | Yes |
+| Add, edit, import, remove, reorder or restore rules | No | Yes | Yes |
 | View Tinyproxy configuration and edit/publish proxy policy | No | Yes | Yes |
 | Restart Tinyproxy | No | Yes | Yes |
 | Change service user/group, listener bindings or file paths | No | No | Yes |

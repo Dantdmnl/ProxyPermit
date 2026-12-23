@@ -195,7 +195,7 @@ async function checkModeAndCapture(page, base, filterPath) {
                 ['tinyproxy_config_saved', 's.bakker', 20], ['account_role', 's.bakker', 21], ['whitelist_reorder', 'j.visser', 27]];
             const isActivity = url => url.pathname === '/api/logs' && url.searchParams.get('service') === 'audit' && url.searchParams.get('limit') === '60';
             await page.route(isActivity, route => route.fulfill({ json: { logs: activity.map(([event, username, age]) => ({
-                timestamp: new Date(Date.UTC(2026, 11, 14, 9, 30) - age * hour).toISOString(), service: 'audit', level: 'INFO', message: event, audit: { event, username } })) } }));
+                timestamp: new Date(Date.UTC(2026, 11, 14, 9, 30) - age * hour).toISOString(), service: 'audit', level: 'INFO', message: event, audit: { event, username, ...(event.startsWith('whitelist_') ? { filterVersion: 'example' } : {}) } })) } }));
             const heading = locale === 'nl' ? 'Bedrijfstoepassingen' : 'Business applications';
             const source = locale === 'nl' ? 'Broncode en samenwerking' : 'Source control and collaboration';
             const packages = locale === 'nl' ? 'Pakketupdates' : 'Package updates';
@@ -360,6 +360,58 @@ async function checkWorkspaceTools(page, base) {
 }
 
 // Verify, review and install a signed release against a mocked service, including the console restart.
+async function checkFilterHistory(page, base) {
+    const entries = async () => (await (await page.request.get(base + '/api/entries')).json());
+    const original = (await entries()).entries.map(entry => entry.original);
+    for (const content of ['history-one.example', '*.history-two.example']) {
+        const response = await page.request.post(base + '/api/entries', { data: { content, description: 'Long description <b>of a rule</b>', auto_restart: false } });
+        assert.equal(response.status(), 200);
+    }
+    const settled = () => page.waitForFunction(() => !document.getElementById('historyDetail').hidden && !document.getElementById('historyMessage').textContent);
+    for (const language of ['nl', 'en']) {
+        await page.goto(base + '/?lang=' + language);
+        // A rule change in the activity panel opens directly in the history.
+        await page.locator('#activityList [data-filter-version]').first().click();
+        await settled();
+        assert.equal(await page.locator('#historyList [aria-current=true]').count(), 1);
+        assert.match(await page.locator('#historyChange').textContent(), /\*\.history-two\.example.*<b>of a rule<\/b>/);
+        assert.match(await page.locator('#historyMeta').textContent(), /^admin · /);
+        assert.equal(await page.locator('#historyRestorePreview li').count(), 0);
+        await page.locator('#historyList button').nth(1).click();
+        await page.waitForFunction(() => document.querySelectorAll('#historyRestorePreview li').length === 2);
+        for (const theme of ['light', 'dark']) {
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            for (const [width, height] of [[320, 568], [844, 390], [1440, 900]]) {
+                await page.setViewportSize({ width, height });
+                const box = await page.locator('#historyDialog').boundingBox();
+                assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, JSON.stringify(box));
+                assert.equal(await page.locator('#historyDetail').evaluate(node => node.scrollWidth <= node.clientWidth), true);
+                if (process.env.PP_HISTORY_SHOT) await page.screenshot({ path: `${process.env.PP_HISTORY_SHOT}-${language}-${theme}-${width}.png` });
+            }
+        }
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#historyDialog').isVisible(), false);
+    }
+    await page.keyboard.press('Control+k');
+    await page.locator('#commandInput').fill('change history');
+    await page.keyboard.press('Enter');
+    await settled();
+    await page.locator('#historyList button').nth(1).click();
+    await page.waitForFunction(() => document.querySelectorAll('#historyRestorePreview li').length === 2);
+    // Someone else changes the rules meanwhile: nothing is restored and the comparison is refreshed.
+    await page.request.post(base + '/api/entries', { data: { content: 'history-three.example', auto_restart: false } });
+    await page.getByRole('button', { name: 'Restore these rules' }).click();
+    await page.waitForFunction(() => document.getElementById('historyMessage').textContent.startsWith('The rules changed.'));
+    assert.equal(await page.locator('#historyRestorePreview li').count(), 3);
+    assert.equal((await entries()).count, original.length + 3);
+    await page.getByRole('button', { name: 'Restore these rules' }).click();
+    await page.waitForFunction(() => document.getElementById('historyMessage').dataset.state === 'success');
+    assert.deepEqual((await entries()).entries.map(entry => entry.original), original);
+    assert.match(await page.locator('#historyList li').first().textContent(), /Earlier filter rules restored/);
+    await page.keyboard.press('Escape');
+    await page.goto(base + '/?lang=en');
+}
+
 async function checkConsoleUpdate(page, base) {
     const release = { enabled: true, current: '1.4.2', host: 'releases.example.test', invalidSource: false, latest: '9.9.9',
         newer: true, signed: true, url: null, checked: 1765600000, error: null };
@@ -625,6 +677,7 @@ async function main() {
         const part = process.env.PP_BROWSER_PART || 'all';
         if (part !== 'console') await checkWorkspaceTools(page, base);
         if (part !== 'console') await checkConsoleUpdate(page, base);
+        if (part !== 'console') await checkFilterHistory(page, base);
         if (part === 'workspace') {
             console.log('Playwright workspace tools passed.');
             return;

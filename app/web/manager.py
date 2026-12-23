@@ -2409,14 +2409,18 @@ def privacy_notice():
     return render_template('privacy.html'), 200, {'Cache-Control': 'no-store'}
 
 
+def audit_log_path():
+    return next((getattr(handler, 'baseFilename') for handler in audit_logger.handlers
+                 if getattr(handler, 'baseFilename', None)), AUDIT_LOG_PATH)
+
+
 @app.route('/api/logs', methods=['GET'])
 @requires_auth
 def get_logs():
     """Query only application logs within the configured retention window."""
     from .logs import query_logs
     try:
-        path = next((getattr(handler, 'baseFilename') for handler in audit_logger.handlers
-                     if getattr(handler, 'baseFilename', None)), AUDIT_LOG_PATH)
+        path = audit_log_path()
         arguments = request.args.to_dict()
         identity = json.dumps(['live-logs', socket.gethostname(), os.getenv('PROXYPERMIT_HA_NODE'), session.get('user')])
         source = hmac.new(app.config['SECRET_KEY'].encode(), identity.encode(), hashlib.sha256).hexdigest()[:24]
@@ -2525,6 +2529,7 @@ def filter_mutation(handler):
                     current = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
                     if expected != current:
                         return jsonify(success=False, error='The rules changed. Refresh the list before making changes.'), 409
+                whitelist_manager.last_version = None
                 return handler(*args, **kwargs)
         except TimeoutError:
             return jsonify(success=False, error='File is in use; try again.'), 409
@@ -2599,7 +2604,8 @@ def add_entry():
                 'whitelist_add',
                 entry=_audit_entry_value(new_line or content),
                 description=description or '',
-                is_comment=is_comment
+                is_comment=is_comment,
+                filter_version=whitelist_manager.last_version or ''
             )
         except Exception:
             pass
@@ -3082,7 +3088,8 @@ def update_entry(entry_id):
                 old_entry=_audit_entry_value(old_line),
                 new_entry=_audit_entry_value(new_line or content),
                 description=description or '',
-                is_comment=is_comment
+                is_comment=is_comment,
+                filter_version=whitelist_manager.last_version or ''
             )
         except Exception:
             pass
@@ -3141,7 +3148,8 @@ def delete_entry(entry_id):
             _audit_event(
                 'whitelist_delete',
                 entry_id=entry_id,
-                old_entry=_audit_entry_value(old_line)
+                old_entry=_audit_entry_value(old_line),
+                filter_version=whitelist_manager.last_version or ''
             )
         except Exception:
             pass
@@ -3220,7 +3228,8 @@ def reorder_entries():
             _audit_event(
                 'whitelist_reorder',
                 count=len(entry_ids),
-                order_hash=order_hash or ''
+                order_hash=order_hash or '',
+                filter_version=whitelist_manager.last_version or ''
             )
         except Exception:
             pass
@@ -3614,6 +3623,8 @@ def import_whitelist():
         total_skipped = skipped_count
 
         logger.info(f'Imported {imported_count} filter rules, mode={mode}, skipped={total_skipped}')
+        _audit_event('whitelist_import', mode=mode, imported=imported_count, skipped=total_skipped,
+                     filter_version=whitelist_manager.last_version or '')
 
         return jsonify({
             'success': True,
@@ -3694,6 +3705,9 @@ def reject_stale_management_page():
 app.before_request(protect_browser_mutations)
 app.before_request(enforce_browser_permissions)
 register_proxy_api(app, requires_auth, _is_authenticated_request, whitelist_manager, _audit_event)
+from .history import register_filter_history
+register_filter_history(app, requires_auth, whitelist_manager, mutation=filter_mutation,
+                        activate=lambda action: restart_tinyproxy_async(action), audit=_audit_event, audit_path=lambda: audit_log_path())
 register_settings(app, requires_auth, _is_authenticated_request,
                   lambda: (Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,
                            Path(SESSION_STATE_FILE)), settings_reauth, _audit_event,

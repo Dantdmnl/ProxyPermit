@@ -19,6 +19,7 @@ from ..core.tinyproxy import parse
 from ..core.proxy_health import HEALTH_PATH, probe_settings
 from ..core.audit import audit_lock, audit_paths, bounded_setting, open_audit, record_time
 
+FILTER_VERSION = re.compile(r'[0-9A-Za-z_]{1,64}')
 SERVICES = ('manager', 'tinyproxy', 'proxy_traffic', 'keepalived', 'audit')
 UNITS = ('proxypermit.service', 'proxypermit-ha-policy.service', 'proxypermit-ha-tls.service',
          'proxypermit-ha-setup.service', 'proxypermit-ha-retire.service', 'proxypermit-ha-cert-recover.service',
@@ -276,6 +277,8 @@ def audit_records(path, since, until, maximum, accept=None):
                                          _id=item['id'] if isinstance(item.get('id'), str) else hashlib.sha256(line).hexdigest())
                             if isinstance(item.get('event'), str) and isinstance(item.get('username'), str):
                                 entry['audit'] = dict(event=item['event'][:100], username=scrub_message(item['username'])[:200])
+                                if isinstance(item.get('filter_version'), str) and FILTER_VERSION.fullmatch(item['filter_version']):
+                                    entry['audit']['filterVersion'] = item['filter_version']
                             if accept and not accept(entry):
                                 continue
                             scanned += 1
