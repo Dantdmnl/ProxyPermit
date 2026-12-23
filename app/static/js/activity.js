@@ -14,6 +14,11 @@
         ['whitelist_restore', I18n.t('Earlier filter rules restored')],
         ['tinyproxy_filter_saved', I18n.t('Filter file saved')],
         ['tinyproxy_config_saved', I18n.t('Proxy configuration saved')],
+        ['policy_takeover_queued', I18n.t('Rule management requested on node B')],
+        ['policy_takeover_finished', I18n.t('Rule management returned to node A')],
+        ['policy_handback_accepted', I18n.t('Filter rules of node B accepted')],
+        ['policy_handback_conflict', I18n.t('Filter rules of both nodes conflict')],
+        ['policy_handback_resolved', I18n.t('Choice made between the rules of both nodes')],
         ['account_create', I18n.t('Account created')],
         ['account_remove', I18n.t('Account removed')],
         ['account_role', I18n.t('Account role changed')],
@@ -23,7 +28,7 @@
         ['logout', I18n.t('Signed out')]
     ]);
     window.activityLabels = labels;
-    const warnings = new Set(['login_failed']);
+    const warnings = new Set(['login_failed', 'policy_takeover_queued', 'policy_handback_conflict']);
     const time = new Intl.DateTimeFormat(I18n.tag, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     let pending = false;
 

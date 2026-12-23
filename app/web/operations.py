@@ -4,7 +4,7 @@ import time
 
 from flask import session
 
-from ..core import cluster_setup, console_update, management_https, operations
+from ..core import cluster_setup, console_update, management_https, operations, policy_writer
 from ..core.ha import HA_SETUP_RESULT
 
 # Status pages poll the services themselves; other requests settle at most this often.
@@ -35,6 +35,13 @@ def outcome(operation, identifier, age):
             return None
         return {'prepared': operations.COMPLETED, 'complete': operations.COMPLETED,
                 'failed': operations.RECOVERY}.get(job['phase'])
+    if operation == 'policy_writer':
+        job = policy_writer.result()
+        if not job or job['id'] != identifier:
+            return None
+        if job['phase'] == 'complete':
+            return operations.COMPLETED
+        return operations.RECOVERY if job['phase'] == 'failed' or age > policy_writer.JOB_TIMEOUT + 60 else None
     if operation == 'ha_setup':
         job = json.loads(HA_SETUP_RESULT.read_text(encoding='utf-8'))
         if not isinstance(job, dict) or job.get('id') != identifier:

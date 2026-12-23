@@ -7,7 +7,7 @@ from flask import Blueprint, jsonify, request
 
 from ..core.filter_history import MAX_LINES, NAME, differences
 from .logs import audit_records, policy
-from .proxy import domain_editor_error, paired_standby
+from .proxy import domain_editor_error, rules_obstacle
 
 GONE = 'This version is no longer available.'
 
@@ -44,6 +44,8 @@ def register_filter_history(app, requires_auth, manager, *, mutation, activate, 
         return dict(shown, reordered=result['reordered'],
                     removedCount=len(result['removed']), addedCount=len(result['added']))
 
+    app.extensions['describe_rule_changes'] = present
+
     def attribution(identifiers):
         """Who made each change, for as long as the audit log is retained."""
         now, wanted = time.time(), set(identifiers)
@@ -56,9 +58,7 @@ def register_filter_history(app, requires_auth, manager, *, mutation, activate, 
         return {entry['audit']['filterVersion']: entry['audit'] for entry in records}
 
     def obstacle():
-        if paired_standby():
-            return 'Publish shared proxy policy on the primary HA node.'
-        return domain_editor_error(manager.whitelist_path)
+        return rules_obstacle() or domain_editor_error(manager.whitelist_path)
 
     @routes.get('/api/entries/history')
     @requires_auth

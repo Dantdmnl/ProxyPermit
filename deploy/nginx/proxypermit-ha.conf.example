@@ -12,7 +12,7 @@ server {
     # nginx would not start, so enable it only after checking `openssl version`.
     # ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
 
-    location ~ ^/internal/ha/(enroll|policy|credential-commit)$ {
+    location ~ ^/internal/ha/(enroll|policy|credential-commit|handback)$ {
         allow 192.0.2.12;
         deny all;
         access_log off;

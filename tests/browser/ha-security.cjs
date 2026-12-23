@@ -27,9 +27,105 @@ async function assertCredentialSpacing(dialog) {
     assert.ok(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth));
 }
 
+// Rule management on node B, and the choice on node A after a conflict.
+async function checkPolicyWriter(page, base, setNode) {
+    let writer, reply = { status: 202, json: { queued: true } };
+    const sent = [];
+    const overview = async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...await response.json(), writer: { csrf: 'fixture-token', otp: false, ...writer } } });
+    };
+    const submit = route => {
+        sent.push({ path: new URL(route.request().url()).pathname, token: route.request().headers()['x-csrf-token'],
+            body: route.request().postDataJSON() });
+        return route.fulfill(reply);
+    };
+    await page.route('**/api/cluster/overview', overview);
+    await page.route('**/api/policy-writer/takeover', submit);
+    await page.route('**/api/policy-writer/resolve', submit);
+    await page.route('**/api/policy-writer/conflict', route => route.fulfill({ json: { token: 'e'.repeat(32), digest: 'f'.repeat(64),
+        received: false, difference: { removed: [{ kind: 'rule', text: 'only-a.example' }], added: [{ kind: 'rule', text: 'only-b.example' }], reordered: false, removedCount: 1, addedCount: 1 } } }));
+    const strip = page.locator('#policyWriter'), action = page.locator('#policyWriterAction'), dialog = page.locator('#policyWriterDialog');
+    const inside = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    const text = {
+        en: { available: 'Node A is confirmed off.', take: 'Manage rules here', starting: 'This node is taking over', off: 'the hypervisor has not confirmed',
+            compare: 'Compare and choose', returning: 'Node B is returning', refused: 'Node B cannot take over rule management now. This node does not serve the virtual IP.' },
+        nl: { available: 'Node A staat bevestigd uit.', take: 'Regels hier beheren', starting: 'Deze node neemt het regelbeheer over', off: 'de hypervisor heeft niet bevestigd',
+            compare: 'Vergelijken en kiezen', returning: 'Node B geeft de filterregels terug', refused: 'Node B kan het regelbeheer nu niet overnemen. Deze node heeft het virtuele IP-adres niet.' }
+    };
+    for (const language of ['en', 'nl']) {
+        for (const theme of ['light', 'dark']) {
+            for (const width of [360, 1440]) {
+                const expected = text[language];
+                const open = async (node, value) => {
+                    setNode(node);
+                    writer = value;
+                    await page.setViewportSize({ width, height: 800 });
+                    await page.goto(base + '/?lang=' + language);
+                    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+                };
+                await open('b', { state: 'unavailable', reason: 'peer-unconfirmed', canTakeOver: false });
+                await strip.filter({ hasText: expected.off }).waitFor();
+                assert.equal(await action.isVisible(), false);
+                await open('b', { state: 'available', canTakeOver: true });
+                await strip.filter({ hasText: expected.available }).waitFor();
+                assert.equal(await action.textContent(), expected.take);
+                assert.equal(await inside(), true);
+                // Keyboard only: open, dismiss, open again and confirm.
+                await action.focus();
+                await page.keyboard.press('Enter');
+                await dialog.waitFor();
+                assert.equal(await page.evaluate(() => document.activeElement.name), 'password');
+                assert.ok(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth));
+                await page.keyboard.press('Escape');
+                await dialog.waitFor({ state: 'hidden' });
+                await page.keyboard.press('Enter');
+                await dialog.waitFor();
+                if (process.env.PP_TAKEOVER_SHOTS) await page.screenshot({ path: path.join(process.env.PP_TAKEOVER_SHOTS, `b-${language}-${theme}-${width}.png`) });
+                await page.keyboard.type(password);
+                reply = { status: 409, json: { error: 'Node B cannot take over rule management now.', reason: 'vip-elsewhere' } };
+                await page.keyboard.press('Enter');
+                await page.locator('#policyWriterError').filter({ hasText: expected.refused }).waitFor();
+                reply = { status: 202, json: { queued: true } };
+                await page.keyboard.press('Enter');
+                await dialog.waitFor({ state: 'hidden' });
+                await strip.filter({ hasText: expected.starting }).waitFor();
+                assert.equal(await action.isVisible(), false);
+                assert.deepEqual(sent.splice(0)[1], { path: '/api/policy-writer/takeover', token: 'fixture-token',
+                    body: { password, otp: '', confirmed: true } });
+                await open('a', { state: 'conflict', canResolve: true });
+                await action.filter({ hasText: expected.compare }).waitFor();
+                assert.equal(await strip.getAttribute('data-state'), 'attention');
+                await action.click();
+                await dialog.waitFor();
+                const difference = await page.locator('#policyWriterDifference').textContent();
+                assert.ok(difference.includes('only-a.example') && difference.includes('only-b.example'));
+                assert.equal(await dialog.locator('[name="choice"]:checked').count(), 0);
+                if (process.env.PP_TAKEOVER_SHOTS) await page.screenshot({ path: path.join(process.env.PP_TAKEOVER_SHOTS, `a-${language}-${theme}-${width}.png`) });
+                await dialog.locator('[name="password"]').fill(password);
+                await page.locator('#policyWriterSubmit').click();
+                assert.equal(sent.length, 0, 'A choice is required');
+                await dialog.locator('[name="choice"][value="b"]').check();
+                await page.locator('#policyWriterSubmit').click();
+                await strip.filter({ hasText: expected.returning }).waitFor();
+                assert.deepEqual(sent.splice(0)[0].body, { password, otp: '', token: 'e'.repeat(32), digest: 'f'.repeat(64), choice: 'b' });
+            }
+        }
+    }
+    setNode('a');
+    writer = { state: 'something-new' };
+    await page.goto(base + '/?lang=en');
+    await page.locator('#clusterVip').filter({ hasText: /\S/ }).waitFor();
+    assert.equal(await strip.isVisible(), false);
+    await page.unroute('**/api/cluster/overview', overview);
+    for (const name of ['takeover', 'resolve', 'conflict']) await page.unroute('**/api/policy-writer/' + name);
+    await page.setViewportSize({ width: 1280, height: 720 });
+}
+
 async function main() {
     const state = mkdtempSync(path.join(os.tmpdir(), 'proxypermit-ha-browser-'));
     const file = name => path.join(state, name);
+    const setNode = node => writeFileSync(file('fixture-node'), node);
     let child, browser;
     try {
         const listener = net.createServer();
@@ -74,6 +170,8 @@ async function main() {
             'https_control.result = lambda: json.loads(https_job.read_text()) if https_job.exists() else None',
             'def https_launch(args, **kwargs):\n assert args == https_control.COMMAND\n job=json.loads(https_control.REQUEST.read_text())\n assert "password" not in job and "otp" not in job\n https_job.write_text(json.dumps(dict(id=job["id"],action=job["action"],created=job["created"],phase="complete")))\n https_control.REQUEST.unlink()\n return subprocess.CompletedProcess(args,0)',
             'https_settings.subprocess = types.SimpleNamespace(run=https_launch,TimeoutExpired=subprocess.TimeoutExpired,SubprocessError=subprocess.SubprocessError)',
+            'node_file = Path(os.environ["PP_TEST_CLUSTER_STATUS"]).with_name("fixture-node")',
+            'manager.app.before_request_funcs.setdefault(None, []).insert(0, lambda: os.environ.__setitem__("PROXYPERMIT_HA_NODE", node_file.read_text() if node_file.exists() else "a"))',
             'ha_replication.snapshot("Port 3128\\nAllow 127.0.0.1\\n", "# isolated browser fixture\\n")',
             `manager.app.run(host="127.0.0.1", port=${port}, use_reloader=False)`
         ].join('\n');
@@ -113,6 +211,13 @@ async function main() {
         await page.waitForURL(url => url.searchParams.get('lang') === 'nl' && url.searchParams.get('node_changed') === '1');
         await page.locator('#loginFeedback').filter({ hasText: 'De beheernode is gewisseld' }).waitFor();
         assert.equal(await page.locator('#loginPassword').inputValue(), '');
+        // PP_BROWSER_PART=takeover or =cluster runs one half, so both can run at the same time.
+        if (process.env.PP_BROWSER_PART === 'takeover') {
+            assert.equal((await page.request.post(base + '/api/auth/login', { data: { username: 'admin', password } })).status(), 200);
+            await checkPolicyWriter(page, base, setNode);
+            console.log('Rule management takeover checks passed.');
+            return;
+        }
         let readinessLifetime = 90;
         await page.route('**/api/settings/cluster-readiness', route => route.fulfill({ json: {
             state: 'preparation', validFor: readinessLifetime,
@@ -510,6 +615,7 @@ async function main() {
             assert.equal(await page.locator('#clusterProtection').getAttribute('data-state'), 'fault');
             await page.locator('#clusterSummary').filter({ hasText: summary }).waitFor();
         }
+        if (process.env.PP_BROWSER_PART !== 'cluster') await checkPolicyWriter(page, base, setNode);
         contact(600);
         await page.goto(base + '/?lang=en');
         await page.locator('#clusterSummary').filter({ hasText: 'The cluster needs attention.' }).waitFor();

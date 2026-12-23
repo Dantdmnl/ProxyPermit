@@ -125,7 +125,8 @@ platform.
 - [x] Diagnose the cause of intermittent VIP monitor timeouts: the 1-vCPU lab guests paused for 15 to 38 seconds under host contention. A stalled health probe now gets one more attempt, and new clusters allow the monitor 20 seconds. See the [diagnosis](verification.md#vip-monitor-timeouts-traced-to-paused-guests).
 - [x] Keep the VIP movable after unattended updates: warn before fencing credentials expire, let a single VIP failure expire and keep needrestart from restarting cluster services. See the [lab incident](verification.md#vip-unavailable-after-automatic-updates-on-a-protected-proxmox-pair).
 
-B remains read-only for shared proxy policy after traffic takeover. A witness
+B remains read-only for shared proxy policy after traffic takeover, except for
+[filter rules while A is confirmed off](high-availability.md#manage-filter-rules-on-b-while-a-is-off). A witness
 should not depend on the same point of failure as the proxy nodes. See the
 [HA guide](high-availability.md) for prerequisites and the
 [acceptance checks](verification.md#protected-ha-acceptance-checks-for-v140) for
@@ -228,13 +229,15 @@ automatically make an account available on the other node.
 
 Some management networks allow access only to the VIP. In the current protected
 setup, B can keep serving traffic after A recovers, while shared policy edits
-remain on A. An administrator who reaches B through the VIP cannot add a rule.
+remain on A. An administrator who then reaches B through the VIP cannot add a
+rule until the VIP returns to A.
 
 - [x] Make A the preferred node for management after recovery. Design automatic return of the VIP to A after a stable health window with confirmed quorum, fencing and current policy. Test that a node repeatedly dropping offline does not move the VIP back and forth. See [automatic return](high-availability.md#return-the-vip-automatically).
-- [ ] Keep policy management available through the VIP while A is unavailable. Design a single authenticated writer at a time. Let B take write authority only after quorum and fencing confirm that A cannot write, and reconcile policy revisions before handing authority back.
+- [x] Let node B manage the filter rules while A is confirmed off, with one recorded writer at a time and a controlled return to A. See [managing filter rules on B](high-availability.md#manage-filter-rules-on-b-while-a-is-off).
+- [ ] Test this takeover on the protected Proxmox pair: a power loss of A, the return, a conflict and a second failure during the return.
 - [ ] Test from a management network that allows only the VIP. Verify that a system administrator can add a rule after takeover and after A returns, with local sign-in, role checks, audit attribution and protection against duplicate publication.
 
-Proposed design for editing rules on B (not built yet):
+How editing rules on B works:
 
 1. **One writer, recorded by the cluster.** Pacemaker's replicated configuration
    records which node may write. Only a partition with quorum can change this, so

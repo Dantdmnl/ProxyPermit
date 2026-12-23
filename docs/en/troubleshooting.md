@@ -96,7 +96,16 @@ publication.
 
 That is expected for a paired backup. Edit shared policy on A, even when B holds
 the VIP. If A is unavailable, restore A; do not revoke pairing to bypass the
-restriction. See [High availability](high-availability.md).
+restriction. On a protected cluster, a system administrator can
+[manage filter rules on B](high-availability.md#manage-filter-rules-on-b-while-a-is-off)
+while A is confirmed off; the cluster overview shows what is missing.
+
+## Rules on A are read only after a restart
+
+On a protected cluster, A waits until the cluster confirms that it manages the
+rules. This takes a few seconds once A has joined. If it stays that way, check
+the cluster overview on A: quorum may be missing, or B may still be returning
+its rules or waiting for your choice.
 
 ## The nodes show different revisions or the VIP does not move
 

@@ -20,8 +20,10 @@ accounts, passwords, 2FA and roles are not copied to the other HA node.
 | Create/join/retire HA nodes or revoke pairing | No | No | Yes |
 | Add/remove users or change roles | No | No | Yes |
 | Sign out all sessions | No | No | Yes |
+| Take over rule management on node B, or choose rules after a conflict | No | No | Yes |
 
 On a paired backup, shared policy stays read only for every role. Publish on A.
+The exception is [managing filter rules on B while A is off](high-availability.md#manage-filter-rules-on-b-while-a-is-off).
 Monitors can read retained logs, which may contain operational or personal data;
 grant that role only to people who should have that access. Native configuration
 may contain proxy credentials, so it is available only to proxy managers and

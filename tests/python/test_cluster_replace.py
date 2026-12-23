@@ -349,6 +349,18 @@ class KeyRotationTests(unittest.TestCase):
         run.assert_not_called()
         change.assert_not_called()
 
+    def test_rotation_waits_until_node_b_no_longer_manages_the_rules(self):
+        seen = dict(credential=credential(8108), targets=['8101', '8108'], peerMember=False,
+                    evidence=dict(quorate=True, owners=1), profileTarget='8108')
+        with patch.object(replace, 'facts', return_value=seen), patch.object(replace.native, 'digest', return_value='0' * 64), \
+                patch.object(replace.cluster_maintenance, 'query'), \
+                patch.object(replace.policy_writer, 'marker', return_value=dict(owner='node-b')), \
+                patch.object(replace.bootstrap, 'run') as run, patch.object(replace, 'change_cluster') as change, \
+                self.assertRaisesRegex(replace.StepRefused, 'continue with the rules of this node'):
+            replace.rotate_key(None, replace.key_hash(self.key))
+        run.assert_not_called()
+        change.assert_not_called()
+
     def test_rotation_enters_maintenance_before_stopping_and_starts_pacemaker_after_quorum(self):
         calls = []
         seen = dict(credential=credential(8108), targets=['8101', '8108'], peerMember=False,
@@ -359,6 +371,7 @@ class KeyRotationTests(unittest.TestCase):
                 patch.object(replace.native, 'KEY', old), \
                 patch.object(replace.native, 'digest', side_effect=['0' * 64, 'new']), \
                 patch.object(replace.cluster_maintenance, 'query'), \
+                patch.object(replace.policy_writer, 'marker', return_value=None), \
                 patch.object(replace.native.cluster_lease, 'marker', return_value=None), \
                 patch.object(replace.native, 'configuration_matches', return_value=True), \
                 patch.object(replace.native, 'save'), \

@@ -166,7 +166,9 @@ class HistoryApiTests(unittest.TestCase):
 
     def test_standby_can_read_but_not_restore(self):
         version = self.add('two.example', 'alice')
-        with patch('app.web.history.paired_standby', return_value=True), patch('app.web.proxy.paired_standby', return_value=True):
+        with patch('app.web.proxy.managed_ha', return_value=True), \
+                patch.dict('os.environ', PROXYPERMIT_HA_NODE='b'), patch('app.web.proxy.writer.local_writer', return_value=False), \
+                patch('app.web.proxy.replication.state', return_value=self.path):
             self.assertIn('primary HA node', self.client.get('/api/entries/history').get_json()['obstacle'])
             revision = self.client.get('/api/entries/history/' + version).get_json()['revision']
             response = self.client.post(f'/api/entries/history/{version}/restore', json=dict(revision=revision))

@@ -132,7 +132,8 @@ function rulesWritable() {
     const notice = document.getElementById('rulesAccessNotice');
     if (notice) {
         notice.hidden = writable;
-        notice.textContent = I18n.t(appConfig.canManageProxy === false ? 'Je monitorrol geeft alleen leesrechten. Je kunt status, regels en logs bekijken.' : 'Deze backup ontvangt gedeeld beleid van node A. Voeg regels toe, wijzig, verwijder of verplaats ze op node A; ook wanneer deze node het VIP bedient.');
+        notice.textContent = I18n.t(appConfig.canManageProxy === false ? 'Je monitorrol geeft alleen leesrechten. Je kunt status, regels en logs bekijken.' : document.getElementById('clusterOverview')?.dataset.localRole === 'a' ? 'Rules are read only on this node now. The cluster overview shows why.'
+            : 'Deze backup ontvangt gedeeld beleid van node A. Voeg regels toe, wijzig, verwijder of verplaats ze op node A; ook wanneer deze node het VIP bedient.');
     }
     return writable;
 }

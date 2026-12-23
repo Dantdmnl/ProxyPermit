@@ -38,7 +38,7 @@ import subprocess
 import time
 
 from app._version import __version__
-from app.core import cluster, cluster_setup, cluster_topology
+from app.core import cluster, cluster_setup, cluster_topology, policy_writer
 from app.core.files import sync_directory
 from app.core.tinyproxy import atomic_write
 from scripts.deploy import (cluster_bootstrap as bootstrap, cluster_maintenance, cluster_native as native,
@@ -712,6 +712,9 @@ def rotate_key(operation, peer_hash):
             raise StepRefused('A must have quorum and serve the VIP first. Run status.')
         credential = seen['credential']
         cib = cluster_maintenance.query()
+        if policy_writer.marker(cib) is not None:
+            raise StepRefused('Node B is still recorded as the manager of the filter rules. On the Overview page of A, '
+                              'choose to continue with the rules of this node, then run rotate-key again.')
         if (native.cluster_lease.marker(cib) is not None
                 or not native.configuration_matches(cib, plan, credential['host'], credential['pveNode'], 'Started', seen['targets'])):
             raise StepRefused('The live cluster configuration differs or is reserved. Review it before rotating.')

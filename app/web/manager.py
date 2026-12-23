@@ -43,7 +43,7 @@ from ..core.files import file_lock
 from ..core import cluster
 from ..core.tinyproxy import atomic_write
 from ..core.validators import WhitelistValidator
-from .proxy import config_store, domain_editor_error, PENDING_CHANGES, ha_enabled, has_pending_changes, managed_ha, paired_standby, record_published_policy, register_proxy_api, validate_filter
+from .proxy import config_store, domain_editor_error, PENDING_CHANGES, ha_enabled, has_pending_changes, managed_ha, record_published_policy, rules_obstacle, register_proxy_api, validate_filter
 from .settings import register_settings
 from .permissions import required_permission
 from . import signins
@@ -377,7 +377,7 @@ def get_app_config(public_only: bool = False):
     full = {
         'deploymentMode': 'ha' if ha_enabled() else 'standalone',
         'managedHa': managed_ha(),
-        'canEditRules': permits(current_role(), 'proxy') and not paired_standby(),
+        'canEditRules': permits(current_role(), 'proxy') and not rules_obstacle(),
         'vipAddress': vip_address,
         'nodeAddresses': node_addresses,
         'managerPort': manager_port,
@@ -2483,7 +2483,7 @@ def get_entries():
             'entries': entries,
             'count': len(entries),
             'revision': revision,
-            'canEditRules': permits(current_role(), 'proxy') and not paired_standby()
+            'canEditRules': permits(current_role(), 'proxy') and not rules_obstacle()
         })
     except FileNotFoundError as e:
         logger.warning(f"Whitelist file not found: {e}")
@@ -2525,7 +2525,7 @@ def filter_mutation(handler):
                 # been saved while this request was waiting for the same lock.
                 if has_pending_changes(whitelist_manager.whitelist_path):
                     return jsonify(success=False, error=PENDING_CHANGES), 409
-                compatibility_error = domain_editor_error(whitelist_manager.whitelist_path)
+                compatibility_error = rules_obstacle() or domain_editor_error(whitelist_manager.whitelist_path)
                 if compatibility_error:
                     return jsonify(success=False, error=compatibility_error), 409
                 if expected is not None:
@@ -2636,7 +2636,7 @@ def add_entry():
 def get_status():
     """Return node role, virtual IP ownership, and Tinyproxy status."""
     try:
-        filter_metadata = {'whitelist_mtime': None, 'whitelist_size': None, 'canEditRules': permits(current_role(), 'proxy') and not paired_standby()}
+        filter_metadata = {'whitelist_mtime': None, 'whitelist_size': None, 'canEditRules': permits(current_role(), 'proxy') and not rules_obstacle()}
         try:
             metadata = os.stat(WHITELIST_PATH)
             filter_metadata.update(whitelist_mtime=metadata.st_mtime, whitelist_size=metadata.st_size)
@@ -3716,6 +3716,10 @@ register_branding(app, requires_auth, lambda: SESSION_STATE_FILE, _audit_event)
 from .history import register_filter_history
 register_filter_history(app, requires_auth, whitelist_manager, mutation=filter_mutation,
                         activate=lambda action: restart_tinyproxy_async(action), audit=_audit_event, audit_path=lambda: audit_log_path())
+from .policy_writer import register_policy_writer
+register_policy_writer(app, requires_auth, whitelist_manager,
+                       lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,
+                       _audit_event, app.extensions['describe_rule_changes'])
 register_settings(app, requires_auth, _is_authenticated_request,
                   lambda: (Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,
                            Path(SESSION_STATE_FILE)), settings_reauth, _audit_event,

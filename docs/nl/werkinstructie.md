@@ -276,7 +276,9 @@ Gebruik de zichtbare actie om het betreffende concept op te slaan, te publiceren
 of te verwerpen. Een opgeslagen configuratieconcept blijft na herladen bestaan;
 niet-opgeslagen editortekst niet. Een filterconcept wordt afzonderlijk aangegeven
 en kan afzonderlijk worden verworpen. De back-upnode blijft alleen-lezen, ook wanneer
-die het VIP bedient.
+die het VIP bedient. Op een beschermd cluster kan een systeembeheerder
+[filterregels op B beheren](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat)
+zolang A bevestigd uit staat.
 
 ## Anti-lockoutbescherming
 

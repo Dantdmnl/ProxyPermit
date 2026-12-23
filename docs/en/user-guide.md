@@ -63,8 +63,10 @@ from A to B. The backup's persistent notice explains this restriction; attempts
 to change rules are blocked in both the interface and server.
 
 If A is unavailable, B continues using its last successfully applied policy.
-Repair A before changing shared policy. Do not revoke pairing just to bypass
-the read-only restriction.
+Repair A before changing shared policy, or let a system administrator
+[take over filter rules on B](high-availability.md#manage-filter-rules-on-b-while-a-is-off)
+on a protected cluster. Do not revoke pairing just to bypass the read-only
+restriction.
 
 ## Add a destination rule
 

@@ -118,9 +118,17 @@ def parse_pairing_code(code, expected_cluster=None):
     return invite
 
 
-def snapshot(config, filters):
+def policy_payload(config, filters):
     payload = dict(cluster=cluster_id(), config=portable_config(config), filters=filters)
-    encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
+    return payload, json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
+
+
+def policy_revision(config, filters):
+    return hashlib.sha256(policy_payload(config, filters)[1]).hexdigest()
+
+
+def snapshot(config, filters):
+    payload, encoded = policy_payload(config, filters)
     if len(encoded) > MAX_TRANSFER - 1024:
         raise ConfigError('The published HA policy is too large.')
     payload['revision'] = hashlib.sha256(encoded).hexdigest()
@@ -191,7 +199,7 @@ def pinned_connection(host, pin):
 
 
 def fetch_primary(pin, key, action, applied='', payload=None, credential_version='', certificate_prepared='', certificate_version=''):
-    if not credentials.valid_key(key) or action not in ('enroll', 'policy', 'credential-commit'):
+    if not credentials.valid_key(key) or action not in ('enroll', 'policy', 'credential-commit', 'handback'):
         raise ConfigError('Invalid HA peer request.')
     host = str(ipaddress.IPv4Address(os.environ['NODE0_ADDRESS']))
     connection = pinned_connection(host, pin)
