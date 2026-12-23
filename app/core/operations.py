@@ -1,7 +1,7 @@
 """Administrative background operations: who requested each one and how it ended.
 
-A system administrator queues HTTPS maintenance, local cluster preparation or HA
-setup; a root-owned service performs it. The queueing request is audited at once.
+A system administrator queues HTTPS maintenance, local cluster preparation, HA
+setup or a console update; a root-owned service performs it. The queueing request is audited at once.
 This module remembers each queued operation until its service reports a final
 phase, so the audit log also records, exactly once and attributed to the
 requester, whether the operation completed or requires recovery.
@@ -15,7 +15,7 @@ from .tinyproxy import atomic_write
 
 COMPLETED = 'completed'
 RECOVERY = 'requires-recovery'
-OPERATIONS = ('management_https', 'cluster_web_preparation', 'ha_setup')
+OPERATIONS = ('management_https', 'cluster_web_preparation', 'ha_setup', 'console_update')
 # An operation whose service never reports a final phase is settled after a day.
 ABANDONED = 86400
 LIMIT = 32

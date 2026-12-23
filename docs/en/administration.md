@@ -141,9 +141,10 @@ recovery.
 
 Once a day the console asks the release source for its latest release. When a
 newer version exists, system administrators see a notice in the sidebar and the
-**Updates** card under Settings, which can also check immediately. Nothing is
-installed: upgrade with the [installer](installation.md#upgrade-a-managed-installation),
-and on a protected cluster follow the rolling maintenance workflow. Development
+**Updates** card under Settings, which can also check immediately. The check
+installs nothing. [Update from the console](#update-from-the-console) or use the
+[installer](installation.md#upgrade-a-managed-installation); on a protected
+cluster follow the rolling maintenance workflow. Development
 builds are also offered prereleases; stable installations only stable releases.
 
 The check sends only the installed version in its User-Agent and stores the
@@ -156,6 +157,41 @@ after an hour. Configure it in `/etc/proxypermit/.env` and restart
   must be an HTTPS "latest release" endpoint with the GitHub, Gitea or Forgejo
   response format, such as
   `https://git.example.org/api/v1/repos/team/proxypermit/releases/latest`.
+
+### Update from the console
+
+A system administrator can install a release that the maintainer has signed:
+
+1. Open **Settings → Updates** and read the release notes.
+2. Choose **Download and verify**. The node downloads the archive, checks the
+   signature against the keys of the installed version, and shows the plan of the
+   installer. Nothing is installed yet.
+3. Choose **Review and install** within 30 minutes and confirm with your password
+   and, if enabled, your authenticator code.
+4. Wait a few minutes. The console restarts and the page continues by itself. The
+   proxy can also restart briefly. Then choose **Reload page**.
+
+The console runs the regular installer, with the same tests, backup and
+automatic restore when the installation fails. The backup name is in the system
+log, for a later [rollback](recovery.md). The audit log records who
+verified and installed which version, and how it ended.
+
+This does not work when:
+
+- the release has no signature or is not newer than the installed version;
+- the node belongs to a protected cluster; use
+  [rolling maintenance](#maintenance-on-an-os-protected-cluster);
+- the console is opened over plain HTTP, except through a local SSH tunnel;
+- the installed version is 1.4.3 or older, or contains no signing key. Upgrade
+  once with the installer first.
+
+On an unprotected HA pair, update each node from its own console.
+
+The web process never receives root access. It can only start the fixed service
+`proxypermit-console-update.service`, which checks the administrator, version and
+signature itself. A changed download, release page or CI system therefore cannot
+provide an accepted update. The signature does not replace trust in the
+maintainer: a release signed with their key runs as root.
 
 ## Current limits
 

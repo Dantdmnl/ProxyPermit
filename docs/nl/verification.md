@@ -4,6 +4,30 @@
 
 ## 23 december 2026
 
+### Bijwerken vanuit de console met een ondertekende release
+
+Op de lab-VM met Ubuntu 24.04 (zelfstandig, HTTPS) installeerde de console een
+testrelease 1.4.4 over een testversie van 1.4.3. Een lokale HTTPS-server leverde
+de release, ondertekend met een tijdelijke sleutel. De verzoeken gebruikten de
+eigen API van de console.
+
+| Poging | Resultaat |
+| --- | --- |
+| Release zonder handtekening | geweigerd door de console |
+| Handtekening van een andere sleutel | geweigerd door de rootdienst |
+| Juiste handtekening | in 2 seconden gecontroleerd; het plan werd getoond |
+| Installeren met een fout wachtwoord | geweigerd (401) |
+| Installeren met het juiste wachtwoord | 1.4.4 actief na 2 min 12 s, inclusief 576 releasetests |
+
+De console reageerde ongeveer 15 seconden niet. Het auditlogboek legde de
+pogingen en de afloop vast. Daarna herstelden twee rollbacks van de installer de
+oorspronkelijke release; instellingen, accounts, proxyconfiguratie en regels
+waren gelijk aan het begin. Een mislukkende installer is in deze ronde niet
+uitgelokt, en er bestaat nog geen ondertekende GitHub-release.
+
+Ook is het gepubliceerde archief van 1.4.3 vergeleken met de lokale tag: alle 282
+bestanden en rechten kwamen overeen.
+
 ### Kortere start van het VIP op het beveiligde Proxmox-paar
 
 Het paar (A 8104, B 8107, witness 8106; Keepalived 2.2.8) kreeg de

@@ -132,6 +132,39 @@ Expired artifacts require a new successful CI run on that same tag; do not move 
 Only the publication job has release write permission. Actions artifacts expire
 after 14 days, so they are temporary build outputs rather than permanent downloads.
 
+### Sign the release
+
+Consoles install only releases signed with your own key. GitHub and CI never
+have this key. Create it once, on your own computer, with a strong passphrase:
+
+```sh
+ssh-keygen -t ed25519 -a 100 -C "ProxyPermit release" -f ~/.ssh/proxypermit-release
+python scripts/release.py trust-key ~/.ssh/proxypermit-release.pub
+```
+
+`trust-key` adds only the public key to `deploy/release-signers`. Review and
+commit that change. Installations trust the key from the first release that
+contains it, and accept signed releases after that one. Keep an offline backup of
+the private key and never commit, share or upload it.
+
+After each publication, fetch the tag and sign the release:
+
+```sh
+git fetch --tags
+python scripts/release.py sign --tag v1.2.0 --key ~/.ssh/proxypermit-release
+```
+
+This compares every file and permission of the published archive with your local
+tag, signs the archive, checks the signature and adds it to the release as
+`.tar.gz.sig`. It stops without signing when something differs. Add `--dry-run`
+to leave the signature unpublished. The command needs the GitHub CLI and OpenSSH.
+Leave GitHub's immutable releases off: they do not accept a signature afterwards.
+
+To replace the key, publish one release that contains both public keys and is
+signed with the old one. Remove the old key in a later release. If the private
+key is lost or stolen, remove its public key and tell operators to upgrade
+once with the installer: installations keep trusting the old key until then.
+
 Pages deployment is separate. The **Documentation** workflow validates pull
 requests and can publish `main` after Pages is configured for GitHub Actions.
 See [Enable GitHub Pages](documentation-site.md#enable-github-pages). Verify

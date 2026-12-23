@@ -1,4 +1,4 @@
-"""Optional check for a newer ProxyPermit release; it never downloads or installs anything.
+"""Optional check for a newer ProxyPermit release; the check itself never downloads or installs anything.
 
 UPDATE_SOURCE names a "latest release" JSON endpoint compatible with GitHub, Gitea
 or Forgejo, so a fork or a successor maintainer can point installations at its own
@@ -54,6 +54,25 @@ def parse_version(text):
 
 
 def fetch(source, current, timeout=5):
+    """The release as shown in the console; signed means it can be verified and installed there."""
+    release = read_release(source, current, timeout)
+    return dict(version=release['version'], url=release['url'], prerelease=release['prerelease'], signed=bool(release['assets']))
+
+
+def signed_assets(release, version):
+    """Download addresses of the archive and its signature, or None unless both exist."""
+    names = {f'proxypermit-{version}.tar.gz': 'archive', f'proxypermit-{version}.tar.gz.sig': 'signature'}
+    found = {}
+    entries = release.get('assets')
+    for entry in entries if isinstance(entries, list) else ():
+        name = names.get(entry.get('name')) if isinstance(entry, dict) and isinstance(entry.get('name'), str) else None
+        url = entry.get('browser_download_url') if name else None
+        if isinstance(url, str) and len(url) <= 1024 and url.isascii() and urlsplit(url).scheme == 'https' and urlsplit(url).hostname:
+            found[name] = url
+    return found if len(found) == 2 else None
+
+
+def read_release(source, current, timeout=5):
     """Read the latest release from the source and keep only validated fields."""
     request = urllib.request.Request(source, headers={'Accept': 'application/json',
                                                       'User-Agent': f'ProxyPermit/{current} update-check'})
@@ -72,7 +91,8 @@ def fetch(source, current, timeout=5):
         raise SourceError('The release source returned an unrecognized version.')
     if not isinstance(url, str) or len(url) > 512 or urlsplit(url).scheme != 'https' or not urlsplit(url).hostname:
         url = None
-    return dict(version=tag.lstrip('v'), url=url, prerelease=release.get('prerelease') is True)
+    version = tag.lstrip('v')
+    return dict(version=version, url=url, prerelease=release.get('prerelease') is True, assets=signed_assets(release, version))
 
 
 def status(current, values=None, *, cache=None, now=None, refresh=False, reader=None):
@@ -82,7 +102,7 @@ def status(current, values=None, *, cache=None, now=None, refresh=False, reader=
     reader = reader or fetch
     cache = Path(cache or CACHE)
     result = dict(enabled=config['enabled'], current=current, host=config['host'], invalidSource=config['invalid'],
-                  latest=None, newer=False, url=None, checked=None, error=None)
+                  latest=None, newer=False, signed=False, url=None, checked=None, error=None)
     if not config['enabled']:
         return result
     saved = read_cache(cache, config['source'])
@@ -99,7 +119,7 @@ def status(current, values=None, *, cache=None, now=None, refresh=False, reader=
     result.update(checked=saved.get('checked'), error=saved.get('error'))
     latest = saved.get('latest')
     if latest:
-        result.update(latest=latest['version'], url=latest.get('url'))
+        result.update(latest=latest['version'], url=latest.get('url'), signed=latest['signed'])
         mine, theirs = parse_version(current), parse_version(latest['version'])
         # A pre-release is offered only to installations that already run one.
         offer = not latest.get('prerelease') or (mine is not None and mine[3] == 0)
@@ -140,6 +160,7 @@ def read_cache(path, source):
         return None
     latest = value.get('latest')
     if latest is not None and (not isinstance(latest, dict) or parse_version(latest.get('version')) is None
+                               or not isinstance(latest.get('signed'), bool)
                                or not isinstance(latest.get('url'), (str, type(None)))):
         return None
     return value

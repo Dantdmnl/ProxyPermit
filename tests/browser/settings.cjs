@@ -346,14 +346,79 @@ async function checkWorkspaceTools(page, base) {
     assert.equal(new URL(page.url()).hash, '');
     await page.keyboard.press('Escape');
     await page.goto(base + '/settings?lang=en');
-    await page.locator('#updates [data-planned=guided-updates]').click();
-    assert.equal(await page.locator('#plannedTitle').textContent(), 'Update from the console');
+    await page.keyboard.press('Control+k');
+    await page.locator('#commandInput').fill('synchronize accounts');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#plannedTitle').textContent(), 'Synchronize accounts between nodes');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+k');
     await page.locator('#commandInput').fill('browser fixture');
     await page.keyboard.press('Enter');
     await page.locator('#searchInput').waitFor();
     await page.waitForFunction(() => document.getElementById('searchInput').value === 'browser fixture');
+    await page.goto(base + '/?lang=en');
+}
+
+// Verify, review and install a signed release against a mocked service, including the console restart.
+async function checkConsoleUpdate(page, base) {
+    const release = { enabled: true, current: '1.4.2', host: 'releases.example.test', invalidSource: false, latest: '9.9.9',
+        newer: true, signed: true, url: null, checked: 1765600000, error: null };
+    let obstacle = null; let job = null; let current = '1.4.2'; let failures = 0; const posted = [];
+    await page.route('**/api/updates', route => route.fulfill({ json: release }));
+    await page.route('**/api/updates/job', route => {
+        if (route.request().method() === 'POST') {
+            const body = route.request().postDataJSON(); posted.push(body);
+            if (body.action === 'install' && body.password !== 'right') return route.fulfill({ status: 401, json: { error: 'Password or authenticator code is incorrect.' } });
+            const id = String(posted.length).repeat(32);
+            job = { id, action: body.action, version: body.version, phase: 'running', created: 1 };
+            const done = body.action === 'prepare'
+                ? { phase: 'prepared', current: '1.4.2', signer: 'SHA256:browserfixture', expires: Date.now() / 1000 + 600, steps: ['Back up <b>configuration</b>'], notes: [] }
+                : { phase: 'complete', previous: '1.4.2' };
+            if (body.action === 'install') failures = 1;
+            setTimeout(() => { job = { ...job, ...done }; if (body.action === 'install') current = '9.9.9'; }, 500);
+            return route.fulfill({ status: 202, json: { id, queued: true } });
+        }
+        if (failures > 0 && job.phase === 'complete') { failures -= 1; return route.abort(); }
+        return route.fulfill({ json: { obstacle, current, job } });
+    });
+    const message = page.locator('#updateInstallMessage');
+    const shows = text => page.waitForFunction(value => document.getElementById('updateInstallMessage').textContent.includes(value), text);
+    release.signed = false;
+    await page.goto(base + '/settings?lang=en');
+    await shows('has not been signed');
+    assert.equal(await page.locator('#updateVerify').isVisible(), false);
+    release.signed = true; obstacle = 'protected-cluster';
+    await page.reload();
+    await shows('protected cluster');
+    assert.equal(await page.locator('#updateVerify').isVisible(), false);
+    obstacle = null;
+    await page.reload();
+    await page.getByRole('button', { name: 'Download and verify' }).click();
+    await shows('Version 9.9.9 is verified');
+    await page.getByRole('button', { name: 'Review and install' }).click();
+    assert.equal(await page.locator('#updateDialogSummary').textContent(), 'Version 9.9.9 will replace version 1.4.2 on this node.');
+    assert.equal(await page.locator('#updateSigner').textContent(), 'SHA256:browserfixture');
+    assert.equal(await page.locator('#updateSteps li').first().textContent(), 'Back up <b>configuration</b>');
+    for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const box = await page.locator('#updateDialog').boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width, JSON.stringify(box));
+        if (process.env.PP_UPDATE_SHOT) await page.screenshot({ path: `${process.env.PP_UPDATE_SHOT}-${width}.png` });
+    }
+    await page.locator('#updateForm [name=password]').fill('wrong');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.getElementById('updateError').textContent);
+    await page.locator('#updateForm [name=password]').fill('right');
+    await page.keyboard.press('Enter');
+    await shows('is being installed');
+    if (process.env.PP_UPDATE_SHOT) await page.locator('#updates').screenshot({ path: `${process.env.PP_UPDATE_SHOT}-card.png` });
+    await shows('The console is restarting');
+    await shows('Version 9.9.9 is installed');
+    assert.equal(await page.locator('#updateReload').isVisible(), true);
+    assert.deepEqual(posted.map(body => body.action), ['prepare', 'install', 'install']);
+    assert.equal(await message.isVisible(), true);
+    await page.unroute('**/api/updates/job');
+    await page.unroute('**/api/updates');
     await page.goto(base + '/?lang=en');
 }
 
@@ -559,6 +624,7 @@ async function main() {
         // PP_BROWSER_PART=workspace or =console runs one half, so both can run at the same time.
         const part = process.env.PP_BROWSER_PART || 'all';
         if (part !== 'console') await checkWorkspaceTools(page, base);
+        if (part !== 'console') await checkConsoleUpdate(page, base);
         if (part === 'workspace') {
             console.log('Playwright workspace tools passed.');
             return;

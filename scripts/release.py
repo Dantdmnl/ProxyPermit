@@ -268,6 +268,74 @@ def publish(tag, run_id, repository, dry_run=False):
                         *publication_flags(version)], check=True, cwd=ROOT)
 
 
+def signing():
+    """The verification code that installed releases use; importable when this file runs as a script."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from scripts.deploy import release_package
+    return release_package
+
+
+def trust_key(path, root=ROOT):
+    """Add the maintainer's public key; releases from then on carry it as a trusted signer."""
+    package = signing()
+    line = package.signer_line(Path(path).read_text(encoding='ascii'))
+    target = Path(root) / package.SIGNERS
+    text = target.read_text(encoding='utf-8')
+    if line.split()[3] in {existing.split()[3] for existing in package.signers(text)}:
+        raise ValueError('This key is already trusted.')
+    target.write_text(text.rstrip('\n') + '\n' + line + '\n', encoding='utf-8', newline='\n')
+    return target
+
+
+def tagged_archive(tag, directory):
+    """Build the archive again from the local tag, independent of GitHub and CI."""
+    source = subprocess.check_output(['git', '-c', 'core.autocrlf=false', 'archive', '--format=tar', tag], cwd=ROOT)
+    tree = Path(directory, 'source')
+    tree.mkdir()
+    modes = {}
+    with tarfile.open(fileobj=io.BytesIO(source)) as bundle:
+        for member in bundle:
+            if member.isfile():
+                path = tree / member.name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(bundle.extractfile(member).read())
+                modes[member.name] = bool(member.mode & 0o111)
+    return archive(tree, Path(directory, 'local')).read_bytes(), modes
+
+
+def sign(tag, key, repository, dry_run=False):
+    """Compare the published archive with the local tag, sign it and publish the signature."""
+    if (not tag.startswith('v') or not VERSION_RE.fullmatch(tag[1:])
+            or not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository)):
+        raise ValueError('Choose a vMAJOR.MINOR.PATCH[-dev.N] tag and an owner/repository.')
+    package = signing()
+    version = tag[1:]
+    changelog = subprocess.check_output(['git', 'show', f'{tag}:CHANGELOG.md'], cwd=ROOT)
+    trusted = package.signers(subprocess.check_output(['git', 'show', f'{tag}:{package.SIGNERS.as_posix()}'], cwd=ROOT).decode('utf-8'))
+    with tempfile.TemporaryDirectory(prefix='proxypermit-sign-') as temporary:
+        assets = Path(temporary, 'assets')
+        name = f'proxypermit-{version}.tar.gz'
+        subprocess.run(['gh', 'release', 'download', tag, '--repo', repository, '--dir', str(assets),
+                        '--pattern', name, '--pattern', name + '.sha256'], check=True, cwd=ROOT)
+        bundle, _ = verify_release_artifact(assets, version, changelog)
+        published = package.contents(bundle.read_bytes(), version)
+        local, modes = tagged_archive(tag, temporary)
+        expected = package.contents(local, version)
+        if ({item: data for item, (data, _) in published.items()} != {item: data for item, (data, _) in expected.items()}
+                or any(executable != modes[item] for item, (_, executable) in published.items())):
+            raise ValueError('The published archive differs from your local tag. Do not sign it.')
+        print(f'The published archive matches the local tag {tag} ({len(published)} files).', flush=True)
+        signature = bundle.with_name(name + '.sig')
+        subprocess.run([package.key_tool(), '-Y', 'sign', '-f', str(key), '-n', package.NAMESPACE, str(bundle)], check=True)
+        fingerprint = package.verify_signature(bundle.read_bytes(), signature.read_bytes(), trusted)
+        print(f'Signed with the trusted key {fingerprint}.')
+        if dry_run:
+            print('Dry run: the signature was not published.')
+            return
+        subprocess.run(['gh', 'release', 'upload', tag, str(signature), '--repo', repository], check=True, cwd=ROOT)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -287,6 +355,13 @@ def main(argv=None):
     package.add_argument('--output')
     verify = commands.add_parser('verify-archive', help='Check a local archive against the current version and changelog.')
     verify.add_argument('--directory', type=Path, default=ROOT / 'dist')
+    trust = commands.add_parser('trust-key', help='Trust an Ed25519 public key for release signatures.')
+    trust.add_argument('public_key', type=Path)
+    signer = commands.add_parser('sign', help='Check a published release against the local tag and sign it with your own SSH key.')
+    signer.add_argument('--tag', required=True)
+    signer.add_argument('--key', required=True, type=Path, help='Private key file, or the public key of a key in your SSH agent.')
+    signer.add_argument('--repo', default=os.getenv('GITHUB_REPOSITORY', 'Dantdmnl/ProxyPermit'))
+    signer.add_argument('--dry-run', action='store_true')
     args = parser.parse_args(argv)
     try:
         if args.command == 'show':
@@ -302,6 +377,10 @@ def main(argv=None):
             print(json.dumps({'version': args.version, 'files': prepare(args.version, dry_run=args.dry_run), 'dryRun': args.dry_run}))
         elif args.command == 'publish':
             publish(args.tag, args.run_id, args.repo, args.dry_run)
+        elif args.command == 'trust-key':
+            print(f'Trusted key added. Review and commit: {trust_key(args.public_key)}')
+        elif args.command == 'sign':
+            sign(args.tag, args.key, args.repo, args.dry_run)
         elif args.command == 'verify-archive':
             bundle, _ = verify_release_artifact(args.directory, current_version(), (ROOT / 'CHANGELOG.md').read_bytes())
             print(f'Archive and manifest verified: {bundle}')
