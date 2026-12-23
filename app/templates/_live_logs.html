@@ -4,7 +4,7 @@
         <div class="modal-content workspace-panel">
             <header class="modal-header workspace-dialog-header">
                 <div>
-                    <h3 id="loggingTitle">{{ _('📋 Realtime Logging - Live Monitor') }}</h3>
+                    <h3 id="loggingTitle">{{ _('Live logs') }}</h3>
                     <p>{{ _('Filter op bron of niveau en doorzoek de logregels.') }}</p>
                 </div>
                 <div class="log-window-actions">
@@ -26,7 +26,7 @@
                 <div class="log-filter-fields">
                     <label>{{ _('Bron') }}
                         <select id="logService" onchange="handleLogServiceChange()">
-                            <option value="all">{{ _('📋 Alle Services') }}</option>
+                            <option value="all">{{ _('Alle services') }}</option>
                             <option value="manager">{{ _('🟦 Manager (Gunicorn)') }}</option>
                             <option value="tinyproxy">{{ _('🟥 Tinyproxy') }}</option>
                             <option value="proxy_traffic">{{ _('🟪 Proxy Verkeer') }}</option>
@@ -37,7 +37,7 @@
                     <label>{{ _('Niveau') }}
                         <select id="logLevel" onchange="handleLogLevelChange()">
                             <option value="">{{ _('Alle niveaus') }}</option>
-                            <option value="DEBUG">{{ _('🔍 Debug') }}</option>
+                            <option value="DEBUG">{{ _('Debug') }}</option>
                             <option value="INFO">{{ _('ℹ️ Info') }}</option>
                             <option value="WARNING">{{ _('⚠️ Waarschuwing') }}</option>
                             <option value="ERROR">{{ _('❌ Fout') }}</option>

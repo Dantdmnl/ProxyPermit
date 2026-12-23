@@ -256,6 +256,9 @@ kleine schermen.
 - [x] Eén clusteroverzicht tonen op de pagina Overzicht met beide nodes, de VIP-eigenaar, beschermingsstatus en beleidssynchronisatie, met een koppeling naar de HA-instellingen voor systeembeheerders.
 - [x] Vensters verplaatsen met Alt+Shift+pijltjestoetsen, terugzetten naar het midden met Alt+Shift+Home en de hoogte van het vastgezette logpaneel wijzigen met de pijltjestoetsen op de bovenrand.
 - [x] Het zwevende logvenster met het toetsenbord vergroten of verkleinen, met een knop voor de venstergrootte naast de dockknop.
+- [x] Pagina's, instellingen en acties vinden met Ctrl+K, en vanaf elke pagina de filterregels doorzoeken.
+- [x] Recente wijzigingen naast de regels tonen, en de regels op soort filteren met de tellers boven de lijst.
+- [x] Functies die nog niet beschikbaar zijn als gepland markeren, met uitleg over wat je intussen kunt gebruiken.
 
 Vensters blijven dialogen met de bestaande bevestiging bij niet-opgeslagen
 invoer; verplaatsen verandert niet wat een rol mag doen.

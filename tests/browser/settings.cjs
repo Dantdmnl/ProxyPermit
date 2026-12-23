@@ -189,13 +189,26 @@ async function checkModeAndCapture(page, base, filterPath) {
         await page.locator('#config').evaluate((input, value) => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); }, original);
         if (process.env.PP_DOC_SCREENSHOTS) {
             const originalRules = readFileSync(filterPath, 'utf8');
+            const nl = locale === 'nl';
+            const hour = 3600000;
+            const activity = [['whitelist_add', 'j.visser', 0.2], ['whitelist_update', 'j.visser', 0.5], ['login_success', 'j.visser', 0.6],
+                ['tinyproxy_config_saved', 's.bakker', 20], ['account_role', 's.bakker', 21], ['whitelist_reorder', 'j.visser', 27]];
+            const isActivity = url => url.pathname === '/api/logs' && url.searchParams.get('service') === 'audit' && url.searchParams.get('limit') === '60';
+            await page.route(isActivity, route => route.fulfill({ json: { logs: activity.map(([event, username, age]) => ({
+                timestamp: new Date(Date.UTC(2026, 11, 14, 9, 30) - age * hour).toISOString(), service: 'audit', level: 'INFO', message: event, audit: { event, username } })) } }));
             const heading = locale === 'nl' ? 'Bedrijfstoepassingen' : 'Business applications';
             const source = locale === 'nl' ? 'Broncode en samenwerking' : 'Source control and collaboration';
             const packages = locale === 'nl' ? 'Pakketupdates' : 'Package updates';
-            writeFileSync(filterPath, `# ${heading}\n^github\\.com(:[0-9]+)?$  # ${source}\n^packages\\.example\\.com(:[0-9]+)?$  # ${packages}\n`);
+            writeFileSync(filterPath, `# ${heading}\n^github\\.com(:[0-9]+)?$  # ${source}\n^packages\\.example\\.com(:[0-9]+)?$  # ${packages}\n` +
+                `^(.+\\.)?ubuntu\\.com(:[0-9]+)?$  # ${nl ? 'Beveiligingsupdates' : 'Security updates'}\n^(.+\\.)?docker\\.io(:[0-9]+)?$  # ${nl ? 'Containerimages' : 'Container images'}\n` +
+                `# ${nl ? 'Kantoor' : 'Office'}\n^(.+\\.)?office\\.com(:[0-9]+)?$  # ${nl ? 'E-mail en documenten' : 'Email and documents'}\n` +
+                `^(.+\\.)?example\\.net(:[0-9]+)?$  # ${nl ? 'Leveranciersportaal' : 'Supplier portal'}\n`);
             await page.goto(base + '/?lang=' + locale);
             await page.locator('.entry-item').first().waitFor();
-            await page.locator('#nodeHostname').evaluate(value => value.textContent = 'demo-node');
+            await page.locator('#nodeHostname').evaluate(value => value.textContent = 'proxy-01');
+            await page.locator('#activityList li').first().waitFor();
+            // The pictures show example data; the fixture's demo banner is not part of a normal console.
+            await page.addStyleTag({ content: '#demoBanner { display: none !important; } .status-dot { animation: none !important; }' });
             const overviewHeight = await page.evaluate(() => Math.max(900, document.documentElement.scrollHeight));
             await page.setViewportSize({ width: 1360, height: overviewHeight });
             const sidebar = await page.locator('.sidebar').boundingBox();
@@ -242,9 +255,105 @@ async function checkModeAndCapture(page, base, filterPath) {
             await page.setViewportSize({ width: 1360, height: 900 });
             await page.evaluate(() => document.documentElement.dataset.theme = 'light');
             writeFileSync(filterPath, originalRules);
+            await page.unroute(isActivity);
         }
     }
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(base + '/?lang=en');
+}
+
+async function checkWorkspaceTools(page, base) {
+    for (const [locale, text] of Object.entries({
+        en: { palette: 'Search and actions', planned: 'Not available yet', lists: 'Filter lists by URL', empty: 'No recent changes.' },
+        nl: { palette: 'Zoeken en acties', planned: 'Nog niet beschikbaar', lists: 'Filterlijsten via URL', empty: 'Geen recente wijzigingen.' }
+    })) for (const theme of ['light', 'dark']) for (const width of [1440, 320]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto(`${base}/?lang=${locale}`);
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        await page.locator('.entry-item').first().waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Overview fits ${width}px`);
+        const palette = page.locator('#commandPalette');
+        await page.keyboard.press('Control+k');
+        await palette.waitFor();
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'commandInput');
+        assert.equal(await palette.getAttribute('aria-label'), text.palette);
+        const selected = () => palette.locator('[aria-selected=true]').getAttribute('id');
+        const first = await selected();
+        await page.keyboard.press('ArrowDown');
+        assert.notEqual(await selected(), first);
+        assert.equal(await page.locator('#commandInput').getAttribute('aria-activedescendant'), await selected());
+        await page.keyboard.press('ArrowUp');
+        assert.equal(await selected(), first);
+        const box = await palette.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 700, JSON.stringify(box));
+        // A planned function explains itself instead of failing.
+        await page.locator('#commandInput').fill('adguard');
+        await page.keyboard.press('Enter');
+        const planned = page.locator('#plannedDialog');
+        await planned.waitFor();
+        assert.equal(await palette.isVisible(), false);
+        assert.equal(await planned.locator('h3').textContent(), text.lists);
+        assert.equal(await planned.locator('.planned-badge').textContent(), text.planned);
+        assert.match(await page.locator('#plannedRoadmap').getAttribute('href'), locale === 'nl' ? /nl\/vervolgwerk\/#geabonneerde-filterlijsten$/ : /en\/planned-work\/#subscribed-filter-lists$/);
+        const contrast = await page.evaluate(() => {
+            const luminance = color => color.match(/[\d.]+/g).slice(0, 3).map(Number)
+                .map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+                .reduce((sum, v, index) => sum + v * [0.2126, 0.7152, 0.0722][index], 0);
+            const surface = luminance(getComputedStyle(document.querySelector('#plannedDialog .workspace-panel')).backgroundColor);
+            return ['#plannedDialog .planned-badge', '#plannedBody p', '#plannedTitle', '.activity-card .help-text'].map(selector => {
+                const value = luminance(getComputedStyle(document.querySelector(selector)).color);
+                return [selector, (Math.max(value, surface) + 0.05) / (Math.min(value, surface) + 0.05)];
+            }).filter(([, ratio]) => ratio < 4.5);
+        });
+        assert.deepEqual(contrast, [], `${theme} contrast`);
+        await page.keyboard.press('Escape');
+        assert.equal(await planned.isVisible(), false);
+        if (width === 1440) await page.locator('[data-open-palette]').click();
+        else await page.keyboard.press('Meta+k');
+        await page.locator('#commandInput').fill('zzz-no-match');
+        await page.keyboard.press('Enter');
+        assert.equal(await page.locator('#searchInput').inputValue(), 'zzz-no-match');
+        assert.equal(await page.locator('.entry-item').count(), 0);
+        await page.locator('#clearSearch').click();
+        await page.locator('.entry-item').first().waitFor();
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // The counters filter the list by kind; the audit log feeds the activity panel.
+    await page.goto(base + '/?lang=en');
+    await page.locator('.entry-item').first().waitFor();
+    const comments = page.locator('[data-rule-kind=comment]');
+    await page.locator('[data-rule-kind=rule]').click();
+    assert.equal(await page.locator('.rule-card.comment').count(), 0);
+    await comments.click();
+    assert.equal(await comments.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-rule-kind=rule]').getAttribute('aria-pressed'), 'false');
+    assert.ok(await page.locator('.rule-card.comment').count() > 0);
+    await comments.click();
+    assert.equal(await comments.getAttribute('aria-pressed'), 'false');
+    await page.locator('#activityList li').first().waitFor();
+    assert.match(await page.locator('#activityList').textContent(), /Signed in/);
+    // An open window keeps its input: the palette does not open on top of it.
+    await page.getByRole('button', { name: 'New rule' }).click();
+    await page.keyboard.press('Control+k');
+    assert.equal(await page.locator('#commandPalette').isVisible(), false);
+    await page.keyboard.press('Escape');
+    // Actions and rule searches also work from another page.
+    await page.goto(base + '/settings?lang=en');
+    await page.keyboard.press('Control+k');
+    await page.locator('#commandInput').fill('new rule');
+    await page.keyboard.press('Enter');
+    await page.locator('#ruleDialog').waitFor();
+    assert.equal(new URL(page.url()).hash, '');
+    await page.keyboard.press('Escape');
+    await page.goto(base + '/settings?lang=en');
+    await page.locator('#updates [data-planned=guided-updates]').click();
+    assert.equal(await page.locator('#plannedTitle').textContent(), 'Update from the console');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+k');
+    await page.locator('#commandInput').fill('browser fixture');
+    await page.keyboard.press('Enter');
+    await page.locator('#searchInput').waitFor();
+    await page.waitForFunction(() => document.getElementById('searchInput').value === 'browser fixture');
     await page.goto(base + '/?lang=en');
 }
 
@@ -447,6 +556,13 @@ async function main() {
         await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
         await home.click();
         await page.locator('#workspace').waitFor();
+        // PP_BROWSER_PART=workspace or =console runs one half, so both can run at the same time.
+        const part = process.env.PP_BROWSER_PART || 'all';
+        if (part !== 'console') await checkWorkspaceTools(page, base);
+        if (part === 'workspace') {
+            console.log('Playwright workspace tools passed.');
+            return;
+        }
         await checkConnectivity(page, base, true);
         await checkBackupAndStatus(page, base);
         await checkModeAndCapture(page, base, filter);

@@ -251,6 +251,9 @@ small ones alike.
 - [x] Show one cluster overview with both nodes, the VIP owner, protection status and policy synchronization on the Overview page, with a link to the HA settings for system administrators.
 - [x] Move windows with Alt+Shift+arrow keys, recenter them with Alt+Shift+Home and change the docked log panel's height with the arrow keys on its upper edge.
 - [x] Resize the floating log window from the keyboard with a resize button next to the dock button.
+- [x] Find pages, settings and actions with Ctrl+K, and search the filter rules from any page.
+- [x] Show recent changes next to the rules, and filter the rules by kind with the counters above the list.
+- [x] Mark functions that are not available yet as planned, and explain what to use in the meantime.
 
 Windows remain dialogs with the existing confirmation for unsaved input; moving
 them does not change what a role may do.

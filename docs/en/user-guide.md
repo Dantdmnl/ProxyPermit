@@ -32,10 +32,20 @@ passwords, 2FA and roles remain local to each node.
 4. Open **Overview** for service status and destination rules, **Proxy
    configuration** for drafts and activation, or **Settings** for HA and accounts.
    **Live logs** opens over the current page without changing your location.
+5. Press **Ctrl+K** (**Cmd+K** on a Mac) or choose **Search** in the sidebar to
+   find a page, setting or action, or to search the filter rules from any page.
+
+On **Overview**, the counters above the rules filter the list: choose
+**Comments** to see only comments, and choose it again to see everything.
+**Recent activity** shows the latest rule, configuration and account changes and
+sign-ins from the audit log.
+
+Functions marked **Planned** do not exist yet. Choose one to read what it will
+do, what you can use now and where it stands on the [roadmap](planned-work.md).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Overview of the console](../assets/en/overview.png){ loading=lazy width="1360" height="1039" }
-<figcaption>The overview brings node status, service actions and destination rules together.</figcaption>
+![Overview of the console](../assets/en/overview.png){ loading=lazy width="1360" height="1127" }
+<figcaption>The overview brings node status, service actions, destination rules and recent activity together.</figcaption>
 </figure>
 
 ## Understand the two HA roles

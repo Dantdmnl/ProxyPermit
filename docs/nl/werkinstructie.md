@@ -33,10 +33,22 @@ wachtwoorden, 2FA en rollen blijven lokaal op iedere node.
 4. Open **Overzicht** voor diensten en bestemmingsregels, **Proxyconfiguratie**
    voor concepten en activering, of **Instellingen** voor HA en accounts.
    **Live logs** opent boven de huidige pagina; je verlaat die pagina niet.
+5. Druk op **Ctrl+K** (**Cmd+K** op een Mac) of kies **Zoeken** in de zijbalk om
+   een pagina, instelling of actie te vinden, of om vanaf elke pagina de
+   filterregels te doorzoeken.
+
+Op **Overzicht** filteren de tellers boven de regels de lijst: kies
+**Opmerkingen** om alleen opmerkingen te zien, en kies het nogmaals om alles te
+zien. **Recente activiteit** toont de laatste wijzigingen van regels,
+configuratie en accounts en de laatste aanmeldingen uit het auditlogboek.
+
+Functies met het label **Gepland** bestaan nog niet. Kies er een om te lezen wat
+de functie gaat doen, wat je nu kunt gebruiken en wat de status is op de
+[roadmap](vervolgwerk.md).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1039" }
-<figcaption>Het overzicht brengt nodestatus, serviceacties en bestemmingsregels samen.</figcaption>
+![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1127" }
+<figcaption>Het overzicht brengt nodestatus, serviceacties, bestemmingsregels en recente activiteit samen.</figcaption>
 </figure>
 
 ## Begrijp de twee HA-rollen
