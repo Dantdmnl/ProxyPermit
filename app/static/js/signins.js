@@ -29,6 +29,7 @@
         node.dataset.result = item.success ? 'success' : 'failed';
         const who = document.createElement('div');
         who.append(cell('sign-in-user', item.user || I18n.t('Unknown username')), cell('sign-in-result', item.success ? I18n.t('Signed in') : reasons.get(item.event)));
+        if (item.removed) who.append(cell('settings-badge', I18n.t('Removed account')));
         const where = document.createElement('div');
         const address = document.createElement('code');
         address.textContent = item.address || I18n.t('Address not recorded');
@@ -62,7 +63,8 @@
             items = data.items;
             note.textContent = [I18n.msg`Kept for up to ${data.days} days.`,
                 data.addressMode === 'masked' ? I18n.t('IP addresses are shortened to their network. Set SIGNIN_IP_MODE=full to record the full address of new sign-ins.')
-                    : data.addressMode === 'hash' ? I18n.t('IP addresses are replaced by a code. Set SIGNIN_IP_MODE=full to record the full address of new sign-ins.') : '',
+                    : data.addressMode === 'hash' ? I18n.t('IP addresses are replaced by a code. Set SIGNIN_IP_MODE=full to record the full address of new sign-ins.')
+                    : items.some(item => item.address?.includes('/')) ? I18n.t('Full addresses are recorded now. Older sign-ins show only the network, because the rest was never stored.') : '',
                 data.partial ? I18n.t('Older sign-ins are in the live logs.') : ''].filter(Boolean).join(' ');
             render();
         } catch {

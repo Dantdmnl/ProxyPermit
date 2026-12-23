@@ -1,4 +1,5 @@
 """Recent sign-ins for administrators, and for each user their own."""
+import ipaddress
 import os
 import time
 
@@ -34,20 +35,31 @@ def describe_client(agent):
     return ' · '.join(filter(None, found))
 
 
+def used_before(address, earlier):
+    """Also when the earlier sign-ins recorded only the network of this address."""
+    try:
+        return address in earlier or any(ipaddress.ip_address(address) in ipaddress.ip_network(network)
+                                         for network in earlier if '/' in network)
+    except ValueError:
+        return address in earlier
+
+
 def summarize(records, accounts, names):
     """Newest first. Marks a successful sign-in from an address that user did not use before."""
     seen, result = {}, []
+    # A successful sign-in proves that the name was an account, even when it has been removed since.
+    signed_in = {record['audit']['username'] for record in records if record['audit']['event'] in SUCCESS}
     for record in sorted(records, key=lambda item: item['_time']):
         event, user, fields = record['audit']['event'], record['audit']['username'], record['fields']
         address, success = fields['ip'], event in SUCCESS
         first = False
         if success:
             earlier = seen.setdefault(user, set())
-            first = bool(earlier) and address not in earlier
+            first = bool(earlier) and not used_before(address, earlier)
             earlier.add(address)
-        known = accounts is None or user in accounts
+        present = accounts is None or user in accounts
         # An unknown name may be a password typed into the wrong field.
-        result.append(dict(time=record['timestamp'], success=success, event=event, user=user if known else None,
+        result.append(dict(time=record['timestamp'], success=success, event=event, user=user if present or user in signed_in else None, removed=not present and user in signed_in,
                            address=address, name=names.get(address, ''), client=fields['client'],
                            method=fields['auth_method'], newAddress=first))
     return result[::-1]

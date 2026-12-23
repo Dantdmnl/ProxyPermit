@@ -1818,5 +1818,7 @@
   "Enter a name with special characters in its xn-- form (e.g. xn--mnchen-3ya.de)": "Enter a name with special characters in its xn-- form (e.g. xn--mnchen-3ya.de)",
   "Tinyproxy does not know \\d. Use [0-9] instead": "Tinyproxy does not know \\d. Use [0-9] instead",
   "This is ad blocker notation. Enter the domain itself, e.g. example.com or *.example.com": "This is ad blocker notation. Enter the domain itself, e.g. example.com or *.example.com",
-  "A filter rule cannot contain a network range. Enter one IP address or a regular expression": "A filter rule cannot contain a network range. Enter one IP address or a regular expression"
+  "A filter rule cannot contain a network range. Enter one IP address or a regular expression": "A filter rule cannot contain a network range. Enter one IP address or a regular expression",
+  "Removed account": "Removed account",
+  "Full addresses are recorded now. Older sign-ins show only the network, because the rest was never stored.": "Full addresses are recorded now. Older sign-ins show only the network, because the rest was never stored."
 }

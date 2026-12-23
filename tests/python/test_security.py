@@ -122,6 +122,15 @@ class RemotePreviewSecurityTests(unittest.TestCase):
         self.assertEqual(result.status_code, 400)
         self.assertFalse(main.check_auth('géén-admin', 'wachtwoord'))
 
+    def test_form_tokens_exist_from_the_moment_of_signing_in(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(main, 'check_auth', return_value=True), \
+                patch.object(main, 'SESSION_STATE_FILE', str(Path(directory) / 'session.json')):
+            client = main.app.test_client()
+            self.assertEqual(client.post('/api/auth/login', json={'username': 'test-admin', 'password': 'right'}).status_code, 200)
+            with client.session_transaction() as session:
+                tokens = session['settings_csrf'], session['proxy_csrf']
+        self.assertEqual(len({*tokens, ''}), 3)
+
     def test_login_lockout_survives_spoofed_forwarding_headers(self):
         with tempfile.TemporaryDirectory() as directory, \
                 patch.object(main, 'SESSION_STATE_FILE', str(Path(directory) / 'session.json')), \

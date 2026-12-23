@@ -213,6 +213,7 @@ auditlogboek en volgt de bewaartermijn daarvan.
   DHCP of een VPN.
 - Bestaat het account niet, dan staat er **Onbekende gebruikersnaam**: mensen typen
   daar soms per ongeluk een wachtwoord. Het auditlogboek bewaart de ingevoerde tekst.
+  Een naam die eerder wel is aangemeld, staat er met **Verwijderd account**.
 - Achter een reverse proxy klopt het adres alleen als de vertrouwde proxyheaders zijn
   ingesteld. Anders zie je het adres van de proxy zelf.
 - Namen uit `CLIENT_IP_MAP_PATH` of `CLIENT_IP_MAP_JSON` staan naast volledige adressen.
