@@ -4,6 +4,24 @@
 
 ## 23 December 2026
 
+### Rule history and restore on a real proxy
+
+The Ubuntu 24.04 lab VM (standalone, HTTPS, allowlist) was upgraded from 1.4.3 to
+a test build with the change history. A request for `example.com` through
+Tinyproxy showed whether each change took effect.
+
+| Step | Filter file | Request through the proxy |
+| --- | --- | --- |
+| Start | original | 403 |
+| Rule for `example.com` added | changed | 200 |
+| Restore with an outdated revision | unchanged; refused (409) | not repeated |
+| Rules from before the change restored | identical to the original | 403 |
+
+The four versions stored by 1.4.3 were listed, without a user name, and the oldest
+was restored. The audit log recorded each change with its version. Afterwards the
+VM was rolled back to its original release. Restoring on a paired HA node was
+tested with unit tests only.
+
 ### Update from the console with a signed release
 
 On the Ubuntu 24.04 lab VM (standalone, HTTPS), the console installed a test
