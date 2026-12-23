@@ -24,7 +24,7 @@ The following capabilities are included in v1.4.3:
 | Two-node HA | Keepalived can move the shared virtual IP address (VIP) to the other node. Node A publishes filter rules and shared proxy settings; node B receives them automatically. Accounts and host settings stay local. |
 | Peer-key rotation | You can renew the key used between nodes from A's interface, with password confirmation and an authenticator code when 2FA is enabled. Both nodes must support the feature. |
 | Internal HA certificate renewal | An OS administrator can renew the synchronization connection's certificate through a controlled process. This is separate from HTTPS for the management website. |
-| Filter reload without dropping connections | Available as an opt-in for Tinyproxy 1.11.1 and 1.11.3. Other settings still require a restart; reload is disabled by default. |
+| Filter reload without dropping connections | Enabled for new installations with Tinyproxy 1.11.1 and 1.11.3, and used once `LogLevel` is `Notice` or more detailed. Other settings still require a restart. |
 
 There is also an **experimental integration with a cluster configured in advance
 at OS level**, including protection status and maintenance one node at a time.
@@ -205,7 +205,7 @@ connection drops during an operation.
 - [x] Interrupt a policy transfer between the protected lab nodes, including a power loss of B. See the [verification](verification.md#expired-internal-ha-certificate-and-interrupted-policy-transfers).
 - [x] Warn 30 days before the internal HA certificate expires and [replace an expired one](administration.md#replace-an-expired-internal-certificate) without pairing again.
 - [x] Clearly record who performed each administrative operation and whether it completed or requires recovery. Queued HTTPS, cluster preparation and HA setup jobs now get an [outcome record](logging.md#administrative-background-operations) attributed to their requester.
-- [ ] Enable filter reload by default only after the remaining reliability checks are complete.
+- [x] Enable filter reload for new installations, now that the reliability checks are complete. It takes effect once the administrator chooses `LogLevel Notice`; see [filter reload](administration.md#optional-filter-reload).
 
 Existing connections stay open during reload. New filter rules therefore do
 not close existing tunnels retroactively. See [Filter reload](administration.md#optional-filter-reload).

@@ -71,24 +71,33 @@ softwareonderhoud gescheiden van beleidspublicatie.
 
 ## Optioneel filters herladen
 
-Publiceren herstart Tinyproxy standaard en kan verbindingen verbreken. v1.3.0
-voegt een optionele reloadroute toe voor geschikte filterwijzigingen op
-**Tinyproxy 1.11.1 en 1.11.3** met beheerde journallogging. Andere wijzigingen
-vereisen nog een herstart; een mislukte reload leidt nooit ongemerkt tot een herstart.
+Een reload past filterwijzigingen toe zonder bestaande verbindingen te sluiten. De
+optie staat aan bij nieuwe installaties en is bij bestaande in te schakelen.
+ProxyPermit kiest alleen een reload als dit allemaal klopt. Anders kondigt het een
+herstart aan, die verbindingen kan verbreken:
 
-Laat de OS-beheerder voor deze optie `TINYPROXY_RELOAD_ENABLED=true` instellen in
-`/etc/proxypermit/.env` en daarna de ondersteunde installerupgrade vanuit de
-nieuwe release uitvoeren. Gebruik bij een beveiligd cluster de onderhoudsroute
-verderop. De installer geeft Tinyproxy via ACL’s alleen leesrechten op de native
-configuratie en het filterbestand. De account wordt geen lid van de beheergroep.
-Een aangepast ACL-masker dat lezen blokkeert vereist OS-controle. Controleer de
-rechten opnieuw als je de OS-account van Tinyproxy wijzigt.
+- alleen filterregels of de standaardactie van het filter zijn gewijzigd;
+- Tinyproxy heeft versie **1.11.1 of 1.11.3**; die zijn getest;
+- de configuratie bevat `Syslog On` en `LogLevel Notice`, `Connect` of `Info`,
+  zodat Tinyproxy de reload kan bevestigen.
 
-Controleer toegestane/geblokkeerde bestemmingen, een doorlopende HTTP-overdracht
-en een CONNECT-tunnel op je eigen hosts voordat je op deze optie vertrouwt.
-Bestaande tunnels blijven open; nieuwe regels sluiten ze niet achteraf af.
-Uitgebreide acceptatie bij stroomuitval en opslagfouten staat nog op de
-[roadmap](vervolgwerk.md).
+Nieuwe installaties gebruiken vanwege de privacy `LogLevel Warning`. Ze herstarten
+dus nog totdat je bij **Proxyconfiguratie** `Notice` kiest. `Notice` legt ook de
+namen van geblokkeerde bestemmingen vast in het private verkeersjournal, zonder het
+adres van de client. Zie de [loginstellingen](logging.md).
+
+Een mislukte reload wordt gemeld en leidt nooit vanzelf tot een herstart. Bestaande
+tunnels blijven open: een nieuwe blokkade sluit een bestaande verbinding niet.
+Herstart de service als een blokkade meteen moet gelden.
+
+Laat bij een bestaande installatie de OS-beheerder `TINYPROXY_RELOAD_ENABLED=true`
+instellen in `/etc/proxypermit/.env` en daarna de ondersteunde installerupgrade
+uitvoeren. Gebruik bij een beveiligd cluster de onderhoudsroute verderop. De
+installer geeft Tinyproxy via ACL’s alleen leesrechten op de native configuratie en
+het filterbestand. De account wordt geen lid van de beheergroep. Een aangepast
+ACL-masker dat lezen blokkeert vereist OS-controle. Controleer de rechten opnieuw als
+je de OS-account van Tinyproxy wijzigt. Zet de optie op `false` en herstart de
+webservice om altijd een herstart te gebruiken.
 
 ## Een storing onderzoeken
 

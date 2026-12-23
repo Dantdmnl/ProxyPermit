@@ -42,7 +42,8 @@ class ActivationStatusTests(unittest.TestCase):
         publish.assert_not_called()
 
     def test_opt_in_reload_failure_never_restarts_or_publishes(self):
-        with patch.dict('os.environ', {'TINYPROXY_RELOAD_ENABLED': 'true'}), \
+        with patch.object(main, 'service_activation_action', return_value='reload'), \
+                patch.object(main, 'config_store'), \
                 patch.object(main.whitelist_manager, 'reload_tinyproxy', return_value=(False, 'Reload was not acknowledged.')), \
                 patch.object(main.whitelist_manager, 'restart_tinyproxy') as restart, \
                 patch.object(main, 'record_published_policy') as publish:
