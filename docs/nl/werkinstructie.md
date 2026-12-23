@@ -37,11 +37,6 @@ wachtwoorden, 2FA en rollen blijven lokaal op iedere node.
    een pagina, instelling of actie te vinden, of om vanaf elke pagina de
    filterregels te doorzoeken.
 
-<figure class="docs-figure docs-figure--dialog" markdown="span">
-![Pagina's, acties en filterregels zoeken](../assets/nl/search.png){ loading=lazy width="580" height="189" }
-<figcaption>Eén zoekveld vindt pagina's, instellingen, acties en filterregels.</figcaption>
-</figure>
-
 Op **Overzicht** filteren de tellers boven de regels de lijst: kies
 **Opmerkingen** om alleen opmerkingen te zien, en kies het nogmaals om alles te
 zien. **Recente activiteit** toont de laatste wijzigingen van regels,
@@ -55,6 +50,11 @@ de functie gaat doen, wat je nu kunt gebruiken en wat de status is op de
 <figure class="docs-figure docs-figure--wide" markdown="span">
 ![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1147" }
 <figcaption>Het overzicht brengt nodestatus, serviceacties, bestemmingsregels en recente activiteit samen.</figcaption>
+</figure>
+
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Pagina's, acties en filterregels zoeken](../assets/nl/search.png){ loading=lazy width="580" height="189" }
+<figcaption>Eén zoekveld vindt pagina's, instellingen, acties en filterregels.</figcaption>
 </figure>
 
 ## Begrijp de twee HA-rollen
