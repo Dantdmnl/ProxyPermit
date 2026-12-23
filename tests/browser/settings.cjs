@@ -808,6 +808,18 @@ async function main() {
         await page.locator('#logDockToggle').click();
         assert.deepEqual(await logState(), { open: true, modal: true, docked: false, width: '' });
         const floating = await logWindow.boundingBox();
+        // A click maximizes the window and a second click restores the chosen size.
+        const maximize = page.getByRole('button', { name: 'Maximize window' });
+        await maximize.click();
+        const largest = await logWindow.boundingBox();
+        assert.ok(largest.width > floating.width && largest.height > floating.height
+            && Math.abs(largest.width - (1440 - 24)) <= 1 && Math.abs(largest.height - (900 - 24)) <= 1, JSON.stringify(largest));
+        assert.equal(await page.locator('#logWindowResize').getAttribute('aria-pressed'), 'true');
+        await page.getByRole('button', { name: 'Restore window size' }).click();
+        assert.deepEqual(await logWindow.boundingBox(), floating);
+        await maximize.click();
+        await page.keyboard.press('Home');
+        assert.deepEqual(await logWindow.boundingBox(), floating);
         // Keyboard alternative to the resize corner: arrows resize, Shift takes larger steps, Home restores.
         await page.locator('#logWindowResize').focus();
         await page.keyboard.press('ArrowLeft');

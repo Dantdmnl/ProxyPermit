@@ -41,9 +41,10 @@ not erasure of those original records.
 
 On wide screens, the log window can float or dock below the page. A floating
 window can be moved by its title bar or with Alt+Shift+arrow keys (Alt+Shift+Home
-recenters it) and resized from its lower-right corner. To resize it from the
-keyboard, focus the resize button next to the dock button and use the arrow
-keys; Shift takes larger steps and Home restores the default size. The browser
+recenters it) and resized from its lower-right corner. The button next to the
+dock button maximizes the window and restores its size. With that button
+focused, the arrow keys resize the window; Shift takes larger steps and Home
+restores the default size. The browser
 remembers the size. Choose the dock button next to the close
 button to pin the logs below the page, as a hypervisor console shows its task
 log. The page above stays usable, the panel stays open when you move to

@@ -219,6 +219,7 @@ body:has(.workspace-dialog:modal) { overflow: hidden; }
 .logs-dialog > .workspace-panel { height: 100%; max-height: none; overflow-y: auto; }
 .log-window-actions { display: flex; flex: none; gap: 8px; }
 .log-window-tool svg { display: block; }
+.log-window-resize[aria-pressed="false"] .log-icon-restore, .log-window-resize[aria-pressed="true"] .log-icon-maximize { display: none; }
 @media (max-width: 720px) { .log-window-resize { display: none; } }
 
 @media (min-width: 721px) {
@@ -228,6 +229,13 @@ body:has(.workspace-dialog:modal) { overflow: hidden; }
         min-width: min(560px, calc(100% - 24px));
         min-height: min(360px, calc(100dvh - 24px));
         max-width: calc(100% - 24px);
+    }
+    /* The size chosen by the user stays in the inline style and returns after restoring. */
+    .logs-dialog.is-maximized:not(.is-docked) {
+        width: calc(100% - 24px) !important;
+        height: calc(100dvh - 24px) !important;
+        max-height: none;
+        resize: none;
     }
     /* Docked below the page, like a hypervisor task log; the page above stays usable. */
     .logs-dialog.is-docked {
