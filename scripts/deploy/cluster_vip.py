@@ -273,13 +273,14 @@ def auto(values, now=None):
     if not policy_current(values, now):
         found.append('policy-not-current')
     since = pacemaker_since()
-    if since is None or now - since < delay * 60:
-        found.append('a-recently-started')
+    if since is None:
+        found.append('a-start-unknown')
     if found:
         write_auto_state({key: value for key, value in state.items() if key != 'clearSince'})
         return dict(enabled=True, action='waiting', blocked=found)
     clear = state.get('clearSince')
-    if type(clear) is not int or clear > now:
+    # Checks from before the last start of A do not count towards the window.
+    if type(clear) is not int or clear > now or clear < since:
         write_auto_state({**state, 'clearSince': now})
         return dict(enabled=True, action='waiting', returnAfter=now + delay * 60)
     if now - clear < delay * 60:

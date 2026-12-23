@@ -161,7 +161,15 @@ class AutomaticReturnTests(VipReturnTests):
         self.assertEqual(self.tick(100600)['returnAfter'], 101200)
         self.assertEqual(self.owner, 'node-b')
 
-    def test_stale_or_different_policy_and_a_recent_restart_of_a_block_the_return(self):
+    def test_the_window_counts_once_and_only_from_the_last_start_of_a(self):
+        with patch.object(vip, 'pacemaker_since', return_value=99990):
+            self.assertEqual(self.tick(100000)['returnAfter'], 100600)
+        with patch.object(vip, 'pacemaker_since', return_value=100300):  # A restarted between two ticks.
+            self.assertEqual(self.tick(100600)['returnAfter'], 101200)
+            self.assertEqual(self.tick(101199)['action'], 'waiting')
+            self.assertEqual(self.tick(101200)['action'], 'returned')
+
+    def test_stale_or_different_policy_and_an_unknown_start_of_a_block_the_return(self):
         self.policy(revision='r0', checked=100000)
         self.assertIn('policy-not-current', self.tick(100000, fresh=False)['blocked'])
         self.policy(revision='r1', checked=100000)
@@ -169,10 +177,8 @@ class AutomaticReturnTests(VipReturnTests):
         Path(self.folder.name, 'ha-publication-error.json').write_text('{}')
         self.assertIn('policy-not-current', self.tick(100010)['blocked'])
         Path(self.folder.name, 'ha-publication-error.json').unlink()
-        with patch.object(vip, 'pacemaker_since', return_value=99800):
-            self.assertEqual(self.tick(100010)['blocked'], ['a-recently-started'])
         with patch.object(vip, 'pacemaker_since', return_value=None):
-            self.assertEqual(self.tick(100010)['blocked'], ['a-recently-started'])
+            self.assertEqual(self.tick(100010)['blocked'], ['a-start-unknown'])
         self.assertNotIn('clearSince', self.state)
 
     def test_a_vip_that_leaves_a_soon_after_a_return_suspends_until_an_administrator_returns_it(self):
