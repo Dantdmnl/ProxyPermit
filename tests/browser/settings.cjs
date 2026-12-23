@@ -414,6 +414,75 @@ async function checkFilterHistory(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+// A docked log window continues on the next page as the user left it.
+async function checkDockedNavigation(page) {
+    const lines = Array.from({ length: 80 }, (_, index) => ({ timestamp: new Date(Date.now() - index * 1000).toISOString(),
+        level: 'WARNING', service: 'manager', message: `Navigation line ${index}`, meta: {} }));
+    let hold = null;
+    const requests = [];
+    const answer = async route => {
+        requests.push(new URL(route.request().url()).searchParams);
+        if (hold) await hold;
+        await route.fulfill({ json: { logs: lines, pagination: { total: 80, offset: 0, hasMore: false, anchor: null, source: 'x' } } })
+            .catch(() => {});
+    };
+    await page.route('**/api/logs?*', answer);
+    await page.locator('#logService').selectOption('manager');
+    await page.locator('#logLevel').selectOption('WARNING');
+    await page.locator('#logContainer').getByText('Navigation line 79').waitFor({ state: 'attached' });
+    await page.locator('#logFilter').fill('line');
+    await page.locator('#logContainer mark').first().waitFor();
+    await page.locator('#logContainer').evaluate(list => { list.scrollTop = 500; });
+    let release;
+    hold = new Promise(resolve => { release = resolve; });
+    requests.length = 0;
+    await page.locator('.shell-nav a[href="/proxy"]').click();
+    await page.waitForURL(/\/proxy/);
+    await page.locator('#logContainer mark').first().waitFor({ state: 'attached' });
+    const state = () => page.evaluate(() => ({ service: document.getElementById('logService').value,
+        level: document.getElementById('logLevel').value, filter: document.getElementById('logFilter').value,
+        paused: document.getElementById('autoRefreshBtn').hasAttribute('data-paused'),
+        scroll: Math.round(document.getElementById('logContainer').scrollTop),
+        focused: document.getElementById('loggingModal').contains(document.activeElement),
+        kept: sessionStorage.getItem('proxypermit-log-view') }));
+    assert.deepEqual(await state(), { service: 'manager', level: 'WARNING', filter: 'line', paused: false,
+        scroll: 500, focused: false, kept: null });
+    assert.equal(requests.length, 0, 'reading further down does not reload the lines');
+    // Back at the top the window follows new lines again, with the same filters.
+    await page.locator('#logContainer').evaluate(list => { list.scrollTop = 0; });
+    await page.waitForFunction(() => document.getElementById('logContainer').scrollTop === 0);
+    release();
+    hold = null;
+    await expectRequest(requests);
+    assert.equal(requests[0].get('service') + requests[0].get('level'), 'managerWARNING');
+    // A pause stays a pause. A reload fetches the lines again instead of reading stored ones.
+    await page.locator('#autoRefreshBtn').click();
+    await page.locator('.shell-nav a[href="/settings"]').click();
+    await page.waitForURL(/\/settings/);
+    await page.locator('#logContainer mark').first().waitFor();
+    assert.equal((await state()).paused, true);
+    await page.evaluate(() => window.addEventListener('pagehide', () => {
+        const view = JSON.parse(sessionStorage.getItem('proxypermit-log-view'));
+        sessionStorage.setItem('test-rows', String(Boolean(view.rows)));
+    }));
+    await page.waitForFunction(() => document.readyState === 'complete');
+    await page.reload();
+    await page.locator('#logContainer mark').first().waitFor();
+    assert.equal((await state()).paused, true);
+    assert.equal((await state()).filter, 'line');
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('test-rows')), 'false');
+    await page.locator('#autoRefreshBtn').click();
+    await page.locator('#logFilter').fill('');
+    await page.locator('#logService').selectOption('all');
+    await page.locator('#logLevel').selectOption('');
+    await page.unroute('**/api/logs?*', answer);
+}
+
+async function expectRequest(requests) {
+    for (let step = 0; step < 100 && !requests.length; step += 1) await new Promise(resolve => setTimeout(resolve, 50));
+    assert.ok(requests.length, 'the log window requested new lines');
+}
+
 async function checkSignIns(page, base) {
     const attempt = await page.context().browser().newContext({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' });
     const failed = await attempt.request.post(base + '/api/auth/login', { data: { username: 'typed-secret', password: 'wrong' }, headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' } });
@@ -947,6 +1016,7 @@ async function main() {
         await page.locator('.shell-nav a[href="/settings"]').click();
         await page.waitForURL(/\/settings/);
         await page.locator('#loggingModal.is-docked[open]').waitFor();
+        await checkDockedNavigation(page);
         await page.locator('#logDockResizer').focus();
         await page.keyboard.press('ArrowUp');
         await page.keyboard.press('ArrowUp');

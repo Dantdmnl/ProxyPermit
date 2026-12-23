@@ -1,5 +1,10 @@
 'use strict';
 
+// Another account may sign in from this tab: forget the log window of the previous session.
+try {
+    ['proxypermit-log-dock-open', 'proxypermit-log-view'].forEach(key => sessionStorage.removeItem(key));
+} catch { /* Storage is optional. */ }
+
 const form = document.getElementById('loginForm');
 const username = document.getElementById('loginUsername');
 const password = document.getElementById('loginPassword');
