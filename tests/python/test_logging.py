@@ -238,6 +238,16 @@ class LoggingTests(unittest.TestCase):
         self.assertNotIn('private-record-fixture', ' '.join(captured.output))
         self.assertNotIn('private-path', ' '.join(captured.output))
 
+    def test_every_record_is_on_disk_before_the_request_ends(self):
+        handler = SharedAuditHandler(self.path, delay=True)
+        self.addCleanup(handler.close)
+        synced = []
+        with patch('app.core.audit.prune_audit'), \
+                patch('app.core.audit.os.fsync', side_effect=lambda _: synced.append(self.path.read_text().splitlines())):
+            for message in ('first', 'second'):
+                handler.handle(logging.LogRecord('audit', logging.INFO, '', 0, message, (), None))
+        self.assertEqual(synced, [['first'], ['first', 'second']])
+
     def test_multiple_writers_rotate_without_losing_or_duplicating_records(self):
         def writer(worker):
             handler = SharedAuditHandler(self.path, maxBytes=1024, backupCount=50, delay=True)
