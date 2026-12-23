@@ -162,7 +162,11 @@ class SharedAuditHandler(RotatingFileHandler):
                     super().emit(record)
                 finally:
                     if self.stream:
-                        self.stream.close()
-                        self.stream = None
+                        try:
+                            # A change survives a power loss, so the record of who made it must as well.
+                            os.fsync(self.stream.fileno())
+                        finally:
+                            self.stream.close()
+                            self.stream = None
         except (OSError, TimeoutError, ValueError):
             self.handleError(record)
