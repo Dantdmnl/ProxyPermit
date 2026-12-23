@@ -1,3 +1,4 @@
 # Public keys that may sign ProxyPermit releases, in the OpenSSH allowed-signers format.
 # Add a key with: python scripts/release.py trust-key PUBLIC_KEY_FILE
 # Without a key here, the console does not install updates.
+release namespaces="proxypermit-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDg7pzW7oJEYnA9L8ERSs+K3ojDLaWqRnjS6Hl8tfuh0 ProxyPermit release
