@@ -595,6 +595,21 @@ A rolling cluster upgrade updates the installed VIP agent when it matches the
 previous ProxyPermit release. An agent customized by the OS administrator
 requires its own review and update.
 
+### Shorter VIP start on a protected cluster
+
+On a protected cluster, Pacemaker starts Keepalived on one node only, after
+quorum and confirmed fencing. Waiting for another VRRP master serves no purpose
+there. ProxyPermit therefore starts Keepalived with
+`/etc/keepalived/proxypermit-protected.conf`, a copy of the generated
+configuration with VRRP version 3 and an advertisement interval of 0.2 seconds
+instead of 1. The systemd file
+`/etc/systemd/system/keepalived.service.d/proxypermit-protected-start.conf`
+selects it. A rolling upgrade adds both files while the node is in maintenance.
+If the generated `keepalived.conf` or one of these files was changed, the
+upgrade leaves everything as it is. Pairs without cluster protection keep the
+interval of 1 second, because their nodes use the advertisements to choose the
+VIP owner.
+
 ### Failure timeout and automatic updates
 
 A single VIP failure excludes that node from the VIP (`migration-threshold=1`).

@@ -624,6 +624,21 @@ Een clusterupgrade per node werkt de geïnstalleerde VIP-agent bij als die
 overeenkomt met de vorige ProxyPermit-release. De OS-beheerder controleert
 en actualiseert een aangepaste agent zelf.
 
+### Kortere start van het VIP op een beveiligd cluster
+
+Op een beveiligd cluster start Pacemaker Keepalived op maar één node, na quorum
+en bevestigde fencing. Wachten op een andere VRRP-master heeft daar geen zin.
+ProxyPermit start Keepalived daarom met
+`/etc/keepalived/proxypermit-protected.conf`: een kopie van de gegenereerde
+configuratie met VRRP versie 3 en een advertentie-interval van 0,2 seconden in
+plaats van 1. Het systemd-bestand
+`/etc/systemd/system/keepalived.service.d/proxypermit-protected-start.conf`
+selecteert die kopie. Een upgrade per node voegt beide bestanden toe terwijl de
+node in onderhoud is. Is de gegenereerde `keepalived.conf` of een van deze
+bestanden aangepast, dan laat de upgrade alles zoals het is. Paren zonder
+clusterbeveiliging houden het interval van 1 seconde, omdat hun nodes met de
+advertenties bepalen wie het VIP krijgt.
+
 ### Fouttime-out en automatische updates
 
 Eén VIP-fout sluit die node uit van het VIP (`migration-threshold=1`). Nieuwe

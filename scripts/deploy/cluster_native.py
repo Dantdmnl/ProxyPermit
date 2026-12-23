@@ -23,7 +23,7 @@ from app.core import cluster, cluster_lease, cluster_setup, cluster_topology
 from app.core.files import sync_directory
 from app.core.ha import ha_topology
 from app.core.tinyproxy import atomic_write
-from scripts.deploy import cluster_bootstrap as bootstrap, cluster_maintenance, cluster_status, ha_resource, install, logging_policy
+from scripts.deploy import cluster_bootstrap as bootstrap, cluster_maintenance, cluster_status, cluster_vip_start, ha_resource, install, logging_policy
 
 STATE = cluster.SETUP_CHECKPOINT
 MARKER = '# Managed by ProxyPermit native cluster\n'
@@ -327,6 +327,9 @@ def install_assets():
             if protected(target) != expected:
                 raise ValueError('An existing cluster logging policy differs.')
         logging_policy.write_asset(target, expected)
+    # context() verified that keepalived.conf is the generated configuration.
+    standard = cluster_vip_start.SOURCE_CONFIG.read_text(encoding='utf-8')
+    cluster_vip_start.write(cluster_vip_start.review(standard), bootstrap.run)
     bootstrap.run('/usr/bin/systemctl', 'daemon-reload')
 
 

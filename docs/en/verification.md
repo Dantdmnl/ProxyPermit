@@ -4,6 +4,28 @@
 
 ## 23 December 2026
 
+### Shorter VIP start on the protected Proxmox pair
+
+The pair (A 8104, B 8107, witness 8106; Keepalived 2.2.8) received the
+[shorter protected start](high-availability.md#shorter-vip-start-on-a-protected-cluster)
+through a rolling upgrade. Afterwards both nodes used the new configuration, the
+cluster was `protected` and the standby was available. Each measurement was made
+once.
+
+| Measurement | Interval of 1 s | Interval of 0.2 s |
+| --- | --- | --- |
+| Keepalived start until it became master, during the rolling upgrade | 3.8 s (B) | 0.8 s (A) |
+| Keepalived start until it became master, after a power loss of B | not measured | 0.8 s (A) |
+| Time without a proxy after a power loss of A | 15.6 s | 13.5 s |
+| Time without a proxy after a power loss of B | 19.1 s | 10.5 s |
+
+The shorter start saves about 3 seconds. The rest of the difference in the last
+two rows comes from the wait for the witness vote, which depends on the moment
+of the last heartbeat. The values for 1 second come from the
+[earlier measurement](#failover-time-after-a-power-loss-and-a-node-running-alone).
+After each test the stopped node rejoined, and the cluster was protected again
+with one VIP owner.
+
 ### Management console behind four reverse proxies
 
 An isolated console (Flask development server, `MANAGER_SCHEME=http`,

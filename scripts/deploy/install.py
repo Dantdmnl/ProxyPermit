@@ -1242,6 +1242,12 @@ def _apply_locked(plan, args, frozen=False, source=None):
             from scripts.deploy.ha_resource import AGENT_PATH
             agent_source = 'scripts/deploy/ha_resource.py'
             upgrade_cluster_agent(transaction, AGENT_PATH, current / agent_source, release / agent_source)
+            from scripts.deploy import cluster_vip_start
+            topology = ha_topology(legacy_values['PROXYPERMIT_HA_NODE'], legacy_values['PROXYPERMIT_HA_INTERFACE'],
+                legacy_values['NODE0_ADDRESS'], legacy_values['NODE1_ADDRESS'],
+                legacy_values['VIP_ADDRESS'] + '/' + legacy_values['HA_VIP_PREFIX'],
+                legacy_values['HA_CLIENT_CIDR'], int(legacy_values['HA_VRID']))
+            cluster_vip_start.upgrade(transaction, keepalived_text(topology), run_captured)
         atomic_write('/etc/systemd/system/proxypermit.service',
                      service_text(current, 'standalone' if managed else 'ha', args.manager_bind, args.manager_port,
                                   preserve_binding=plan['action'] == 'upgrade', tls=direct_tls), 0o644)
