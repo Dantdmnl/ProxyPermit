@@ -863,6 +863,21 @@ def cluster_upgrade_health(install_dir):
         and ha_resource.command('runuser', '-u', 'proxypermit', '--', ha_resource.HEALTH).returncode == 0)
 
 
+PRIVATE_OR_LOCAL_FILES = shutil.ignore_patterns(
+    '.git', '.venv', 'venv', '__pycache__', '.demo', '.env', '.env.*', '.test-data',
+    'accounts.json', 'totp-steps.json', 'login-attempts.json', 'tinyproxy-activation.json', 'cluster-maintenance.json', 'cluster-protection.json', 'enroll-*.json', 'node_modules',
+    '*.key', '*.pem', '*.crt', '*.p12', '*.pfx', 'authkey', 'proxmox-fencing.json', 'cluster-plan.json', 'cluster-bootstrap.json',
+    'cluster-plan-web-request.json', 'qdevice-ready.json', 'fencing-tested.json',
+    'fencing-off-observed.json', 'preflight-current.json', 'nssdb', 'proxypermit-cluster-bootstrap',
+    '*.log', '*.log.*', '*.jsonl', '*.journal*', 'ha-*.json',
+    'session-state.json', 'nonce-store.json', 'nonces.json', 'whitelist_entry_log.json', 'releases', 'backups', 'current', 'dist', '.cache', '.agents', '.codex')
+
+
+def release_ignore(directory, names):
+    """Leave secrets, runtime state and local files out of a release, but keep the public settings example."""
+    return PRIVATE_OR_LOCAL_FILES(directory, names) - {'.env.example'}
+
+
 def _apply_locked(plan, args, frozen=False, source=None):
     from scripts.deploy import management_tls
     source = SOURCE if source is None else source
@@ -1033,25 +1048,17 @@ def _apply_locked(plan, args, frozen=False, source=None):
             atomic_write(transaction.directory / 'service-state.json', json.dumps(service_snapshot))
         phases.next('Building the new release')
         release.parent.mkdir(parents=True, exist_ok=True)
-        ignore = shutil.ignore_patterns(
-            '.git', '.venv', 'venv', '__pycache__', '.demo', '.env', '.env.*', '.test-data',
-            'accounts.json', 'totp-steps.json', 'login-attempts.json', 'tinyproxy-activation.json', 'cluster-maintenance.json', 'cluster-protection.json', 'enroll-*.json', 'node_modules',
-            '*.key', '*.pem', '*.crt', '*.p12', '*.pfx', 'authkey', 'proxmox-fencing.json', 'cluster-plan.json', 'cluster-bootstrap.json',
-            'cluster-plan-web-request.json', 'qdevice-ready.json', 'fencing-tested.json',
-            'fencing-off-observed.json', 'preflight-current.json', 'nssdb', 'proxypermit-cluster-bootstrap',
-            '*.log', '*.log.*', '*.jsonl', '*.journal*', 'ha-*.json',
-            'session-state.json', 'nonce-store.json', 'nonces.json', 'whitelist_entry_log.json', 'releases', 'backups', 'current', 'dist', '.cache', '.agents', '.codex')
         if managed or HA_RETIRE_UNIT.is_file():
             for directory in (base, *base.parents, release.parent):
                 require_trusted_path(directory, directory=True)
             with tempfile.TemporaryDirectory(prefix='.release-', dir=release.parent) as directory:
                 staged = Path(directory) / release.name
-                shutil.copytree(source, staged, ignore=ignore)
+                shutil.copytree(source, staged, ignore=release_ignore)
                 prepare_release_permissions(staged)
                 secure_ha_helper_source(base, staged)
                 staged.rename(release)
         else:
-            shutil.copytree(source, release, ignore=ignore)
+            shutil.copytree(source, release, ignore=release_ignore)
             prepare_release_permissions(release)
         print('      Creating an isolated Python environment…', flush=True)
         run(sys.executable, '-m', 'venv', str(release / '.venv'), umask=0o022)
