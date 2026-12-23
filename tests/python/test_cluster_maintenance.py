@@ -33,6 +33,7 @@ class MaintenanceTests(unittest.TestCase):
         self.stack.enter_context(patch.object(maintenance, 'drained', return_value=True))
         self.stack.enter_context(patch.object(maintenance.cluster_status, 'evidence', return_value={'state': 'protected'}))
         self.audit = self.stack.enter_context(patch.object(maintenance, 'record'))
+        self.departure = self.stack.enter_context(patch('scripts.deploy.cluster_vip.planned_departure'))
 
     def save(self, value):
         self.saved = deepcopy(value)
@@ -90,6 +91,15 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(self.cib.find(".//nvpair[@name='standby']").get('value'), 'on')
         with self.assertRaises(ConfigError):
             maintenance.acquire()
+
+    def test_maintenance_marks_the_departure_of_the_vip_as_planned(self):
+        with maintenance.rolling(lambda: True, '/opt/proxypermit'):
+            self.departure.assert_called_once_with()
+        self.departure.reset_mock()
+        with patch.object(maintenance.cluster_status, 'evidence', return_value={'state': 'degraded'}), \
+                self.assertRaises(ConfigError), maintenance.rolling(lambda: True, '/opt/proxypermit'):
+            pass
+        self.departure.assert_not_called()
 
     def test_failed_health_cannot_release_reservation(self):
         with self.assertRaisesRegex(ConfigError, 'not healthy'):

@@ -200,6 +200,14 @@ class AutomaticReturnTests(VipReturnTests):
         self.assertNotEqual(self.tick(100500)['action'], 'suspended')
         self.assertNotIn('suspended', self.state)
 
+    def test_maintenance_that_blocked_the_timer_is_not_a_bounce(self):
+        self.state = dict(returned=100000)
+        vip.planned_departure()  # The upgrade held the lock; the next tick runs after standby was restored.
+        self.assertEqual(self.tick(100500)['returnAfter'], 101100)
+        self.state = dict(suspended=1, returned=100000)
+        vip.planned_departure()
+        self.assertEqual(self.tick(100500)['action'], 'remains-suspended')
+
     def test_a_failed_automatic_move_suspends_and_never_leaves_the_rule(self):
         self.tick(100000)
         def stuck(root):

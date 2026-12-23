@@ -228,6 +228,11 @@ def write_auto_state(value):
         atomic_write(AUTO_STATE, json.dumps(value), 0o600)
 
 
+def planned_departure():
+    """Maintenance moved the VIP on purpose. Its lock kept the timer from seeing that, so say it here."""
+    write_auto_state({key: value for key, value in read_auto_state().items() if key != 'returned'})
+
+
 def auto_status(values, now=None):
     """Read-only summary of automatic return for the status step."""
     enabled, delay = auto_settings(values)
