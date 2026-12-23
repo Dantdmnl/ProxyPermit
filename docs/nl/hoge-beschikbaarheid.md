@@ -649,6 +649,23 @@ verbonden is of Proxmox niet bevestigt dat B uit staat. B wordt niet verwijderd 
 kan later weer aansluiten. Voor B bestaat zo'n commando niet: is B geblokkeerd,
 breng dan A terug.
 
+#### Pacemaker is gestopt na een storing
+
+Pacemaker blijft uit na een fatale fout, bijvoorbeeld als de hypervisor een node
+bijna een minuut stilzet. ProxyPermit stopt dan Keepalived op die node, omdat niets
+het VIP nog beschermt tegen een tweede eigenaar. Heeft de andere node quorum, dan
+schakelt die de defecte node uit en neemt het VIP over. Is er geen andere node
+beschikbaar, dan is de proxy via het VIP onbereikbaar tot je Pacemaker weer start:
+
+```bash
+sudo journalctl --namespace=proxypermit -u proxypermit-vip-release.service -u pacemaker.service -n 50
+sudo systemctl start corosync.service corosync-qdevice.service pacemaker.service
+sudo crm_mon --one-shot
+```
+
+Pacemaker start het VIP pas als er quorum is. Wacht de node op de andere node, volg
+dan de stappen hierboven. Start Keepalived niet zelf.
+
 #### Een node die alleen draait automatisch laten herstellen
 
 A of B kan deze wachttoestand zelf opheffen. Zet daarvoor op beide nodes in

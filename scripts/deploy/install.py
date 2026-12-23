@@ -35,7 +35,7 @@ from app.web.ha_network import discover_network
 from scripts.deploy.install_terminal import InstallTerminal, Phases, ReleaseCheckProgress
 from scripts.deploy.logging_policy import MARKER as LOGGING_MARKER, assets as logging_assets, write_asset as write_logging_asset
 from app.runtime import policy_recovery
-from scripts.deploy.cluster_status import MARKER as CLUSTER_STATUS_MARKER, assets as cluster_status_assets
+from scripts.deploy.cluster_status import MARKER as CLUSTER_STATUS_MARKER, VIP_RELEASE, assets as cluster_status_assets
 
 KEEPALIVED_CONFIG = Path('/etc/keepalived/keepalived.conf')
 KEEPALIVED_HEALTH = Path('/etc/keepalived/proxypermit-health')
@@ -1020,7 +1020,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
                                 'systemd-journald@proxypermit.service', 'systemd-journald@proxypermit-traffic.service',
                                 'proxypermit-cluster-status.timer', 'proxypermit-cluster-status.service',
                                 'proxypermit-vip-return.timer', 'proxypermit-vip-return.service',
-                                'proxypermit-survivor.timer', 'proxypermit-survivor.service',
+                                'proxypermit-survivor.timer', 'proxypermit-survivor.service', VIP_RELEASE,
                                 'proxypermit-policy-handback.path'))
     if getattr(args, 'manager_tls', None) == 'local-ca':
         auxiliary_units.extend((management_tls.RENEW + '.timer', management_tls.RECOVER))
@@ -1574,7 +1574,7 @@ def uninstall(install_dir, *, detached=False, purge=False):
             previous['auxiliary'] = {HA_CERT_RECOVERY_UNIT.name: service_state(HA_CERT_RECOVERY_UNIT.name)}
         for name in ('proxypermit-cluster-status.timer', 'proxypermit-cluster-status.service',
                      'proxypermit-vip-return.timer', 'proxypermit-vip-return.service',
-                     'proxypermit-survivor.timer', 'proxypermit-survivor.service', cluster_setup.WEB_UNIT,
+                     'proxypermit-survivor.timer', 'proxypermit-survivor.service', VIP_RELEASE, cluster_setup.WEB_UNIT,
                      'proxypermit-policy-writer.service', 'proxypermit-policy-handback.path', 'proxypermit-policy-handback.service'):
             if str(Path('/etc/systemd/system') / name) in plan['paths']:
                 previous.setdefault('auxiliary', {})[name] = service_state(name)
