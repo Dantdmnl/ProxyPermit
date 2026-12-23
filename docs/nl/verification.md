@@ -2,6 +2,33 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 23 december 2026
+
+### Beheerconsole achter vier reverse proxy's
+
+Een afgezonderde console (ontwikkelserver van Flask, `MANAGER_SCHEME=http`,
+`PROXY_FIX_ENABLED=true`, `SESSION_COOKIE_SECURE` niet ingesteld) draaide op
+loopback op een lab-VM met Ubuntu 24.04. nginx 1.24, Caddy 2.6, HAProxy 2.8 en
+Apache 2.4 handelden daarvoor HTTPS af op afwijkende poorten, met de headers uit
+[Achter een reverse proxy](beheer-https.md#achter-een-reverse-proxy). De client
+en de proxy's draaiden op dezelfde host.
+
+| Controle | nginx, Caddy, HAProxy en Apache |
+| --- | --- |
+| Inloggen vanaf het eigen adres van de console | geaccepteerd |
+| Inloggen vanaf een andere herkomst | geweigerd (403) |
+| Wijzigingsverzoek van een andere herkomst met een vervalste `X-Forwarded-Host` | geweigerd (403) |
+| Vervalste `X-Forwarded-Host` en `X-Forwarded-Port` vanaf het eigen adres | genegeerd |
+| Vervalste `X-Forwarded-For` | genegeerd; het auditlogboek bevatte het adres dat de proxy zag |
+| HSTS en de taalcookie | verstuurd; cookie gemarkeerd als `Secure` |
+| Doorverwijzing van een monitor van `/proxy` naar `/settings` | bleef op het openbare adres en de openbare poort |
+
+In de eerste ronde was de sessiecookie bij geen van de proxy's gemarkeerd als
+`Secure`. De console doet dat nu altijd als het verzoek via HTTPS binnenkwam; de
+tweede ronde bevestigde dat. Caddy gaf in de eerste ronde ook een vervalste
+`X-Forwarded-Port` door. De console weigerde dat verzoek toen. De beschreven
+configuratie verwijdert de header.
+
 ## 22 december 2026
 
 ### Verlopen intern HA-certificaat en onderbroken beleidsoverdrachten

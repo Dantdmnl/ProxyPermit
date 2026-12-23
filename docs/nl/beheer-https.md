@@ -147,6 +147,79 @@ Alleen `1.3` en `1.2` worden geaccepteerd; met een andere waarde start de consol
 niet. Moderne clients blijven TLS 1.3 gebruiken. Het interne HA-endpoint vereist
 altijd TLS 1.3.
 
+## Achter een reverse proxy
+
+Laat de console op loopback via HTTP luisteren, laat de proxy HTTPS afhandelen en
+zet deze waarden in `/etc/proxypermit/.env`. Herstart daarna de console.
+
+```ini
+MANAGER_SCHEME=http
+PROXY_FIX_ENABLED=true
+SESSION_COOKIE_SECURE=true
+```
+
+Met `PROXY_FIX_ENABLED=true` vertrouwt de console de doorgestuurde headers. Zorg
+daarom dat alleen de proxy de listener van de applicatie kan bereiken. De proxy
+moet deze headers zelf instellen of verwijderen, en niet doorgeven wat een browser
+meestuurt:
+
+| Header | Waarvoor de console hem nodig heeft |
+| --- | --- |
+| `X-Forwarded-Proto` | Moet `https` zijn. Anders stuurt de console geen HSTS en weigert hij wijzigingen, omdat de herkomst niet klopt. |
+| `X-Forwarded-Host`, of de oorspronkelijke `Host` | Moet het adres in de browser zijn, met de poort als die niet 443 is. Bij een verschil krijg je een melding dat de herkomst van het verzoek niet is toegestaan. |
+| `X-Forwarded-Port` | Stel de openbare poort in of verwijder de header. |
+| `X-Forwarded-For` | Het clientadres in het auditlogboek. Zet bij meerdere proxy's `PROXY_FIX_X_FOR` op het aantal vertrouwde proxy's. |
+
+De nginx-voorbeelden in `deploy/nginx/` stellen ze allemaal al in. Voor andere
+proxy's:
+
+**Caddy**
+
+```caddyfile
+console.example.com {
+    reverse_proxy 127.0.0.1:8080 {
+        header_up -X-Forwarded-Port
+    }
+}
+```
+
+**HAProxy**
+
+```haproxy
+frontend console
+    mode http
+    bind :443 ssl crt /etc/haproxy/console.pem ssl-min-ver TLSv1.3
+    http-request set-header X-Forwarded-For %[src]
+    http-request set-header X-Forwarded-Proto https
+    http-request set-header X-Forwarded-Host %[req.hdr(host)]
+    http-request del-header X-Forwarded-Port
+    default_backend console
+backend console
+    mode http
+    server local 127.0.0.1:8080
+```
+
+**Apache**
+
+```apache
+<VirtualHost *:443>
+    ServerName console.example.com
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/certs/console.pem
+    SSLCertificateKeyFile /etc/ssl/private/console.key
+    ProxyPreserveHost On
+    RequestHeader unset X-Forwarded-Port
+    RequestHeader set X-Forwarded-Proto https
+    ProxyPass / http://127.0.0.1:8080/
+    ProxyPassReverse / http://127.0.0.1:8080/
+</VirtualHost>
+```
+
+Caddy stelt de overige headers zelf in. Apache heeft `mod_ssl`, `mod_headers` en
+`mod_proxy_http` nodig en stelt `X-Forwarded-For` en `X-Forwarded-Host` zelf in.
+Inloggen, cookies, doorverwijzingen en de herkomstcontrole zijn met deze vier
+proxy's getest; zie het [verificatierapport](verification.md).
+
 ## HSTS en eigen certificaten
 
 Deze werkwijze met een lokale CA zet HSTS aanvankelijk uit. Zodra clients de CA

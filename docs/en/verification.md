@@ -2,6 +2,33 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 23 December 2026
+
+### Management console behind four reverse proxies
+
+An isolated console (Flask development server, `MANAGER_SCHEME=http`,
+`PROXY_FIX_ENABLED=true`, `SESSION_COOKIE_SECURE` not set) ran on loopback on an
+Ubuntu 24.04 lab VM. nginx 1.24, Caddy 2.6, HAProxy 2.8 and Apache 2.4 handled
+HTTPS in front of it on non-standard ports, with the headers from
+[Behind a reverse proxy](management-https.md#behind-a-reverse-proxy).
+The client and the proxies ran on the same host.
+
+| Check | nginx, Caddy, HAProxy and Apache |
+| --- | --- |
+| Sign-in from the console's own origin | accepted |
+| Sign-in from another origin | refused (403) |
+| Change request from another origin with a forged `X-Forwarded-Host` | refused (403) |
+| Forged `X-Forwarded-Host` and `X-Forwarded-Port` from the console's own origin | ignored |
+| Forged `X-Forwarded-For` | ignored; the audit log had the address seen by the proxy |
+| HSTS and the language cookie | sent; cookie marked `Secure` |
+| Redirect of a monitor from `/proxy` to `/settings` | stayed on the public address and port |
+
+In the first run the session cookie was not marked `Secure` with any of the
+proxies. The console now does this whenever the request arrived over HTTPS; the
+second run confirmed it. In the first run, Caddy also passed on a forged
+`X-Forwarded-Port`. The console then refused that request. The documented
+configuration removes the header.
+
 ## 22 December 2026
 
 ### Expired internal HA certificate and interrupted policy transfers

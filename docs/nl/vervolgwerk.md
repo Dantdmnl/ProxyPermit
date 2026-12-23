@@ -168,7 +168,7 @@ certificaatbeheer zonder voor elke handeling de terminal te gebruiken.
 - [x] Controleren of een Keepalived-paar zijn HTTPS-instellingen behoudt bij een upgrade en bij het terugzetten van de stand-bynode. Zie de [VMware-proef](verification.md#upgrade-en-rollback-op-een-keepalived-paar-met-https).
 - [ ] Automatische vernieuwing voor extern uitgegeven certificaten onderzoeken, waaronder ACME waar dat past.
 - [x] Ingeschakelde HSTS standaard tot de eigen hostnaam beperken, ongeldige waarden afvangen en uitleggen hoe je het beleid via vertrouwde HTTPS wist.
-- [ ] Cookies en doorverwijzingen met extra reverse-proxyopstellingen verifiëren.
+- [x] Cookies en doorverwijzingen met extra reverse proxy's verifiëren: nginx, Caddy, HAProxy en Apache. Zie [Achter een reverse proxy](beheer-https.md#achter-een-reverse-proxy).
 - [x] Controleren dat HTTPS voor beheer behouden blijft bij upgrade, rollback en herstel op zelfstandige nodes. Zie de [proef op Proxmox](verification.md#beheer-https-bij-upgrade-vernieuwing-en-rollback-op-een-zelfstandige-node).
 - [x] Hetzelfde controleren op beschermde HA-paren, zoals al is gecontroleerd voor Keepalived-paren. Zie de [proef met het beveiligde paar](verification.md#beheer-https-bij-beveiligde-upgrades-en-rollback-op-proxmox).
 
