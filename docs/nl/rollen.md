@@ -8,9 +8,10 @@ Accounts, wachtwoorden, 2FA en rollen worden niet naar de andere HA-node gekopie
 | Taak | Monitor | Proxybeheerder | Systeembeheerder |
 | --- | --- | --- | --- |
 | Status, filterregels en logs bekijken | Ja | Ja | Ja |
+| Geschiedenis van regelwijzigingen bekijken | Ja | Ja | Ja |
 | Filterregels exporteren | Nee | Ja | Ja |
 | Eigen wachtwoord en optionele 2FA beheren | Ja | Ja | Ja |
-| Regels toevoegen, aanpassen, importeren, verwijderen of verplaatsen | Nee | Ja | Ja |
+| Regels toevoegen, aanpassen, importeren, verwijderen, verplaatsen of herstellen | Nee | Ja | Ja |
 | Tinyproxy-configuratie bekijken en proxybeleid aanpassen en publiceren | Nee | Ja | Ja |
 | Tinyproxy herstarten | Nee | Ja | Ja |
 | Servicegebruiker/-groep, luisterbindingen of bestandspaden wijzigen | Nee | Nee | Ja |

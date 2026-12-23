@@ -2,18 +2,18 @@
 import os
 import stat
 import re
-import shutil
 import subprocess
 import logging
 import ipaddress
-from datetime import datetime
 from typing import List, Dict, Optional, Tuple, Any
 from pathlib import Path
 from functools import wraps
 
 from .validators import WhitelistValidator
 from .tinyproxy import atomic_write
-from .files import file_lock
+from .files import DurabilityError, file_lock
+from .filter_history import FilterHistory
+from .native_filter import validate_filter
 
 
 logger = logging.getLogger(__name__)
@@ -46,8 +46,10 @@ class WhitelistManager:
             os.getenv('WHITELIST_ENTRY_LOG_PATH', str(self.whitelist_path.parent / 'whitelist_entry_log.json'))
         )
         
-        # Backup directory
+        # Earlier versions of the filter file
         self.backup_dir = self.whitelist_path.parent / '.backups'
+        self.history = FilterHistory(self.backup_dir)
+        self.last_version: Optional[str] = None
         # Create the backup directory with restricted permissions on Unix.
         import sys
         if sys.platform == 'win32':
@@ -57,46 +59,75 @@ class WhitelistManager:
         
         logger.info(f"WhitelistManager initialized: {self.whitelist_path}")
     
-    def _create_backup(self) -> Optional[Path]:
-        """Back up the current filter file at most once per minute."""
+    def record_version(self, before: str, after: str) -> Optional[Dict[str, Any]]:
+        """Keep the rules from before a change; the caller holds the filter lock."""
+        mode = stat.S_IMODE(self.whitelist_path.stat().st_mode) if self.whitelist_path.exists() else 0o640
+        version = self.history.record(before, after, mode)
+        self.last_version = version['id'] if version else None
+        return version
+
+    def prune_versions(self) -> None:
+        try:
+            self.history.prune()
+        except OSError as error:
+            logger.warning('Could not remove expired filter versions: %s', error)
+
+    def record_publication(self, before: str) -> Optional[str]:
+        """Keep the version that a published draft replaced; the publication itself already succeeded."""
+        self.last_version = None
+        try:
+            self.record_version(before, self.current_content())
+        except (OSError, UnicodeError) as error:
+            logger.warning('Could not keep the previous filter version: %s', error)
+        self.prune_versions()
+        return self.last_version
+
+    def current_content(self) -> str:
+        """The live filter file, exactly as stored."""
         if not self.whitelist_path.exists():
-            logger.warning(f'Filter file does not exist: {self.whitelist_path}')
-            return None
-        
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        backup_path = self.backup_dir / f'whitelist_{timestamp}.txt.bak'
-        
-        # Skip duplicate backups within the same minute.
-        timestamp_minute = datetime.now().strftime('%Y%m%d_%H%M')
-        existing_backups = list(self.backup_dir.glob(f'whitelist_{timestamp_minute}*.txt.bak'))
-        
-        if existing_backups:
-            logger.debug('Skipping backup because one already exists for this minute')
-            return existing_backups[0]
-        
+            return ''
+        with self.whitelist_path.open(encoding='utf-8', newline='') as handle:
+            return handle.read()
+
+    @serialized_change
+    def write_content(self, content: str) -> Tuple[bool, Optional[str]]:
+        """Replace the filter file atomically and keep the previous version."""
+        exists = self.whitelist_path.exists()
         try:
-            shutil.copy2(self.whitelist_path, backup_path)
-            logger.info(f'Backup created: {backup_path}')
-            
-            # Keep the ten most recent backups.
-            self._cleanup_old_backups(keep=10)
-            
-            return backup_path
-        except Exception as e:
-            logger.error(f'Could not create backup: {e}')
-            raise
-    
-    def _cleanup_old_backups(self, keep: int = 10):
-        """Keep only the most recent backups."""
+            version = self.record_version(self.current_content(), content) if exists else None
+        except (OSError, UnicodeError) as error:
+            logger.error('Could not keep the previous filter version: %s', error)
+            return False, 'Could not keep the previous version. Check free disk space and file permissions.'
         try:
-            backups = sorted(self.backup_dir.glob('whitelist_*.txt.bak'))
-            if len(backups) > keep:
-                for old_backup in backups[:-keep]:
-                    old_backup.unlink()
-                    logger.debug(f'Removed old backup: {old_backup}')
-        except Exception as e:
-            logger.warning(f'Could not prune backups: {e}')
-    
+            mode = stat.S_IMODE(self.whitelist_path.stat().st_mode) if exists else 0o644
+            atomic_write(self.whitelist_path, content, mode)
+        except OSError as error:
+            # Never acknowledge activation after a failed or uncertain write.
+            # A durability error can leave the replacement visible; the previous
+            # version then remains available for explicit operator recovery.
+            logger.error('Could not write filter file: %s', error)
+            if version and not isinstance(error, DurabilityError):
+                self.history.discard(version)
+                self.last_version = None
+            return False, 'Could not write the filter file.'
+        self.prune_versions()
+        return True, None
+
+    @serialized_change
+    def restore_version(self, identifier: str) -> Tuple[bool, Optional[str]]:
+        """Return to the rules from before one stored change."""
+        version = next((item for item in self.history.versions() if item['id'] == identifier), None)
+        if version is None:
+            return False, 'This version is no longer available.'
+        try:
+            content = self.history.content(version)
+        except (OSError, UnicodeError):
+            return False, 'This version could not be read.'
+        checks = validate_filter(content, 'ere')
+        if not checks['valid']:
+            return False, checks['errors'][0]
+        return self.write_content(content)
+
     def read_whitelist(self) -> List[Dict[str, Any]]:
         """Read and parse the filter file."""
         entries = []
@@ -243,8 +274,8 @@ class WhitelistManager:
         return '\n'.join(export_lines) + '\n'
     
     @serialized_change
-    def write_whitelist(self, entries: List[str], create_backup: bool = True) -> Tuple[bool, Optional[str]]:
-        """Write filter rules atomically, optionally making a backup first."""
+    def write_whitelist(self, entries: List[str]) -> Tuple[bool, Optional[str]]:
+        """Validate filter rules, keep the previous version and write them atomically."""
         # Validate all rules before writing.
         validated_entries = []
         for idx, entry in enumerate(entries):
@@ -258,24 +289,10 @@ class WhitelistManager:
             
             validated_entries.append(entry)
         
-        # Back up the current file if requested.
-        if create_backup:
-            try:
-                self._create_backup()
-            except Exception as e:
-                return False, f'Could not create backup: {str(e)}'
-        
-        try:
-            mode = stat.S_IMODE(self.whitelist_path.stat().st_mode) if self.whitelist_path.exists() else 0o644
-            atomic_write(self.whitelist_path, ''.join(entry + '\n' for entry in validated_entries), mode)
+        success, error = self.write_content(''.join(entry + '\n' for entry in validated_entries))
+        if success:
             logger.info('Wrote %d rules to the filter file', len(validated_entries))
-            return True, None
-        except OSError as error:
-            # Never acknowledge activation after a failed or uncertain write.
-            # A durability error can leave the replacement visible; its backup
-            # remains available for explicit operator recovery.
-            logger.error('Could not write filter file: %s', error)
-            return False, 'Could not write the filter file.'
+        return success, error
 
     @serialized_change
     def add_entry(self, domain_or_pattern: str, is_comment: bool = False, description: Optional[str] = None) -> Tuple[bool, Optional[str]]:
@@ -498,7 +515,7 @@ class WhitelistManager:
     
     @serialized_change
     def reorder_entries(self, entry_ids: List[int]) -> Tuple[bool, Optional[str]]:
-        """Reorder filter rules without creating a backup."""
+        """Reorder filter rules."""
         current_entries = self.read_whitelist()
         
         if any(type(identifier) is not int for identifier in entry_ids):
@@ -518,8 +535,7 @@ class WhitelistManager:
         # Herorden entries
         new_entries = [current_entries[entry_id]['original'] for entry_id in entry_ids]
         
-        # Reordering does not require a backup.
-        return self.write_whitelist(new_entries, create_backup=False)
+        return self.write_whitelist(new_entries)
     
     def restart_tinyproxy(self) -> Tuple[bool, Optional[str]]:
         """Restart the Tinyproxy service."""
@@ -623,11 +639,11 @@ class WhitelistManager:
     
     @serialized_change
     def replace_all_entries(self, entries: List[str]) -> Tuple[bool, Optional[str]]:
-        """Replace the filter rules and back up the previous file."""
-        return self.write_whitelist(entries, create_backup=True)
+        """Replace all filter rules."""
+        return self.write_whitelist(entries)
     
     @serialized_change
     def append_entries(self, entries: List[str]) -> Tuple[bool, Optional[str]]:
-        """Append filter rules and back up the previous file."""
+        """Append filter rules."""
         current_entries = [entry['original'] for entry in self.read_whitelist()]
-        return self.write_whitelist(current_entries + entries, create_backup=True)
+        return self.write_whitelist(current_entries + entries)

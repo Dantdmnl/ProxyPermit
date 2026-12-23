@@ -253,6 +253,7 @@ small ones alike.
 - [x] Resize the floating log window from the keyboard with a resize button next to the dock button.
 - [x] Find pages, settings and actions with Ctrl+K, and search the filter rules from any page.
 - [x] Show recent changes next to the rules, and filter the rules by kind with the counters above the list.
+- [x] [Review what changed in the rules and return to an earlier version](user-guide.md#review-and-undo-rule-changes).
 - [x] Mark functions that are not available yet as planned, and explain what to use in the meantime.
 
 Windows remain dialogs with the existing confirmation for unsaved input; moving

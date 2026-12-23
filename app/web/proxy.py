@@ -203,6 +203,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
         if type(data.get('activate', False)) is not bool:
             return jsonify(error='activate must be true or false.'), 400
         activating = data.get('activate', False)
+        version = None
         if activating and not activation_supported():
             return jsonify(error='Activation requires a Linux installation with Tinyproxy.'), 400
         if ha_enabled() and not managed_ha():
@@ -222,6 +223,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 action = service_activation_action(config_store().path.read_text(encoding='utf-8-sig'), data['content'])
                 if activating and data.get('activationAction') == 'reload' and action != 'reload':
                     return jsonify(error='Activation requirements changed. Review the configuration again.'), 409
+                previous_rules = manager.current_content() if activating else ''
                 attempts = 0
                 service_attempted = False
 
@@ -242,9 +244,11 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 if activating:
                     complete_filter_publication(filters, app.logger)
                     record_published_policy(manager.whitelist_path, app.logger)
+                    version = manager.record_publication(previous_rules)
             if activating:
                 result['activationAction'] = action
-            audit('tinyproxy_config_saved', revision=result['revision'], activated=activating)
+            audit('tinyproxy_config_saved', revision=result['revision'], activated=activating,
+                  **({'filter_version': version} if version else {}))
             return jsonify(success=True, **result)
         except RevisionConflict as exc:
             return jsonify(error=str(exc)), 409

@@ -258,6 +258,7 @@ kleine schermen.
 - [x] Het zwevende logvenster met het toetsenbord vergroten of verkleinen, met een knop voor de venstergrootte naast de dockknop.
 - [x] Pagina's, instellingen en acties vinden met Ctrl+K, en vanaf elke pagina de filterregels doorzoeken.
 - [x] Recente wijzigingen naast de regels tonen, en de regels op soort filteren met de tellers boven de lijst.
+- [x] [Bekijken wat er in de regels is gewijzigd en terugkeren naar een eerdere versie](werkinstructie.md#regelwijzigingen-bekijken-en-terugdraaien).
 - [x] Functies die nog niet beschikbaar zijn als gepland markeren, met uitleg over wat je intussen kunt gebruiken.
 
 Vensters blijven dialogen met de bestaande bevestiging bij niet-opgeslagen

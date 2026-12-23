@@ -1,0 +1,27 @@
+<dialog id="historyDialog" class="workspace-dialog history-dialog" aria-labelledby="historyTitle">
+    <div class="workspace-panel">
+        <header class="modal-header workspace-dialog-header">
+            <div>
+                <h3 id="historyTitle">{{ _('Change history') }}</h3>
+                <p>{{ _('See what changed in the filter rules and return to an earlier version.') }}</p>
+            </div>
+            <button type="button" class="modal-close-btn" data-close-history aria-label="{{ _('Sluiten') }}">×</button>
+        </header>
+        <div class="history-body">
+            <ul class="history-list" id="historyList" aria-label="{{ _('Changes') }}"></ul>
+            <section class="history-detail" id="historyDetail" aria-labelledby="historyChangeTitle" hidden>
+                <h4 id="historyChangeTitle"></h4>
+                <p class="history-meta" id="historyMeta"></p>
+                <p class="history-note" id="historyInexact" hidden>{{ _('Other changes may be included here, for example a change to the file outside the rule list.') }}</p>
+                <div id="historyChange"></div>
+                {% if permissions.proxy %}
+                <h4>{{ _('Restore the rules from before this change') }}</h4>
+                <p class="history-meta" id="historyScope"></p>
+                <div id="historyRestorePreview"></div>
+                <button type="button" class="button button-primary" id="historyRestore" aria-describedby="historyScope">{{ _('Restore these rules') }}</button>
+                {% endif %}
+            </section>
+        </div>
+        <footer class="workspace-dialog-footer"><p id="historyMessage" role="status"></p></footer>
+    </div>
+</dialog>
