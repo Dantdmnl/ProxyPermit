@@ -1,0 +1,40 @@
+{# Which HA node manages the filter rules, and the two decisions an administrator can take about it. #}
+<div class="policy-writer" id="policyWriter" data-state="" hidden>
+    <p id="policyWriterText" role="status"></p>
+    {% if permissions.admin %}<button type="button" class="button button-primary" id="policyWriterAction" hidden></button>{% endif %}
+</div>
+{% if permissions.admin %}
+<dialog id="policyWriterDialog" class="workspace-dialog policy-writer-dialog" aria-labelledby="policyWriterTitle">
+    <form id="policyWriterForm" class="workspace-panel">
+        <header class="workspace-dialog-header"><h3 id="policyWriterTitle"></h3></header>
+        <div class="workspace-dialog-body">
+            {% if management_node_role == 'b' %}
+            <p>{{ _('The cluster confirmed that node A is off. Until it returns, you can change the filter rules on this node.') }}</p>
+            <ul>
+                <li>{{ _('A change made on A just before it failed may be missing here. If so, you compare both versions when A returns.') }}</li>
+                <li>{{ _('When A returns, it receives the rules from this node and becomes the manager again.') }}</li>
+                <li>{{ _('Tinyproxy settings, accounts and HA settings are still managed on their own node.') }}</li>
+            </ul>
+            {% else %}
+            <p id="policyWriterMissing" hidden>{{ _('Node B has not returned its rules. If you continue with the rules of this node, changes made on B are replaced when it returns.') }}</p>
+            <div id="policyWriterCompare" hidden>
+                <p>{{ _('Node A published a change that node B had not received when it took over. Red lines exist only on A, green lines only on B.') }}</p>
+                <div id="policyWriterDifference"></div>
+                <fieldset class="policy-writer-choice"><legend>{{ _('Rules to continue with') }}</legend>
+                    <label><input type="radio" name="choice" value="b"> {{ _('Rules of node B') }}</label>
+                    <label><input type="radio" name="choice" value="a"> {{ _('Rules of node A') }}</label>
+                </fieldset>
+                <p>{{ _('The other version is replaced on both nodes. Each node keeps a backup of its own previous rules.') }}</p>
+            </div>
+            {% endif %}
+            <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+            <label id="policyWriterOtp" hidden>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+            <p id="policyWriterError" role="alert"></p>
+        </div>
+        <footer class="workspace-dialog-footer">
+            <button type="button" id="policyWriterCancel" class="button-secondary">{{ _('Annuleren') }}</button>
+            <button type="submit" class="button button-primary" id="policyWriterSubmit"></button>
+        </footer>
+    </form>
+</dialog>
+{% endif %}

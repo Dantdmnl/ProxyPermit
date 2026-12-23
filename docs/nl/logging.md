@@ -147,6 +147,11 @@ HTTPS-activering is herstart. Een actie zonder eindfase na een dag wordt als
 `requires-recovery` vastgelegd. De velden voor pad en IP zijn `-`, omdat het
 record niet uit het verzoek komt dat de actie startte.
 
+Tijdelijk regelbeheer op node B gebruikt dezelfde records voor de roottaak.
+Daarnaast legt B `policy_takeover_queued` en `policy_takeover_finished` vast, en A
+`policy_handback_accepted`, `policy_handback_conflict` en
+`policy_handback_resolved`, alle met de `request_id` van de overname.
+
 ## Persoonsgegevens en de melding
 
 Auditrecords bewaren de beheerdersnaam, gebeurtenis, tijd en noodzakelijke

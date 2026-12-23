@@ -157,7 +157,10 @@ def main():
     if os.name != 'posix' or os.geteuid() != 0:  # pylint: disable=no-member
         return 1
     try:
-        publish(evidence())
+        from scripts.deploy import policy_writer
+        status = evidence()
+        publish(status)
+        policy_writer.export(status)
         if not cluster.reserved():
             from dotenv import dotenv_values
             from scripts.deploy.cluster_setup import refresh

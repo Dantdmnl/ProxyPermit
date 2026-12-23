@@ -17,12 +17,6 @@
     _('Accounts, passwords and 2FA are local. Create the account on each node.'),
     'later-te-onderzoeken', 'topics-for-later-investigation') }}
 {% endif %}
-{% if management_node_role %}
-{{ planned('policy-through-vip', _('Edit rules while node A is unavailable'),
-    _('Let node B temporarily take over rule management when the cluster confirms that node A cannot write.'),
-    _('Node B keeps serving traffic with the last received policy. Change rules on node A once it is available again.'),
-    'beleid-beheren-als-alleen-het-vip-bereikbaar-is', 'managing-policy-when-only-the-vip-is-reachable') }}
-{% endif %}
 
 <dialog class="workspace-dialog command-palette" id="commandPalette" aria-label="{{ _('Search and actions') }}">
     <div class="command-search">
@@ -61,7 +55,6 @@
         {% if permissions.admin %}
         {{ option(_('Synchronize accounts between nodes'), _('Planned'), 'planned', 'data-planned="account-sync"', 'users gebruikers replication') }}
         {% endif %}
-        {% if management_node_role %}{{ option(_('Edit rules while node A is unavailable'), _('Planned'), 'planned', 'data-planned="policy-through-vip"', 'vip backup node b') }}{% endif %}
     </ul>
     <p class="command-status" id="commandStatus" role="status" data-empty="{{ _('Nothing found.') }}"></p>
     <p class="command-help" aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> {{ _('Select') }} <kbd>Enter</kbd> {{ _('Open') }} <kbd>Esc</kbd> {{ _('Sluiten') }}</p>

@@ -128,7 +128,8 @@ het gebruikte platform.
 - [x] De oorzaak van incidentele time-outs van de VIP-monitor onderzoeken: de labgasten met 1 vCPU pauzeerden 15 tot 38 seconden bij drukte op de host. Een vastgelopen gezondheidscontrole krijgt nu nog één poging, en nieuwe clusters geven de monitor 20 seconden. Zie de [diagnose](verification.md#time-outs-van-de-vip-monitor-herleid-tot-gepauzeerde-gasten).
 - [x] Het VIP verplaatsbaar houden na automatische updates: waarschuwen voordat fencingtokens verlopen, een enkele VIP-fout laten verlopen en voorkomen dat needrestart clusterdiensten herstart. Zie het [labincident](verification.md#vip-onbereikbaar-na-automatische-updates-op-een-beveiligd-proxmox-paar).
 
-B blijft na verkeersovername alleen-lezen voor gedeeld proxybeleid. Een witness
+B blijft na verkeersovername alleen-lezen voor gedeeld proxybeleid, behalve voor
+[filterregels zolang A bevestigd uit staat](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat). Een witness
 moet niet afhankelijk zijn van hetzelfde storingspunt als de proxynodes.
 Zie de [HA-handleiding](hoge-beschikbaarheid.md) voor de voorwaarden en de
 [acceptatieproeven](verification.md#acceptatieproeven-voor-beschermde-ha-in-v140)
@@ -232,14 +233,15 @@ andere node niet automatisch beschikbaar.
 
 Sommige beheernetwerken geven alleen toegang tot het VIP. In de huidige
 beschermde opstelling kan B het verkeer blijven bedienen nadat A hersteld is.
-Gedeeld beleid wijzigen kan alleen op A. Een beheerder die via het VIP op B
-uitkomt, kan daardoor geen regel toevoegen.
+Gedeeld beleid wijzigen kan dan alleen op A. Een beheerder die via het VIP op B
+uitkomt, kan pas een regel toevoegen als het VIP terug is op A.
 
 - [x] A na herstel weer de voorkeursnode voor beheer maken. Ontwerp automatische terugkeer van het VIP naar A nadat de node een tijd stabiel is en quorum, fencing en actueel beleid zijn bevestigd. Test dat het VIP niet heen en weer verhuist als A steeds kort uitvalt. Zie [automatische terugkeer](hoge-beschikbaarheid.md#het-vip-automatisch-terugzetten).
-- [ ] Beleidsbeheer via het VIP mogelijk houden zolang A onbereikbaar is. Zorg dat maar één geauthenticeerde node tegelijk mag publiceren. Geef B pas schrijfrecht als quorum en fencing bevestigen dat A niet meer kan schrijven. Trek beleidsrevisies gelijk voordat A het schrijfrecht terugkrijgt.
+- [x] Node B de filterregels laten beheren zolang A bevestigd uit staat, met één vastgelegde schrijver tegelijk en een gecontroleerde teruggave aan A. Zie [filterregels op B beheren](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat).
+- [ ] Deze overname testen op het beschermde Proxmox-paar: stroomuitval van A, de terugkeer, een conflict en opnieuw uitval tijdens de teruggave.
 - [ ] Testen vanuit een beheernetwerk dat alleen het VIP toestaat. Controleer of een systeembeheerder na overname en na terugkeer van A een regel kan toevoegen, met lokale aanmelding, rolcontrole, auditregistratie en bescherming tegen dubbele publicatie.
 
-Voorgesteld ontwerp om regels op B te wijzigen (nog niet gebouwd):
+Zo werkt het wijzigen van regels op B:
 
 1. **Eén schrijver, vastgelegd door het cluster.** De gerepliceerde configuratie
    van Pacemaker legt vast welke node mag schrijven. Alleen een deel van het cluster

@@ -123,6 +123,7 @@
                     <div><dt>{{ _('Failover protection') }}</dt><dd id="clusterProtection">—</dd></div>
                     <div><dt>{{ _('Beleid synchroniseren') }}</dt><dd id="clusterPolicy">—</dd></div>
                 </dl>
+                {% include "_policy_writer.html" %}
             </section>
             {% endif %}
         </div>
@@ -350,6 +351,7 @@
     <script defer src="{{ url_for('static', filename='js/manager.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/activity.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/history.js', v=app_version) }}"></script>
+    {% if management_node_role %}<script defer src="{{ url_for('static', filename='js/policy-writer.js', v=app_version) }}"></script>{% endif %}
     <script defer src="{{ url_for('static', filename='js/rule-dialog.js', v=app_version) }}"></script>
 
     <!-- Merge Modal -->

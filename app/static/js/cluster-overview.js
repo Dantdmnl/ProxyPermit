@@ -112,6 +112,7 @@
         const policyElement = document.getElementById('clusterPolicy');
         const policyText = !policy ? 'Synchronisatiestatus kon niet worden geladen.'
             : !policy.paired ? 'Nodes zijn nog niet gekoppeld.'
+            : policy.reason === 'local-writer' ? 'Node B manages the filter rules until node A returns.'
             : policy.reason === 'local-recovery' ? 'Policy synchronization paused for recovery on this node.'
             : policy.reason === 'stale-primary' ? 'Policy history does not match. Review recovery on A before synchronizing.'
             : policy.certificate === 'expired' || policy.reason === 'certificate-expired'
@@ -145,6 +146,7 @@
             if (!result.managed) { panel.hidden = true; return; }
             overview = result;
             overviewAt = Date.now();
+            window.dispatchEvent(new CustomEvent('proxypermit:cluster-overview', { detail: result }));
             clearTimeout(expiry);
             expiry = setTimeout(render, STALE_AFTER);
         } catch {

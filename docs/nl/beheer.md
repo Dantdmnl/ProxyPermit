@@ -317,11 +317,11 @@ worden opgevraagd. Het beleid en bestaande proxyverbindingen blijven tijdens de
 sleutelrotatie behouden. Certificaatvernieuwing is een afzonderlijke handeling.
 
 Gebruik je het oudere nginx-voorbeeld voor interne TLS? Sta dan vóór de rotatie
-ook `/internal/ha/credential-commit` toe, naast `enroll` en `policy`. Behoud de
+ook `/internal/ha/credential-commit` en `/internal/ha/handback` toe, naast `enroll` en `policy`. Behoud de
 beperking tot het bronadres van de peer en weiger alle andere paden. Maak een
 back-up, voer `sudo nginx -t` uit en herlaad daarna nginx. Het bijgewerkte voorbeeld
 staat in `deploy/nginx/proxypermit-ha.conf.example`. Het beheerde Gunicorn-TLS-endpoint
-beperkt de toegang al tot deze drie machine-endpoints. Stel de beheerinterface
+beperkt de toegang al tot deze vier machine-endpoints. Stel de beheerinterface
 niet via deze interne listener beschikbaar.
 
 ## Het interne HA-certificaat vernieuwen
@@ -421,7 +421,8 @@ heeft overgenomen. OS-pakketten, de Keepalived-configuratie en clusterservices
 blijven behouden. Na controle van de beheerinterface en de proxy herstelt hij de
 oorspronkelijke standby-instelling en geeft hij de reservering vrij. Wacht op een
 stabiele clusterstatus voordat je de tweede node bijwerkt. Gedeeld beleid wordt
-nog steeds op A gepubliceerd; VIP-overname geeft B geen schrijfrechten.
+nog steeds op A gepubliceerd; VIP-overname geeft B geen schrijfrechten. Na elke
+start blijven de regels op A alleen-lezen tot het cluster bevestigt dat A ze beheert.
 
 Na een afgeronde clusterupgrade kun je de vorige applicatieversie
 terugzetten. Gebruik de back-upnaam die de laatste clusterupgrade heeft

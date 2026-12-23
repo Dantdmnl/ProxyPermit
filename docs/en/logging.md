@@ -140,6 +140,11 @@ for HTTPS activation. An operation without a final phase after one day is
 recorded as `requires-recovery`. Its path and IP fields are `-`, because the
 record does not come from the request that queued it.
 
+Temporary rule management on node B uses the same records for its root job. It
+adds `policy_takeover_queued` and `policy_takeover_finished` on B, and
+`policy_handback_accepted`, `policy_handback_conflict` and
+`policy_handback_resolved` on A, all with the `request_id` of the takeover.
+
 ## Personal data and the notice
 
 Audit records retain the administrator username, event, time and necessary

@@ -42,7 +42,9 @@ These are two separate jobs:
 | Change and copy policy | Publish on A; B fetches and applies it automatically |
 | Handle client traffic | The healthy node holding the VIP serves clients |
 
-If B takes over traffic, it stays read only for shared policy. Accounts,
+If B takes over traffic, it stays read only for shared policy. On a protected
+cluster, an administrator can [manage filter rules on B](#manage-filter-rules-on-b-while-a-is-off)
+while A is confirmed off. Accounts,
 passwords, 2FA and host-specific settings stay local. HA is not a backup of
 those files, and it does not protect against both servers losing power together.
 
@@ -501,6 +503,63 @@ automatic move does the same. Planned maintenance or standby of A does not
 count. Find the cause, then run `return-to-a`; a successful manual return
 re-enables the automatic return. `status` shows the setting, any suspension and
 when the next return is possible.
+
+### Manage filter rules on B while A is off
+
+On a protected cluster, B can temporarily manage the filter rules when A is off.
+Both nodes need a version with this function, and B must have fetched A's policy
+at least once with it. Update both nodes before you need it.
+
+**Take over on B.** Sign in on B as a system administrator. The cluster overview
+shows **Manage rules here** when all of these hold:
+
+- B has quorum, serves the VIP and has working fencing;
+- the hypervisor confirmed that A is off, through fencing that happened after A
+  left the cluster. An unreachable A is not enough;
+- B has no pending changes, and its active rules are the ones it received from A.
+
+Otherwise the overview names the missing condition. Confirm with your password
+and optional 2FA. The takeover never happens by itself, because a change
+published on A just before it failed may not have reached B. Afterwards everyone
+who may edit rules can do so on B. Tinyproxy settings, accounts and HA settings
+are still managed on their own node.
+
+A normal shutdown of A does not involve fencing, so it gives no proof. If A must
+stay off, let the cluster confirm it on B:
+
+```bash
+sudo stonith_admin --off NODE_A_NAME
+```
+
+This cuts the power of A. Check the name with `sudo crm_mon -1` first. If B
+itself restarts while A is off, it needs new proof in the same way.
+
+**When A returns.** Start A as usual. On a protected cluster, A keeps its rules
+read only after every start until the cluster confirms that it manages them. B
+stops editing, offers its rules to A and waits until A has published them. Then
+A manages the rules again. This normally takes less than a minute and needs no
+action.
+
+**When both nodes changed.** If A had published a change that B never received,
+nothing is replaced automatically. A shows **Compare and choose**: a system
+administrator sees which rules exist only on A or only on B and chooses one of
+the two versions. The other version is replaced on both nodes; each node keeps a
+backup of its own previous rules under **History**.
+
+**When B does not come back.** If B is lost before it returned its rules, choose
+**Continue with the rules of this node** on A. Changes made on B are then
+replaced when it returns. Do this before you replace B permanently: `rotate-key`
+refuses while B is still recorded as the manager.
+
+On either node, this read-only command shows who manages the rules:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.policy_writer --status
+```
+
+If your own nginx configuration serves the internal HA endpoint, also allow
+`/internal/ha/handback`; see `deploy/nginx/proxypermit-ha.conf.example`.
 
 ### Check a stopped or failing VIP
 

@@ -22,6 +22,7 @@ from ..core.ha_policy import MAX_TRANSFER, baseline, issue_invite, merge_policy,
 from ..core.tinyproxy import (ConfigError, DIRECTIVES, PolicyCheckpointError, PolicyCompletionError, RevisionConflict,
                              TinyproxyConfigStore, atomic_write, summary, validate, revision as config_revision)
 from . import ha_replication as replication
+from . import policy_writer as writer
 from .permissions import POLICY_DIRECTIVES, PolicyPermissionError, ensure_policy_only
 
 PENDING_CHANGES = 'Configuration changes are pending. Activate them through Proxy configuration first.'
@@ -89,8 +90,19 @@ def activation_supported():
     return os.name != 'nt' and os.getenv('DEMO_MODE', 'false').lower() != 'true'
 
 
-def paired_standby():
-    return managed_ha() and os.getenv('PROXYPERMIT_HA_NODE') == 'b' and replication.state('peer').is_file()
+def policy_obstacle():
+    """Why this node may not change shared proxy policy now, or None."""
+    if not managed_ha():
+        return None
+    if os.getenv('PROXYPERMIT_HA_NODE') == 'b':
+        return writer.B_STANDBY if replication.state('peer').is_file() else None
+    return writer.A_WAITING if writer.primary_waits() else None
+
+
+def rules_obstacle():
+    """Like policy_obstacle, but node B may change filter rules while it temporarily manages them."""
+    obstacle = policy_obstacle()
+    return None if obstacle == writer.B_STANDBY and cluster.reserved() and writer.local_writer() else obstacle
 
 
 def record_published_policy(filter_path, logger):
@@ -154,7 +166,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 store = config_store()
                 filters = TinyproxyConfigStore(manager.whitelist_path)
                 recovery_required = policy_recovery_required(store, filters)
-                editable = not recovery_required and (not ha_enabled() or managed_ha()) and not paired_standby()
+                editable = not recovery_required and (not ha_enabled() or managed_ha()) and not policy_obstacle()
                 result = store.read()
                 active_content = store.path.read_text(encoding='utf-8-sig') if store.path.exists() else ''
                 access_safety = read_profile()
@@ -312,6 +324,8 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
             peer = replication.read_state('peer')
             if not peer:
                 return
+            if app.extensions['ha_writer_step'](peer):
+                return
             previous = replication.read_state('applied-policy')
             last_status = replication.read_state('replication-status') or {}
             primary = {key: last_status[key] for key in ('primaryRevision', 'primaryChecked', 'certificateExpires')
@@ -325,7 +339,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                     peer = pruned
                 def fetch_policy():
                     return replication.fetch_primary(certificates.allowed_pins(peer), peer['key'], 'policy',
-                                                   previous['revision'] if previous else '',
+                                                   previous['revision'] if previous and not previous.get('diverged') else '',
                         credential_version=peer.get('credentialVersion', ''),
                         certificate_prepared=(peer.get('certificatePending') or {}).get('id', ''),
                         certificate_version=peer.get('certificateVersion', ''))
@@ -355,6 +369,10 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                     peer = {**peer, 'credentialState': 'complete'}
                     replication.write_state('peer', peer)
                     audit('ha_peer_key_confirmed')
+                # Node B may only take over from a node A that stays read only afterwards.
+                if policy.get('writerProtocol') != peer.get('writerProtocol'):
+                    peer = {**peer, 'writerProtocol': policy.get('writerProtocol')}
+                    replication.write_state('peer', peer)
                 primary = dict(primaryRevision=policy['revision'], primaryChecked=int(time.time()))
                 expires = getattr(policy, 'certificate_expires', None)
                 if type(expires) is int:
@@ -373,11 +391,11 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                     desired = baseline(updated, policy['filters'])
                     if previous and current != previous['baseline'] and current != desired:
                         raise RevisionConflict('The standby policy has local changes. Review the active files.')
-                    if not previous or previous['revision'] != policy['revision']:
+                    if not previous or previous['revision'] != policy['revision'] or previous.get('diverged'):
                         filters, _ = filter_store(updated)
                         activate_shared_policy(store, filters, config, content, updated, policy['filters'])
                     if (not previous or previous['revision'] != policy['revision']
-                            or previous.get('generation') != policy.get('generation')):
+                            or previous.get('generation') != policy.get('generation') or previous.get('diverged')):
                         applied = dict(revision=policy['revision'], baseline=desired)
                         if policy.get('generation') is not None:
                             applied['generation'] = policy['generation']
@@ -392,6 +410,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 raise
 
     app.extensions['ha_policy_reconcile'] = reconcile_policy
+    app.extensions['ha_policy_tools'] = dict(filter_store=filter_store, activate=activate_shared_policy)
 
     def replication_summary(role):
         """Return the local view of HA policy replication; never include peer secrets."""
@@ -458,6 +477,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                       peer=dict(lastContact=contact if type(contact) is int else None,
                                 reachable=type(contact) is int and 0 <= now - contact < PEER_CONTACT_WINDOW),
                       policy=policy, protection={key: evidence[key] for key in fields if key in evidence})
+        result['writer'] = app.extensions['policy_writer_overview'](role)
         if app.extensions['has_permission']('admin'):
             result['addresses'] = dict(a=os.getenv('NODE0_ADDRESS', ''), b=os.getenv('NODE1_ADDRESS', ''))
         return jsonify(result), 200, {'Cache-Control': 'no-store'}
@@ -509,9 +529,17 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                         replication.write_state('replication-status', dict(state='reported', revision=acknowledged, checked=int(time.time())))
                     policy = replication.read_state('published-policy')
                     if policy:
-                        return jsonify(**policy, credentialProtocol=1, credentialRotation=credentials.rotation_offer(peer),
+                        return jsonify(**policy, credentialProtocol=1, writerProtocol=writer.PROTOCOL, credentialRotation=credentials.rotation_offer(peer),
                                        credentialVersion=peer.get('credentialVersion'), certificateTransition=certificate), 200, {'Cache-Control': 'no-store'}
                     return '', 409
+            if action == 'handback' and request.method == 'POST' and credentials.authorized(replication.read_state('peer'), token):
+                try:
+                    received = writer.receive_offer(request.get_json(silent=True))
+                except ConfigError:
+                    return '', 400
+                replication.write_state('replication-status', dict(state='reported', checked=int(time.time()),
+                    revision=(replication.read_state('replication-status') or {}).get('revision')))
+                return jsonify(state=received), 200, {'Cache-Control': 'no-store'}
             if action == 'credential-commit' and request.method == 'POST':
                 data = request.get_json(silent=True)
                 peer = replication.read_state('peer')
@@ -731,11 +759,15 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
         # Domain -> ERE conversion must never silently corrupt BRE/fnmatch/URL files.
         if request.method not in ('POST', 'PUT', 'DELETE'):
             return None
-        managed_write = (request.path.startswith('/api/entries') or request.path == '/api/import'
-                         or request.path.startswith('/api/proxy/ha-policy/')
-                         or (request.method == 'PUT' and request.path in ('/api/proxy/config', '/api/proxy/filter')))
-        if managed_write and paired_standby():
-            return jsonify(error='Publish shared proxy policy on the primary HA node.'), 409
+        obstacle = None
+        if request.path.startswith('/api/entries') or request.path == '/api/import':
+            obstacle = rules_obstacle()
+        elif request.method == 'PUT' and request.path in ('/api/proxy/config', '/api/proxy/filter'):
+            obstacle = policy_obstacle()
+        elif request.path.startswith('/api/proxy/ha-policy/') and os.getenv('PROXYPERMIT_HA_NODE') == 'b':
+            obstacle = policy_obstacle()
+        if obstacle:
+            return jsonify(error=obstacle), 409
         if not (request.path.startswith('/api/entries') or request.path == '/api/import'):
             return None
         error = domain_editor_error(manager.whitelist_path)

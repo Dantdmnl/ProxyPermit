@@ -42,7 +42,9 @@ Er zijn twee verschillende taken:
 | Beleid aanpassen en kopiëren | Publiceer op A; B haalt het beleid automatisch op en past het toe |
 | Verkeer afhandelen | De gezonde node met het VIP bedient de apparaten |
 
-Ook als B het verkeer overneemt, pas je er geen gedeeld beleid aan. Accounts,
+Ook als B het verkeer overneemt, pas je er geen gedeeld beleid aan. Op een
+beschermd cluster kan een beheerder wel [filterregels op B beheren](#filterregels-op-b-beheren-terwijl-a-uit-staat)
+zolang A bevestigd uit staat. Accounts,
 wachtwoorden, 2FA en hostgebonden instellingen blijven lokaal. HA is geen back-up
 van die bestanden en beschermt niet tegen bijvoorbeeld stroomuitval van beide servers.
 
@@ -527,6 +529,64 @@ standby van A telt niet mee. Zoek de oorzaak en voer daarna `return-to-a` uit;
 een geslaagde handmatige terugkeer zet de automatische terugkeer weer aan.
 `status` toont de instelling, een eventuele schorsing en wanneer de volgende
 terugkeer mogelijk is.
+
+### Filterregels op B beheren terwijl A uit staat
+
+Op een beschermd cluster kan B tijdelijk de filterregels beheren als A uit staat.
+Beide nodes hebben een versie met deze functie nodig, en B moet het beleid van A
+daarmee minstens één keer hebben opgehaald. Werk dus beide nodes bij voordat je
+dit nodig hebt.
+
+**Overnemen op B.** Meld je op B aan als systeembeheerder. Het clusteroverzicht
+toont **Regels hier beheren** als aan alles is voldaan:
+
+- B heeft quorum, voert het VIP en heeft werkende fencing;
+- de hypervisor heeft bevestigd dat A uit staat, door fencing nadat A het cluster
+  verliet. Een onbereikbare A is niet genoeg;
+- B heeft geen openstaande wijzigingen, en de actieve regels zijn die van A.
+
+Anders noemt het overzicht de ontbrekende voorwaarde. Bevestig met je wachtwoord
+en eventueel 2FA. De overname gebeurt nooit vanzelf: een wijziging die vlak voor
+de uitval op A is gepubliceerd, heeft B misschien niet bereikt. Daarna kan
+iedereen die regels mag bewerken dat op B doen. Tinyproxy-instellingen, accounts
+en HA-instellingen worden nog steeds op hun eigen node beheerd.
+
+Bij gewoon afsluiten van A komt geen fencing kijken, dus dat levert geen bewijs.
+Moet A uit blijven, laat het cluster dat dan op B bevestigen:
+
+```bash
+sudo stonith_admin --off NAAM_NODE_A
+```
+
+Dit schakelt de stroom van A uit. Controleer eerst de naam met `sudo crm_mon -1`.
+Herstart B zelf terwijl A uit staat, dan is op dezelfde manier nieuw bewijs nodig.
+
+**Als A terugkomt.** Start A gewoon. Op een beschermd cluster blijven de regels
+op A na elke start alleen-lezen tot het cluster bevestigt dat A ze beheert. B
+stopt met bewerken, biedt de regels aan A aan en wacht tot A ze heeft
+gepubliceerd. Daarna beheert A de regels weer. Dit duurt normaal minder dan een
+minuut en vraagt geen actie.
+
+**Als beide nodes gewijzigd zijn.** Had A een wijziging gepubliceerd die B nooit
+heeft ontvangen, dan wordt niets automatisch vervangen. A toont **Vergelijken en
+kiezen**: een systeembeheerder ziet welke regels alleen op A of alleen op B staan
+en kiest een van beide versies. De andere versie wordt op beide nodes vervangen;
+elke node bewaart een back-up van de eigen vorige regels onder **Geschiedenis**.
+
+**Als B niet terugkomt.** Gaat B verloren voordat de regels terug zijn, kies dan
+op A **Doorgaan met de regels van deze node**. Wijzigingen op B worden dan
+vervangen zodra B terug is. Doe dit voordat je B definitief vervangt: `rotate-key`
+weigert zolang B nog als beheerder geregistreerd staat.
+
+Dit commando toont op elke node wie de regels beheert en wijzigt niets:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.policy_writer --status
+```
+
+Bedient je eigen nginx-configuratie het interne HA-endpoint? Sta dan ook
+`/internal/ha/handback` toe; zie `deploy/nginx/proxypermit-ha.conf.example`.
 
 ### Een gestopt of haperend VIP onderzoeken
 

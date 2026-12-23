@@ -298,11 +298,12 @@ be retried with B's saved candidate. Policy and existing proxy connections remai
 unchanged during key rotation. Certificate renewal is a separate operation.
 
 If you use the older nginx-based internal TLS example, allow
-`/internal/ha/credential-commit` alongside `enroll` and `policy` before rotating.
+`/internal/ha/credential-commit` and `/internal/ha/handback` alongside `enroll`
+and `policy` before rotating.
 Keep the peer source-address restriction and all other paths denied. Back up the
 configuration, run `sudo nginx -t`, then reload nginx. The updated example is
 `deploy/nginx/proxypermit-ha.conf.example`. The managed Gunicorn TLS endpoint
-already restricts access to these three machine endpoints. Do not expose the
+already restricts access to these four machine endpoints. Do not expose the
 management interface through this internal listener.
 
 ## Renewing the internal HA certificate
@@ -394,7 +395,8 @@ protected VIP. OS packages, Keepalived configuration and cluster services are
 preserved. After checking the manager and native proxy, it restores the exact
 previous standby setting and releases the reservation. Wait for stable cluster
 status before updating the second node. Shared policy is still published on A;
-moving the VIP does not give B write authority.
+moving the VIP does not give B write authority. After each start, A keeps its
+rules read only until the cluster confirms that it manages them.
 
 To roll back the application release after a completed protected upgrade, use
 the current backup name printed by that upgrade. Run the installer that

@@ -63,6 +63,8 @@
         return box;
     }
 
+    window.ruleDifference = difference;
+
     function mark() {
         for (const button of list.querySelectorAll('button')) button.setAttribute('aria-current', String(button.dataset.id === selected));
     }

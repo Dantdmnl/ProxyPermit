@@ -1,3 +1,4 @@
+import time
 import unittest
 from xml.etree import ElementTree as ET
 
@@ -57,7 +58,7 @@ class RecordTests(unittest.TestCase):
 
 class FencingProofTests(unittest.TestCase):
     def fenced(self, *events, last_online=FENCED_AT - 10, **node):
-        return writer.peer_fenced(monitor(events, **node), 'node-b', 'node-a', last_online)
+        return writer.fenced_at(monitor(events, **node), 'node-b', 'node-a', last_online)
 
     def test_confirmed_power_off_after_departure_is_proof(self):
         self.assertTrue(self.fenced({}))
@@ -96,20 +97,40 @@ class DecisionTests(unittest.TestCase):
             self.assertEqual(writer.takeover_obstacle({**status, **change}, **good), 'cluster-unconfirmed')
         self.assertEqual(writer.takeover_obstacle({}, **good), 'cluster-unconfirmed')
 
-    def test_never_more_than_one_writer(self):
-        for recorded in (None, dict(owner='node-a'), dict(owner='node-b')):
-            allowed = [writer.may_write(node, name, recorded, confirmed_since_boot=True) for node, name in (('a', 'node-a'), ('b', 'node-b'))]
-            self.assertEqual(sum(allowed), 1, recorded)
-            self.assertFalse(writer.may_write('a', 'node-a', recorded, confirmed_since_boot=False))
+    def state(self, **values):
+        return dict(dict(version=1, checked=1000, enforced=True, confirmed=True, quorate=True, peerOnline=False, obstacle=None,
+                         owner=None, token=TOKEN, base=BASE, fencedAt=None), **values)
+
+    def test_node_a_writes_only_after_the_cluster_confirmed_it(self):
+        self.assertTrue(writer.may_write('a', self.state()))
+        # The confirmation lasts until a restart, also when the cluster status is no longer refreshed.
+        self.assertTrue(writer.may_write('a', self.state(quorate=False), now=9999))
+        self.assertFalse(writer.may_write('a', None))
+        self.assertFalse(writer.may_write('a', self.state(confirmed=False)))
+        self.assertFalse(writer.may_write('a', self.state(owner='peer')))
+        self.assertTrue(writer.may_write('a', self.state(enforced=False, confirmed=False)))
+
+    def test_node_b_writes_only_with_current_proof(self):
+        good = self.state(owner='local', fencedAt=900)
+        self.assertTrue(writer.may_write('b', good, now=1005))
+        for change in (dict(owner=None), dict(owner='peer'), dict(quorate=False), dict(fencedAt=None)):
+            self.assertFalse(writer.may_write('b', {**good, **change}, now=1005), change)
+        self.assertFalse(writer.may_write('b', good, now=1100))
+        # After offering its rules, B waits until A is proven off again.
+        self.assertFalse(writer.may_write('b', good, offered=950, now=1005))
+        self.assertTrue(writer.may_write('b', good, offered=850, now=1005))
 
     def test_handback_never_overwrites_a_newer_publication(self):
-        recorded = dict(token=TOKEN, base=BASE)
-        offer = dict(token=TOKEN, base=BASE, revision='c' * 64)
-        self.assertEqual(writer.handback(recorded, BASE, offer), 'accept')
-        self.assertEqual(writer.handback(recorded, 'c' * 64, offer), 'complete')
-        self.assertEqual(writer.handback(recorded, 'd' * 64, offer), 'conflict')
-        self.assertEqual(writer.handback(None, BASE, offer), 'refuse')
-        self.assertEqual(writer.handback(recorded, BASE, {**offer, 'token': 'd' * 32}), 'refuse')
+        state = self.state(owner='peer', checked=int(time.time()))
+        offer = dict(token=TOKEN, base=BASE, offered='c' * 64)
+        self.assertEqual(writer.handback(state, live=BASE, **offer), 'accept')
+        self.assertEqual(writer.handback(state, live='c' * 64, **offer), 'accept')
+        self.assertEqual(writer.handback(state, live='c' * 64, accepted='c' * 64, **offer), 'complete')
+        self.assertEqual(writer.handback(state, live='d' * 64, accepted='d' * 64, **offer), 'accept')
+        self.assertEqual(writer.handback(state, live='d' * 64, **offer), 'conflict')
+        self.assertEqual(writer.handback(state, live=BASE, **{**offer, 'token': 'd' * 32}), 'refuse')
+        for change in (dict(owner=None), dict(owner='local'), dict(confirmed=False), dict(checked=1)):
+            self.assertEqual(writer.handback({**state, **change}, live=BASE, **offer), 'refuse', change)
 
 
 if __name__ == '__main__':

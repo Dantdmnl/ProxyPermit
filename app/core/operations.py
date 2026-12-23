@@ -15,7 +15,7 @@ from .tinyproxy import atomic_write
 
 COMPLETED = 'completed'
 RECOVERY = 'requires-recovery'
-OPERATIONS = ('management_https', 'cluster_web_preparation', 'ha_setup', 'console_update')
+OPERATIONS = ('management_https', 'cluster_web_preparation', 'ha_setup', 'console_update', 'policy_writer')
 # An operation whose service never reports a final phase is settled after a day.
 ABANDONED = 86400
 LIMIT = 32

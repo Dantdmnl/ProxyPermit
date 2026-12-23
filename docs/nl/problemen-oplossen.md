@@ -108,7 +108,16 @@ publiceert.
 
 Dat is normaal bij een gekoppelde back-upnode. Pas gedeeld beleid op A aan, ook wanneer
 B het VIP heeft. Herstel A als deze niet beschikbaar is. Trek de koppeling niet in
-om de beperking te omzeilen. Lees [Hoge beschikbaarheid](hoge-beschikbaarheid.md).
+om de beperking te omzeilen. Op een beschermd cluster kan een systeembeheerder
+[filterregels op B beheren](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat)
+zolang A bevestigd uit staat; het clusteroverzicht toont wat er ontbreekt.
+
+## Regels op A zijn na een herstart alleen-lezen
+
+Op een beschermd cluster wacht A tot het cluster bevestigt dat A de regels
+beheert. Dat duurt enkele seconden nadat A deelneemt. Blijft het zo, bekijk dan
+het clusteroverzicht op A: misschien ontbreekt quorum, geeft B de regels nog
+terug of wacht B op jouw keuze.
 
 ## De nodes tonen verschillende revisies of het VIP verhuist niet
 
