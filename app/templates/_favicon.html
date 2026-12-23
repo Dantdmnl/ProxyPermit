@@ -1,1 +1,2 @@
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg', v=app_version) }}">
+{% if brand.icon %}<link rel="icon" type="{{ brand.icon }}" href="{{ brand.logo }}">
+{%- else %}<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg', v=app_version) }}">{% endif %}

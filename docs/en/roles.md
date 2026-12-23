@@ -16,7 +16,7 @@ accounts, passwords, 2FA and roles are not copied to the other HA node.
 | View Tinyproxy configuration and edit/publish proxy policy | No | Yes | Yes |
 | Restart Tinyproxy | No | Yes | Yes |
 | Change service user/group, listener bindings or file paths | No | No | Yes |
-| Change the house style: name, accent colour and logo | No | No | Yes |
+| Change the house style: name, accent colour, logo and sign-in text | No | No | Yes |
 | Create/join/retire HA nodes or revoke pairing | No | No | Yes |
 | Add/remove users or change roles | No | No | Yes |
 | Sign out all sessions | No | No | Yes |

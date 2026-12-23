@@ -126,16 +126,26 @@ sudo journalctl --namespace=proxypermit -u keepalived.service -n 100 --no-pager
 ## Use your own house style
 
 Under **Settings → Appearance → House style**, a system administrator sets a
-name, an accent colour and a logo. Everyone sees them, also on the sign-in page;
+name, an accent colour, a logo and a text for the sign-in page. Everyone sees them, also on the sign-in page;
 "ProxyPermit" stays visible in small text.
 
 - **Accent colour:** used for buttons, links and the current page. ProxyPermit
   makes the colour darker for the light theme and lighter for the dark theme
   when text would otherwise be hard to read. The samples show the result.
-- **Logo:** a PNG, JPEG or WebP image of at most 256 KB. SVG files are not
-  accepted, because they can contain scripts. A wide logo replaces the name in
-  the sidebar. The sidebar is dark: if the logo has dark text, enable
-  **White background behind the logo**.
+- **Logo:** a PNG, JPEG, WebP or SVG image of at most 10 MB. Your browser removes
+  empty edges and makes large images smaller. An SVG is converted to a PNG first,
+  because SVG files can contain scripts; the server stores only PNG, JPEG or WebP.
+- **Logo size:** small, medium or large. A medium or large logo gets its own row
+  above the name in the sidebar and on the sign-in page.
+- **Show the name with the logo:** turn this off if the logo already contains the
+  name. For a wide logo it is off at first.
+- **White background behind the logo:** use this if the logo has dark text. The
+  sidebar is always dark.
+- **Text on the sign-in page:** for example, how to reach the service desk. Anyone
+  who can open the sign-in page can read it, so do not include internal details.
+
+The preview shows your changes before you save them. The name also appears in the
+browser tab, and a roughly square logo becomes the tab icon.
 
 Clear the fields and choose **Remove** to return to the default. Changes are in
 the audit log as `branding_changed`. The house style is stored on this node in

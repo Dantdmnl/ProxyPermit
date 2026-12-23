@@ -1,3 +1,3 @@
 {# The organization's logo, or the ProxyPermit shield. #}
-{% if brand.logo %}<img class="{{ mark_class }} brand-logo{% if brand.wide %} brand-wide{% endif %}{% if brand.plate %} brand-plate{% endif %}" src="{{ brand.logo }}" alt="">
+{% if brand.logo %}<img class="{{ mark_class }} brand-logo{% if brand.plate %} brand-plate{% endif %}" src="{{ brand.logo }}" alt="{{ brand.name if brand.logoOnly }}">
 {%- else %}<img class="{{ mark_class }}" src="{{ url_for('static', filename='logo.svg', v=app_version) }}" width="{{ mark_size }}" height="{{ mark_size }}" alt="">{% endif %}

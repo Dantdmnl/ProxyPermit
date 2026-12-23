@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ _('Pagina niet gevonden') }} · ProxyPermit</title>
+    <title>{{ _('Pagina niet gevonden') }} · {{ brand.name or 'ProxyPermit' }}</title>
     {% include "_favicon.html" %}
     <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css', v=app_version) }}">

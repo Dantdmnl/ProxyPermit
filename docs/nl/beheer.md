@@ -135,16 +135,27 @@ sudo journalctl --namespace=proxypermit -u keepalived.service -n 100 --no-pager
 ## Je eigen huisstijl gebruiken
 
 Onder **Instellingen → Weergave → Huisstijl** stelt een systeembeheerder een naam,
-accentkleur en logo in. Iedereen ziet ze, ook op de aanmeldpagina; "ProxyPermit"
+accentkleur, logo en tekst voor de aanmeldpagina in. Iedereen ziet ze, ook op de aanmeldpagina; "ProxyPermit"
 blijft klein zichtbaar.
 
 - **Accentkleur:** voor knoppen, links en de huidige pagina. ProxyPermit maakt de
   kleur donkerder voor het lichte thema en lichter voor het donkere thema als
   tekst anders slecht leesbaar is. De voorbeelden tonen het resultaat.
-- **Logo:** een PNG-, JPEG- of WebP-afbeelding van maximaal 256 KB. SVG wordt niet
-  geaccepteerd, omdat zo'n bestand scripts kan bevatten. Een breed logo vervangt
-  de naam in de zijbalk. De zijbalk is donker: heeft het logo donkere tekst, zet
-  dan **Witte achtergrond achter het logo** aan.
+- **Logo:** een PNG-, JPEG-, WebP- of SVG-afbeelding van maximaal 10 MB. Je browser
+  verwijdert lege randen en verkleint grote afbeeldingen. Een SVG wordt eerst
+  omgezet naar PNG, omdat SVG-bestanden scripts kunnen bevatten; de server bewaart
+  alleen PNG, JPEG of WebP.
+- **Logoformaat:** klein, middel of groot. Een middelgroot of groot logo krijgt een
+  eigen rij boven de naam, in de zijbalk en op de aanmeldpagina.
+- **Naam bij het logo tonen:** zet dit uit als de naam al in het logo staat. Bij een
+  breed logo staat het eerst uit.
+- **Witte achtergrond achter het logo:** voor een logo met donkere tekst. De zijbalk
+  is altijd donker.
+- **Tekst op de aanmeldpagina:** bijvoorbeeld hoe je de servicedesk bereikt. Iedereen
+  die de aanmeldpagina kan openen, kan dit lezen; zet er dus geen interne gegevens in.
+
+Het voorbeeld toont je wijzigingen voordat je ze opslaat. De naam staat ook in het
+browsertabblad, en een ongeveer vierkant logo wordt het pictogram daarvan.
 
 Maak de velden leeg en kies **Verwijderen** om terug te gaan naar de standaard.
 Wijzigingen staan als `branding_changed` in het auditlog. De huisstijl staat op deze

@@ -33,8 +33,14 @@
 .signin-brand img { display: block; }
 .signin-brand strong { overflow-wrap: anywhere; line-height: 1.25; }
 .signin-brand small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
-.signin-brand .brand-logo { width: 36px; height: 36px; }
-.signin-brand .brand-wide { width: auto; max-width: 150px; }
+.signin-brand .brand-logo { max-width: min(100%, 180px); max-height: var(--signin-logo); min-height: 24px; }
+[data-logo-size="medium"] .brand-logo { max-width: min(100%, 210px); }
+/* A logo on its own row takes the full width; language and theme move above it. */
+.signin-header.logo-row { flex-direction: column-reverse; align-items: stretch; gap: 14px; }
+.logo-row .signin-controls { justify-content: flex-end; }
+.logo-row .signin-brand { flex-direction: column; align-items: flex-start; }
+[data-logo-size="large"] .brand-logo { max-width: 100%; }
+.signin-message { margin: 18px 0 0; padding: 10px 12px; overflow-wrap: anywhere; background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 8px; }
 .signin-brand .brand-plate { background: #fff; border-radius: 6px; padding: 3px; }
 .signin-languages a {
     display: grid;

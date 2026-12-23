@@ -9,9 +9,10 @@ from pathlib import Path
 
 from .tinyproxy import atomic_write
 
-MAX_NAME, MAX_LOGO = 40, 256 * 1024
+MAX_NAME, MAX_LOGO, MAX_MESSAGE = 40, 256 * 1024, 200
 MAX_SIDE = 4096
-DEFAULT = dict(name='', accent='', plate=False, logo=None)
+SIZES = ('small', 'medium', 'large')
+DEFAULT = dict(name='', accent='', plate=False, size='small', showName=True, message='', logo=None)
 COLOR = re.compile(r'#[0-9a-f]{6}')
 # Backgrounds from the style sheets that text or controls in the accent colour appear on.
 LIGHT, DARK, SIDEBAR = '#f4f6f8', '#223039', '#142b34'
@@ -98,15 +99,23 @@ def image(data):
     return dict(type=kind, width=width, height=height)
 
 
-def clean(name, accent, plate):
-    if not isinstance(name, str) or not isinstance(accent, str) or not isinstance(plate, bool):
+def wide(picture):
+    """A wide logo usually contains the name already."""
+    return bool(picture and picture['width'] > picture['height'] * 1.7)
+
+
+def clean(name, accent, plate, size='small', show_name=True, message=''):
+    if (any(not isinstance(item, str) for item in (name, accent, message)) or size not in SIZES
+            or not isinstance(plate, bool) or not isinstance(show_name, bool)):
         raise BrandingError('Invalid house style.')
-    name, accent = ' '.join(name.split()), accent.strip().lower()
+    name, accent, message = ' '.join(name.split()), accent.strip().lower(), ' '.join(message.split())
+    if len(message) > MAX_MESSAGE or not message.isprintable():
+        raise BrandingError('Use a sign-in text of at most 200 characters.')
     if len(name) > MAX_NAME or not name.isprintable():
         raise BrandingError('Use a name of at most 40 characters.')
     if accent and not COLOR.fullmatch(accent):
         raise BrandingError('Enter a colour as # and six digits, for example #1a5fb4.')
-    return dict(name=name, accent=accent, plate=plate)
+    return dict(name=name, accent=accent, plate=plate, size=size, showName=show_name, message=message)
 
 
 def logo(encoded):
@@ -123,10 +132,12 @@ def read(path):
     """The saved house style, or the default when it is absent or damaged."""
     try:
         value = json.loads(Path(path).read_text(encoding='utf-8'))
-        result = {**clean(value['name'], value['accent'], value['plate']), 'logo': None}
-        if value.get('logo'):
-            result['logo'] = logo(value['logo']['data'])
-        return result
+        if not isinstance(value, dict):
+            raise BrandingError('Invalid house style.')
+        picture = logo(value['logo']['data']) if value.get('logo') else None
+        # Files from before these choices existed keep their appearance.
+        return dict(clean(value['name'], value['accent'], value['plate'], value.get('size', 'small'),
+                          value.get('showName', not wide(picture)), value.get('message', '')), logo=picture)
     except FileNotFoundError:
         return dict(DEFAULT)
 

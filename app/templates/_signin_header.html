@@ -1,7 +1,7 @@
-<header class="signin-header">
+<header class="signin-header{% if brand.ownRow %} logo-row{% endif %}"{% if brand.logo %} data-logo-size="{{ brand.size }}"{% endif %}>
     <div class="signin-brand">
         {% with mark_class='signin-logo', mark_size=36 %}{% include "_brand_mark.html" %}{% endwith %}
-        <strong>{{ brand.name or 'ProxyPermit' }}{% if brand.name %}<small>ProxyPermit</small>{% endif %}</strong>
+        <strong>{% if brand.logoOnly %}<small>ProxyPermit</small>{% else %}{{ brand.name or 'ProxyPermit' }}{% if brand.name %}<small>ProxyPermit</small>{% endif %}{% endif %}</strong>
     </div>
     <div class="signin-controls">
         <nav class="signin-languages" aria-label="{{ _('Taal') }}">

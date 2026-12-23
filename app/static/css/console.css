@@ -48,7 +48,6 @@ body>.container,body>main { max-width:1600px; margin:0; padding:36px 42px 60px; 
 .shell-brand-text { white-space:nowrap; line-height:1.2; }
 .shell-brand .brand-symbol { flex-shrink:0; width:32px; height:32px; border-radius:0; background:none; }
 .brand-logo { object-fit:contain; }
-.shell-brand .brand-logo { height:32px; }
 .shell-brand .brand-plate { background:#fff; border-radius:6px; padding:3px; }
 .shell-brand-text { min-width:0; }.shell-brand-name { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; overflow-wrap:anywhere; }.has-custom-name .shell-brand-name { font-size:14px; letter-spacing:-.2px; }
 .shell-toggle { display:grid; place-items:center; flex:0 0 34px; min-height:34px; padding:0; color:#d9e8e9; background:#1e3840; border:1px solid #43616a; cursor:pointer; }
@@ -211,8 +210,24 @@ body>.container,body>main,.rules-workspace,.settings-layout,.settings-panel,.ent
 body[data-role="monitor"] :is(.entry-actions,.entry-drag-handle) { display:none; }
 body[data-role="monitor"] .entries-list .rule-card { grid-template-columns:minmax(0,1fr); }
 
-/* A wide logo takes the place of the name; a collapsed sidebar shows it as a small mark. */
-.has-wide-logo { flex-direction:column; align-items:flex-start; gap:3px !important; }
-.shell-brand .brand-wide { width:auto !important; max-width:128px; }
-.has-wide-logo .shell-brand-name { display:none; }
-.shell-collapsed .shell-brand .brand-wide { max-width:36px; }
+/* An organization's logo keeps its proportions. Unless it is small and narrow, it gets its own row,
+   with the button next to the name. */
+[data-logo-size] { --nav-logo:32px; --signin-logo:36px; }
+[data-logo-size="medium"] { --nav-logo:48px; --signin-logo:60px; }
+[data-logo-size="large"] { --nav-logo:88px; --signin-logo:112px; }
+.shell-brand .brand-logo { width:auto !important; max-width:100%; height:auto !important; max-height:var(--nav-logo); min-height:min(var(--nav-logo),24px); }
+.logo-only .shell-brand-name { display:none; }
+.shell-brand:is(.logo-only) { flex-direction:column; align-items:flex-start; gap:4px !important; }
+@media(min-width:651px) {
+    :root:not(.shell-collapsed) .shell-top.logo-row { position:relative; }
+    :root:not(.shell-collapsed) .logo-row:not([data-logo-size="large"]) .brand-logo { max-width:75%; }
+    :root:not(.shell-collapsed) .logo-row .shell-brand { flex:1; flex-direction:column; align-items:flex-start; gap:8px; }
+    :root:not(.shell-collapsed) .logo-row .shell-brand-text { display:grid; align-content:center; min-height:34px; padding-right:42px; }
+    :root:not(.shell-collapsed) .logo-row .shell-toggle { position:absolute; right:0; bottom:0; width:34px; }
+    .shell-collapsed .shell-brand .brand-logo { max-width:38px; max-height:38px; }
+}
+@media(max-width:650px) {
+    [data-logo-size] { --nav-logo:32px; }
+    [data-logo-size]:is([data-logo-size="medium"],[data-logo-size="large"]) { --nav-logo:44px; }
+    .shell-brand .brand-logo { max-width:170px; }
+}
