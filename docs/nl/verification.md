@@ -4,6 +4,33 @@
 
 ## 23 december 2026
 
+### Het cluster beheren via alleen het VIP
+
+Hetzelfde Proxmox-paar is beheerd vanaf een client waarvan de firewall beide
+nodeadressen weigerde en alleen het VIP toestond. De client gebruikte een
+SSH-tunnel naar het VIP, met de gecontroleerde hostsleutels van beide nodes en de
+certificaatcontrole van de console ingeschakeld. Elke node had eigen lokale
+accounts voor een beheerder, manager en monitor. `VIP_AUTO_RETURN_DELAY` stond op
+5 minuten.
+
+| Proef | Resultaat |
+| --- | --- |
+| Rollen op beide nodes | De manager kon regels toevoegen. De monitor werd geweigerd (403) en de manager kon het regelbeheer niet overnemen (403) |
+| Stroomuitval van A | De client bereikte B via het VIP. Na de overname door een beheerder konden daar regels worden toegevoegd |
+| A is terug, het VIP staat nog op B | B weigerde wijzigingen (409) en toonde de actuele regels |
+| VIP terug op A | De manager kon weer regels toevoegen. Een regel van B nogmaals toevoegen werd geweigerd, en beide nodes hadden dezelfde regels, elk één keer |
+| Beide nodes gewijzigd | Het VIP bleef op B. Na `return-to-a` door de OS-beheerder is het conflict via het VIP vergeleken en opgelost |
+| Twee overnames op hetzelfde moment | Eén werd gestart en de andere geweigerd (409) |
+| Stroomuitval 2 seconden na een wijziging op A | De regel en het auditrecord met de gebruikersnaam bleven allebei bewaard |
+| Automatische terugkeer na een herstart van A | Het VIP stond 7 minuten na het inschakelen weer op A: één stabiele periode van 5 minuten plus opstarten. Vóór de correctie duurde dit 11 minuten |
+| Upgrade van A na een automatische terugkeer | De automatische terugkeer bleef actief |
+
+De laatste vier rijen zijn uitgevoerd met correcties voor fouten uit de eerste
+proef. Twee gelijktijdige overnames werden allebei als gestart gemeld, hoewel maar
+één node kon schrijven. Een auditrecord van 25 seconden vóór de stroomuitval was
+verdwenen terwijl de regel bleef staan. De terugkeer duurde twee keer de
+ingestelde tijd. Een upgrade van A schortte de automatische terugkeer op.
+
 ### Filterregels op B beheren terwijl A uit staat
 
 Het beveiligde Proxmox-paar (A 8104, B 8107, witness 8106) is met rollend onderhoud
@@ -24,8 +51,7 @@ releasecontroles van de installer lazen de echte clusterreservering van de node 
 stopten de eerste upgrade vóór de omschakeling. Na een snelle terugkeer wachtte B
 tot drie minuten voordat het weer beleid ophaalde.
 
-Niet getest: een beheernetwerk dat alleen het VIP toestaat, en andere
-fencingplatformen dan Proxmox.
+Niet getest: andere fencingplatformen dan Proxmox.
 
 ### Regelgeschiedenis en herstel op een echte proxy
 

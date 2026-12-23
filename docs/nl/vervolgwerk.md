@@ -231,15 +231,16 @@ andere node niet automatisch beschikbaar.
 
 ### Beleid beheren als alleen het VIP bereikbaar is
 
-Sommige beheernetwerken geven alleen toegang tot het VIP. In de huidige
-beschermde opstelling kan B het verkeer blijven bedienen nadat A hersteld is.
-Gedeeld beleid wijzigen kan dan alleen op A. Een beheerder die via het VIP op B
-uitkomt, kan pas een regel toevoegen als het VIP terug is op A.
+Sommige beheernetwerken geven alleen toegang tot het VIP. B kan het verkeer
+blijven bedienen nadat A hersteld is, terwijl A de regels weer beheert. Een
+beheerder die via het VIP op B uitkomt, kan pas een regel toevoegen als het VIP
+terug is op A. Zet automatisch terugzetten aan en bereid beide nodes hierop voor;
+zie [het cluster beheren via het VIP](hoge-beschikbaarheid.md#het-cluster-beheren-als-alleen-het-vip-bereikbaar-is).
 
 - [x] A na herstel weer de voorkeursnode voor beheer maken. Ontwerp automatische terugkeer van het VIP naar A nadat de node een tijd stabiel is en quorum, fencing en actueel beleid zijn bevestigd. Test dat het VIP niet heen en weer verhuist als A steeds kort uitvalt. Zie [automatische terugkeer](hoge-beschikbaarheid.md#het-vip-automatisch-terugzetten).
 - [x] Node B de filterregels laten beheren zolang A bevestigd uit staat, met één vastgelegde schrijver tegelijk en een gecontroleerde teruggave aan A. Zie [filterregels op B beheren](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat).
 - [x] Deze overname testen op het beschermde Proxmox-paar: stroomuitval van A, de terugkeer, een conflict en opnieuw uitval tijdens de teruggave. Zie de [proef](verification.md#filterregels-op-b-beheren-terwijl-a-uit-staat).
-- [ ] Testen vanuit een beheernetwerk dat alleen het VIP toestaat. Controleer of een systeembeheerder na overname en na terugkeer van A een regel kan toevoegen, met lokale aanmelding, rolcontrole, auditregistratie en bescherming tegen dubbele publicatie.
+- [x] Testen vanuit een beheernetwerk dat alleen het VIP toestaat: een regel toevoegen na de overname en na terugkeer van A, met lokale aanmelding, rolcontrole, auditregistratie en bescherming tegen dubbele publicatie. Zie de [proef](verification.md#het-cluster-beheren-via-alleen-het-vip).
 
 Zo werkt het wijzigen van regels op B:
 

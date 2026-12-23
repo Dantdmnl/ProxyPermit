@@ -588,6 +588,31 @@ sudo .venv/bin/python -m scripts.deploy.policy_writer --status
 Bedient je eigen nginx-configuratie het interne HA-endpoint? Sta dan ook
 `/internal/ha/handback` toe; zie `deploy/nginx/proxypermit-ha.conf.example`.
 
+### Het cluster beheren als alleen het VIP bereikbaar is
+
+Laat je beheernetwerk alleen het VIP toe, dan kom je altijd uit op de node die
+het VIP op dat moment heeft. Regel dit voordat je het nodig hebt:
+
+- **Accounts:** maak dezelfde personen aan op A en op B. Accounts, wachtwoorden en
+  2FA zijn lokaal; met een account dat alleen op A bestaat, kun je op B niet
+  inloggen.
+- **SSH-hostsleutels:** elke node heeft een eigen hostsleutel. Na een verhuizing
+  van het VIP waarschuwt SSH dat de sleutel van het VIP is veranderd. Zet die
+  controle niet uit. Lees de vingerafdruk op de console van elke node met
+  `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` en bewaar beide
+  gecontroleerde sleutels voor het VIP-adres in `known_hosts`.
+- **Terugkeer van het VIP:** zet [automatisch terugzetten](#het-vip-automatisch-terugzetten)
+  aan. Zodra A terug is, beheert A de regels weer, maar het VIP blijft op B
+  totdat het wordt verplaatst. Tot dat moment kun je via het VIP geen regels
+  wijzigen.
+- **Beide nodes gewijzigd:** het VIP keert dan niet vanzelf terug, omdat de nodes
+  niet dezelfde regels hebben. De keuze tussen beide maak je op A. Iemand met
+  toegang tot A zelf voert dan eerst [`return-to-a`](#het-vip-terugzetten-naar-a) uit.
+
+Een SSH-tunnel naar het VIP, bijvoorbeeld `ssh -L 8080:127.0.0.1:8080 USER@VIP`,
+stopt als het VIP verhuist. Open hem opnieuw en log in op de andere node. De
+aanmeldpagina toont of dat A of B is.
+
 ### Een gestopt of haperend VIP onderzoeken
 
 Maak via SSH verbinding met het eigen adres van elke node. Vergelijk welke
