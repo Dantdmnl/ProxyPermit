@@ -136,6 +136,83 @@ async function checkBackupAndStatus(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+// Pictures of history, search, docked logs and sign-ins, with example data in place of the fixture's records.
+async function captureFeatures(page, base, locale) {
+    const nl = locale === 'nl';
+    const shot = (target, name) => target.screenshot({ animations: 'disabled', path: path.join(root, 'docs/assets', locale, name) });
+    const at = (day, hour, minute) => new Date(Date.UTC(2026, 11, day, hour, minute)).toISOString();
+    const answers = new Map();
+    const answer = async (pathname, json) => {
+        const match = url => url.pathname === pathname;
+        answers.set(pathname, match);
+        await page.route(match, route => route.fulfill({ json }));
+    };
+    const open = async url => {
+        await page.goto(base + url);
+        await page.addStyleTag({ content: '#demoBanner { display: none !important; } .status-dot { animation: none !important; }' });
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    };
+    await page.setViewportSize({ width: 1360, height: 900 });
+
+    const line = (text, description) => ({ kind: 'rule', text, description });
+    const difference = (added, removed) => ({ added, removed, reordered: false, addedCount: added.length, removedCount: removed.length });
+    const portal = line('*.example.net', nl ? 'Leveranciersportaal' : 'Supplier portal');
+    const old = line('files.example.org', nl ? 'Tijdelijk voor de migratie' : 'Temporary, for the migration');
+    const change = (id, time, user, event, added, removed, sample) => ({ id, time, exact: true, reordered: false, added, removed, sample, user, event });
+    await answer('/api/entries/history', { obstacle: null, changes: [
+        change('c4', at(14, 9, 18), 'j.visser', 'whitelist_add', 1, 0, '*.example.net'),
+        change('c3', at(14, 9, 0), 'j.visser', 'whitelist_delete', 0, 1, 'files.example.org'),
+        change('c2', at(11, 13, 42), 's.bakker', 'whitelist_import', 4, 0, '*.office.com'),
+        change('c1', at(10, 8, 5), 's.bakker', 'whitelist_add', 1, 0, 'github.com')] });
+    await answer('/api/entries/history/c4', { id: 'c4', revision: 'example', change: difference([portal], []), restore: difference([], [portal]) });
+    await answer('/api/entries/history/c3', { id: 'c3', revision: 'example', change: difference([], [old]), restore: difference([old], [portal]) });
+    await open('/?lang=' + locale);
+    await page.locator('.entry-item').first().waitFor();
+    await page.locator('#openHistory').click();
+    await page.locator('#historyList button').nth(1).click();
+    await page.locator('#historyRestorePreview li').nth(1).waitFor();
+    await shot(page.locator('#historyDialog'), 'history.png');
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('Control+k');
+    await page.locator('#commandInput').fill('updates');
+    await page.locator('#commandPalette [aria-selected=true]').waitFor();
+    await shot(page.locator('#commandPalette'), 'search.png');
+    await page.locator('#commandPalette').evaluate(dialog => dialog.close());
+
+    const denied = name => ({ timestamp: at(14, 9, 29), service: 'tinyproxy', level: 'NOTICE', message: `Proxying refused on filtered domain "${name}"`, meta: {} });
+    const log = (minute, second, service, level, message) => ({ timestamp: new Date(Date.UTC(2026, 11, 14, 9, minute, second)).toISOString(), service, level, message, meta: {} });
+    const logs = [log(30, 4, 'tinyproxy', 'INFO', 'CONNECT github.com:443 HTTP/1.1'), denied('cdn.example.org'), denied('fonts.example.org'),
+        log(27, 41, 'tinyproxy', 'INFO', 'CONNECT outlook.office.com:443 HTTP/1.1'), log(18, 2, 'manager', 'INFO', 'Tinyproxy configuration reloaded')];
+    const isLogs = url => url.pathname === '/api/logs' && url.searchParams.get('limit') !== '60';
+    answers.set('logs', isLogs);
+    await page.route(isLogs, route => route.fulfill({ json: { logs, pagination: { total: logs.length, offset: 0, hasMore: false } } }));
+    await page.locator('#shellNavigation a[href*="logs"]').click();
+    await page.locator('#loggingModal .log-row').first().waitFor();
+    if (await page.locator('#logDockToggle').getAttribute('aria-pressed') !== 'true') await page.locator('#logDockToggle').click();
+    await page.locator('#nodeHostname').evaluate(value => { value.textContent = 'proxy-01'; });
+    await page.setViewportSize({ width: 1360, height: 1160 });
+    await page.locator('#loggingModal').getByText(/^(Last fetched at|Laatst opgehaald om)/).last().evaluate((label, dutch) => {
+        label.textContent = dutch ? 'Laatst opgehaald om 10:30:10' : 'Last fetched at 10:30:10';
+    }, nl);
+    await page.evaluate(() => window.scrollTo(0, document.querySelector('.entries-list').getBoundingClientRect().top + scrollY - 170));
+    await shot(page, 'logs-docked.png');
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await page.locator('#logDockToggle').click();
+    await page.keyboard.press('Escape');
+
+    const signIn = (time, user, success, address, client, newAddress = false) => ({ time, success, event: success ? 'login_success' : 'login_failed',
+        user, address, name: '', client, method: 'local', newAddress });
+    await answer('/api/sign-ins', { everyone: true, days: 30, addressMode: 'full', partial: false, items: [
+        signIn(at(14, 8, 54), 'j.visser', true, '192.0.2.24', 'Firefox · Windows'), signIn(at(14, 8, 53), 'j.visser', false, '192.0.2.24', 'Firefox · Windows'),
+        signIn(at(13, 13, 30), 's.bakker', true, '198.51.100.7', 'Edge · Windows', true), signIn(at(12, 7, 48), 's.bakker', true, '192.0.2.31', 'Edge · Windows')] });
+    await open('/settings?lang=' + locale);
+    await page.locator('#signInList li').first().waitFor();
+    await shot(page.locator('#sign-ins'), 'sign-ins.png');
+    for (const match of answers.values()) await page.unroute(match);
+    await page.goto(base + '/?lang=' + locale);
+}
+
 async function checkModeAndCapture(page, base, filterPath) {
     for (const locale of ['en', 'nl']) {
         await page.goto(base + '/proxy?lang=' + locale);
@@ -256,6 +333,7 @@ async function checkModeAndCapture(page, base, filterPath) {
             await page.screenshot({ animations: 'disabled', path: path.join(directory, 'overview-mobile.png') });
             await page.setViewportSize({ width: 1360, height: 900 });
             await page.evaluate(() => document.documentElement.dataset.theme = 'light');
+            await captureFeatures(page, base, locale);
             writeFileSync(filterPath, originalRules);
             await page.unroute(isActivity);
         }
@@ -415,6 +493,29 @@ async function checkFilterHistory(page, base) {
 }
 
 // A docked log window continues on the next page as the user left it.
+async function checkRegexRule(page, base, filterPath) {
+    const original = readFileSync(filterPath, 'utf8');
+    writeFileSync(filterPath, '^mirror[0-9]+\\.example\\.net$  # Old\n||ads.example.com^\n');
+    for (const [language, warning, description] of [['en', /matches every destination/, 'Mirrors'], ['nl', /past op elke bestemming/, 'Spiegels']]) {
+        await page.goto(base + '/?lang=' + language);
+        await page.locator('.rule-warning').filter({ hasText: warning }).waitFor();
+        assert.equal(await page.locator('.rule-warning').count(), 1);
+        // A real expression has no domain name, but its description must stay editable.
+        await page.locator('button[onclick="editEntry(0)"]').click();
+        assert.equal(await page.locator('#editDomain').inputValue(), '');
+        await page.locator('#editDescription').fill(description);
+        await page.locator('#editAutoRestart').uncheck();
+        const update = page.waitForResponse(response => response.request().method() === 'PUT');
+        await page.locator('#saveEditButton').click();
+        assert.equal((await update).status(), 200);
+        assert.deepEqual(readFileSync(filterPath, 'utf8').split(/\r?\n/),
+            [`^mirror[0-9]+\\.example\\.net$  # ${description}`, '||ads.example.com^', '']);
+        await page.waitForFunction(() => !document.getElementById('editModal').classList.contains('show'));
+    }
+    writeFileSync(filterPath, original);
+    await page.goto(base + '/?lang=en');
+}
+
 async function checkDockedNavigation(page) {
     const lines = Array.from({ length: 80 }, (_, index) => ({ timestamp: new Date(Date.now() - index * 1000).toISOString(),
         level: 'WARNING', service: 'manager', message: `Navigation line ${index}`, meta: {} }));
@@ -904,6 +1005,7 @@ async function main() {
         if (part !== 'console') await checkWorkspaceTools(page, base);
         if (part !== 'console') await checkConsoleUpdate(page, base);
         if (part !== 'console') await checkFilterHistory(page, base);
+        if (part !== 'console') await checkRegexRule(page, base, filter);
         if (part !== 'console') await checkSignIns(page, base);
         if (part !== 'console') await checkHouseStyle(page, base);
         if (part === 'workspace') {
@@ -971,7 +1073,7 @@ async function main() {
         const rulesStat = page.locator('.stat-card').filter({ has: page.locator('#totalEntries') });
         await rulesStat.getByText('Filter rule', { exact: true }).waitFor();
         assert.equal(await page.locator('#totalEntries').textContent(), '1');
-        assert.equal(await page.locator('#regexEntries + .label').textContent(), 'Regex pattern');
+        assert.equal(await page.locator('#regexEntries').textContent(), '0', 'A plain domain does not count as regex');
         assert.equal(await page.locator('#commentEntries + .label').textContent(), 'Comment');
         const savedFilter = readFileSync(filter, 'utf8');
         const refresh = async () => {

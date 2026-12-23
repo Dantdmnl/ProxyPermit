@@ -3286,7 +3286,7 @@ def validate_entry():
         # Include the generated pattern for domain rules.
         generated_regex = None
         if is_valid and entry_type == 'domain':
-            generated_regex = validator.domain_to_regex(content)
+            generated_regex = validator.domain_to_regex(validator.normalize_domain_input(content))
         
         return jsonify({
             'valid': is_valid,

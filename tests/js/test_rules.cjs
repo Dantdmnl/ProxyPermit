@@ -27,6 +27,10 @@ for (const locale of ['nl', 'en']) {
     for (const [pattern, name] of Object.entries(names)) assert.equal(domainFromPattern(pattern), name || '', pattern);
     const expression = render({ id: 2, type: 'regex', domain_hint: null, display: '^mirror[0-9]+\\.example\\.net$' });
     assert.ok(expression.includes('<span class="rule-title">^mirror[0-9]+\\.example\\.net$</span>'));
+    assert.ok(html.includes('class="entry-type domain"'), 'A plain domain is not presented as regex');
+    assert.ok(expression.includes('class="entry-type regex"'));
+    assert.ok(!expression.includes('rule-warning'));
+    assert.ok(render({ id: 3, type: 'regex', display: '||ads^', matches_everything: true }).includes('rule-warning'));
     assert.throws(() => render({ id: '1);alert(1)', type: 'regex' }), /Invalid rule ID/);
 }
 console.log('Rule layout, localization and escaping checks passed.');

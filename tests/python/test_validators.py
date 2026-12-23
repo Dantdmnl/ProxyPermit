@@ -27,6 +27,24 @@ class WhitelistValidatorTests(unittest.TestCase):
         self.assertFalse(valid)
         self.assertIn('too broad', error)
 
+    def test_rejects_every_form_that_matches_all_destinations(self):
+        for pattern in ('||ads.example.com^', 'ads|', '(a|)', '^', '.', 'a*', '.*'):
+            with self.subTest(pattern=pattern):
+                self.assertFalse(WhitelistValidator.validate_whitelist_entry(pattern)[0])
+        for pattern in (r'^mirror[0-9]+\.example\.net$', r'\.nl$', r'(^|\.)example\.com$', r'.*:443$', r'^[0-9.]+$'):
+            with self.subTest(pattern=pattern):
+                self.assertEqual(WhitelistValidator.validate_whitelist_entry(pattern), (True, None, 'regex'))
+
+    def test_rejects_input_that_would_silently_mean_something_else(self):
+        for entry, reason in (('||ads.example.com^', 'ad blocker'), ('@@||example.com^', 'ad blocker'),
+                              ('10.0.0.0/24', 'network range'), ('m\u00fcnchen.de', 'xn--'), (r'^cdn\d+\.example\.com$', '[0-9]')):
+            with self.subTest(entry=entry):
+                valid, error, _ = WhitelistValidator.validate_whitelist_entry(entry)
+                self.assertFalse(valid)
+                self.assertIn(reason, error)
+        self.assertTrue(WhitelistValidator.validate_whitelist_entry('xn--mnchen-3ya.de')[0])
+        self.assertTrue(WhitelistValidator.validate_whitelist_entry(r'^a\\d$')[0])
+
     def test_rejects_partial_ipv4_as_domain(self):
         valid, _, entry_type = WhitelistValidator.validate_whitelist_entry('192.168.1')
         self.assertFalse(valid)
