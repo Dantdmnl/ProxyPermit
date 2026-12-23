@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace-dialogs.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/cluster-overview.css', v=app_version) }}">
     <script src="{{ url_for('static', filename='js/version.js', v=app_version) }}"></script>
     <script id="locale-data" type="application/json">{{ {'locale': locale, 'messages': locale_catalog} | tojson }}</script>
@@ -73,25 +74,18 @@
                     </div>
                 </div>
                 <div class="status-row status-actions auth-required">
-                    <button class="button button-secondary" onclick="refreshStatus()">
-                        {{ _('Ververs Status') }}
+                    <button type="button" class="button button-secondary" onclick="refreshStatus()">
+                        <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> {{ _('Ververs Status') }}
                     </button>
-                    <button id="manualSyncButton" class="button button-secondary" onclick="triggerManualSync()" {% if app_config.managedHa %}hidden{% endif %}>
+                    <button type="button" id="manualSyncButton" class="button button-secondary" onclick="triggerManualSync()" {% if app_config.managedHa %}hidden{% endif %}>
                         <span id="manualSyncSpinner" class="loading" style="display: none;"></span>
-                        <span id="manualSyncLabel">{{ _('🔄 Handmatige sync') }}</span>
+                        <svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg> <span id="manualSyncLabel">{{ _('Handmatige sync') }}</span>
                     </button>
-                    <button class="button button-success" onclick="restartService()" {% if not permissions.proxy %}hidden{% endif %}>
-                        {{ _('Herstart Service') }}
+                    <button type="button" class="button button-secondary" onclick="restartService()" {% if not permissions.proxy %}hidden{% endif %}>
+                        <svg class="icon" aria-hidden="true"><use href="#i-power"/></svg> {{ _('Herstart Service') }}
                     </button>
-                    <button class="button button-primary" onclick="openExportModal()" {% if not permissions.proxy %}hidden{% endif %} title="{{ _('Exporteer whitelist naar bestand') }}">
-                        {{ _('📥 Exporteren') }}
-                    </button>
-                    <button class="button button-primary" onclick="openImportModal()" {% if not permissions.proxy %}hidden{% endif %} title="{{ _('Importeer whitelist vanaf bestand') }}">
-                        {{ _('📤 Importeren') }}
-                    </button>
-
-                    <button class="button button-secondary" data-open-live-logs aria-haspopup="dialog" aria-controls="loggingModal" title="{{ _('Live logging weergeven') }}">
-                        {{ _('📋 Logs') }}
+                    <button type="button" class="button button-secondary" data-open-live-logs aria-haspopup="dialog" aria-controls="loggingModal" title="{{ _('Live logging weergeven') }}">
+                        <svg class="icon" aria-hidden="true"><use href="#i-logs"/></svg> {{ _('Logs') }}
                     </button>
                 </div>
             </div>
@@ -129,21 +123,6 @@
                 </dl>
             </section>
             {% endif %}
-
-            <div class="stats auth-required" id="stats">
-                <div class="stat-card">
-                    <div class="value" id="totalEntries">0</div>
-                    <div class="label">{{ _('Filterregels') }}</div>
-                </div>
-                <div class="stat-card">
-                    <div class="value" id="regexEntries">0</div>
-                    <div class="label">{{ _('Regex Patterns') }}</div>
-                </div>
-                <div class="stat-card">
-                    <div class="value" id="commentEntries">0</div>
-                    <div class="label">{{ _('Comment(s)') }}</div>
-                </div>
-            </div>
         </div>
 
         <!-- Main Content -->
@@ -155,18 +134,30 @@
                         <h2>{{ _('Filterregels') }}</h2>
                         <p>{{ _('Doorzoek en beheer de regels voor bestemmingen.') }}</p>
                     </div>
+                    <div class="rules-tools">
+                        <button type="button" id="openImport" class="button button-secondary" onclick="openImportModal()" {% if not permissions.proxy %}hidden{% endif %} title="{{ _('Importeer whitelist vanaf bestand') }}">
+                            <svg class="icon" aria-hidden="true"><use href="#i-import"/></svg> {{ _('Importeren') }}
+                        </button>
+                        <button type="button" id="openExport" class="button button-secondary" onclick="openExportModal()" {% if not permissions.proxy %}hidden{% endif %} title="{{ _('Exporteer whitelist naar bestand') }}">
+                            <svg class="icon" aria-hidden="true"><use href="#i-export"/></svg> {{ _('Exporteren') }}
+                        </button>
+                        <button type="button" class="button button-secondary button-planned" data-planned="filter-lists" aria-haspopup="dialog" {% if not permissions.proxy %}hidden{% endif %}>
+                            <svg class="icon" aria-hidden="true"><use href="#i-list"/></svg> {{ _('Filter lists') }} <span class="planned-badge">{{ _('Planned') }}</span>
+                        </button>
+                    </div>
                 </div>
 
-                <div class="search-box">
-                    <input
-                        type="text"
-                        id="searchInput"
-                        placeholder="{{ _('🔍 Zoek entries (domain, pattern, beschrijving...)') }}"
-                        oninput="filterEntries()"
-                        autocomplete="off"
-                    >
-                    <span class="clear-search" id="clearSearch" onclick="clearSearch()">✕</span>
-                    <span class="search-icon">🔍</span>
+                <div class="rules-filter">
+                    <div class="search-box">
+                        <input type="text" id="searchInput" aria-label="{{ _('Filterregels zoeken') }}"
+                               placeholder="{{ _('Zoek op domein, patroon of beschrijving…') }}" oninput="filterEntries()" autocomplete="off">
+                        <button type="button" class="clear-search" id="clearSearch" onclick="clearSearch()" aria-label="{{ _('Zoekopdracht wissen') }}">×</button>
+                    </div>
+                    <div class="stats" id="stats" role="group" aria-label="{{ _('Show only') }}">
+                        <button type="button" class="stat-card" data-rule-kind="rule" aria-pressed="false"><span class="value" id="totalEntries">0</span><span class="label">{{ _('Filterregels') }}</span></button>
+                        <button type="button" class="stat-card" data-rule-kind="regex" aria-pressed="false"><span class="value" id="regexEntries">0</span><span class="label">{{ _('Regex Patterns') }}</span></button>
+                        <button type="button" class="stat-card" data-rule-kind="comment" aria-pressed="false"><span class="value" id="commentEntries">0</span><span class="label">{{ _('Comment(s)') }}</span></button>
+                    </div>
                 </div>
 
                 <div class="search-results-info" id="searchInfo" style="display: none;"></div>
@@ -184,6 +175,12 @@
                 </div>
             </div>
 
+            <aside class="card activity-card" aria-labelledby="activityTitle">
+                <header><h2 id="activityTitle">{{ _('Recent activity') }}</h2>
+                    <button type="button" class="button button-secondary" data-open-live-logs aria-haspopup="dialog" aria-controls="loggingModal">{{ _('All logs') }}</button></header>
+                <ul class="activity-list" id="activityList"></ul>
+                <p class="help-text" id="activityMessage" role="status">{{ _('Laden...') }}</p>
+            </aside>
         </div>
     </div>
 
@@ -345,6 +342,7 @@
     <script src="{{ url_for('static', filename='js/rules.js', v=app_version) }}"></script>
     <script src="{{ url_for('static', filename='js/cluster-overview.js', v=app_version) }}" defer></script>
     <script defer src="{{ url_for('static', filename='js/manager.js', v=app_version) }}"></script>
+    <script defer src="{{ url_for('static', filename='js/activity.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-dialog.js', v=app_version) }}"></script>
 
     <!-- Merge Modal -->

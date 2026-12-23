@@ -1,3 +1,4 @@
+{% include "_icons.html" %}
 <a class="skip-link" href="#workspace">{{ _('Naar inhoud') }}</a>
 <aside class="sidebar" data-management-node="{{ management_node_role }}" aria-label="{{ _('Hoofdnavigatie') }}">
     <div class="shell-top">
@@ -8,6 +9,10 @@
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
         </button>
     </div>
+    <button type="button" class="shell-command" data-open-palette aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
+            aria-label="{{ _('Search and actions') }}" title="{{ _('Search and actions') }} (Ctrl+K)">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="shell-label">{{ _('Search') }}</span><kbd aria-hidden="true">Ctrl K</kbd>
+    </button>
     <div class="nav-label">{{ _('WERKRUIMTE') }}</div>
     <nav class="shell-nav" id="shellNavigation">
         <a href="/" aria-label="{{ _('Overzicht') }}" title="{{ _('Overzicht') }}" {% if request.path == '/' %}aria-current="page"{% endif %}>
@@ -44,5 +49,7 @@
         <a class="update-notice" id="updateNotice" href="/settings#updates" data-label="{{ _('Versie {0} beschikbaar') }}" hidden></a>{% endif %}</p>
 </aside>
 <script src="{{ url_for('static', filename='js/shell.js', v=app_version) }}"></script>
+{% include "_workspace_tools.html" %}
+<script defer src="{{ url_for('static', filename='js/workspace.js', v=app_version) }}"></script>
 {% include "_live_logs.html" %}
 <script defer src="{{ url_for('static', filename='js/live-logs.js', v=app_version) }}"></script>

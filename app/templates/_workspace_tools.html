@@ -1,0 +1,85 @@
+{# Command palette and the notice for functions that are on the roadmap but not built yet. #}
+{% macro planned(key, title, summary, now, anchor_nl, anchor_en) %}
+<template data-planned-feature="{{ key }}" data-title="{{ title }}"
+          data-roadmap="https://dantdmnl.github.io/ProxyPermit/{{ 'nl/vervolgwerk/#' ~ anchor_nl if locale == 'nl' else 'en/planned-work/#' ~ anchor_en }}">
+    <p>{{ summary }}</p>
+    <h4>{{ _('What you can do now') }}</h4>
+    <p>{{ now }}</p>
+</template>
+{% endmacro %}
+{{ planned('filter-lists', _('Filter lists by URL'),
+    _('Subscribe to allow or block lists by URL, refresh them on a schedule and exclude individual domains.'),
+    _('Paste or upload a list with Import. ProxyPermit checks every line before it saves anything.'),
+    'geabonneerde-filterlijsten', 'subscribed-filter-lists') }}
+{% if permissions.admin %}
+{{ planned('guided-updates', _('Update from the console'),
+    _('Start an upgrade from Settings, after the downloaded release has been verified.'),
+    _('Settings shows when a newer release is available. An OS administrator installs it with the installer.'),
+    'later-te-onderzoeken', 'topics-for-later-investigation') }}
+{{ planned('account-sync', _('Synchronize accounts between nodes'),
+    _('Manage users once for both HA nodes, without overwriting local recovery accounts.'),
+    _('Accounts, passwords and 2FA are local. Create the account on each node.'),
+    'later-te-onderzoeken', 'topics-for-later-investigation') }}
+{% endif %}
+{% if management_node_role %}
+{{ planned('policy-through-vip', _('Edit rules while node A is unavailable'),
+    _('Let node B temporarily take over rule management when the cluster confirms that node A cannot write.'),
+    _('Node B keeps serving traffic with the last received policy. Change rules on node A once it is available again.'),
+    'beleid-beheren-als-alleen-het-vip-bereikbaar-is', 'managing-policy-when-only-the-vip-is-reachable') }}
+{% endif %}
+
+<dialog class="workspace-dialog command-palette" id="commandPalette" aria-label="{{ _('Search and actions') }}">
+    <div class="command-search">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" id="commandInput" role="combobox" aria-expanded="true" aria-controls="commandList" aria-autocomplete="list"
+               aria-label="{{ _('Search and actions') }}" placeholder="{{ _('Search for a page, action or rule…') }}" autocomplete="off" spellcheck="false">
+        <button type="button" class="dialog-close" id="commandClose" aria-label="{{ _('Sluiten') }}">×</button>
+    </div>
+    {% macro option(label, group, icon, extra='', keywords='') %}
+    <li role="option" class="command-option" data-group="{{ group }}" data-keywords="{{ keywords }}" {{ extra | safe }}>
+        <svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"/></svg><span class="command-label">{{ label }}</span>
+        <span class="command-group">{{ group }}</span>
+    </li>
+    {% endmacro %}
+    <ul id="commandList" role="listbox" aria-label="{{ _('Results') }}">
+        {% if permissions.proxy %}
+        {{ option(_('Nieuwe regel'), _('Action'), 'plus', 'data-action="new-rule" data-target="#openRuleDialog"', 'add domain toevoegen domein') }}
+        {{ option(_('Importeren'), _('Action'), 'import', 'data-action="import" data-target="#openImport"', 'upload list lijst') }}
+        {{ option(_('Exporteren'), _('Action'), 'export', 'data-action="export" data-target="#openExport"', 'download backup') }}
+        {% endif %}
+        {{ option(_('Live logs'), _('Action'), 'logs', 'data-target="[data-open-live-logs]"', 'journal audit') }}
+        {{ option(_('Overzicht'), _('Page'), 'page', 'data-href="/"', 'home status') }}
+        {{ option(_('Filterregels'), _('Page'), 'page', 'data-href="/#filter-rules"', 'whitelist blocklist allowlist') }}
+        {% if permissions.proxy %}{{ option(_('Proxyconfiguratie'), _('Page'), 'page', 'data-href="/proxy"', 'tinyproxy port poort allow') }}{% endif %}
+        {{ option(_('Instellingen'), _('Page'), 'page', 'data-href="/settings"', 'settings') }}
+        {% if permissions.admin %}
+        {{ option(_('Hoge beschikbaarheid (HA)'), _('Setting'), 'page', 'data-href="/settings#ha-title"', 'cluster vip keepalived') }}
+        {{ option(_('Management HTTPS'), _('Setting'), 'page', 'data-href="/settings#management-tls-title"', 'tls certificate certificaat ca') }}
+        {{ option(_('Gebruikers en rollen'), _('Setting'), 'page', 'data-href="/settings#accounts-title"', 'account user 2fa') }}
+        {{ option(_('Updates'), _('Setting'), 'page', 'data-href="/settings#updates"', 'version versie release') }}
+        {% endif %}
+        {{ option(_('Mijn account'), _('Setting'), 'page', 'data-href="/settings#profile-title"', 'password wachtwoord 2fa') }}
+        {{ option(_('Filter lists by URL'), _('Planned'), 'planned', 'data-planned="filter-lists"', 'adguard blocklist subscription abonnement') }}
+        {% if permissions.admin %}
+        {{ option(_('Update from the console'), _('Planned'), 'planned', 'data-planned="guided-updates"', 'upgrade bijwerken') }}
+        {{ option(_('Synchronize accounts between nodes'), _('Planned'), 'planned', 'data-planned="account-sync"', 'users gebruikers replication') }}
+        {% endif %}
+        {% if management_node_role %}{{ option(_('Edit rules while node A is unavailable'), _('Planned'), 'planned', 'data-planned="policy-through-vip"', 'vip backup node b') }}{% endif %}
+    </ul>
+    <p class="command-status" id="commandStatus" role="status" data-empty="{{ _('Nothing found.') }}"></p>
+    <p class="command-help" aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> {{ _('Select') }} <kbd>Enter</kbd> {{ _('Open') }} <kbd>Esc</kbd> {{ _('Sluiten') }}</p>
+</dialog>
+
+<dialog class="workspace-dialog planned-dialog" id="plannedDialog" aria-labelledby="plannedTitle">
+    <div class="workspace-panel">
+        <header class="workspace-dialog-header">
+            <div><h3 id="plannedTitle"></h3><p><span class="planned-badge">{{ _('Not available yet') }}</span></p></div>
+            <button type="button" class="modal-close-btn" data-close-planned aria-label="{{ _('Sluiten') }}">×</button>
+        </header>
+        <div class="workspace-dialog-body" id="plannedBody"></div>
+        <footer class="workspace-dialog-footer">
+            <a id="plannedRoadmap" class="button button-secondary" target="_blank" rel="noopener noreferrer">{{ _('View the roadmap') }} <span aria-hidden="true">↗</span></a>
+            <button type="button" class="button button-primary" data-close-planned>{{ _('Sluiten') }}</button>
+        </footer>
+    </div>
+</dialog>

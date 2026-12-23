@@ -1,0 +1,62 @@
+'use strict';
+
+// Recent management activity from the audit log, next to the rules.
+(() => {
+    const list = document.getElementById('activityList');
+    if (!list) return;
+    const message = document.getElementById('activityMessage');
+    const labels = new Map([
+        ['whitelist_add', I18n.t('Filterregel toegevoegd')],
+        ['whitelist_update', I18n.t('Filterregel gewijzigd')],
+        ['whitelist_delete', I18n.t('Filterregel verwijderd')],
+        ['whitelist_reorder', I18n.t('Filterregels opnieuw geordend')],
+        ['tinyproxy_filter_saved', I18n.t('Filter file saved')],
+        ['tinyproxy_config_saved', I18n.t('Proxy configuration saved')],
+        ['account_create', I18n.t('Account created')],
+        ['account_remove', I18n.t('Account removed')],
+        ['account_role', I18n.t('Account role changed')],
+        ['login_success', I18n.t('Signed in')],
+        ['login_failed', I18n.t('Sign-in failed')],
+        ['logout', I18n.t('Signed out')]
+    ]);
+    const warnings = new Set(['login_failed']);
+    const time = new Intl.DateTimeFormat(I18n.tag, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    let pending = false;
+
+    function row(log) {
+        const item = document.createElement('li');
+        const title = document.createElement('strong');
+        const detail = document.createElement('span');
+        const stamp = document.createElement('time');
+        const moment = new Date(log.timestamp);
+        item.dataset.tone = warnings.has(log.audit.event) ? 'warning' : 'normal';
+        title.textContent = labels.get(log.audit.event);
+        detail.textContent = log.audit.username;
+        stamp.dateTime = log.timestamp;
+        stamp.textContent = Number.isNaN(moment.getTime()) ? '' : time.format(moment);
+        item.append(title, detail, stamp);
+        return item;
+    }
+
+    async function load() {
+        if (pending || document.hidden) return;
+        pending = true;
+        try {
+            const response = await fetch('/api/logs?service=audit&limit=60', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+            const data = response.ok ? await response.json() : null;
+            if (!data || !Array.isArray(data.logs)) throw new Error('Unavailable');
+            const known = data.logs.filter(log => labels.has(log.audit?.event)).slice(0, 7);
+            list.replaceChildren(...known.map(row));
+            message.textContent = known.length ? '' : I18n.t('No recent changes.');
+        } catch {
+            message.textContent = I18n.t('Recent activity could not be loaded.');
+        } finally {
+            pending = false;
+        }
+    }
+
+    window.addEventListener('proxypermit:rules-loaded', load);
+    document.addEventListener('visibilitychange', load);
+    setInterval(load, 60000);
+    load();
+})();

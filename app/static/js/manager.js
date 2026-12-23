@@ -262,7 +262,7 @@ function setManualSyncButtonState(isRunning) {
 
     button.disabled = isRunning;
     spinner.style.display = isRunning ? 'inline-block' : 'none';
-    label.textContent = isRunning ? I18n.t('Sync bezig...') : I18n.t('🔄 Handmatige sync');
+    label.textContent = isRunning ? I18n.t('Sync bezig...') : I18n.t('Handmatige sync');
 }
 
 async function initManualSyncStatus() {
@@ -1495,6 +1495,7 @@ async function loadEntries() {
             rulesWritable();
             filterEntries();
             updateStats();
+            window.dispatchEvent(new Event('proxypermit:rules-loaded'));
 
             // Reset failure counter on success
             consecutiveFailures = 0;
@@ -1534,8 +1535,21 @@ function ruleRendererAvailable() {
 function renderEntries() {
  if (!ruleRendererAvailable()) return;
  const container = document.getElementById('entriesList');
- const items = searchQuery ? filteredEntries : entries;
- container.innerHTML = items.length ? items.map(entry => RuleView.render(entry, !rulesWritable())).join('') : '<p class="help-text">' + escapeHtml(I18n.t(searchQuery ? 'Geen entries gevonden voor deze zoekopdracht' : 'Geen entries gevonden')) + '</p>';
+ const narrowed = Boolean(searchQuery || ruleKind);
+ const items = narrowed ? filteredEntries : entries;
+ container.innerHTML = items.length ? items.map(entry => RuleView.render(entry, !rulesWritable())).join('') : '<p class="help-text">' + escapeHtml(I18n.t(narrowed ? 'Geen entries gevonden voor deze zoekopdracht' : 'Geen entries gevonden')) + '</p>';
+}
+
+// The counters above the list double as filters on the kind of rule.
+let ruleKind = '';
+document.querySelectorAll('[data-rule-kind]').forEach(button => button.addEventListener('click', () => {
+    ruleKind = ruleKind === button.dataset.ruleKind ? '' : button.dataset.ruleKind;
+    document.querySelectorAll('[data-rule-kind]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.ruleKind === ruleKind)));
+    filterEntries();
+}));
+function matchesRuleKind(entry) {
+    if (!ruleKind) return true;
+    return ruleKind === 'rule' ? entry.type !== 'comment' : entry.type === ruleKind;
 }
 
 // Filter entries based on search query
@@ -1554,8 +1568,10 @@ function filterEntries() {
     }
 
     // Filter entries
-    if (searchQuery) {
+    if (searchQuery || ruleKind) {
         filteredEntries = entries.filter(entry => {
+            if (!matchesRuleKind(entry)) return false;
+            if (!searchQuery) return true;
             // Search in content
             if (entry.content && entry.content.toLowerCase().includes(searchQuery)) {
                 return true;

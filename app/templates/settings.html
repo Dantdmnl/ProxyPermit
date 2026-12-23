@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace-dialogs.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v=app_version) }}">
     <script id="locale-data" type="application/json">{{ {'locale': locale, 'messages': locale_catalog} | tojson }}</script>
     <script src="{{ url_for('static', filename='js/i18n.js', v=app_version) }}"></script>
     <script src="{{ url_for('static', filename='js/dialog-dismiss.js', v=app_version) }}" defer></script>
@@ -87,7 +88,8 @@
             <div><dt>{{ _('Laatst gecontroleerd') }}</dt><dd id="updateChecked">—</dd></div>
         </dl>
         <div class="settings-panel-note"><p id="updateMessage" role="status"></p>
-            <a class="settings-info-link" id="updateNotes" target="_blank" rel="noopener noreferrer" hidden>{{ _('Release notes') }} <span aria-hidden="true">↗</span></a></div>
+            <a class="settings-info-link" id="updateNotes" target="_blank" rel="noopener noreferrer" hidden>{{ _('Release notes') }} <span aria-hidden="true">↗</span></a>
+            <button type="button" class="button button-secondary button-planned" data-planned="guided-updates" aria-haspopup="dialog">{{ _('Update from the console') }} <span class="planned-badge">{{ _('Planned') }}</span></button></div>
     </section>
     {% endif %}
     {% if sign_in %}
@@ -497,6 +499,7 @@
             {% endfor %}
         </ul>
         {% endif %}
+        {% if management_node_role %}<div class="settings-panel-note"><button type="button" class="button button-secondary button-planned" data-planned="account-sync" aria-haspopup="dialog">{{ _('Synchronize accounts between nodes') }} <span class="planned-badge">{{ _('Planned') }}</span></button></div>{% endif %}
     </section>
     {% endif %}
     {% if editable %}

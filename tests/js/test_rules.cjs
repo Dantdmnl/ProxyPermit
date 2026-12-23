@@ -17,8 +17,8 @@ for (const locale of ['nl', 'en']) {
     assert.ok(html.indexOf('class="entry-actions"') > html.indexOf('class="rule-body"'));
     assert.ok(html.includes('*.example.com'));
     assert.ok(html.includes('User &lt;script&gt;data&lt;/script&gt;'));
-    assert.ok(html.includes('aria-hidden="true">✏️'));
-    assert.ok(html.includes('aria-hidden="true">🗑️'));
+    assert.ok(html.includes('href="#i-edit"'));
+    assert.ok(html.includes('href="#i-delete"'));
     assert.ok(html.includes(locale === 'en' ? '>Edit</span>' : '>Bewerk</span>'));
     assert.ok(html.includes(locale === 'en' ? 'Technical pattern' : 'Technisch patroon'));
     assert.ok(!html.includes('Oorspronkelijk:'));
