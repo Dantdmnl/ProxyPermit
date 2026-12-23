@@ -275,11 +275,20 @@ class HandbackTests(unittest.TestCase):
                 self.assertEqual((value['action'], value['base'], value['username']), ('claim', self.base, 'admin'))
                 self.assertEqual(replication.read_state('takeover')['token'], value['id'])
                 self.assertEqual(post().status_code, 409)
+                # The root job took the request, but the exported state still shows no writer.
+                request.unlink()
+                job = dict(id=value['id'], action='claim', phase='running', created=value['created'])
+                for result in (None, job):
+                    with patch.object(web.control, 'result', return_value=result):
+                        self.assertEqual(post().status_code, 409)
+                        self.assertEqual(replication.read_state('takeover')['token'], value['id'])
                 # Until the cluster has recorded it, B neither edits nor fetches rules.
                 self.assertFalse(web.local_writer())
                 with patch.object(replication, 'fetch_primary') as fetched:
                     self.reconcile()
                     fetched.assert_not_called()
+                with patch.object(web.control, 'result', return_value=dict(job, phase='failed', error='quorum')):
+                    self.assertEqual(post().status_code, 202)  # A refused takeover can be tried again.
 
     def test_obstacles_before_a_takeover(self):
         ready = self.state(peerOnline=False, obstacle=None, fencedAt=time.time())
