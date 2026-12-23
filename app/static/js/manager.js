@@ -1581,7 +1581,7 @@ document.querySelectorAll('[data-rule-kind]').forEach(button => button.addEventL
 }));
 function matchesRuleKind(entry) {
     if (!ruleKind) return true;
-    return ruleKind === 'rule' ? entry.type !== 'comment' : entry.type === ruleKind;
+    return ruleKind === 'rule' ? entry.type !== 'comment' : RuleView.kind(entry) === ruleKind;
 }
 
 // Filter entries based on search query
@@ -1980,8 +1980,8 @@ function validateEditFields() {
             return;
         }
     }
-    // For non-comment entries, require a domain value
-    if (currentEditType !== 'comment' && !domain) {
+    // A regular expression that is not one plain domain has no name to fill in.
+    if (currentEditType !== 'comment' && !domain && !regex) {
         previewEl.innerHTML = I18n.fragment('<strong>✗ Fout:</strong> Domeinnaam mag niet leeg zijn.');
         previewEl.className = 'domain-hint error';
         saveButtonEl.disabled = true;
@@ -2353,7 +2353,7 @@ async function restartService() {
 
 // Update stats
 function updateStats() {
-    const regex = entries.filter(e => e.type === 'regex').length;
+    const regex = entries.filter(e => RuleView.kind(e) === 'regex').length;
     const comments = entries.filter(e => e.type === 'comment').length;
     for (const [id, count, singular, plural] of [
         ['totalEntries', entries.length - comments, 'Filterregel', 'Filterregels'],

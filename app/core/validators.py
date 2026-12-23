@@ -117,6 +117,9 @@ class WhitelistValidator:
         # Basiskarakter validatie (voordat we regex escapen)
         # Allow letters, digits, dots, and hyphens.
         clean_domain = domain.replace('*', '')  # Wildcards zijn OK
+        if not clean_domain.isascii() and all(c.isalnum() or c in '.-' for c in clean_domain):
+            # Clients ask the proxy for the ASCII form, so the readable form would never match.
+            return False, 'Enter a name with special characters in its xn-- form (e.g. xn--mnchen-3ya.de)'
         if not all(c.isalnum() or c in '.-' for c in clean_domain):
             return False, 'Domain name contains invalid characters (only a-z, 0-9, -, . and * are allowed)'
         
@@ -205,6 +208,9 @@ class WhitelistValidator:
         if any(token in pattern for token in pcre_only_tokens):
             return False, 'Pattern contains PCRE syntax (e.g. (?:...)) unsupported by Tinyproxy ERE'
         
+        if re.search(r'(?<!\\)(?:\\\\)*\\[dD]', pattern):
+            return False, 'Tinyproxy does not know \\d. Use [0-9] instead'
+
         # Reject unsafe patterns.
         for dangerous in WhitelistValidator.DANGEROUS_PATTERNS:
             if re.search(dangerous, pattern):
@@ -222,10 +228,23 @@ class WhitelistValidator:
             return False, f'Invalid regular expression: {str(e)}'
         
         # Reject patterns that match every destination.
-        if pattern in [r'.*', r'.+', r'^.*$', r'^.+$']:
-            return False, 'The pattern is too broad and would allow every domain.'
+        if WhitelistValidator.matches_everything(pattern):
+            return False, 'The pattern is too broad: it matches every destination.'
         
         return True, None
+
+    @staticmethod
+    def matches_everything(pattern: str) -> bool:
+        """Tell whether a pattern has no effect other than matching every destination.
+
+        An empty alternative is the usual cause: ||example.com^ from an ad
+        blocker list is valid ERE and matches anything.
+        """
+        try:
+            expression = re.compile(pattern)
+        except re.error:
+            return False
+        return all(expression.search(name) for name in ('a.invalid', 'zz-9.test', '0.0.0.7'))
     
     @staticmethod
     def validate_comment(comment: str) -> Tuple[bool, Optional[str]]:
@@ -266,6 +285,11 @@ class WhitelistValidator:
             is_valid, error = WhitelistValidator.validate_comment(comment)
             return is_valid, error, 'comment'
         
+        if entry.startswith(('||', '@@')):
+            return False, 'This is ad blocker notation. Enter the domain itself, e.g. example.com or *.example.com', 'regex'
+        if re.fullmatch(r'[0-9]+(\.[0-9]+){3}/[0-9]+', entry):
+            return False, 'A filter rule cannot contain a network range. Enter one IP address or a regular expression', 'domain'
+
         # Normalize and validate as a domain first.
         normalized = WhitelistValidator.normalize_domain_input(entry)
         is_valid_domain, domain_error = WhitelistValidator.validate_domain(normalized)

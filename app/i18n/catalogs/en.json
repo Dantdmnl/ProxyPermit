@@ -108,7 +108,7 @@
   "Session expired. Reload the page.": "Session expired. Reload the page.",
   "Sign in separately on the other node.": "Sign in separately on the other node.",
   "The comment contains invalid control characters.": "The comment contains invalid control characters.",
-  "The pattern is too broad and would allow every domain.": "The pattern is too broad and would allow every domain.",
+  "The pattern is too broad: it matches every destination.": "The pattern is too broad: it matches every destination.",
   "The service is running again.": "The service is running again.",
   "This account already exists.": "This account already exists.",
   "This rule is already in the filter list.": "This rule is already in the filter list.",
@@ -1813,5 +1813,10 @@
   "Filter rules of node B accepted": "Filter rules of node B accepted",
   "Filter rules of both nodes conflict": "Filter rules of both nodes conflict",
   "Choice made between the rules of both nodes": "Choice made between the rules of both nodes",
-  "Rules are read only on this node now. The cluster overview shows why.": "Rules are read only on this node now. The cluster overview shows why."
+  "Rules are read only on this node now. The cluster overview shows why.": "Rules are read only on this node now. The cluster overview shows why.",
+  "This pattern matches every destination. Edit or remove it.": "This pattern matches every destination. Edit or remove it.",
+  "Enter a name with special characters in its xn-- form (e.g. xn--mnchen-3ya.de)": "Enter a name with special characters in its xn-- form (e.g. xn--mnchen-3ya.de)",
+  "Tinyproxy does not know \\d. Use [0-9] instead": "Tinyproxy does not know \\d. Use [0-9] instead",
+  "This is ad blocker notation. Enter the domain itself, e.g. example.com or *.example.com": "This is ad blocker notation. Enter the domain itself, e.g. example.com or *.example.com",
+  "A filter rule cannot contain a network range. Enter one IP address or a regular expression": "A filter rule cannot contain a network range. Enter one IP address or a regular expression"
 }

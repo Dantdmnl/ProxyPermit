@@ -725,6 +725,11 @@ body {
     color: white;
 }
 
+.entry-type.domain {
+    background: #e3f1ea;
+    color: #1c5a45;
+}
+
 .entry-type.comment {
     background: #6c757d;
     color: white;

@@ -42,6 +42,14 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(self.manager.restore_version(self.manager.last_version), (True, None))
         self.assertEqual(self.path.read_bytes(), changed)
 
+    def test_rules_that_would_be_refused_today_do_not_block_other_changes(self):
+        self.path.write_bytes(b'||ads.example.com^\nlocalhost\n^one\\.example$\n')
+        self.assertEqual([entry['matches_everything'] for entry in self.manager.read_whitelist()], [True, False, False])
+        self.assertEqual(self.manager.add_entry('two.example'), (True, None))
+        self.assertEqual(self.manager.delete_entry(0), (True, None))
+        self.assertEqual(self.path.read_bytes(), b'localhost\n^one\\.example$\n' + DOMAIN.format('two').encode())
+        self.assertFalse(self.manager.add_entry('||ads.example.com^')[0])
+
     def test_unknown_or_invalid_version_changes_nothing(self):
         self.manager.add_entry('one.example')
         before = self.path.read_bytes()
@@ -163,6 +171,18 @@ class HistoryApiTests(unittest.TestCase):
         version = main.whitelist_manager.last_version
         change = self.client.get('/api/entries/history/' + version).get_json()['change']
         self.assertNotEqual(change['added'][0]['text'], change['removed'][0]['text'])
+
+    def test_ad_blocker_list_is_not_imported(self):
+        response = self.client.post('/api/import', json=dict(mode='append', auto_restart=False,
+                                    content='||ads.example.com^\n10.0.0.0/24\ntwo.example\n'))
+        self.assertEqual(response.json['imported_count'], 1)
+        self.assertEqual(len(response.json['errors']), 2)
+        self.assertIn('adblocker', response.json['errors'][0])
+        self.assertEqual(self.path.read_text(), DOMAIN.format('one') + DOMAIN.format('two'))
+
+    def test_validation_shows_the_pattern_that_is_saved(self):
+        preview = self.client.post('/api/validate', json=dict(content='https://Two.example/path')).json['generated_regex']
+        self.assertEqual(preview, DOMAIN.format('two').strip())
 
     def test_standby_can_read_but_not_restore(self):
         version = self.add('two.example', 'alice')

@@ -192,6 +192,7 @@ class WhitelistManager:
                     'display': pattern_line,
                     'description': description,
                     'domain_hint': domain_for_edit,
+                    'matches_everything': entry_type == 'regex' and self.validator.matches_everything(pattern_line),
                     'original': line
                 })
             
@@ -276,12 +277,18 @@ class WhitelistManager:
     @serialized_change
     def write_whitelist(self, entries: List[str]) -> Tuple[bool, Optional[str]]:
         """Validate filter rules, keep the previous version and write them atomically."""
-        # Validate all rules before writing.
+        # A rule that is already in the file stays as it is. Otherwise one rule that
+        # an administrator wrote by hand would block every other change, even its removal.
+        existing = {entry['original'].strip() for entry in self.read_whitelist()}
         validated_entries = []
         for idx, entry in enumerate(entries):
             # Sanitize input
             entry = self.validator.sanitize_input(entry)
             
+            if entry.strip() in existing:
+                validated_entries.append(entry)
+                continue
+
             # Validate the sanitized rule.
             is_valid, error, entry_type = self.validator.validate_whitelist_entry(entry)
             if not is_valid:

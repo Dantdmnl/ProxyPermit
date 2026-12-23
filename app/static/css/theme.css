@@ -83,7 +83,7 @@
     color: var(--danger);
     border-color: #71494a;
 }
-[data-theme="dark"] :is(.node-badge.master,.entry-type.regex,.settings-badge[data-enabled=true],.rule-validation[data-state=valid],
+[data-theme="dark"] :is(.node-badge.master,.entry-type.regex,.entry-type.domain,.settings-badge[data-enabled=true],.rule-validation[data-state=valid],
                        .change-state .badge[data-state=staged],.domain-hint.success,.alert-success) {
     background: var(--success-bg);
     color: var(--success);
