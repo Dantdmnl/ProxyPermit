@@ -241,7 +241,8 @@ def reverse_lines(handle, budget):
         yield pending
 
 
-def audit_records(path, since, until, maximum, accept=None):
+def audit_records(path, since, until, maximum, accept=None, fields=()):
+    """Matching records; ``fields`` adds unredacted values that the caller must authorize."""
     path = Path(path)
     records, scanned, malformed = [], 0, 0
     truncated = False
@@ -279,6 +280,8 @@ def audit_records(path, since, until, maximum, accept=None):
                                 entry['audit'] = dict(event=item['event'][:100], username=scrub_message(item['username'])[:200])
                                 if isinstance(item.get('filter_version'), str) and FILTER_VERSION.fullmatch(item['filter_version']):
                                     entry['audit']['filterVersion'] = item['filter_version']
+                            if fields:
+                                entry['fields'] = {name: item[name][:200] if isinstance(item.get(name), str) else '' for name in fields}
                             if accept and not accept(entry):
                                 continue
                             scanned += 1

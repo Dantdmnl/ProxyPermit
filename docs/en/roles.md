@@ -9,6 +9,7 @@ accounts, passwords, 2FA and roles are not copied to the other HA node.
 | --- | --- | --- | --- |
 | View status, filter rules and logs | Yes | Yes | Yes |
 | View the history of rule changes | Yes | Yes | Yes |
+| View sign-ins with IP address | Own account | Own account | Every account |
 | Export filter rules | No | Yes | Yes |
 | Change own password and optional 2FA | Yes | Yes | Yes |
 | Add, edit, import, remove, reorder or restore rules | No | Yes | Yes |

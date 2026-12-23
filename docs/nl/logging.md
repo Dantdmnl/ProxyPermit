@@ -150,7 +150,8 @@ record niet uit het verzoek komt dat de actie startte.
 
 Auditrecords bewaren de beheerdersnaam, gebeurtenis, tijd en noodzakelijke
 wijzigingsgegevens voor verantwoording. Standaard worden IPv4-adressen vóór
-auditopslag gemaskeerd naar /24 en IPv6-adressen naar /64. Regelinhoud krijgt
+auditopslag gemaskeerd naar /24 en IPv6-adressen naar /64, behalve bij
+[aanmeldpogingen op nieuwe installaties](#aanmeldingen-en-ip-adressen). Regelinhoud krijgt
 een digest met geheime sleutel; beschrijvingen worden niet overgenomen in
 standaard auditrecords. Wachtwoorden, OTP's, tokens, cookies en
 Authorization-velden worden uitgesloten. Auditrecords worden niet nog eens
@@ -193,6 +194,39 @@ persoonsgegevens ([artikel 27 lid 1 sub k en l WOR](https://wetten.overheid.nl/B
 De bewaartermijnen en de modi `masked` en `hash` hierboven helpen bij
 minimalisatie, maar vervangen geen van beide stappen.
 
+## Aanmeldingen en IP-adressen
+
+**Instellingen → Aanmeldingen** toont geslaagde en mislukte aanmeldingen op deze
+node: de gebruiker, het tijdstip, het IP-adres, het soort browser en
+besturingssysteem, en of 2FA of RADIUS is gebruikt. Systeembeheerders zien alle
+accounts, andere gebruikers alleen hun eigen account. De lijst komt uit het
+auditlogboek en volgt de bewaartermijn daarvan.
+
+- **Nieuw adres** markeert een aanmelding vanaf een adres dat die gebruiker binnen de
+  bewaartermijn niet eerder gebruikte. Dat kan onschuldig zijn, bijvoorbeeld door
+  DHCP of een VPN.
+- Bestaat het account niet, dan staat er **Onbekende gebruikersnaam**: mensen typen
+  daar soms per ongeluk een wachtwoord. Het auditlogboek bewaart de ingevoerde tekst.
+- Achter een reverse proxy klopt het adres alleen als de vertrouwde proxyheaders zijn
+  ingesteld. Anders zie je het adres van de proxy zelf.
+- Namen uit `CLIENT_IP_MAP_PATH` of `CLIENT_IP_MAP_JSON` staan naast volledige adressen.
+
+`SIGNIN_IP_MODE` regelt het adres van aanmeldpogingen apart van andere gebeurtenissen:
+
+| Waarde | Vastgelegd bij aanmeldpogingen |
+| --- | --- |
+| `full` | Het volledige adres. Standaard bij nieuwe installaties. |
+| `masked` | Alleen het netwerk: /24 bij IPv4, /64 bij IPv6. |
+| `hash` | Een code; hetzelfde adres geeft steeds dezelfde code. |
+| leeg | Volgt `LOG_IP_MODE`. Zo blijft het bij bijgewerkte installaties. |
+
+Wijzigen doe je in `/etc/proxypermit/.env`; herstart daarna `proxypermit.service`.
+Alleen nieuwe aanmeldingen veranderen. Met `LOG_IP_MODE=masked` blijven de gewone
+logs ingekorte adressen tonen, ook bij aanmeldingen. Het volledige adres staat dan
+alleen in de lijst met aanmeldingen en in het beveiligde auditbestand op de host.
+Een volledig adres is een persoonsgegeven: leg het beveiligingsdoel vast in je
+privacybeleid. `/privacy` vermeldt het automatisch.
+
 ## Instellen en controleren
 
 Instellingen toont de geconfigureerde termijnen. Pas `/etc/proxypermit/.env`
@@ -205,6 +239,7 @@ PROXY_TRAFFIC_RETENTION_DAYS=7
 AUDIT_LOG_MAX_BYTES=2097152
 AUDIT_LOG_BACKUP_COUNT=5
 LOG_IP_MODE=masked
+SIGNIN_IP_MODE=
 AUDIT_ENTRY_MODE=hash
 HTTP_ACCESS_LOGS=false
 ```

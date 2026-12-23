@@ -16,6 +16,7 @@
     <h1>{{ _('Privacy en logging') }}</h1>
     <p>{{ _('Deze installatie registreert aanmeldingen, beheeracties en technische gebeurtenissen voor toegangsbeveiliging, verantwoording en probleemonderzoek.') }}</p>
     <p>{{ _('Auditlogs kunnen gebruikersnamen, tijdstippen, acties en beperkte IP-gegevens bevatten. Optionele Tinyproxy-verkeerslogs kunnen clientadressen en bestemmingen bevatten.') }}</p>
+    {% if full_sign_in_addresses %}<p>{{ _('For each sign-in attempt, the full IP address and the type of browser and operating system are recorded. The sign-in overview shows them to system administrators and to the user concerned.') }}</p>{% endif %}
     <p>{{ _('Bewaartermijnen voor beheerde logs:') }}</p>
     <ul>
         <li>{{ _('Auditlogs') }}: {{ log_privacy.auditDays }} {{ _('dagen') }}</li>

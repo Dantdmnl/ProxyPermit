@@ -46,6 +46,7 @@ from ..core.validators import WhitelistValidator
 from .proxy import config_store, domain_editor_error, PENDING_CHANGES, ha_enabled, has_pending_changes, managed_ha, paired_standby, record_published_policy, register_proxy_api, validate_filter
 from .settings import register_settings
 from .permissions import required_permission
+from . import signins
 from ..i18n import register_i18n
 
 
@@ -511,12 +512,12 @@ def _client_ip() -> str:
     return (request.remote_addr or 'unknown').strip()
 
 
-def _format_ip_for_logs(ip_value: str) -> str:
-    """Format IP values for log output based on LOG_IP_MODE."""
+def _format_ip_for_logs(ip_value: str, mode: Optional[str] = None) -> str:
+    """Format IP values for log output based on LOG_IP_MODE, or on a more specific mode."""
     ip_value = (ip_value or '').strip()
     if not ip_value:
         return ''
-    mode = LOG_IP_MODE
+    mode = mode or LOG_IP_MODE
     if mode == 'masked':
         try:
             address = ipaddress.ip_address(ip_value)
@@ -644,13 +645,16 @@ def _audit_event(event: str, level: str = 'info', *, actor: str | None = None, a
 
 def _auth_audit(event: str, level: str = 'info', **details) -> None:
     """Write structured auth audit logs without sensitive values."""
+    sign_in = event in signins.EVENTS
     safe_details = {
         'event': event,
         'node': AUDIT_NODE,
-        'ip': _format_ip_for_logs(_client_ip()),
+        'ip': _format_ip_for_logs(_client_ip(), signins.address_mode() if sign_in else None),
         'path': request.path,
         'method': request.method
     }
+    if sign_in:
+        safe_details['client'] = signins.describe_client(request.headers.get('User-Agent'))
     safe_details.update({key: _safe_audit_value(value) for key, value in details.items()
                          if key not in safe_details and not re.search(r'password|passwd|secret|token|cookie|authorization|otp', key, re.I)})
 
@@ -2400,7 +2404,7 @@ def logging_privacy_context():
             external = ''
     except ValueError:
         external = ''
-    return dict(log_privacy=policy(), privacy_contact=os.getenv('PRIVACY_CONTACT', '').strip()[:300],
+    return dict(log_privacy=policy(), full_sign_in_addresses=signins.address_mode() == 'full', privacy_contact=os.getenv('PRIVACY_CONTACT', '').strip()[:300],
                 privacy_policy_url=external)
 
 
@@ -3705,6 +3709,8 @@ def reject_stale_management_page():
 app.before_request(protect_browser_mutations)
 app.before_request(enforce_browser_permissions)
 register_proxy_api(app, requires_auth, _is_authenticated_request, whitelist_manager, _audit_event)
+signins.register_signins(app, requires_auth, audit_path=lambda: audit_log_path(), names=_load_client_ip_map,
+                         accounts=lambda: load_accounts(AUTH_ACCOUNTS_FILE) if AUTH_ACCOUNTS_FILE else None)
 from .history import register_filter_history
 register_filter_history(app, requires_auth, whitelist_manager, mutation=filter_mutation,
                         activate=lambda action: restart_tinyproxy_async(action), audit=_audit_event, audit_path=lambda: audit_log_path())

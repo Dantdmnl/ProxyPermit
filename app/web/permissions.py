@@ -22,7 +22,8 @@ def ensure_policy_only(previous, proposed):
 
 READ = frozenset({'api_config', 'get_logs', 'get_entries', 'get_status', 'service_status',
                   'sync_peer_status', 'run_sync_status', 'settings.ha_setup_status', 'health_check',
-                  'proxy.cluster_overview', 'filter_history.changes', 'filter_history.change'})
+                  'proxy.cluster_overview', 'filter_history.changes', 'filter_history.change',
+                  'signins.recent'})
 PROXY = frozenset({'merge_remote_preview', 'sync_merge_data', 'sync_merge_apply', 'run_sync_now',
                    'add_entry', 'update_entry', 'delete_entry', 'reorder_entries', 'validate_entry',
                    'restart_service', 'domain_to_regex', 'import_whitelist', 'export_whitelist',

@@ -9,6 +9,7 @@ Accounts, wachtwoorden, 2FA en rollen worden niet naar de andere HA-node gekopie
 | --- | --- | --- | --- |
 | Status, filterregels en logs bekijken | Ja | Ja | Ja |
 | Geschiedenis van regelwijzigingen bekijken | Ja | Ja | Ja |
+| Aanmeldingen met IP-adres bekijken | Eigen account | Eigen account | Alle accounts |
 | Filterregels exporteren | Nee | Ja | Ja |
 | Eigen wachtwoord en optionele 2FA beheren | Ja | Ja | Ja |
 | Regels toevoegen, aanpassen, importeren, verwijderen, verplaatsen of herstellen | Nee | Ja | Ja |
