@@ -204,7 +204,56 @@ Caddy sets the other headers itself. Apache needs `mod_ssl`, `mod_headers` and
 Sign-in, cookies, redirects and origin checks were tested with these
 four proxies; see the [verification report](verification.md).
 
-## HSTS and your own certificates
+## Replace and renew your own certificate
+
+A certificate from a public or internal CA stays the responsibility of its
+issuer. ProxyPermit has no ACME client of its own; let Certbot, acme.sh or your
+PKI tooling renew the certificate, and hand the result to the console with one
+command:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.management_certificate \
+  --cert /etc/letsencrypt/live/console.example.com/fullchain.pem \
+  --key /etc/letsencrypt/live/console.example.com/privkey.pem
+```
+
+Without `--apply`, this only checks the files. With `--apply`, the command:
+
+1. checks that the certificate and key match, are valid now and belong to root;
+2. refuses a certificate that does not cover every current name and address.
+   Pass `--allow-name-change` if you change the names on purpose;
+3. copies both files, restarts only the console and checks that it presents the
+   new certificate. If not, the previous certificate becomes active again.
+
+If the certificate is already active, nothing restarts. To run this after every
+Certbot renewal, create `/etc/letsencrypt/renewal-hooks/deploy/proxypermit` as
+root with mode `0755`. Certbot runs it for each renewed certificate, so the first
+line skips the others:
+
+```sh
+#!/bin/sh
+[ "$RENEWED_LINEAGE" = /etc/letsencrypt/live/console.example.com ] || exit 0
+cd /opt/proxypermit/current || exit 1
+exec .venv/bin/python -m scripts.deploy.management_certificate --apply \
+  --cert "$RENEWED_LINEAGE/fullchain.pem" --key "$RENEWED_LINEAGE/privkey.pem"
+```
+
+An internal console usually cannot answer an HTTP challenge from the internet.
+Use a DNS challenge in that case. Repeat the setup on both nodes of an HA pair;
+each node has its own certificate.
+
+Settings shows the expiry date. The warning appears when a fifth of the lifetime
+is left, with a maximum of 30 days, so a certificate that renews on time gives no
+warning. Automate the renewal: Let's Encrypt shortens its default lifetime from 90
+to 64 days in February 2027 and to 45 days in February 2028.
+[Let's Encrypt schedule](https://letsencrypt.org/2025/12/02/from-90-to-45)
+
+This command is for direct HTTPS with your own certificate. The local CA renews by
+itself, and behind a reverse proxy you renew the certificate there. Granian needs a
+PKCS#8 key; the command converts the key when needed.
+
+## HSTS
 
 This private-CA workflow initially disables HSTS. After clients trust the CA and
 HTTPS recovery is verified, the OS administrator can explicitly set
@@ -219,7 +268,3 @@ An independently preloaded hostname may require removal from the browser's
 preload list. Invalid ages are reported in the manager log. The optional
 legacy Nginx renderer uses a single HSTS header and defaults to the current
 hostname. [HSTS specification](https://www.rfc-editor.org/rfc/rfc6797.html)
-
-Own certificates still work through `MANAGER_CERT` and `MANAGER_KEY`; their
-issuer's renewal procedure remains responsible for renewal. Granian needs a
-PKCS#8 key. Guided import, CA replacement and ACME remain roadmap work.

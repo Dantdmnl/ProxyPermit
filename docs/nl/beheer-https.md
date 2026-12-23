@@ -220,7 +220,61 @@ Caddy stelt de overige headers zelf in. Apache heeft `mod_ssl`, `mod_headers` en
 Inloggen, cookies, doorverwijzingen en de herkomstcontrole zijn met deze vier
 proxy's getest; zie het [verificatierapport](verification.md).
 
-## HSTS en eigen certificaten
+## Je eigen certificaat vervangen en vernieuwen
+
+Voor een certificaat van een openbare of interne CA blijft de uitgever
+verantwoordelijk. ProxyPermit heeft geen eigen ACME-client. Laat Certbot, acme.sh
+of je PKI-software het certificaat vernieuwen en geef het resultaat met één
+opdracht door aan de console:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.management_certificate \
+  --cert /etc/letsencrypt/live/console.example.com/fullchain.pem \
+  --key /etc/letsencrypt/live/console.example.com/privkey.pem
+```
+
+Zonder `--apply` controleert dit alleen de bestanden. Met `--apply` doet de
+opdracht het volgende:
+
+1. controleren of certificaat en sleutel bij elkaar horen, nu geldig zijn en
+   eigendom van root zijn;
+2. een certificaat weigeren dat niet alle huidige namen en adressen dekt. Gebruik
+   `--allow-name-change` als je de namen bewust wijzigt;
+3. beide bestanden kopiëren, alleen de console herstarten en controleren of die
+   het nieuwe certificaat toont. Zo niet, dan wordt het vorige certificaat weer
+   actief.
+
+Is het certificaat al actief, dan herstart er niets. Wil je de opdracht na
+elke vernieuwing door Certbot uitvoeren, maak dan als root
+`/etc/letsencrypt/renewal-hooks/deploy/proxypermit` met modus `0755`. Certbot start
+dit script voor elk vernieuwd certificaat; de eerste regel slaat de andere over:
+
+```sh
+#!/bin/sh
+[ "$RENEWED_LINEAGE" = /etc/letsencrypt/live/console.example.com ] || exit 0
+cd /opt/proxypermit/current || exit 1
+exec .venv/bin/python -m scripts.deploy.management_certificate --apply \
+  --cert "$RENEWED_LINEAGE/fullchain.pem" --key "$RENEWED_LINEAGE/privkey.pem"
+```
+
+Een interne console kan meestal geen HTTP-controle vanaf internet beantwoorden.
+Gebruik dan een DNS-controle. Herhaal de inrichting op beide nodes van een
+HA-paar; elke node heeft een eigen certificaat.
+
+Instellingen toont de vervaldatum. De waarschuwing verschijnt als nog een vijfde
+van de looptijd over is, met een maximum van 30 dagen. Een certificaat dat op tijd
+wordt vernieuwd, geeft dus geen waarschuwing. Automatiseer de vernieuwing: Let's
+Encrypt verkort de standaardlooptijd van 90 naar 64 dagen in februari 2027 en
+naar 45 dagen in februari 2028.
+[Planning van Let's Encrypt](https://letsencrypt.org/2025/12/02/from-90-to-45)
+
+Deze opdracht is bedoeld voor rechtstreekse HTTPS met een eigen certificaat. De
+lokale CA vernieuwt vanzelf, en achter een reverse proxy vernieuw je het
+certificaat daar. Granian vereist een PKCS#8-sleutel; de opdracht zet de sleutel
+zo nodig om.
+
+## HSTS
 
 Deze werkwijze met een lokale CA zet HSTS aanvankelijk uit. Zodra clients de CA
 vertrouwen en herstel via HTTPS is gecontroleerd, kan de OS-beheerder bewust
@@ -235,8 +289,3 @@ Voor een vooraf opgenomen hostnaam kan verwijdering uit de preloadlijst nodig
 zijn. Een ongeldige duur wordt gemeld in het beheerlog. De optionele oude
 Nginx-configuratie stuurt één HSTS-header en geldt standaard alleen voor de
 huidige hostnaam. [HSTS-specificatie](https://www.rfc-editor.org/rfc/rfc6797.html)
-
-Eigen certificaten blijven mogelijk via `MANAGER_CERT` en `MANAGER_KEY`.
-De vernieuwingsprocedure van de uitgever blijft daarvoor verantwoordelijk.
-Granian vereist een PKCS#8-sleutel. Begeleide import, CA-vervanging en ACME
-staan nog op de roadmap.
