@@ -21,10 +21,31 @@ def activation_action(previous, proposed):
 
 
 def service_activation_action(previous, proposed):
-    """Enable reload only after the host's journal/sudo integration is verified."""
+    """Plan a reload only when the host enables it and can confirm it; otherwise announce a restart."""
     if os.getenv('TINYPROXY_RELOAD_ENABLED', 'false').lower() != 'true':
         return 'restart'
-    return activation_action(previous, proposed)
+    action = activation_action(previous, proposed)
+    return action if action == 'restart' or reload_obstacle(proposed) is None else 'restart'
+
+
+def reload_obstacle(content):
+    """Why a reload of this configuration could not be confirmed on this host, or None.
+
+    Checked before choosing an action, so a package update or a quieter log level
+    leads to an announced restart instead of failing every filter publication.
+    """
+    values = {row['name'].lower(): row['args'] for row in parse(content)}
+    if values.get('loglevel', ['Info'])[0].lower() not in ('info', 'notice', 'connect'):
+        return 'Reload confirmation requires Tinyproxy notice logging. Use an explicit restart.'
+    if values.get('syslog', ['no'])[0].lower() not in ('yes', 'on'):
+        return 'Reload confirmation requires managed journal logging. Use an explicit restart.'
+    try:
+        version = _run('/usr/bin/tinyproxy', '-v').stdout
+    except (OSError, subprocess.SubprocessError):
+        version = ''
+    if not re.search(r'\btinyproxy\s+1\.11\.(?:1|3)\b', version, re.I):
+        return 'Connection-preserving reload is currently verified for Tinyproxy 1.11.1 and 1.11.3 only.'
+    return None
 
 
 def _run(*command):
@@ -53,18 +74,14 @@ def acknowledged_reload(configuration, service='tinyproxy.service', timeout=5):
         if not validate(text)['valid']:
             return False, 'Validate the configuration before reloading Tinyproxy.'
         values = {row['name'].lower(): row['args'] for row in parse(text)}
-        if values.get('loglevel', ['Info'])[0].lower() not in ('info', 'notice', 'connect'):
-            return False, 'Reload confirmation requires Tinyproxy notice logging. Use an explicit restart.'
-        if values.get('syslog', ['no'])[0].lower() not in ('yes', 'on'):
-            return False, 'Reload confirmation requires managed journal logging. Use an explicit restart.'
+        obstacle = reload_obstacle(text)
+        if obstacle:
+            return False, obstacle
         if 'filter' in values:
             filters = Path(values['filter'][0]).read_text(encoding='utf-8-sig')
             kind = values.get('filtertype', ['ere' if values.get('filterextended', ['no'])[0].lower() == 'yes' else 'bre'])[0].lower()
             if not validate_filter(filters, kind)['valid']:
                 return False, 'Validate the filter rules before reloading Tinyproxy.'
-        binary_version = _run('/usr/bin/tinyproxy', '-v').stdout
-        if not re.search(r'\btinyproxy\s+1\.11\.(?:1|3)\b', binary_version, re.I):
-            return False, 'Connection-preserving reload is currently verified for Tinyproxy 1.11.1 and 1.11.3 only.'
         before = _identity(service)
         journal = ('/usr/bin/journalctl', '--namespace=proxypermit-traffic', '--unit=' + service,
                    '--quiet', '--no-pager', '--output=json')

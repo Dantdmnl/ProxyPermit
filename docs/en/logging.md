@@ -31,6 +31,8 @@ See [journal retention settings](https://manpages.ubuntu.com/manpages/noble/man5
 
 New installations use Tinyproxy `LogLevel Warning`: request/connection logging
 is not enabled by default. Existing native configuration survives upgrades.
+`Notice` adds the names of blocked destinations, and is needed for a
+[filter reload](administration.md#optional-filter-reload).
 Enabling `Connect`, `Info`, or `Debug` can record client IPs, destinations and
 other personal information in Tinyproxy's native logs. Interface masking is
 not erasure of those original records.

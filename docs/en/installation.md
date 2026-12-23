@@ -337,7 +337,7 @@ After OS detachment, use the [protected node removal procedure](administration.m
 
 When upgrading to v1.3.0, upgrade **both** HA nodes before rotating their peer
 key or internal certificate. Existing HA remains Keepalived-based unless you
-separately provision the experimental protected cluster. Reload remains opt-in;
+separately provision the experimental protected cluster. An upgrade does not enable reload;
 existing HTTP management listeners are preserved.
 
 An upgrade never changes the management transport. When the console still uses

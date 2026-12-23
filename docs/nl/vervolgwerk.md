@@ -25,7 +25,7 @@ De volgende mogelijkheden zitten in v1.4.3:
 | HA met twee nodes | Keepalived kan het gedeelde virtuele IP-adres (VIP) laten overnemen door de andere node. Node A publiceert filterregels en gedeelde proxyinstellingen; node B ontvangt die automatisch. Accounts en hostinstellingen blijven lokaal. |
 | Peersleutel vernieuwen | Je kunt de sleutel voor de verbinding tussen de nodes via A vernieuwen, met wachtwoordbevestiging en een authenticatorcode als 2FA aanstaat. Beide nodes moeten de functie ondersteunen. |
 | Intern HA-certificaat vernieuwen | Een OS-beheerder kan het certificaat voor de synchronisatieverbinding gecontroleerd vernieuwen. Dit staat los van HTTPS voor de beheerwebsite. |
-| Filters herladen met behoud van verbindingen | Optioneel beschikbaar voor Tinyproxy 1.11.1 en 1.11.3. Andere instellingen vereisen nog een herstart; herladen staat standaard uit. |
+| Filters herladen met behoud van verbindingen | Staat aan bij nieuwe installaties met Tinyproxy 1.11.1 en 1.11.3 en werkt zodra `LogLevel` op `Notice` of uitgebreider staat. Andere instellingen vereisen nog een herstart. |
 
 Er is ook een **experimentele integratie met een vooraf op OS-niveau ingericht
 cluster**, inclusief beschermingsstatus en onderhoud per node. De gewone
@@ -209,7 +209,7 @@ uitkomst, ook als de verbinding tussentijds wegvalt.
 - [x] Een beleidsoverdracht tussen de beveiligde labnodes onderbreken, ook met stroomuitval van B. Zie de [verificatie](verification.md#verlopen-intern-ha-certificaat-en-onderbroken-beleidsoverdrachten).
 - [x] 30 dagen vooraf waarschuwen dat het interne HA-certificaat verloopt en [een verlopen certificaat vervangen](beheer.md#een-verlopen-intern-certificaat-vervangen) zonder opnieuw te koppelen.
 - [x] Voor iedere beheerhandeling duidelijk registreren wie die uitvoerde en of ze is voltooid of herstel nodig heeft. HTTPS-onderhoud, clustervoorbereiding en HA-inrichting op de achtergrond krijgen nu een [uitkomstrecord](logging.md#beheeracties-op-de-achtergrond) op naam van de aanvrager.
-- [ ] Herladen van filters pas standaard inschakelen zodra de resterende betrouwbaarheidscontroles zijn afgerond.
+- [x] Herladen van filters inschakelen voor nieuwe installaties, nu de betrouwbaarheidscontroles zijn afgerond. Het werkt zodra de beheerder `LogLevel Notice` kiest; zie [filters herladen](beheer.md#optioneel-filters-herladen).
 
 Bij herladen blijven bestaande verbindingen open. Nieuwe filterregels sluiten
 bestaande tunnels dus niet achteraf. Zie [Filters herladen](beheer.md#optioneel-filters-herladen).

@@ -361,7 +361,7 @@ Gebruik na loskoppeling via het OS de procedure voor een
 
 Werk voor v1.3.0 **beide** HA-nodes bij voordat je hun peersleutel of interne
 certificaat vernieuwt. Bestaande HA blijft op Keepalived werken, tenzij je het
-experimentele beveiligde cluster afzonderlijk inricht. Reload blijft optioneel;
+experimentele beveiligde cluster afzonderlijk inricht. Een upgrade zet reload niet aan;
 bestaande HTTP-luisteradressen voor beheer blijven behouden.
 
 Een upgrade verandert het beheertransport nooit. Gebruikt de console nog HTTP

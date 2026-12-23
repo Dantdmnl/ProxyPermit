@@ -53,8 +53,19 @@ class ActivationTests(unittest.TestCase):
         base = self.config.read_text(encoding='utf-8')
         with patch.dict('os.environ', {'TINYPROXY_RELOAD_ENABLED': 'false'}):
             self.assertEqual(service_activation_action(base, base), 'restart')
-        with patch.dict('os.environ', {'TINYPROXY_RELOAD_ENABLED': 'true'}):
+        with patch.dict('os.environ', {'TINYPROXY_RELOAD_ENABLED': 'true'}), \
+                patch('app.core.activation._run', side_effect=self.command):
             self.assertEqual(service_activation_action(base, base), 'reload')
+
+    def test_a_reload_that_cannot_be_confirmed_is_planned_as_a_restart(self):
+        base = self.config.read_text(encoding='utf-8')
+        version = SimpleNamespace(stdout='tinyproxy 1.11.3')
+        with patch.dict('os.environ', {'TINYPROXY_RELOAD_ENABLED': 'true'}):
+            for content, result in ((base.replace('Connect', 'Warning'), version), (base.replace('Syslog Yes', 'Syslog No'), version),
+                                    (base, SimpleNamespace(stdout='tinyproxy 1.11.4')), (base, OSError('missing'))):
+                with self.subTest(content=content, result=result), \
+                        patch('app.core.activation._run', side_effect=[result]):
+                    self.assertEqual(service_activation_action(content, content), 'restart')
 
     def test_acknowledgement_and_health_confirm_reload(self):
         self.assertEqual(self.reload(), (True, None))

@@ -63,23 +63,33 @@ separate from policy publication.
 
 ## Optional filter reload
 
-By default, publishing restarts Tinyproxy and may interrupt connections.
-v1.3.0 adds an opt-in reload path for compatible filter changes on **Tinyproxy
-1.11.1 and 1.11.3** with managed journal logging. Other changes still require a
-restart; a failed reload never silently falls back to one.
+A reload applies filter changes without closing existing connections. It is
+enabled for new installations and can be enabled on existing ones. ProxyPermit
+chooses a reload only when all of these apply; otherwise it announces a restart,
+which may interrupt connections:
 
-To opt in, have the OS administrator set `TINYPROXY_RELOAD_ENABLED=true` in
-`/etc/proxypermit/.env`, then run the supported installer upgrade from the new
-release. On a protected cluster, use the cluster-maintenance workflow below.
-The installer grants Tinyproxy read-only ACL access to its native configuration
-and filter file without adding it to the management group. Existing custom ACL
-masks that block reading require OS review. Recheck permissions if you change
-Tinyproxy's operating-system account.
+- only filter rules or the filter's default action changed;
+- Tinyproxy is version **1.11.1 or 1.11.3**, which have been tested;
+- the configuration has `Syslog On` and `LogLevel Notice`, `Connect` or `Info`,
+  so that Tinyproxy can confirm the reload.
 
-Verify allowed/blocked destinations, a continuous HTTP transfer and a CONNECT
-tunnel on your hosts before relying on this option. Existing tunnels remain
-open; new rules do not retroactively close them. Extended power-loss and storage
-acceptance remains on the [roadmap](planned-work.md).
+New installations use `LogLevel Warning` for privacy, so they still restart until
+you choose `Notice` under **Proxy configuration**. `Notice` also records the names
+of blocked destinations, without the client address, in the private traffic
+journal. See [log settings](logging.md).
+
+A reload that fails is reported and never falls back to a restart by itself.
+Existing tunnels remain open: a new block does not close a connection that is
+already established. Restart the service if a block must take effect at once.
+
+For an existing installation, have the OS administrator set
+`TINYPROXY_RELOAD_ENABLED=true` in `/etc/proxypermit/.env`, then run the supported
+installer upgrade. On a protected cluster, use the cluster-maintenance workflow
+below. The installer grants Tinyproxy read-only ACL access to its native
+configuration and filter file without adding it to the management group. Existing
+custom ACL masks that block reading require OS review. Recheck permissions if you
+change Tinyproxy's operating-system account. Set the option to `false` and restart
+the web service to always use a restart.
 
 ## Troubleshoot a deployment
 

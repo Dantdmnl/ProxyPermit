@@ -34,6 +34,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 PYRAD_AVAILABLE = importlib.util.find_spec('pyrad') is not None
 
+from ..core.activation import service_activation_action
 from ..core.filters import WhitelistManager
 from ..core.accounts import account_role, permits, account_for, consume_totp, load_accounts, matching_totp_step, verify_password
 from ..core.audit import SharedAuditHandler, bounded_setting
@@ -41,7 +42,7 @@ from ..core.files import file_lock
 from ..core import cluster
 from ..core.tinyproxy import atomic_write
 from ..core.validators import WhitelistValidator
-from .proxy import domain_editor_error, PENDING_CHANGES, ha_enabled, has_pending_changes, managed_ha, paired_standby, record_published_policy, register_proxy_api, validate_filter
+from .proxy import config_store, domain_editor_error, PENDING_CHANGES, ha_enabled, has_pending_changes, managed_ha, paired_standby, record_published_policy, register_proxy_api, validate_filter
 from .settings import register_settings
 from .permissions import required_permission
 from ..i18n import register_i18n
@@ -272,7 +273,11 @@ def restart_tinyproxy_async(action='restart'):
     if DEMO_MODE:
         return
     if action == 'policy':
-        action = 'reload' if os.getenv('TINYPROXY_RELOAD_ENABLED', 'false').lower() == 'true' else 'restart'
+        try:
+            content = config_store().path.read_text(encoding='utf-8-sig')
+            action = service_activation_action(content, content)
+        except (OSError, ValueError):
+            action = 'restart'
     identifier = secrets.token_hex(16)
     state_path = Path(SESSION_STATE_FILE).with_name('tinyproxy-activation.json')
     actor = session.get('user', 'system') if has_request_context() else 'system'

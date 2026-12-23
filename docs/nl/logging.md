@@ -32,7 +32,8 @@ via de persistente timer. Zie de [journalinstellingen](https://manpages.ubuntu.c
 
 Nieuwe installaties gebruiken Tinyproxy `LogLevel Warning`: verzoeken en
 verbindingen worden standaard niet gelogd. De bestaande Tinyproxy-configuratie blijft
-bij een upgrade behouden. `Connect`, `Info` en `Debug` kunnen client-IP's,
+bij een upgrade behouden. `Notice` voegt de namen van geblokkeerde bestemmingen toe
+en is nodig om [filters te herladen](beheer.md#optioneel-filters-herladen). `Connect`, `Info` en `Debug` kunnen client-IP's,
 bestemmingen en andere persoonsgegevens vastleggen. Maskering in de interface
 verwijdert deze oorspronkelijke records niet.
 

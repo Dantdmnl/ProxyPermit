@@ -1091,6 +1091,8 @@ def _apply_locked(plan, args, frozen=False, source=None):
                              WHITELIST_ENTRY_LOG_PATH='/var/lib/proxypermit/entries.json',
                              SESSION_STATE_FILE='/var/lib/proxypermit/session-state.json',
                              SERVICE_CONTROL_SUDO='true')
+            if not config_existed:
+                additions['TINYPROXY_RELOAD_ENABLED'] = 'true'
             if not accounts_path.exists():
                 account = {args.admin_user: {'password_hash': result.stdout.strip(), 'revision': secrets.token_hex(16)}}
                 atomic_write(accounts_path, json.dumps(account), 0o640)
@@ -1166,7 +1168,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             os.chmod(config_path.parent, 0o755 if frozen else 0o775)
             chown(config_path, 0, gid)
             os.chmod(config_path, 0o640)
-            if values.get('TINYPROXY_RELOAD_ENABLED', 'false').lower() == 'true':
+            if additions.get('TINYPROXY_RELOAD_ENABLED', values.get('TINYPROXY_RELOAD_ENABLED', 'false')).lower() == 'true':
                 configure_reload_access(config_path, filter_path)
             backup_dir = filter_path.parent / '.backups'
             prepare_filter_backups(backup_dir, transaction, uid, gid, chown)
