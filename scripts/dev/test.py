@@ -66,6 +66,16 @@ def progress_result(events):
     return ProgressResult, emit
 
 
+def isolate_cluster(folder):
+    """The installer runs these tests on real cluster nodes, whose reservation must not decide an outcome."""
+    from app.core import cluster, policy_writer
+    for module, names in ((cluster, ('PROFILE', 'SERVICE_RESERVATION', 'SETUP_CHECKPOINT', 'STATUS')),
+                          (policy_writer, ('STATE', 'REQUEST', 'RESULT_FOLDER', 'RESULT'))):
+        for name in names:
+            if hasattr(module, name):
+                setattr(module, name, folder / getattr(module, name).name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-root', action='store_true')
@@ -98,6 +108,7 @@ def main():
                               NONCE_STORE_FILE=str(state / 'nonces.json'),
                               MANUAL_SYNC_STATE_FILE=str(state / 'manual-sync.json'),
                               WHITELIST_ENTRY_LOG_PATH=str(state / 'entries.json'))
+            isolate_cluster(state / 'cluster')
             logging.disable(logging.CRITICAL)
             report = args.log.open('w', encoding='utf-8') if args.progress else nullcontext(sys.stderr)
             try:
