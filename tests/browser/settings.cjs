@@ -155,6 +155,23 @@ async function captureFeatures(page, base, locale) {
     await page.setViewportSize({ width: 1360, height: 900 });
 
     const line = (text, description) => ({ kind: 'rule', text, description });
+    await answer('/api/filter/check', { host: 'www.office.com', allowed: true, mode: 'allowlist', more: false, rules: [line('*.office.com', 'Microsoft 365')] });
+    await open('/?lang=' + locale);
+    await page.locator('.entry-item').first().waitFor();
+    await page.locator('#openRuleCheck').click();
+    await page.locator('#ruleCheckDialog input').first().fill('https://www.office.com/login');
+    await page.keyboard.press('Enter');
+    await page.locator('#ruleCheckRules li').waitFor();
+    await page.evaluate(() => document.activeElement.blur());
+    await shot(page.locator('#ruleCheckDialog'), 'check-address.png');
+    await page.keyboard.press('Escape');
+    await page.locator('#openSelection').click();
+    await page.locator('.rule-select').nth(0).check();
+    await page.locator('.rule-select').nth(1).check();
+    await page.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
+    await page.waitForTimeout(400);
+    await shot(page.locator('#filter-rules'), 'select-rules.png');
+    await page.locator('#openSelection').click();
     const difference = (added, removed) => ({ added, removed, reordered: false, addedCount: added.length, removedCount: removed.length });
     const portal = line('*.example.net', nl ? 'Leveranciersportaal' : 'Supplier portal');
     const old = line('files.example.org', nl ? 'Tijdelijk voor de migratie' : 'Temporary, for the migration');
@@ -216,6 +233,17 @@ async function captureFeatures(page, base, locale) {
         accounts: { changed: true, added: ['m.jansen'], removed: [], changed: ['j.visser'], kept: 's.bakker' },
         settings: { changed: false, manual: true, lines: [] } } });
     await page.setViewportSize({ width: 1360, height: 1100 });
+    await page.locator('#serverSettingsOpen').click();
+    await page.evaluate(() => document.activeElement.blur());
+    await shot(page.locator('#serverSettingsDialog'), 'server-settings.png');
+    await page.keyboard.press('Escape');
+    await page.locator('#updateSourceButton').click();
+    await page.locator('#updateSourceForm [value=other]').check();
+    await page.locator('#updateSourceForm [name=source]').fill('https://git.example.com/it/proxypermit');
+    await page.evaluate(() => document.activeElement.blur());
+    await shot(page.locator('#updateSourceDialog'), 'update-server.png');
+    page.once('dialog', question => question.accept());
+    await page.keyboard.press('Escape');
     await page.locator('#backupFile').setInputFiles({ name: 'proxypermit-proxy-01.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
     await page.locator('#restoreParts summary').click();
     await page.evaluate(() => document.activeElement.blur());

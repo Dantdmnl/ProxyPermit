@@ -76,7 +76,11 @@ choosing a production setup.
 
 ## What's new in v1.4
 
-In **v1.4.3**, the console and the internal HA endpoint require TLS 1.3, which
+In **v1.4.4**, system administrators can install signed updates, back up or restore
+a node, and change sign-in and privacy settings from the console. It shows what
+changed in the filter rules, can return to an earlier version, checks whether an
+address is allowed, and lists who signed in and from where. You can use your own
+name, logo and colour. In v1.4.3, the console and the internal HA endpoint require TLS 1.3, which
 enables post-quantum key exchange with OpenSSL 3.5. System administrators see
 when a newer release is available. A protected cluster can return the VIP to
 node A automatically, and the console shows when no standby is available.
@@ -91,7 +95,7 @@ logs load recent events first while keeping retained history searchable.
 Standalone and Keepalived deployments use the standard installer. Protected
 Corosync/Pacemaker HA remains experimental. The guided standby replacement was
 rehearsed on Proxmox with a fresh VM. See the
-[release notes](CHANGELOG.md#142---2026-12-05) and
+[release notes](CHANGELOG.md) and
 [verification report](docs/en/verification.md).
 
 ## Get started

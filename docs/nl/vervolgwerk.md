@@ -6,7 +6,7 @@ Welke verbeteringen komen eraan en wat heb je daar als beheerder aan? De
 belangrijkste ontwikkelprioriteit is HA met bescherming tegen onveilige overname.
 Ook gebruiksgemak, HTTPS en logging krijgen aandacht.
 
-Bijgewerkt op 23 december 2026, met **v1.4.3** als uitgangspunt voor uitgebrachte
+Bijgewerkt op 24 december 2026, met **v1.4.4** als uitgangspunt voor uitgebrachte
 functies. Er zijn geen toegezegde opleverdatums; de volgorde kan veranderen.
 
 **Zo lees je deze pagina:** een vinkje betekent dat een ontwikkelstap is afgerond
@@ -18,7 +18,7 @@ proefresultaten en beperkingen.
 
 ## Wat je nu kunt gebruiken
 
-De volgende mogelijkheden zitten in v1.4.3:
+De volgende mogelijkheden zitten in v1.4.4:
 
 | Mogelijkheid | Wat betekent dit voor jou? |
 | --- | --- |
@@ -37,6 +37,20 @@ HA-wizard richt dit cluster nog niet voor je in.
     niet uitsluiten. Een upgrade schakelt aanvullende bescherming niet automatisch
     in. Lees [HA instellen en de beperkingen](hoge-beschikbaarheid.md#begrijp-de-bescherming-bij-overname)
     voordat je een productieopstelling kiest.
+
+## Nieuw in v1.4.4
+
+- **Bijwerken vanuit de console:** controleer en installeer een ondertekende release, met eerst een overzicht. Zie [Bijwerken vanuit de console](beheer.md#bijwerken-vanuit-de-console).
+- **Back-up en herstel:** bewaar een complete node, of alleen de onderdelen die je kiest, in één bestand en zet die per onderdeel terug. Zie [Back-uppen en terugzetten vanuit de console](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
+- **Wijzigingsgeschiedenis:** zie wat er in de filterregels is gewijzigd en ga terug naar een eerdere versie. Zie [Regelwijzigingen bekijken en terugdraaien](werkinstructie.md#regelwijzigingen-bekijken-en-terugdraaien).
+- **Adres controleren en regels kiezen:** zie of een site is toegestaan en door welke regel, en verwijder meerdere regels in één wijziging. Zie [Een adres controleren](werkinstructie.md#een-adres-controleren).
+- **Instellen zonder toegang tot de server:** wijzig de updateserver, inlogbeveiliging en privacy in de console. Zie [Inlogbeveiliging en privacy](beheer.md#inlogbeveiliging-en-privacy).
+- **Aanmeldingen:** zie wie zich wanneer aanmeldde, vanaf welk adres en met welke browser.
+- **Huisstijl:** gebruik je eigen naam, logo en accentkleur. Zie [Je eigen huisstijl gebruiken](beheer.md#je-eigen-huisstijl-gebruiken).
+- **Zoeken en werkplek:** vind pagina's, instellingen en regels met Ctrl+K. Een vastgezet logvenster blijft staan zoals het stond als je een andere pagina opent.
+- **Veiligere filterregels:** regels die elke bestemming toelaten of blokkeren worden geweigerd, en reguliere expressies veranderen niet meer bij importeren, bewerken of exporteren. Zie [Hoe filterregels werken](werkinstructie.md#hoe-filterregels-werken).
+- **Je eigen certificaat:** vervang het beheercertificaat met één gecontroleerde opdracht. Zie [Je eigen certificaat vervangen en vernieuwen](beheer-https.md#je-eigen-certificaat-vervangen-en-vernieuwen).
+- **Beveiligde clusters (experimenteel):** beheer regels op B terwijl A uit staat, snellere overname, een VIP dat verhuist als Pacemaker na een fout stopt, en herstel na een verlopen intern certificaat. Zie [Filterregels op B beheren terwijl A uit staat](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat).
 
 ## Nieuw in v1.4.3
 
@@ -68,7 +82,7 @@ HA-wizard richt dit cluster nog niet voor je in.
 - **Beleidsherstel en diagnose:** ProxyPermit controleert de herstelkopieën voordat Tinyproxy start. De console meldt wanneer lokaal herstel de beleidssynchronisatie pauzeert en wanneer Corosync op beide proxynodes wacht voordat quorum kan ontstaan.
 
 Clusterinrichting met Corosync/Pacemaker blijft experimenteel in
-[v1.4.3](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.3). Gebruik
+[v1.4.4](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.4). Gebruik
 een herstelbare testomgeving voor de inrichting en migratie van een beschermd
 cluster.
 
