@@ -123,6 +123,25 @@ sudo journalctl --namespace=proxypermit -u keepalived.service -n 100 --no-pager
 | Failover fails | Check which node holds the virtual IP, Keepalived logs, and VRRP traffic. Retest client traffic through the virtual IP. |
 | Nodes have different policies | Compare active configuration and filter files. On clusters with legacy sync, also check TLS and synchronization logs. |
 
+## Use your own house style
+
+Under **Settings → Appearance → House style**, a system administrator sets a
+name, an accent colour and a logo. Everyone sees them, also on the sign-in page;
+"ProxyPermit" stays visible in small text.
+
+- **Accent colour:** used for buttons, links and the current page. ProxyPermit
+  makes the colour darker for the light theme and lighter for the dark theme
+  when text would otherwise be hard to read. The samples show the result.
+- **Logo:** a PNG, JPEG or WebP image of at most 256 KB. SVG files are not
+  accepted, because they can contain scripts. A wide logo replaces the name in
+  the sidebar. The sidebar is dark: if the logo has dark text, enable
+  **White background behind the logo**.
+
+Clear the fields and choose **Remove** to return to the default. Changes are in
+the audit log as `branding_changed`. The house style is stored on this node in
+`/var/lib/proxypermit/branding.json`; on an HA pair, set it on both nodes.
+`MANAGER_LOGO_URL` keeps working and shows a separate logo in the page header.
+
 ## Backup, upgrade, and recovery
 
 Back up installation settings, Tinyproxy configuration, filter rules, the account

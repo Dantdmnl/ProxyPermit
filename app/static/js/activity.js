@@ -17,6 +17,7 @@
         ['account_create', I18n.t('Account created')],
         ['account_remove', I18n.t('Account removed')],
         ['account_role', I18n.t('Account role changed')],
+        ['branding_changed', I18n.t('House style changed')],
         ['login_success', I18n.t('Signed in')],
         ['login_failed', I18n.t('Sign-in failed')],
         ['logout', I18n.t('Signed out')]

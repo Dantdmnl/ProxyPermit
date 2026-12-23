@@ -254,6 +254,7 @@ small ones alike.
 - [x] Find pages, settings and actions with Ctrl+K, and search the filter rules from any page.
 - [x] Show recent changes next to the rules, and filter the rules by kind with the counters above the list.
 - [x] [Review what changed in the rules and return to an earlier version](user-guide.md#review-and-undo-rule-changes).
+- [x] Set [your own name, accent colour and logo](administration.md#use-your-own-house-style) for the console and its sign-in page.
 - [x] Mark functions that are not available yet as planned, and explain what to use in the meantime.
 
 Windows remain dialogs with the existing confirmation for unsaved input; moving

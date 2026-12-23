@@ -8,6 +8,7 @@
     <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=app_version) }}">
+    {% if brand.styles %}<link rel="stylesheet" href="{{ brand.styles }}">{% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/signin.css', v=app_version) }}">
     <script defer src="{{ url_for('static', filename='js/signin.js', v=app_version) }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/connectivity.css', v=app_version) }}">

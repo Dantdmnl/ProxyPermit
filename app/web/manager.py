@@ -3711,6 +3711,8 @@ app.before_request(enforce_browser_permissions)
 register_proxy_api(app, requires_auth, _is_authenticated_request, whitelist_manager, _audit_event)
 signins.register_signins(app, requires_auth, audit_path=lambda: audit_log_path(), names=_load_client_ip_map,
                          accounts=lambda: load_accounts(AUTH_ACCOUNTS_FILE) if AUTH_ACCOUNTS_FILE else None)
+from .branding import register_branding
+register_branding(app, requires_auth, lambda: SESSION_STATE_FILE, _audit_event)
 from .history import register_filter_history
 register_filter_history(app, requires_auth, whitelist_manager, mutation=filter_mutation,
                         activate=lambda action: restart_tinyproxy_async(action), audit=_audit_event, audit_path=lambda: audit_log_path())
