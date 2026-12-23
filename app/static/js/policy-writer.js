@@ -116,7 +116,8 @@
 
     action.addEventListener('click', open);
     protectDialogDismiss(dialog, [find('policyWriterCancel')], () => Boolean(form.elements.password.value), () => busy);
-    dialog.addEventListener('close', () => form.reset());
+    // The close event arrives later; the dialog may already be open again.
+    dialog.addEventListener('close', () => { if (!dialog.open) form.reset(); });
     form.addEventListener('submit', async event => {
         event.preventDefault();
         if (busy || !form.reportValidity()) return;
