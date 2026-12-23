@@ -464,6 +464,18 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(script.stat().st_mode & 0o777, 0o755)
             self.assertEqual(secret.stat().st_mode & 0o777, 0o600)
 
+    def test_release_copy_keeps_the_settings_example_and_leaves_secrets_out(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, release = Path(directory, 'source'), Path(directory, 'release')
+            for name in ('app/main.py', '.env', '.env.example', '.env.local', '.env.example.bak', 'key.pem',
+                         'accounts.json', '.git/config', 'node_modules/a.js'):
+                path = source / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('fixture')
+            shutil.copytree(source, release, ignore=installer.release_ignore)
+            self.assertEqual({path.relative_to(release).as_posix() for path in release.rglob('*') if path.is_file()},
+                             {'app/main.py', '.env.example'})
+
     @unittest.skipIf(os.name == 'nt', 'POSIX directory permissions.')
     def test_private_umask_keeps_new_release_ancestors_traversable(self):
         with tempfile.TemporaryDirectory() as directory:
