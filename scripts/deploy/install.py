@@ -333,7 +333,7 @@ APT_ENV = {**os.environ, 'DEBIAN_FRONTEND': 'noninteractive', 'NEEDRESTART_SUSPE
 
 
 def run(*args, **kwargs):
-    return subprocess.run(list(args), check=True, **kwargs)
+    return subprocess.run(list(args), **{'check': True, **kwargs})
 
 
 def run_captured(*args, **kwargs):
@@ -345,6 +345,39 @@ def run_captured(*args, **kwargs):
         if exc.stdout:
             print(exc.stdout.rstrip(), file=sys.stderr)
         raise
+
+
+PACKAGE_LOCKS = ('/var/lib/apt/lists/lock', '/var/lib/dpkg/lock-frontend')
+PACKAGE_WAIT_SECONDS = 900
+
+
+def package_manager_busy(paths=PACKAGE_LOCKS):
+    """Tell whether apt or dpkg is at work, without taking over its locks."""
+    import fcntl  # pylint: disable=import-error
+    for path in paths:
+        try:
+            with open(path, 'r+b') as handle:
+                try:
+                    # Released when the file closes. Pyright checks this file as Windows, where fcntl is missing.
+                    fcntl.lockf(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)  # pyright: ignore[reportAttributeAccessIssue]
+                except (BlockingIOError, PermissionError):
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def wait_for_package_manager(seconds=PACKAGE_WAIT_SECONDS, busy=package_manager_busy):
+    """A server that was just started often installs its own updates first."""
+    if not busy():
+        return
+    print(f'      Waiting for another package operation, such as automatic updates (at most {seconds // 60} minutes)…', flush=True)
+    deadline = time.monotonic() + seconds
+    while busy():
+        if time.monotonic() >= deadline:
+            raise ValueError('Another package operation is still running. Nothing was installed. '
+                             'Wait until automatic updates have finished and run the installer again.')
+        time.sleep(3)
 
 
 def run_release_checks(python, release, env, log_path, stream=None):
@@ -1025,6 +1058,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
     try:
         if not cluster_upgrade:
             phases.next('Installing system packages')
+            wait_for_package_manager()
             print('      Updating package lists…', flush=True)
             run_captured('apt-get', '-qq', 'update', env=APT_ENV)
             packages = ['python3-venv', 'tinyproxy', 'sudo', 'logrotate', 'ufw', 'acl', 'openssh-client']
@@ -1033,6 +1067,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             if ha:
                 packages.append('keepalived')
             print(f"      Installing {', '.join(packages)}…", flush=True)
+            wait_for_package_manager()
             # Keep existing configuration files and skip needrestart's report, so no prompt can
             # appear behind the captured output; apt's full output is shown only when it fails.
             run_captured('apt-get', '-qq', '-o', 'DPkg::Lock::Timeout=120', '-o', 'Dpkg::Options::=--force-confdef',
@@ -1503,6 +1538,19 @@ def verify_live_manager(install_dir):
         raise ValueError('systemd is using a different unit file or working directory for ProxyPermit.')
 
 
+def forget_removed_units(paths, folder=Path('/etc/systemd/system')):
+    """Clear what systemd remembers of removed units, and drop-in folders that are now empty."""
+    removed = [Path(path) for path in paths]
+    names = [path.name for path in removed if path.parent == folder]
+    if names:  # Without a name this would clear the failures of every service on the host.
+        run('systemctl', 'reset-failed', *names, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for directory in {path.parent for path in removed if path.parent.parent == folder and path.parent.name.endswith('.d')}:
+        try:
+            directory.rmdir()
+        except OSError:
+            pass  # Drop-ins of an administrator stay.
+
+
 def uninstall(install_dir, *, detached=False, purge=False):
     require_linux_root('Uninstall')
     with maintenance_lock():
@@ -1562,6 +1610,7 @@ def uninstall(install_dir, *, detached=False, purge=False):
             run('systemctl', 'daemon-reload')
             restore_auxiliary_services({unit: previous, **previous.get('auxiliary', {})})
             raise
+        forget_removed_units(plan['paths'])
         print('ProxyPermit manager removed.')
         if purge:
             purge_data(purge_paths, plan)

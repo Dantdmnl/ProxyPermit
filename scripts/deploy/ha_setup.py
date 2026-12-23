@@ -205,6 +205,7 @@ def _configure_locked(base, request, topology):
         services = {name: deploy.service_state(name) for name in
                     ('tinyproxy.service', 'keepalived.service', 'proxypermit-ha-tls.service', 'proxypermit-ha-policy.timer')}
         try:
+            deploy.wait_for_package_manager(120)
             deploy.run('apt-get', '-o', 'DPkg::Lock::Timeout=60', 'install', '-y', 'keepalived', 'ufw', 'openssl', 'iputils-arping')
             verify_unused_vip(topology)
         except (Exception, KeyboardInterrupt):
