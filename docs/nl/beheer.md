@@ -132,6 +132,25 @@ sudo journalctl --namespace=proxypermit -u keepalived.service -n 100 --no-pager
 | Failover werkt niet | Controleer welke node het virtuele IP heeft, bekijk de Keepalived-logs en controleer het VRRP-verkeer. Test vervolgens vanaf de client via het virtuele IP. |
 | Nodes hebben verschillend beleid | Vergelijk de geactiveerde configuratie en filters per node. Controleer bij legacy-sync ook de TLS-configuratie en sync-logs. |
 
+## Je eigen huisstijl gebruiken
+
+Onder **Instellingen → Weergave → Huisstijl** stelt een systeembeheerder een naam,
+accentkleur en logo in. Iedereen ziet ze, ook op de aanmeldpagina; "ProxyPermit"
+blijft klein zichtbaar.
+
+- **Accentkleur:** voor knoppen, links en de huidige pagina. ProxyPermit maakt de
+  kleur donkerder voor het lichte thema en lichter voor het donkere thema als
+  tekst anders slecht leesbaar is. De voorbeelden tonen het resultaat.
+- **Logo:** een PNG-, JPEG- of WebP-afbeelding van maximaal 256 KB. SVG wordt niet
+  geaccepteerd, omdat zo'n bestand scripts kan bevatten. Een breed logo vervangt
+  de naam in de zijbalk. De zijbalk is donker: heeft het logo donkere tekst, zet
+  dan **Witte achtergrond achter het logo** aan.
+
+Maak de velden leeg en kies **Verwijderen** om terug te gaan naar de standaard.
+Wijzigingen staan als `branding_changed` in het auditlog. De huisstijl staat op deze
+node in `/var/lib/proxypermit/branding.json`; stel hem bij een HA-paar op beide nodes
+in. `MANAGER_LOGO_URL` blijft werken en toont een apart logo in de paginakop.
+
 ## Back-up, upgrade en herstel
 
 Neem de installatie-instellingen, Tinyproxy-configuratie, filterregels,

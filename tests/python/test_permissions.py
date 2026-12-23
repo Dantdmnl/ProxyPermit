@@ -293,7 +293,7 @@ class PermissionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         configured = READ | PROXY | ADMIN | SELF | {'proxy.manage_replication'}
         for name, prefix in (('manager', ''), ('proxy', 'proxy.'), ('settings', 'settings.'),
-                             ('https_settings', 'https_settings.')):
+                             ('https_settings', 'https_settings.'), ('branding', 'branding.')):
             tree = ast.parse((root / 'app/web' / (name + '.py')).read_text(encoding='utf-8'))
             for function in ast.walk(tree):
                 if isinstance(function, ast.FunctionDef) and any(isinstance(item, ast.Name) and item.id == 'requires_auth' for item in function.decorator_list):

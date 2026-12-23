@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/manager.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=app_version) }}">
+    {% if brand.styles %}<link rel="stylesheet" href="{{ brand.styles }}">{% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace-dialogs.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/cluster-overview.css', v=app_version) }}">

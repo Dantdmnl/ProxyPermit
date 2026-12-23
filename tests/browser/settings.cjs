@@ -483,6 +483,89 @@ async function expectRequest(requests) {
     assert.ok(requests.length, 'the log window requested new lines');
 }
 
+// A name, colour and logo reach every page; the default comes back completely.
+async function checkHouseStyle(page, base) {
+    const shots = process.env.PP_STYLE_SHOTS;
+    const drawn = (width, height) => page.evaluate(([w, h]) => {
+        const canvas = document.createElement('canvas');
+        Object.assign(canvas, { width: w, height: h });
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#f5c211'; context.fillRect(0, 0, w, h);
+        context.fillStyle = '#1a5fb4'; context.fillRect(h / 4, h / 4, w - h / 2, h / 2);
+        return canvas.toDataURL('image/png').split(',')[1];
+    }, [width, height]);
+    const upload = async (width, height) => page.locator('#brandingFile').setInputFiles({
+        name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(await drawn(width, height), 'base64') });
+    const saved = async action => {
+        await Promise.all([page.waitForEvent('load'), action()]);
+        await page.locator('#brandingForm').waitFor();
+    };
+    const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+    for (const [locale, title, invalid] of [['en', 'House style', 'Use a PNG, JPEG or WebP image.'], ['nl', 'Huisstijl', 'Gebruik een PNG-, JPEG- of WebP-afbeelding.']]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/settings?lang=' + locale);
+        await page.locator('#brandingTitle').filter({ hasText: title }).waitFor();
+        const original = await accent();
+        // The server decides what an image is, whatever its name says.
+        await page.locator('#brandingFile').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
+        await page.locator('#brandingSave').click();
+        await page.locator('#brandingMessage').filter({ hasText: invalid }).waitFor();
+        await page.locator('#brandingName').fill('Gemeente Voorbeeldstad');
+        await page.locator('#brandingAccent').fill('#f5c211');
+        await page.locator('#brandingAdjusted').waitFor();
+        await upload(64, 64);
+        await page.locator('#brandingRemove').waitFor();
+        await saved(() => page.locator('#brandingName').press('Enter'));
+        assert.notEqual(await accent(), original);
+        assert.equal(await page.locator('.shell-brand-name').textContent(), 'Gemeente Voorbeeldstad');
+        for (const theme of ['light', 'dark']) {
+            for (const width of [360, 900, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+                assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+                await page.evaluate(() => Promise.allSettled(document.getAnimations().map(animation => animation.finished)));
+                const [name, toggle] = await Promise.all(['.shell-brand', '.shell-toggle'].map(item => page.locator(item).boundingBox()));
+                assert.ok(name.x + name.width <= toggle.x + 1, `The name reaches the button at ${width}`);
+                const ratio = await page.locator('#brandingSave').evaluate(button => {
+                    const luminance = value => value.match(/[\d.]+/g).slice(0, 3).map(part => part / 255)
+                        .map(part => part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)
+                        .reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index], 0);
+                    const style = getComputedStyle(button);
+                    const [high, low] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => b - a);
+                    return (high + 0.05) / (low + 0.05);
+                });
+                assert.ok(ratio >= 4.5, `Button contrast ${ratio} in ${theme}`);
+                if (shots) {
+                    await page.locator('#brandingForm').scrollIntoViewIfNeeded();
+                    await page.screenshot({ path: path.join(shots, `settings-${locale}-${theme}-${width}.png`) });
+                }
+            }
+        }
+        // The sign-in page of a visitor without a session shows it too.
+        const visitor = await page.context().browser().newContext({ viewport: { width: 420, height: 700 } });
+        const signIn = await visitor.newPage();
+        await signIn.goto(base + '/?lang=' + locale);
+        await signIn.locator('.signin-brand strong').filter({ hasText: 'Gemeente Voorbeeldstad' }).waitFor();
+        assert.ok(await signIn.locator('.signin-brand img').evaluate(image => image.complete && image.naturalWidth === 64));
+        if (shots) await signIn.screenshot({ path: path.join(shots, `signin-${locale}.png`) });
+        await visitor.close();
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await upload(240, 60);
+        await page.locator('.branding-check').click();
+        await saved(() => page.locator('#brandingSave').click());
+        assert.equal(await page.locator('.shell-brand-name').isVisible(), false);
+        if (shots) await page.screenshot({ path: path.join(shots, `wide-${locale}.png`), clip: { x: 0, y: 0, width: 420, height: 300 } });
+        await page.locator('#brandingName').fill('');
+        await page.locator('#brandingDefaultColor').click();
+        await page.locator('#brandingRemove').click();
+        await page.locator('[name="plate"]').evaluate(box => { box.checked = false; });
+        await saved(() => page.locator('#brandingSave').click());
+        assert.equal(await accent(), original);
+        assert.equal(await page.locator('.shell-brand-name').textContent(), 'ProxyPermit');
+        assert.match(await page.locator('.brand-symbol').getAttribute('src'), /logo\.svg/);
+    }
+}
+
 async function checkSignIns(page, base) {
     const attempt = await page.context().browser().newContext({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' });
     const failed = await attempt.request.post(base + '/api/auth/login', { data: { username: 'typed-secret', password: 'wrong' }, headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' } });
@@ -775,6 +858,7 @@ async function main() {
         if (part !== 'console') await checkConsoleUpdate(page, base);
         if (part !== 'console') await checkFilterHistory(page, base);
         if (part !== 'console') await checkSignIns(page, base);
+        if (part !== 'console') await checkHouseStyle(page, base);
         if (part === 'workspace') {
             console.log('Playwright workspace tools passed.');
             return;
