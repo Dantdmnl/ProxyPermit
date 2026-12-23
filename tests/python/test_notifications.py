@@ -1,17 +1,25 @@
 """Notifications: what is sent when, delivery over real local connections, and the settings API."""
+import base64
 import hashlib
 import hmac
 import http.server
+import ipaddress
 import json
 import os
 import socketserver
+import ssl
 import tempfile
 import threading
 import time
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 
 from app.core import notifications as core
 from app.runtime import notify
@@ -26,6 +34,9 @@ class Mail(socketserver.StreamRequestHandler):
     """Just enough SMTP to receive one message."""
     def handle(self):
         self.wfile.write(b'220 test\r\n')
+        self.accept()
+
+    def accept(self):
         while line := self.rfile.readline():
             word = line[:4].upper()
             if word == b'DATA':
@@ -43,6 +54,39 @@ class Mail(socketserver.StreamRequestHandler):
             self.wfile.write(b'250 ok\r\n')
 
 
+class SecureMail(Mail):
+    """A mail server that wants encryption and a sign-in before it accepts a message."""
+    def encrypt(self):
+        self.request = self.server.context.wrap_socket(self.request, server_side=True)
+        self.setup()
+
+    def handle(self):
+        encrypted = self.server.implicit
+        if encrypted:
+            self.encrypt()
+        self.wfile.write(b'220 test\r\n')
+        while line := self.rfile.readline():
+            word = line.split()[0].upper()
+            if word == b'EHLO':
+                self.wfile.write(b'250-test\r\n250 ' + (b'AUTH PLAIN' if encrypted else b'STARTTLS') + b'\r\n')
+            elif word == b'STARTTLS':
+                self.wfile.write(b'220 go\r\n')
+                self.encrypt()
+                encrypted = True
+            elif word == b'AUTH' and encrypted:
+                if base64.b64decode(line.split()[2]) != b'\0mailer\0hunter2':
+                    self.wfile.write(b'535 no\r\n')
+                    continue
+                self.wfile.write(b'235 ok\r\n')
+                self.accept()
+                return
+            elif word == b'QUIT':
+                self.wfile.write(b'221 bye\r\n')
+                return
+            else:
+                self.wfile.write(b'530 sign in first\r\n')
+
+
 class Hook(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         self.server.received.append((self.path, dict(self.headers), self.rfile.read(int(self.headers['Content-Length']))))
@@ -56,6 +100,11 @@ class Hook(http.server.BaseHTTPRequestHandler):
 
 class MailServer(socketserver.ThreadingTCPServer):
     received: list[str] = []
+    implicit = False
+    context: ssl.SSLContext
+
+    def handle_error(self, request, client_address):
+        pass  # A client that refuses the certificate ends the handshake.
 
 
 class HookServer(http.server.ThreadingHTTPServer):
@@ -86,6 +135,45 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(core.NotificationError, 'does not support this encryption'):
             core.send_email({**settings, 'security': 'starttls'}, self.item())
         self.assertEqual(len(server.received), 1)
+
+    def certificate(self):
+        """A certificate for 127.0.0.1 that signs itself, and the file a client needs to trust it."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name, 'mail.pem')
+        key, now = ec.generate_private_key(ec.SECP256R1()), datetime.now(timezone.utc)
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'mail test')])
+        built = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+                 .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(hours=1))
+                 .not_valid_after(now + timedelta(hours=1))
+                 .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address('127.0.0.1'))]), critical=False)
+                 .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+                 .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+                 .sign(key, hashes.SHA256()))
+        path.write_bytes(built.public_bytes(serialization.Encoding.PEM) + key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(path)
+        return context, path
+
+    def test_encrypted_mail_needs_a_trusted_certificate_and_a_correct_sign_in(self):
+        context, path = self.certificate()
+        for security in ('starttls', 'tls'):
+            with self.subTest(security):
+                server = MailServer(('127.0.0.1', 0), SecureMail)
+                server.context, server.implicit = context, security == 'tls'
+                self.serve(server)
+                settings = {**EMAIL, 'host': '127.0.0.1', 'port': server.server_address[1], 'security': security,
+                            'username': 'mailer', 'password': 'hunter2'}
+                with self.assertRaisesRegex(core.NotificationError, 'certificate of the mail server could not be verified'):
+                    core.send_email(settings, self.item())
+                trusting = ssl.create_default_context(cafile=str(path))
+                with patch.object(core.ssl, 'create_default_context', return_value=trusting):
+                    with self.assertRaisesRegex(core.NotificationError, 'refused the user name or password'):
+                        core.send_email({**settings, 'password': 'wrong'}, self.item())
+                    self.assertEqual(server.received, [])
+                    core.send_email(settings, self.item())
+                self.assertIn('Tinyproxy does not respond', server.received[0])
 
     def test_webhook_is_signed_and_redirects_are_not_followed(self):
         server = self.serve(HookServer(('127.0.0.1', 0), Hook))

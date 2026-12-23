@@ -83,6 +83,23 @@ The first run found that **Close** fell outside the log window in Safari, and th
 moved with the keyboard. This release fixes both. A real drag was simulated on Android only: WebKit
 offers no way to do that in a test, so there the test sends the events that a finger causes.
 
+## 23 December 2026: notifications
+
+Tested with a development build on a standalone Ubuntu 24.04 server. The installed
+timer ran the checks and an SMTP server on the same host received the messages.
+
+| Time | Event |
+| --- | --- |
+| 17:27:17 | Tinyproxy and the console stopped |
+| 17:29:14 | Two e-mails: the proxy and the console are not running |
+| 17:29:15 | Both services started |
+| 17:31:19 | Two e-mails: both problems are over |
+
+The checks do not depend on the console, so its own failure is also reported.
+Webhook messages, encrypted SMTP, sign-in to a mail server and the other conditions
+are covered by automated tests. Delivery to a real Microsoft Teams, Slack, Mattermost
+or Discord channel was not tested.
+
 ## 24 December 2026: settings and address check on a standalone server
 
 Tested through the console of a standalone Ubuntu server with two web workers and a
