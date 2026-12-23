@@ -65,6 +65,20 @@ def pending():
     return False
 
 
+def last_job():
+    try:
+        return control.result()
+    except (OSError, ValueError):
+        return None
+
+
+def claiming(takeover, job):
+    """The root job has the request, but the exported cluster state may not show its result yet."""
+    if not takeover or takeover.get('recorded') or time.time() - takeover['created'] >= CLAIM_AGE:
+        return False
+    return not job or job['id'] != takeover['token'] or job['phase'] == 'running'
+
+
 def request_release(token):
     with file_lock(str(control.REQUEST) + '.lock'):
         if not pending():
@@ -144,10 +158,7 @@ def register_policy_writer(app, requires_auth, manager, accounts_path, audit, de
         if not cluster.reserved():
             return False
         # Read the job first: a job that completes meanwhile must not make the older state look final.
-        try:
-            job = control.result()
-        except (OSError, ValueError):
-            job = None
+        job = last_job()
         state, takeover = control.read(), replication.read_state('takeover')
         previous = replication.read_state('applied-policy')
         if state and state['owner'] == 'local':
@@ -243,11 +254,7 @@ def register_policy_writer(app, requires_auth, manager, accounts_path, audit, de
         """What the overview shows about who manages the rules; None in the normal situation."""
         if not cluster.reserved():
             return None
-        state = control.read()
-        try:
-            job = control.result()
-        except (OSError, ValueError):
-            job = None
+        state, job = control.read(), last_job()
         admin = app.extensions['has_permission']('admin')
         if node == 'a':
             if state is None or (state['enforced'] and not state['confirmed']):
@@ -266,8 +273,7 @@ def register_policy_writer(app, requires_auth, manager, accounts_path, audit, de
             return dict(state='writer' if local_writer() else 'conflict' if result == 'conflict'
                         else 'returning' if state['peerOnline'] else 'paused', blocked=result == 'blocked',
                         since=state.get('created'))
-        phase = job['phase'] if takeover and job and job['id'] == takeover['token'] else None
-        if takeover and not takeover.get('recorded') and (phase == 'running' or pending()):
+        if claiming(takeover, job):
             return dict(state='starting')
         if state['peerOnline']:
             return None
@@ -335,7 +341,7 @@ def register_policy_writer(app, requires_auth, manager, accounts_path, audit, de
         try:
             # The reconciliation must not fetch rules of A between this check and the takeover.
             with file_lock(replication.state('pull-lock')), file_lock(str(control.REQUEST) + '.lock'):
-                if pending():
+                if pending() or claiming(replication.read_state('takeover'), last_job()):
                     return jsonify(error='A change of the rule manager is already in progress.'), 409
                 reason = obstacle(control.read())
                 if reason:
