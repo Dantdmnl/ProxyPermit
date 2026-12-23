@@ -4,6 +4,24 @@
 
 ## 23 december 2026
 
+### Regelgeschiedenis en herstel op een echte proxy
+
+De lab-VM met Ubuntu 24.04 (zelfstandig, HTTPS, allowlist) is van 1.4.3 bijgewerkt
+naar een testversie met de wijzigingsgeschiedenis. Een verzoek naar `example.com`
+via Tinyproxy liet zien of elke wijziging werkte.
+
+| Stap | Filterbestand | Verzoek via de proxy |
+| --- | --- | --- |
+| Begin | origineel | 403 |
+| Regel voor `example.com` toegevoegd | gewijzigd | 200 |
+| Herstellen met een verouderde revisie | ongewijzigd; geweigerd (409) | niet herhaald |
+| Regels van vóór de wijziging hersteld | gelijk aan het origineel | 403 |
+
+De vier versies die 1.4.3 had bewaard, stonden in de lijst, zonder gebruikersnaam.
+De oudste is hersteld. Het auditlogboek legde elke wijziging met de bijbehorende
+versie vast. Daarna is de VM teruggezet naar de oorspronkelijke release. Herstellen
+op een gekoppelde HA-node is alleen met unittests getest.
+
 ### Bijwerken vanuit de console met een ondertekende release
 
 Op de lab-VM met Ubuntu 24.04 (zelfstandig, HTTPS) installeerde de console een
