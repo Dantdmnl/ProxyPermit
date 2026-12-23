@@ -50,6 +50,45 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('Created symlink', error.getvalue())
         self.assertIn('warning', error.getvalue())
 
+    def test_installer_waits_for_another_package_operation(self):
+        with patch.object(installer.time, 'sleep') as sleep, redirect_stdout(io.StringIO()) as output:
+            installer.wait_for_package_manager(busy=Mock(return_value=False))
+            self.assertEqual((output.getvalue(), sleep.call_count), ('', 0))
+            installer.wait_for_package_manager(busy=Mock(side_effect=(True, True, True, False)))
+            self.assertEqual(sleep.call_count, 2)
+            self.assertIn('automatic updates', output.getvalue())
+            with self.assertRaisesRegex(ValueError, 'Nothing was installed'):
+                installer.wait_for_package_manager(0, busy=Mock(return_value=True))
+
+    @unittest.skipIf(os.name == 'nt', 'POSIX record locks')
+    def test_package_locks_of_another_process_are_seen_and_left_alone(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lock = Path(directory) / 'lock-frontend'
+            paths = (str(Path(directory) / 'missing'), str(lock))
+            self.assertFalse(installer.package_manager_busy(paths))
+            lock.touch()
+            self.assertFalse(installer.package_manager_busy(paths))
+            script = 'import fcntl, sys; f = open(sys.argv[1], "r+"); fcntl.lockf(f, fcntl.LOCK_EX); print("held", flush=True); sys.stdin.read()'
+            with subprocess.Popen([installer.sys.executable, '-c', script, str(lock)], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, text=True) as holder:
+                self.assertEqual(holder.stdout.readline(), 'held\n')
+                self.assertTrue(installer.package_manager_busy(paths))
+                holder.stdin.close()
+            self.assertFalse(installer.package_manager_busy(paths))
+
+    def test_uninstall_forgets_only_its_own_units_and_empty_folders(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for name in ('proxypermit.service.d', 'tinyproxy.service.d'):
+                (folder / name).mkdir()
+            (folder / 'tinyproxy.service.d/override.conf').touch()
+            with patch.object(installer, 'run') as command:
+                installer.forget_removed_units([folder / 'proxypermit.service.d/20.conf', folder / 'tinyproxy.service.d/20.conf'], folder)
+                command.assert_not_called()
+                installer.forget_removed_units([folder / 'proxypermit.service'], folder)
+                self.assertEqual(command.call_args.args, ('systemctl', 'reset-failed', 'proxypermit.service'))
+            self.assertEqual([path.name for path in folder.iterdir()], ['tinyproxy.service.d'])
+
     def test_direct_console_plan_requires_tls_scoped_ipv4_and_listener_port(self):
         with tempfile.TemporaryDirectory() as directory:
             options = ['--plan', '--root', directory, '--manager-bind', '192.0.2.10']
