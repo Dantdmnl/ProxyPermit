@@ -555,7 +555,7 @@ Bij gewoon afsluiten van A komt geen fencing kijken, dus dat levert geen bewijs.
 Moet A uit blijven, laat het cluster dat dan op B bevestigen:
 
 ```bash
-sudo stonith_admin --off NAAM_NODE_A
+sudo stonith_admin --fence NAAM_NODE_A
 ```
 
 Dit schakelt de stroom van A uit. Controleer eerst de naam met `sudo crm_mon -1`.

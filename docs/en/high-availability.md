@@ -528,7 +528,7 @@ A normal shutdown of A does not involve fencing, so it gives no proof. If A must
 stay off, let the cluster confirm it on B:
 
 ```bash
-sudo stonith_admin --off NODE_A_NAME
+sudo stonith_admin --fence NODE_A_NAME
 ```
 
 This cuts the power of A. Check the name with `sudo crm_mon -1` first. If B
