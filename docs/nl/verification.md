@@ -2,6 +2,26 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 23 december 2026: een node back-uppen en terugzetten
+
+Getest met een ontwikkelversie van 1.4.4-dev.1 op een losse Ubuntu-server en op een
+gekoppeld, beveiligd cluster. Beide clusternodes zijn eerst met rollend onderhoud
+bijgewerkt. De proef gebruikte de API van de console met een tijdelijke beheerder.
+
+| Controle | Resultaat |
+| --- | --- |
+| Volledige back-up vergeleken met dezelfde node | Geen verschillen in alle onderdelen |
+| Filterregels terugzetten na een handmatig toegevoegde regel | Het bestand is gelijk aan het origineel; Tinyproxy actief |
+| Proxyconfiguratie terugzetten na een gewijzigde `Timeout` | De oorspronkelijke instellingen staan terug; Tinyproxy actief |
+| Regels terugzetten op node A | Toegepast op A; node B had ze binnen 30 seconden, zowel bij een toegevoegde als bij een verwijderde regel |
+| Gedeeld beleid terugzetten op node B | Geweigerd met een verwijzing naar de primaire node |
+
+De losse server herstartte Tinyproxy om de regels toe te passen, omdat herladen met
+behoud van verbindingen daar uitstond. Accounts en huisstijl terugzetten, een verkeerde
+wachtwoordzin, een gewijzigd bestand, een verouderde controle en de terugkeer naar de
+vorige toestand na een mislukte activering zijn gedekt door automatische tests, niet door
+deze proef.
+
 ## 23 december 2026
 
 ### Upgrade, verwijdering en schone installatie op Ubuntu 24.04
