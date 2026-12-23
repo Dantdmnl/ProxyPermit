@@ -76,6 +76,14 @@ GitHub's **Pre-release** flag and explicitly leaves **Latest** unchanged for
 `-dev.N`. Include tested capabilities, known limitations and test-deployment
 advice in the notes. A prerelease is not a recommendation to upgrade production.
 
+### Start the next version
+
+After a stable release, set `VERSION` to the next patch version with `-dev.1`
+and run `python scripts/release.py sync`. The console, screenshots and test
+installations then show that they contain unreleased code. This number is not
+published by itself. Before a stable release, regenerate the screenshots with
+`PP_DOC_SCREENSHOTS=1` so they show the released version.
+
 ## 3. Validate the candidate
 
 From a Python virtual environment with `requirements/dev.txt` installed:
