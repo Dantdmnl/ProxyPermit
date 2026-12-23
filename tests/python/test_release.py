@@ -63,6 +63,16 @@ class ReleaseTests(unittest.TestCase):
         (self.root/'VERSION').write_text('1.1.0\n')
         with self.assertRaises(ValueError):release.prepare('1.1.0-dev.3', self.root)
 
+    def test_the_development_version_itself_can_be_released_once(self):
+        (self.root / 'VERSION').write_text('1.1.0-dev.1\n')
+        release.prepare('1.1.0-dev.1', self.root, date='2026-12-23')
+        self.assertEqual(release.sync(self.root, check=True), '1.1.0-dev.1')
+        self.assertIn('Preserve configured ports.', release.release_notes('1.1.0-dev.1', self.root))
+        changelog = self.root / 'CHANGELOG.md'
+        changelog.write_text(changelog.read_text().replace('## [Unreleased]\n', '## [Unreleased]\n\n- Another change.\n', 1))
+        with self.assertRaises(ValueError):
+            release.prepare('1.1.0-dev.1', self.root)
+
     def test_prerelease_publication_uses_verified_artifact_without_replacing_latest(self):
         version='1.1.0-dev.1';tag='v'+version;repository='example/ProxyPermit'
         release.prepare(version, self.root, date='2026-11-17')
