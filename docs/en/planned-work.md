@@ -227,15 +227,16 @@ automatically make an account available on the other node.
 
 ### Managing policy when only the VIP is reachable
 
-Some management networks allow access only to the VIP. In the current protected
-setup, B can keep serving traffic after A recovers, while shared policy edits
-remain on A. An administrator who then reaches B through the VIP cannot add a
-rule until the VIP returns to A.
+Some management networks allow access only to the VIP. B can keep serving traffic
+after A recovers, while A manages the rules again. An administrator who then
+reaches B through the VIP cannot add a rule until the VIP returns to A. Turn on
+automatic return and prepare both nodes for this; see
+[managing the cluster through the VIP](high-availability.md#manage-the-cluster-when-only-the-vip-is-reachable).
 
 - [x] Make A the preferred node for management after recovery. Design automatic return of the VIP to A after a stable health window with confirmed quorum, fencing and current policy. Test that a node repeatedly dropping offline does not move the VIP back and forth. See [automatic return](high-availability.md#return-the-vip-automatically).
 - [x] Let node B manage the filter rules while A is confirmed off, with one recorded writer at a time and a controlled return to A. See [managing filter rules on B](high-availability.md#manage-filter-rules-on-b-while-a-is-off).
 - [x] Test this takeover on the protected Proxmox pair: a power loss of A, the return, a conflict and a second failure during the return. See the [trial](verification.md#managing-filter-rules-on-b-while-a-is-off).
-- [ ] Test from a management network that allows only the VIP. Verify that a system administrator can add a rule after takeover and after A returns, with local sign-in, role checks, audit attribution and protection against duplicate publication.
+- [x] Test from a management network that allows only the VIP: adding a rule after the takeover and after A returns, with local sign-in, role checks, audit attribution and protection against duplicate publication. See the [trial](verification.md#managing-the-cluster-through-the-vip-only).
 
 How editing rules on B works:
 

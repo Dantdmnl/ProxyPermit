@@ -4,6 +4,32 @@
 
 ## 23 December 2026
 
+### Managing the cluster through the VIP only
+
+The same Proxmox pair was managed by a client whose firewall refused both node
+addresses and allowed only the VIP. It used an SSH tunnel to the VIP, with the
+verified host keys of both nodes and the certificate check of the console on.
+Each node had its own local administrator, manager and monitor accounts.
+`VIP_AUTO_RETURN_DELAY` was 5 minutes.
+
+| Trial | Result |
+| --- | --- |
+| Roles on both nodes | The manager could add rules. The monitor was refused (403), and the manager could not take over rule management (403) |
+| Power loss of A | The client reached B through the VIP. Rules could be added there after the takeover by an administrator |
+| A is back, the VIP is still on B | B refused changes (409) and showed the current rules |
+| VIP back on A | The manager could add rules again. Adding a rule from B a second time was refused, and both nodes had identical rules with each rule once |
+| Both nodes changed | The VIP stayed on B. After `return-to-a` by the OS administrator, the conflict was compared and resolved through the VIP |
+| Two takeovers at the same moment | One was started and the other refused (409) |
+| Power loss 2 seconds after a change on A | The rule and its audit record with the user name were both kept |
+| Automatic return after a restart of A | The VIP was back on A 7 minutes after power-on: one stable period of 5 minutes plus startup. Before the correction this took 11 minutes |
+| Upgrade of A after an automatic return | The automatic return stayed active |
+
+The last four rows were run with corrections for errors that the first trial
+found. Both simultaneous takeovers were reported as started, although only one
+node could write. An audit record of 25 seconds before the power loss was gone
+while the rule remained. The return took twice the configured time. An upgrade of
+A suspended the automatic return.
+
 ### Managing filter rules on B while A is off
 
 The protected Proxmox pair (A 8104, B 8107, witness 8106) was upgraded to a source
@@ -24,8 +50,7 @@ checks of the installer read the real cluster reservation of the node and stoppe
 the first upgrade before the switch. After a quick return, B waited up to three
 minutes before it fetched policy again.
 
-Not tested: a management network that allows only the VIP, and fencing platforms
-other than Proxmox.
+Not tested: fencing platforms other than Proxmox.
 
 ### Rule history and restore on a real proxy
 

@@ -561,6 +561,29 @@ sudo .venv/bin/python -m scripts.deploy.policy_writer --status
 If your own nginx configuration serves the internal HA endpoint, also allow
 `/internal/ha/handback`; see `deploy/nginx/proxypermit-ha.conf.example`.
 
+### Manage the cluster when only the VIP is reachable
+
+If your management network allows only the VIP, you always reach the node that
+currently serves it. Prepare this before you need it:
+
+- **Accounts:** create the same people on A and on B. Accounts, passwords and 2FA
+  are local, so an account that exists only on A cannot sign in on B.
+- **SSH host keys:** each node has its own host key. After a VIP move, SSH warns
+  that the key of the VIP changed. Do not switch that check off. Read the
+  fingerprint on the console of each node with
+  `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` and store both verified keys
+  for the VIP address in `known_hosts`.
+- **Return of the VIP:** turn on [automatic return](#return-the-vip-automatically).
+  Once A is back it manages the rules again, but the VIP stays on B until it is
+  moved. Until then, you cannot change rules through the VIP.
+- **Both nodes changed:** the VIP then does not return by itself, because the nodes
+  do not have the same rules. The choice between them is made on A. Someone with
+  access to A itself first runs [`return-to-a`](#return-the-vip-to-a).
+
+An SSH tunnel to the VIP, for example `ssh -L 8080:127.0.0.1:8080 USER@VIP`, ends
+when the VIP moves. Open it again and sign in on the other node. The sign-in
+page shows whether that is A or B.
+
 ### Check a stopped or failing VIP
 
 Open an SSH connection to each node's own address. Compare cluster membership,
