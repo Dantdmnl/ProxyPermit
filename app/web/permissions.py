@@ -1,11 +1,8 @@
 """Explicit permissions for browser endpoints; machine sync keeps its own auth."""
 from flask import request
+from ..core.ha_policy import POLICY as POLICY_DIRECTIVES
 from ..core.tinyproxy import ConfigError, parse
 
-POLICY_DIRECTIVES = frozenset('timeout maxclients allow deny basicauth connectport filterurls '
-                              'filtercasesensitive filterdefaultdeny filterextended filtertype upstream '
-                              'addheader anonymous viaproxyname xtinyproxy disableviaheader reversepath '
-                              'reverseonly reversemagic reversebaseurl loglevel'.split())
 
 
 class PolicyPermissionError(ConfigError):
@@ -34,6 +31,7 @@ ADMIN = frozenset({'auth_force_logout', 'settings.ha_network', 'settings.preview
                    'https_settings.state', 'https_settings.ca', 'https_settings.queue', 'settings.cluster_readiness',
                    'settings.preview_cluster_plan', 'settings.queue_cluster_plan', 'settings.diagnostics',
                    'updates.status', 'updates.check', 'updates.job', 'updates.queue', 'branding.colors', 'branding.save',
+                   'backup.create', 'backup.inspect', 'backup.restore',
                    'policy_writer.take_over', 'policy_writer.conflict', 'policy_writer.resolve'})
 SELF = frozenset({'auth_logout', 'auth_transfer', 'settings.change'})
 

@@ -14,6 +14,9 @@ PORTABLE = frozenset({
     'timeout', 'maxclients', 'allow', 'deny', 'connectport', 'filtertype',
     'filterurls', 'filtercasesensitive', 'filterdefaultdeny', 'filterextended', 'loglevel',
 })
+# Everything a proxy manager may change: no service identity, listener or file path.
+POLICY = PORTABLE | frozenset('basicauth upstream addheader anonymous viaproxyname xtinyproxy disableviaheader '
+                              'reversepath reverseonly reversemagic reversebaseurl'.split())
 MAX_TRANSFER = 4 * 1024 * 1024
 
 
@@ -21,20 +24,20 @@ def baseline(config, filters):
     return [revision(without_safety(config)), revision(filters)]
 
 
-def portable_config(content):
+def portable_config(content, names=PORTABLE):
     lines = content.splitlines()
     protected = safety_lines(content)
-    return '\n'.join(lines[row['line'] - 1] for row in parse(content) if row['name'].lower() in PORTABLE and row['line'] not in protected)
+    return '\n'.join(lines[row['line'] - 1] for row in parse(content) if row['name'].lower() in names and row['line'] not in protected)
 
 
-def merge_policy(local_config, portable):
-    if any(row['name'].lower() not in PORTABLE for row in parse(portable)):
+def merge_policy(local_config, portable, names=PORTABLE):
+    if any(row['name'].lower() not in names for row in parse(portable)):
         raise ConfigError('The transfer contains a host-specific Tinyproxy directive.')
-    if portable == portable_config(local_config):
+    if portable == portable_config(local_config, names):
         return local_config
     lines = local_config.splitlines()
     protected = safety_lines(local_config)
-    positions = {row['line'] for row in parse(local_config) if row['name'].lower() in PORTABLE and row['line'] not in protected}
+    positions = {row['line'] for row in parse(local_config) if row['name'].lower() in names and row['line'] not in protected}
     first = min(positions, default=len(lines) + 1)
     before = lines[:first - 1]
     after = [line for number, line in enumerate(lines[first - 1:], first) if number not in positions]

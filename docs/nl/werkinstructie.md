@@ -320,6 +320,13 @@ waarschuw je beheerder. Zie [aanmeldingen en IP-adressen](logging.md#aanmeldinge
 <figcaption>Mislukte pogingen en een eerste aanmelding vanaf een ander adres vallen op.</figcaption>
 </figure>
 
+Systeembeheerders kunnen [een back-up van de node downloaden en terugzetten](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
+
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Een back-up terugzetten met de verschillen per onderdeel](../assets/nl/backup.png){ loading=lazy width="672" height="814" }
+<figcaption>Bekijk wat een back-up verandert voordat je hem terugzet, en kies de onderdelen.</figcaption>
+</figure>
+
 Gebruik persoonlijke accounts in plaats van een gedeelde beheerderslogin. Voeg
 alleen beheerders toe na controle van de bedoelde toegang. Een consoleaccount
 verwijderen verwijdert geen afzonderlijke Tinyproxy-proxy-authenticatie.

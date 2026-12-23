@@ -306,6 +306,13 @@ administrator. See [sign-ins and IP addresses](logging.md#sign-ins-and-ip-addres
 <figcaption>Failed attempts and a first sign-in from another address stand out.</figcaption>
 </figure>
 
+System administrators can [download a backup of the node and restore it](administration.md#back-up-and-restore-from-the-console).
+
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Restoring a backup with the differences per part](../assets/en/backup.png){ loading=lazy width="672" height="814" }
+<figcaption>See what a backup would change before you restore it, and choose the parts.</figcaption>
+</figure>
+
 Use individual accounts rather than sharing an administrator login. Add and
 remove administrators only after checking their intended access. Removing a
 console account does not remove any proxy authentication configured in Tinyproxy.

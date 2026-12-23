@@ -294,14 +294,14 @@ invoer; verplaatsen verandert niet wat een rol mag doen.
 **Wat heb je eraan?** Je downloadt één bestand met alles wat je hebt ingesteld en
 zet dat terug na een fout of op een nieuwe server.
 
-- [ ] **Eén bestand:** filterregels, de Tinyproxy-configuratie, console-instellingen, de huisstijl en accounts met hun rollen, met de versie waarmee het is gemaakt.
-- [ ] **Geheimen alleen versleuteld:** wachtwoordhashes, 2FA-sleutels en privésleutels gaan alleen mee in een back-up met een wachtwoordzin.
-- [ ] **Bekijken vóór terugzetten:** zie wat er verandert, kies de onderdelen en bevestig met je wachtwoord. Mislukt het toepassen, dan keert de node terug naar de vorige toestand.
-- [ ] **Veilig op een andere server:** het luisteradres, certificaten, het anti-lockoutprofiel en de HA-koppeling horen bij de machine en worden niet zonder aparte keuze vervangen.
-- [ ] **HA:** gedeeld beleid zet je terug op de node die de regels beheert, accounts op elke node.
+- [x] **Eén bestand:** filterregels, de proxyconfiguratie, overdraagbare serverinstellingen, de huisstijl en accounts met hun rollen, met de versie waarmee het is gemaakt.
+- [x] **Geheimen alleen versleuteld:** wachtwoordhashes, 2FA-sleutels en proxywachtwoorden gaan alleen mee in een back-up met een wachtwoordzin.
+- [x] **Bekijken vóór terugzetten:** zie wat er verandert, kies de onderdelen en bevestig met je wachtwoord. Mislukt het toepassen, dan keert de node terug naar de vorige toestand.
+- [x] **Veilig op een andere server:** het luisteradres, certificaten, het anti-lockoutprofiel en de HA-koppeling horen bij de machine en staan niet in het bestand.
+- [ ] **Serverinstellingen:** ook de instellingen uit `.env` vanuit de console toepassen. Voorlopig toont de console de regels die je instelt.
+- [ ] **Geplande back-ups:** regelmatig een versleutelde back-up maken en buiten de node bewaren.
 
-Exporteer tot die tijd de filterregels in de console en volg voor de andere bestanden
-[Back-up, upgrade en herstel](beheer.md#back-up-upgrade-en-herstel).
+Zie [back-uppen en terugzetten vanuit de console](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
 
 ## Geabonneerde filterlijsten
 

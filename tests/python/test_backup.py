@@ -1,0 +1,215 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from werkzeug.security import generate_password_hash
+
+from app.core import backup, branding
+from app.core.filter_history import FilterHistory
+from app.web import manager as main
+
+PASSWORD, PASSPHRASE = 'correct-horse-battery', 'a long backup passphrase'
+HASH = generate_password_hash(PASSWORD)
+RULES = '# Office\n^one\\.example(:[0-9]+)?$  # Portal\n'
+STYLE = dict(branding.DEFAULT, name='Voorbeeld')
+
+
+def config(path, extra='', listen='127.0.0.1', mode='Yes'):
+    return (f'Port 3128\nListen {listen}\nTimeout 600\nAllow 10.1.0.0/16\n{extra}ConnectPort 443\nLogLevel Notice\n'
+            f'Filter "{Path(path).as_posix()}"\nFilterType ere\nFilterDefaultDeny {mode}\n')
+
+
+def document(secret=True, extra='', **changes):
+    values = dict(config=config('/etc/tinyproxy/whitelist.txt', extra), rules=RULES, style=STYLE, node='proxy-01', version='1.4.4',
+                  settings=dict(AUTH_LOGIN_MAX_ATTEMPTS='3', FLASK_SECRET_KEY='never-export'), secret=secret,
+                  accounts=dict(admin=dict(password_hash=HASH, role='admin'), old=dict(password_hash=HASH, role='monitor')))
+    return backup.create(**{**values, **changes})
+
+
+class BackupFileTests(unittest.TestCase):
+    def test_encrypted_file_reveals_nothing_and_returns_everything(self):
+        text = backup.seal(document(extra='BasicAuth client hunter2\n'), PASSPHRASE)
+        for secret in ('hunter2', HASH, 'one', 'proxy-01', 'admin'):
+            self.assertNotIn(secret, text.replace('proxypermit', ''))
+        with self.assertRaises(backup.PassphraseRequired):
+            backup.unseal(text)
+        with self.assertRaisesRegex(backup.BackupError, 'passphrase is incorrect'):
+            backup.unseal(text, 'another passphrase')
+        parts = backup.unseal(text, PASSPHRASE)['parts']
+        self.assertEqual((parts['rules'], parts['branding'], sorted(parts['accounts'])), (RULES, STYLE, ['admin', 'old']))
+        self.assertIn('BasicAuth client hunter2', parts['proxy'])
+        self.assertEqual(parts['settings'], dict(AUTH_LOGIN_MAX_ATTEMPTS='3'))
+
+    def test_host_settings_and_secrets_stay_out(self):
+        plain = backup.seal(document(secret=False, extra='BasicAuth client hunter2\nUpstream http user:pw@10.0.0.9:3128\n'))
+        for secret in ('hunter2', 'user:pw', HASH, 'never-export', 'Listen', 'Port 3128', 'whitelist.txt', '"accounts"'):
+            self.assertNotIn(secret, plain)
+        self.assertEqual(backup.unseal(plain)['omitted'], ['basicauth', 'upstream'])
+
+    def test_changed_or_foreign_files_are_refused(self):
+        text = backup.seal(document(), PASSPHRASE)
+        envelope = json.loads(text)
+        for change in (dict(data=envelope['data'][:-8] + 'AAAAAAA='), dict(nonce='AAAAAAAAAAAAAAAA'), dict(salt=''), dict(encrypted='none'), dict(data=7)):
+            with self.subTest(change=list(change)), self.assertRaises(backup.BackupError):
+                backup.unseal(json.dumps({**envelope, **change}), PASSPHRASE)
+        with self.assertRaisesRegex(backup.BackupError, 'newer version'):
+            backup.unseal(json.dumps({**envelope, 'schema': 2}), PASSPHRASE)
+        for foreign in ('', '[]', 'null', '{}', '[' * 5000, '<pfsense/>'):
+            with self.assertRaisesRegex(backup.BackupError, 'not a ProxyPermit backup'):
+                backup.unseal(foreign)
+
+    def test_every_part_of_a_file_is_checked(self):
+        for part, value in (('proxy', 'Listen 0.0.0.0'), ('proxy', 'User root'), ('proxy', 'Allow nonsense!'), ('proxy', None), ('rules', 5),
+                            ('branding', dict(STYLE, accent='red')), ('settings', []), ('accounts', {}), ('accounts', {'../x': dict(password_hash=HASH, role='admin')}),
+                            ('accounts', dict(admin=dict(password_hash='plain', role='admin'))), ('accounts', dict(admin=dict(password_hash=HASH, role='root'))),
+                            ('accounts', dict(admin=dict(password_hash=HASH, role='admin', totp_secret='x')))):
+            damaged = document()
+            damaged['parts'][part] = value
+            with self.subTest(part=part, value=value), self.assertRaisesRegex(backup.BackupError, 'damaged'):
+                backup.unseal(json.dumps(damaged))
+        extra = document()
+        extra['parts']['settings'].update(FLASK_SECRET_KEY='x', LOG_IP_MODE='full\nADMIN=1')
+        self.assertEqual(list(backup.unseal(json.dumps(extra))['parts']['settings']), ['AUTH_LOGIN_MAX_ATTEMPTS'])
+
+    def test_large_content_is_limited_after_decompression(self):
+        with patch.object(backup, 'MAX_TEXT', 200), self.assertRaisesRegex(backup.BackupError, 'too large'):
+            backup.unseal(backup.seal(document(), PASSPHRASE), PASSPHRASE)
+
+    def test_the_restoring_account_and_unchanged_accounts_keep_their_session(self):
+        same = dict(password_hash=HASH, revision='r1')
+        current = dict(me=dict(password_hash='mine', revision='r0', role='admin'), same=same, gone=dict(same), role=dict(same))
+        restored = dict(me=dict(password_hash=HASH, role='monitor'), same=dict(password_hash=HASH, role='admin'),
+                        role=dict(password_hash=HASH, role='monitor'), new=dict(password_hash=HASH, role='manager'))
+        merged = backup.merge_accounts(current, restored, 'me')
+        self.assertEqual((merged['me'], merged['same']), (current['me'], same))
+        self.assertNotEqual(merged['role']['revision'], 'r1')
+        self.assertEqual(backup.account_changes(current, merged), dict(added=['new'], removed=['gone'], changed=['role']))
+
+
+class BackupApiTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.accounts, self.rules, self.config = root / 'accounts.json', root / 'filter.txt', root / 'tinyproxy.conf'
+        self.style = root / 'branding.json'
+        self.accounts.write_text(json.dumps(dict(me=dict(password_hash=HASH, revision='mine', role='admin'),
+                                                 left=dict(password_hash=HASH, revision='l', role='monitor'))))
+        self.rules.write_text('^two\\.example(:[0-9]+)?$\n', newline='')
+        self.config.write_text(config(self.rules, listen='192.0.2.1'), newline='')
+        manager = main.whitelist_manager
+        self.events, self.activations = [], []
+
+        def restart():
+            self.activations.append((self.config.read_text(), self.rules.read_text()))
+            return self.outcome, None
+        self.outcome = True
+        for patcher in (patch.object(main, 'ENABLE_AUTH', True), patch.object(main, 'AUTH_ACCOUNTS_FILE', str(self.accounts)),
+                        patch.object(main, 'SESSION_STATE_FILE', str(root / 'session.json')), patch.object(main, 'WHITELIST_PATH', str(self.rules)),
+                        patch.object(manager, 'whitelist_path', self.rules), patch.object(manager, 'last_version', None),
+                        patch.object(manager, 'history', FilterHistory(root / '.backups')), patch.object(manager, 'restart_tinyproxy', restart),
+                        patch.object(main.audit_logger, 'info', side_effect=lambda message, *a, **k: self.events.append(json.loads(message))),
+                        patch.dict(os.environ, TINYPROXY_CONFIG_PATH=str(self.config), DEPLOYMENT_MODE='standalone', TINYPROXY_RELOAD_ENABLED='false')):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.client = main.app.test_client()
+        self.client.environ_base['HTTP_ACCEPT_LANGUAGE'] = 'en'
+        self.assertEqual(self.client.post('/api/auth/login', json=dict(username='me', password=PASSWORD)).status_code, 200)
+        with self.client.session_transaction() as session:
+            session['settings_csrf'] = 'token'
+
+    def post(self, path='', status=200, headers=None, **body):
+        response = self.client.post('/api/settings/backup' + path, json=body, headers={'X-CSRF-Token': 'token'} if headers is None else headers)
+        self.assertEqual(response.status_code, status, response.get_data(as_text=True)[:300])
+        return response
+
+    def restore(self, content, parts, status=200, **body):
+        review = self.post('/inspect', content=content, passphrase=PASSPHRASE).json['review']
+        return self.post('/restore', status, **{**dict(content=content, passphrase=PASSPHRASE, review=review, parts=parts,
+                                                       confirmed=True, password=PASSWORD), **body}).json
+
+    def state(self):
+        return [path.read_bytes() if path.exists() else None for path in (self.accounts, self.rules, self.config, self.style)]
+
+    def test_a_complete_backup_restores_itself_without_changes(self):
+        self.post(status=400, complete=True, passphrase='short', password=PASSWORD)
+        self.post(status=401, complete=True, passphrase=PASSPHRASE, password='wrong')
+        response = self.post(complete=True, passphrase=PASSPHRASE, password=PASSWORD)
+        self.assertRegex(response.headers['Content-Disposition'], r'^attachment; filename="proxypermit-[A-Za-z0-9-]+-\d{4}-\d\d-\d\d-\d{4}\.json"$')
+        self.assertEqual(response.headers['Cache-Control'], 'no-store')
+        parts = self.post('/inspect', content=response.get_data(as_text=True), passphrase=PASSPHRASE).json['parts']
+        self.assertEqual({name: part['changed'] for name, part in parts.items()}, dict.fromkeys(backup.PARTS, False))
+        self.assertEqual([event['event'] for event in self.events][-1], 'backup_created')
+
+    def test_restore_replaces_the_chosen_parts_and_keeps_the_host(self):
+        content = backup.seal(document(extra='BasicAuth client hunter2\n'), PASSPHRASE)
+        review = self.post('/inspect', content=content, passphrase=PASSPHRASE)
+        self.assertNotIn('hunter2', review.get_data(as_text=True))
+        self.assertNotIn(HASH, review.get_data(as_text=True))
+        listed = review.json['parts']['accounts']
+        self.assertEqual((listed['added'], listed['removed'], listed['kept']), (['admin', 'old'], ['left'], 'me'))
+        self.assertEqual(review.json['parts']['settings']['lines'], ['AUTH_LOGIN_MAX_ATTEMPTS=3'])
+        self.restore(content, ['rules', 'proxy', 'branding', 'accounts'])
+        text = self.config.read_text()
+        self.assertIn('Listen 192.0.2.1', text)
+        self.assertIn('BasicAuth client hunter2', text)
+        self.assertEqual(self.rules.read_text(), RULES)
+        self.assertEqual(branding.read(self.style)['name'], 'Voorbeeld')
+        accounts = json.loads(self.accounts.read_text())
+        self.assertEqual((sorted(accounts), accounts['me']['revision']), (['admin', 'me', 'old'], 'mine'))
+        self.assertEqual(len(self.activations), 1)
+        self.assertEqual(self.client.get('/api/entries/history').json['changes'][0]['added'], 2)
+        self.assertEqual([event['event'] for event in self.events][-2:], ['backup_policy_activated', 'backup_restored'])
+
+    def test_a_failed_activation_returns_every_part(self):
+        before, self.outcome = self.state(), False
+        self.assertIn('previous configuration was restored', self.restore(backup.seal(document(), PASSPHRASE), ['rules', 'proxy', 'branding', 'accounts'], 409)['error'])
+        after = self.state()
+        self.assertEqual((json.loads(after[0]), after[1:3], branding.read(self.style)), (json.loads(before[0]), before[1:3], branding.DEFAULT))
+
+    def test_only_the_chosen_parts_change(self):
+        before = self.state()
+        self.restore(backup.seal(document(), PASSPHRASE), ['branding'])
+        self.assertEqual((self.state()[:3], self.activations), (before[:3], []))
+
+    def test_a_change_after_the_review_or_a_wrong_password_stops_the_restore(self):
+        content = backup.seal(document(), PASSPHRASE)
+        self.restore(content, ['rules'], 401, password='wrong')
+        self.restore(content, ['rules'], 400, confirmed=False)
+        self.restore(content, ['settings'], 400)
+        self.restore(content, ['rules'], 409, review='0' * 64)
+        self.post('/inspect', 403, headers={}, content=content)
+        self.assertEqual(self.rules.read_text(), '^two\\.example(:[0-9]+)?$\n')
+
+    def test_rules_for_the_other_mode_need_the_proxy_settings(self):
+        content = backup.seal(document(config=config('/x', mode='No')), PASSPHRASE)
+        self.assertIn('another filter mode', self.restore(content, ['rules'], 409)['error'])
+        self.restore(content, ['rules', 'proxy'])
+        self.assertIn('FilterDefaultDeny No', self.config.read_text())
+
+    def test_missing_proxy_passwords_never_open_the_proxy(self):
+        content = backup.seal(document(secret=False, extra='BasicAuth client hunter2\n'))
+        self.assertIn('without the proxy passwords', self.restore(content, ['proxy'], 409)['error'])
+        self.config.write_text(config(self.rules, 'BasicAuth local kept\n').replace('600', '900'), newline='')
+        self.restore(content, ['proxy'])
+        self.assertIn('BasicAuth local kept', self.config.read_text())
+        self.assertIn('Timeout 600', self.config.read_text())
+
+    def test_a_standby_restores_its_own_parts_but_not_shared_policy(self):
+        content = backup.seal(document(), PASSPHRASE)
+        with patch('app.web.proxy.policy_obstacle', return_value='Managed on node A.'):
+            self.assertEqual(self.restore(content, ['rules'], 409)['error'], 'Managed on node A.')
+            self.restore(content, ['accounts', 'branding'])
+
+    def test_other_roles_are_refused(self):
+        accounts = json.loads(self.accounts.read_text())
+        accounts['me']['role'] = 'manager'
+        self.accounts.write_text(json.dumps(accounts))
+        self.post(status=403)
+
+
+if __name__ == '__main__':
+    unittest.main()

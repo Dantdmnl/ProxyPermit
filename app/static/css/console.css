@@ -232,3 +232,16 @@ body[data-role="monitor"] .entries-list .rule-card { grid-template-columns:minma
     [data-logo-size]:is([data-logo-size="medium"],[data-logo-size="large"]) { --nav-logo:44px; }
     .shell-brand .brand-logo { max-width:170px; }
 }
+
+/* Only for screen readers */
+.sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}

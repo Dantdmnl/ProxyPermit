@@ -209,6 +209,19 @@ async function captureFeatures(page, base, locale) {
     await open('/settings?lang=' + locale);
     await page.locator('#signInList li').first().waitFor();
     await shot(page.locator('#sign-ins'), 'sign-ins.png');
+    await answer('/api/settings/backup/inspect', { review: 'example', version: '1.4.4', node: 'proxy-01', created: at(12, 7, 0), parts: {
+        rules: { changed: true, blocked: null, needsProxy: false, change: difference([old], [portal]) },
+        proxy: { changed: false, blocked: null, omitted: [], change: difference([], []) },
+        branding: { changed: true, name: nl ? 'Gemeente Voorbeeldstad' : 'Example City Council', logo: true },
+        accounts: { changed: true, added: ['m.jansen'], removed: [], changed: ['j.visser'], kept: 's.bakker' },
+        settings: { changed: false, manual: true, lines: [] } } });
+    await page.setViewportSize({ width: 1360, height: 1100 });
+    await page.locator('#backupFile').setInputFiles({ name: 'proxypermit-proxy-01.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+    await page.locator('#restoreParts summary').click();
+    await page.evaluate(() => document.activeElement.blur());
+    await shot(page.locator('#restoreDialog'), 'backup.png');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1360, height: 900 });
     for (const match of answers.values()) await page.unroute(match);
     await page.goto(base + '/?lang=' + locale);
 }
@@ -714,6 +727,94 @@ async function checkHouseStyle(page, base) {
     }
 }
 
+// A real encrypted file: download it, change this node, review the differences and restore a chosen part.
+async function checkNodeBackup(page, base, filterPath) {
+    const original = readFileSync(filterPath, 'utf8');
+    const passphrase = 'browser backup passphrase';
+    writeFileSync(filterPath, '^one\\.example$  # Portal\n^two\\.example$\n');
+    for (const [locale, words] of [['en', { wrong: /incorrect/, same: /same as on this node/, done: /was restored/, plain: /no accounts/ }],
+        ['nl', { wrong: /onjuist/, same: /Gelijk aan deze node/, done: /is teruggezet/, plain: /geen accounts/ }]]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/settings?lang=' + locale);
+        await page.locator('#backupOpen').click();
+        const form = page.locator('#backupForm');
+        await form.locator('[name=passphrase]').fill(passphrase);
+        await form.locator('[name=repeat]').fill('something else');
+        await form.locator('[name=password]').fill(password);
+        await page.keyboard.press('Enter');
+        assert.equal(await form.locator('[name=repeat]').evaluate(input => input.validity.customError), true);
+        await form.locator('[name=repeat]').fill(passphrase);
+        const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+        assert.match(download.suggestedFilename(), /^proxypermit-.+\.json$/);
+        const encrypted = readFileSync(await download.path(), 'utf8');
+        assert.equal(/one|admin|scrypt:/.test(encrypted.replace('proxypermit', '')), false);
+        await form.waitFor({ state: 'hidden' });
+        await page.locator('#backupOpen').click();
+        await form.locator('[value=plain]').check();
+        assert.equal(await form.locator('[name=passphrase]').isVisible(), false);
+        const [readable] = await Promise.all([page.waitForEvent('download'), form.locator('[type=submit]').click()]);
+        const plain = readFileSync(await readable.path(), 'utf8');
+        assert.equal(JSON.parse(plain).parts.accounts, undefined);
+
+        writeFileSync(filterPath, '^two\\.example$\n^three\\.example$\n');
+        const branded = await page.evaluate(async () => {
+            const form = document.getElementById('brandingForm');
+            form.elements.name.value = 'Temporary name';
+            const loaded = new Promise(resolve => addEventListener('beforeunload', resolve));
+            form.requestSubmit();
+            await loaded;
+            return true;
+        }).catch(() => true);
+        assert.ok(branded);
+        await page.locator('.shell-brand-name').filter({ hasText: 'Temporary name' }).waitFor();
+        await page.waitForLoadState();
+
+        const choose = (name, text) => page.locator('#backupFile').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
+        await choose('other.json', '{"pfsense": true}');
+        await page.locator('#backupMessage[data-state=error]').waitFor();
+        await choose('node.json', plain);
+        await page.locator('#restoreParts').getByText(words.plain).waitFor();
+        await page.locator('#restoreForm [data-backup-close]').click();
+        await choose('node.json', encrypted);
+        const restore = page.locator('#restoreForm');
+        await restore.locator('[name=passphrase]').fill('not the passphrase');
+        await page.keyboard.press('Enter');
+        await page.locator('#restoreError').filter({ hasText: words.wrong }).waitFor();
+        await restore.locator('[name=passphrase]').fill(passphrase);
+        await page.keyboard.press('Enter');
+        await page.locator('#restoreParts').waitFor();
+        const box = name => restore.locator(`[type=checkbox][value=${name}]`);
+        assert.deepEqual(await Promise.all(['rules', 'proxy', 'branding', 'accounts'].map(name => box(name).isChecked())), [true, false, true, false]);
+        await restore.getByText(words.same).first().waitFor();
+        await restore.locator('summary').click();
+        assert.deepEqual((await restore.locator('.history-diff code').allTextContents()), ['three.example', 'one.example']);
+        for (const theme of ['light', 'dark']) {
+            for (const width of [360, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+                const area = await page.locator('#restoreDialog').boundingBox();
+                assert.ok(area.x >= 0 && area.x + area.width <= width, JSON.stringify(area));
+                assert.equal(await restore.locator('.workspace-dialog-body').evaluate(node => node.scrollWidth <= node.clientWidth), true, `restore dialog at ${width}`);
+                if (process.env.PP_BACKUP_SHOTS) await page.screenshot({ path: `${process.env.PP_BACKUP_SHOTS}/${locale}-${theme}-${width}.png` });
+            }
+        }
+        // A change after the review stops the restore, and the choices stay as they were.
+        await box('rules').uncheck();
+        writeFileSync(filterPath, '^four\\.example$\n');
+        await restore.locator('[name=password]').fill(password);
+        await page.keyboard.press('Enter');
+        await page.locator('#restoreError').filter({ hasText: /\S/ }).waitFor();
+        assert.deepEqual([await box('rules').isChecked(), await box('branding').isChecked()], [false, true]);
+        await Promise.all([page.waitForEvent('load'), page.keyboard.press('Enter')]);
+        await page.locator('#backupMessage').filter({ hasText: words.done }).waitFor();
+        assert.equal(await page.locator('.shell-brand-name').textContent(), 'ProxyPermit');
+        assert.equal(readFileSync(filterPath, 'utf8'), '^four\\.example$\n');
+        writeFileSync(filterPath, '^one\\.example$  # Portal\n^two\\.example$\n');
+    }
+    writeFileSync(filterPath, original);
+    await page.goto(base + '/?lang=en');
+}
+
 async function checkSignIns(page, base) {
     const attempt = await page.context().browser().newContext({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' });
     const failed = await attempt.request.post(base + '/api/auth/login', { data: { username: 'typed-secret', password: 'wrong' }, headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' } });
@@ -1015,6 +1116,7 @@ async function main() {
         if (part !== 'console') await checkFilterHistory(page, base);
         if (part !== 'console') await checkRegexRule(page, base, filter);
         if (part !== 'console') await checkSignIns(page, base);
+        if (part !== 'console') await checkNodeBackup(page, base, filter);
         if (part !== 'console') await checkHouseStyle(page, base);
         if (part === 'workspace') {
             console.log('Playwright workspace tools passed.');
