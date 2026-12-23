@@ -234,6 +234,27 @@ remain on A. An administrator who reaches B through the VIP cannot add a rule.
 - [ ] Keep policy management available through the VIP while A is unavailable. Design a single authenticated writer at a time. Let B take write authority only after quorum and fencing confirm that A cannot write, and reconcile policy revisions before handing authority back.
 - [ ] Test from a management network that allows only the VIP. Verify that a system administrator can add a rule after takeover and after A returns, with local sign-in, role checks, audit attribution and protection against duplicate publication.
 
+Proposed design for editing rules on B (not built yet):
+
+1. **One writer, recorded by the cluster.** Pacemaker's replicated configuration
+   records which node may write. Only a partition with quorum can change this, so
+   both nodes see the same answer.
+2. **An administrator takes over explicitly.** On B, a system administrator
+   chooses to manage the rules there temporarily. This is never automatic: B may
+   not have received the last change made on A.
+3. **B needs proof that A cannot write.** B must have quorum and hold the VIP, and
+   the hypervisor must confirm that A is off or was restarted by fencing since it
+   left the cluster. An unreachable A is not proof.
+4. **A waits after every start.** On a protected cluster, A stays read only after
+   booting until the cluster confirms that A is the writer. It therefore cannot
+   accept a change before it knows about the changes on B.
+5. **Rules only.** B can change filter rules. Tinyproxy settings, accounts and
+   HA settings keep their current owner.
+6. **Return without silent loss.** When A is back, B offers its rules together with
+   the version they were based on. A accepts them only if it has not published
+   anything newer, and only then becomes the writer again. Otherwise an
+   administrator compares both versions and chooses.
+
 Pacemaker combines location preferences with the score for keeping a resource
 on its current node. With the current settings, keeping the VIP on a healthy B
 outweighs A’s location preference. Returning the VIP and handing over policy
