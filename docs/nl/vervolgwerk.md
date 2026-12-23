@@ -166,7 +166,7 @@ certificaatbeheer zonder voor elke handeling de terminal te gebruiken.
 - [x] Tijdens installatie een lokale CA of een eigen PEM-certificaat aanbieden en beide opties testen op Ubuntu-VM’s in VMware.
 - [x] Tijdens installatie de console direct via HTTPS aanbieden op een gekozen IPv4-adres van de server, alleen met een actief en restrictief UFW-beleid.
 - [x] Controleren of een Keepalived-paar zijn HTTPS-instellingen behoudt bij een upgrade en bij het terugzetten van de stand-bynode. Zie de [VMware-proef](verification.md#upgrade-en-rollback-op-een-keepalived-paar-met-https).
-- [ ] Automatische vernieuwing voor extern uitgegeven certificaten onderzoeken, waaronder ACME waar dat past.
+- [x] Vernieuwing van extern uitgegeven certificaten automatiseren: een ACME-client of PKI-software vernieuwt, en één gecontroleerde opdracht zet het resultaat in de console. Zie [Je eigen certificaat vervangen en vernieuwen](beheer-https.md#je-eigen-certificaat-vervangen-en-vernieuwen).
 - [x] Ingeschakelde HSTS standaard tot de eigen hostnaam beperken, ongeldige waarden afvangen en uitleggen hoe je het beleid via vertrouwde HTTPS wist.
 - [x] Cookies en doorverwijzingen met extra reverse proxy's verifiëren: nginx, Caddy, HAProxy en Apache. Zie [Achter een reverse proxy](beheer-https.md#achter-een-reverse-proxy).
 - [x] Controleren dat HTTPS voor beheer behouden blijft bij upgrade, rollback en herstel op zelfstandige nodes. Zie de [proef op Proxmox](verification.md#beheer-https-bij-upgrade-vernieuwing-en-rollback-op-een-zelfstandige-node).

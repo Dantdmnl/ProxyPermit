@@ -896,6 +896,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
     if managed and (config_path.parent != Path('/etc/tinyproxy') or filter_path.parent != Path('/etc/tinyproxy')):
         raise ValueError('Custom configuration paths require manually configured permissions. Use /etc/tinyproxy with this installer.')
     if getattr(args, 'manager_tls', None) == 'custom':
+        args.manager_cert, args.manager_key = (str(management_tls.source_path(path)) for path in (args.manager_cert, args.manager_key))
         management_tls.protected(args.manager_cert, 128 * 1024)
         management_tls.protected(args.manager_key, 32 * 1024, private=True)
     if managed or HA_RETIRE_UNIT.is_file():

@@ -76,7 +76,7 @@ def snapshot():
     values = {key: value or '' for key, value in dotenv_values(stream=io.StringIO(text), interpolate=False).items()}
     names = approved_names(values)
     revision = hashlib.sha256((hashlib.sha256(text.encode()).hexdigest() + json.dumps(names)).encode()).hexdigest()
-    managed = management_tls.status(values)
+    managed = None if management_tls.administrator_provided(Path(values.get('MANAGER_CERT', ''))) else management_tls.status(values)
     direct_tls = values.get('GUNICORN_USE_TLS', '').lower() in ('true', '1', 'yes') or (
         not values.get('GUNICORN_USE_TLS') and values.get('MANAGER_SCHEME') == 'https')
     return dict(revision=revision, names=names, managed=bool(managed), certificate=managed,

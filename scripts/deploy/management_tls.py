@@ -48,6 +48,14 @@ def protected(path, maximum=1024 * 1024, private=False):
         return source.read()
 
 
+def source_path(path):
+    """Resolve links such as those in /etc/letsencrypt/live; every directory must be protected by root."""
+    resolved = Path(path).resolve(strict=True)
+    for parent in resolved.parents:
+        deploy.require_trusted_path(parent, directory=True)
+    return resolved
+
+
 def directory(path, gid=0):
     if not path.exists() and not path.is_symlink():
         path.mkdir(mode=0o750)
@@ -187,7 +195,11 @@ def custom_certificate(certificate_path, key_path, target, gid):
             raise ConfigError('The server certificate has expired or is not yet valid.')
     except (ssl.SSLError, subprocess.CalledProcessError):
         raise ConfigError('Use a valid PEM certificate chain and its matching private key.') from None
-    return hashlib.sha256(ssl.PEM_cert_to_DER_cert(match[0])).hexdigest()
+    fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(match[0])).hexdigest()
+    # Public metadata lets the console show the expiry without reading the certificate or key.
+    write(target / 'info.json', json.dumps(dict(version=1, generation=target.name, starts=int(start), expires=int(end),
+                                                fingerprint=fingerprint)), 0o644)
+    return fingerprint
 
 
 def prepare_installation(args, transaction, current, gid):
@@ -208,7 +220,7 @@ def prepare_installation(args, transaction, current, gid):
         target = FOLDER / 'custom'
         transaction.track_new(target)
         directory(target, gid)
-        for name in ('cert.pem', 'key.pem', 'source-key.pem'):
+        for name in ('cert.pem', 'key.pem', 'source-key.pem', 'info.json'):
             transaction.track_new(target / name)
         fingerprint = custom_certificate(args.manager_cert, args.manager_key, target, gid)
     updates = dict(MANAGER_SCHEME='https', GUNICORN_USE_TLS='true', SESSION_COOKIE_SECURE='true',
@@ -300,7 +312,13 @@ def rollback_values(entries):
     """An app rollback must retain the current node trust root and leaf binding."""
     profile = load_profile() if FOLDER.exists() or FOLDER.is_symlink() else None
     if not profile:
-        return None
+        # A replaced certificate stays in place: the backup may refer to an older, expired one.
+        values = deploy.manager_values(ENVIRONMENT, SERVICE_UNIT) if ENVIRONMENT.exists() else {}
+        cert = Path(values.get('MANAGER_CERT', ''))
+        fresh = any(Path(item['path']) == ENVIRONMENT and not item['existed'] for item in entries if 'existed' in item)
+        if fresh or cert.parent.parent != FOLDER or not re.fullmatch(r'custom-[0-9a-f]{32}', cert.parent.name):
+            return None
+        return {key: values[key] for key in ('MANAGER_CERT', 'MANAGER_KEY')}
     if any(Path(item['path']) == FOLDER / 'profile.json' and not item['existed'] for item in entries):
         if not any(Path(item['path']) == FOLDER / profile['generation'] and not item['existed'] for item in entries):
             raise ConfigError('The certificate has been renewed since installation. Review TLS recovery before undoing it.')

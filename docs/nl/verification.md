@@ -29,6 +29,28 @@ tweede ronde bevestigde dat. Caddy gaf in de eerste ronde ook een vervalste
 `X-Forwarded-Port` door. De console weigerde dat verzoek toen. De beschreven
 configuratie verwijdert de header.
 
+### Een eigen beheercertificaat vervangen
+
+Op de standby-node van het beschermde labpaar is het certificaat van de lokale CA
+tijdelijk vervangen door een eigen certificaat, met koppelingen zoals Certbot die
+in `/etc/letsencrypt/live` maakt. Daarna is de nieuwe opdracht vanuit de
+feature-branch uitgevoerd. Er is geen echte ACME-server gebruikt; de hook is
+handmatig gestart met `RENEWED_LINEAGE`.
+
+| Situatie | Resultaat |
+| --- | --- |
+| Node gebruikt nog de lokale CA | geweigerd |
+| Certificaat dat al actief is | geaccepteerd zonder herstart |
+| Certificaat voor een andere naam | geweigerd, met de ontbrekende namen |
+| Zonder `--apply` | alleen gecontroleerd; de console hield het oude certificaat |
+| Service kan niet starten met het nieuwe paar | vorig certificaat en configuratie hersteld; console actief |
+| Certbot-hook voor een ander certificaat | overgeslagen |
+| Certbot-hook voor het consolecertificaat, 45 dagen | actief na 3,4 seconden; de gegevens voor Instellingen toonden de nieuwe vervaldatum |
+| Opdracht afgebroken (`SIGKILL`) terwijl de console herstartte | de console startte met het nieuwe certificaat; bij herhaling meldde de opdracht dat het al actief was |
+
+Daarna zijn de oorspronkelijke configuratie en certificaten hersteld en
+vergeleken. Het VIP bleef de hele tijd op A.
+
 ## 22 december 2026
 
 ### Verlopen intern HA-certificaat en onderbroken beleidsoverdrachten

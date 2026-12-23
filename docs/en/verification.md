@@ -29,6 +29,27 @@ second run confirmed it. In the first run, Caddy also passed on a forged
 `X-Forwarded-Port`. The console then refused that request. The documented
 configuration removes the header.
 
+### Replacing an administrator-provided management certificate
+
+On the standby node of the protected lab pair, the local CA certificate was
+temporarily replaced by a certificate of our own, laid out with links as Certbot
+does in `/etc/letsencrypt/live`. The new command then ran from the feature branch.
+No real ACME server was used; the hook was started by hand with `RENEWED_LINEAGE`.
+
+| Situation | Result |
+| --- | --- |
+| Node still using its local CA | refused |
+| Certificate that is already active | accepted without a restart |
+| Certificate for another name | refused, listing the missing names |
+| Without `--apply` | checked only; the console kept the old certificate |
+| Service cannot start with the new pair | previous certificate and configuration restored; console active |
+| Certbot hook for another certificate | skipped |
+| Certbot hook for the console certificate, 45 days | active after 3.4 seconds; Settings data showed the new expiry date |
+| Command killed (`SIGKILL`) while the console restarted | the console came up with the new certificate; repeating the command reported it as active |
+
+Afterwards the original configuration and certificates were restored and compared.
+The VIP stayed on A throughout.
+
 ## 22 December 2026
 
 ### Expired internal HA certificate and interrupted policy transfers
