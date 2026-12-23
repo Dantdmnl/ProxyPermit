@@ -2,6 +2,25 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 23 December 2026: backup and restore of a node
+
+Tested with a development build of 1.4.4-dev.1 on a standalone Ubuntu server and on
+a paired, protected cluster. Both cluster nodes were upgraded with rolling maintenance
+first. The trial used the console API with a temporary administrator.
+
+| Check | Result |
+| --- | --- |
+| Complete backup compared with the same node | No differences in any part |
+| Restore the filter rules after adding a rule by hand | The file is identical to the original; Tinyproxy active |
+| Restore the proxy configuration after changing `Timeout` | The original settings are back; Tinyproxy active |
+| Restore rules on node A | Applied on A; node B had them within 30 seconds, for both a restore that added a rule and one that removed it |
+| Restore shared policy on node B | Refused with a reference to the primary node |
+
+The standalone server used a restart to apply the rules, because connection-preserving
+reload was off there. Restoring accounts and the house style, a wrong passphrase, a
+changed file, a stale review and the return to the previous state after a failed
+activation are covered by automated tests, not by this trial.
+
 ## 23 December 2026
 
 ### Upgrade, removal and clean installation on Ubuntu 24.04
