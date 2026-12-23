@@ -70,7 +70,7 @@ class BrandingApiTests(unittest.TestCase):
 
     def save(self, status=200, headers=None, **changes):
         response = self.client.post('/api/settings/branding', headers={'X-CSRF-Token': 'token'} if headers is None else headers,
-                                    json={**dict(name='', accent='', plate=False, revision=self.revision()), **changes})
+                                    json={**dict(name='', accent='', plate=False, size='small', showName=True, message='', revision=self.revision()), **changes})
         self.assertEqual(response.status_code, status, response.json)
         return response.json
 
@@ -104,13 +104,46 @@ class BrandingApiTests(unittest.TestCase):
         self.assertIsNone(self.save(logo=None)['brand']['logo'])
         self.assertEqual(sum('branding_changed' in line for line in self.audit), 3)
 
-    def test_a_wide_logo_takes_the_place_of_the_name(self):
-        self.assertTrue(self.save(logo=encoded(png(90, 30)))['brand']['wide'])
-        self.assertIn('has-wide-logo', self.client.get('/').get_data(as_text=True))
+    def test_size_name_and_sign_in_text_appear_on_the_pages(self):
+        brand = self.save(name='Example', size='large', showName=False, message=' Call <b>1234</b> ', logo=encoded(png(90, 30)))['brand']
+        self.assertEqual((brand['size'], brand['logoOnly'], brand['icon'], brand['message']), ('large', True, None, 'Call <b>1234</b>'))
+        shell = self.client.get('/').get_data(as_text=True)
+        with patch.object(main, 'ENABLE_AUTH', True):
+            signin = main.app.test_client().get('/').get_data(as_text=True)
+        self.assertIn('id="loginForm"', signin)
+        for page in (shell, signin):
+            self.assertIn('data-logo-size="large"', page)
+            self.assertIn('alt="Example"', page)
+            self.assertIn('Example</title>', page)
+        self.assertIn('logo-only', shell)
+        self.assertIn('Call &lt;b&gt;1234&lt;/b&gt;', signin)
+        self.assertNotIn('1234', shell)
+
+    def test_only_a_small_narrow_logo_stands_next_to_the_name(self):
+        for shape, size, named, row in ((30, 'small', True, False), (90, 'small', True, True), (90, 'small', False, False),
+                                        (30, 'medium', True, True), (30, 'large', False, True)):
+            with self.subTest(shape=shape, size=size, named=named):
+                brand = self.save(logo=encoded(png(shape, 30)), size=size, showName=named)['brand']
+                self.assertEqual(brand['ownRow'], row)
+                self.assertEqual('shell-top logo-row' in self.client.get('/').get_data(as_text=True), row)
+
+    def test_only_a_roughly_square_logo_becomes_the_tab_icon(self):
+        for size, used in (((30, 30), True), ((30, 38), True), ((60, 30), False)):
+            brand = self.save(logo=encoded(png(*size)))['brand']
+            self.assertEqual(f'<link rel="icon" type="image/png" href="{brand["logo"]}">' in self.page(), used)
+
+    def test_an_earlier_file_keeps_its_appearance(self):
+        picture = branding.logo(encoded(png(90, 30)))
+        self.path.write_text(json.dumps(dict(name='Example', accent='', plate=False, logo=picture)))
+        value = branding.read(self.path)
+        self.assertEqual((value['size'], value['showName'], value['message']), ('small', False, ''))
+        self.path.write_text(json.dumps(dict(name='Example', accent='', plate=False, logo=None)))
+        self.assertTrue(branding.read(self.path)['showName'])
 
     def test_invalid_values_change_nothing(self):
         for changes in (dict(name='x' * 41), dict(name='a\u202eb'), dict(name=None), dict(accent='red'), dict(accent='#12345'),
-                        dict(accent='#123456;}body{'), dict(plate='yes'), dict(logo='%%%'), dict(logo=5),
+                        dict(accent='#123456;}body{'), dict(plate='yes'), dict(size='huge'), dict(size=None), dict(size=['small']),
+                        dict(showName='no'), dict(message='x' * 201), dict(message=None), dict(message='a\u202eb'), dict(logo='%%%'), dict(logo=5),
                         dict(logo=encoded(b'<svg onload="alert(1)"/>')), dict(logo=encoded(png(2, 2) + b'\0' * branding.MAX_LOGO))):
             with self.subTest(changes=list(changes)):
                 self.assertIn('error', self.save(400, **changes))
@@ -122,7 +155,7 @@ class BrandingApiTests(unittest.TestCase):
     def test_the_preview_says_when_a_colour_is_adjusted(self):
         for accent, adjusted in (('', False), ('%231a5fb4', False), ('%23f5c211', True)):
             colors = self.client.get('/api/settings/branding/colors?accent=' + accent).get_json()
-            self.assertEqual((set(colors), colors['adjusted']), ({'light', 'dark', 'adjusted'}, adjusted))
+            self.assertEqual((set(colors), colors['adjusted']), ({'light', 'dark', 'navigation', 'adjusted'}, adjusted))
 
     def test_a_damaged_file_falls_back_to_the_default(self):
         self.save(name='Example')

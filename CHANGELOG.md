@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Show your logo larger: choose small, medium or large, and whether the name stays next to it. The console removes empty edges, makes large images smaller and accepts SVG by converting it to PNG. The house style form shows a preview, and you can add a text to the sign-in page. Your name and a square logo also appear in the browser tab.
 - Set your own house style under **Settings → Appearance**: a name, an accent colour and a logo for the console and its sign-in page. The colour is adjusted per theme where needed, so that text stays readable.
 - Rewrite `.env.example` as a reference in one language: only the two required values are set, every other setting shows its default with a short explanation, and settings for older installations are grouped at the end. Fifteen settings that nothing read are gone, and the example no longer opens the console on every network interface. The installer now copies this example into each release.
 - Translate the notifications that still appeared in Dutch in the English console, such as "Service actief" after a service restart. The catalog test now covers notifications as well.

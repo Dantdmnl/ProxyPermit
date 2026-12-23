@@ -2,7 +2,7 @@
 <html lang="{{ locale }}">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ _('Privacy en logging') }} · ProxyPermit</title>
+    <title>{{ _('Privacy en logging') }} · {{ brand.name or 'ProxyPermit' }}</title>
     {% include "_favicon.html" %}
     <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css', v=app_version) }}">

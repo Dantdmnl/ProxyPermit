@@ -1,8 +1,8 @@
 {% include "_icons.html" %}
 <a class="skip-link" href="#workspace">{{ _('Naar inhoud') }}</a>
 <aside class="sidebar" data-management-node="{{ management_node_role }}" aria-label="{{ _('Hoofdnavigatie') }}">
-    <div class="shell-top">
-        <a href="/" class="shell-brand{% if brand.wide %} has-wide-logo{% endif %}{% if brand.name %} has-custom-name{% endif %}" aria-label="{{ brand.name + ' · ' if brand.name else '' }}ProxyPermit" title="{{ brand.name }}">{% with mark_class='brand-symbol', mark_size=32 %}{% include "_brand_mark.html" %}{% endwith %}<span class="shell-brand-text"><span class="shell-brand-name">{{ brand.name or 'ProxyPermit' }}</span><small>{{ 'ProxyPermit' if brand.name or brand.wide else _('NETWORK CONTROL') }}</small></span></a>
+    <div class="shell-top{% if brand.ownRow %} logo-row{% endif %}"{% if brand.logo %} data-logo-size="{{ brand.size }}"{% endif %}>
+        <a href="/" class="shell-brand{% if brand.logoOnly %} logo-only{% endif %}{% if brand.name %} has-custom-name{% endif %}" aria-label="{{ brand.name + ' · ' if brand.name else '' }}ProxyPermit" title="{{ brand.name }}">{% with mark_class='brand-symbol', mark_size=32 %}{% include "_brand_mark.html" %}{% endwith %}<span class="shell-brand-text"><span class="shell-brand-name">{{ brand.name or 'ProxyPermit' }}</span><small>{{ 'ProxyPermit' if brand.name or brand.logoOnly else _('NETWORK CONTROL') }}</small></span></a>
         <button type="button" class="shell-toggle" aria-controls="shellNavigation" aria-expanded="true"
                 data-collapse="{{ _('Navigatie inklappen') }}" data-expand="{{ _('Navigatie uitklappen') }}"
                 aria-label="{{ _('Navigatie inklappen') }}" hidden>

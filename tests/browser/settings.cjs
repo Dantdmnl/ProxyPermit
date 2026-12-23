@@ -501,15 +501,15 @@ async function checkHouseStyle(page, base) {
         await page.locator('#brandingForm').waitFor();
     };
     const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
-    for (const [locale, title, invalid] of [['en', 'House style', 'Use a PNG, JPEG or WebP image.'], ['nl', 'Huisstijl', 'Gebruik een PNG-, JPEG- of WebP-afbeelding.']]) {
+    for (const [locale, title, invalid] of [['en', 'House style', 'This image could not be read.'], ['nl', 'Huisstijl', 'Deze afbeelding kon niet worden gelezen.']]) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(base + '/settings?lang=' + locale);
         await page.locator('#brandingTitle').filter({ hasText: title }).waitFor();
         const original = await accent();
-        // The server decides what an image is, whatever its name says.
+        // The browser decodes the file, whatever its name says; the server checks the result again.
         await page.locator('#brandingFile').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
-        await page.locator('#brandingSave').click();
         await page.locator('#brandingMessage').filter({ hasText: invalid }).waitFor();
+        await page.locator('#brandingText').fill('Vragen? Bel 1234');
         await page.locator('#brandingName').fill('Gemeente Voorbeeldstad');
         await page.locator('#brandingAccent').fill('#f5c211');
         await page.locator('#brandingAdjusted').waitFor();
@@ -550,15 +550,62 @@ async function checkHouseStyle(page, base) {
         if (shots) await signIn.screenshot({ path: path.join(shots, `signin-${locale}.png`) });
         await visitor.close();
         await page.setViewportSize({ width: 1440, height: 900 });
+        assert.equal(await page.locator('.mock-signin [data-mock="message"]').first().textContent(), 'Vragen? Bel 1234');
         await upload(240, 60);
-        await page.locator('.branding-check').click();
+        await page.locator('.mock-brand.logo-only').first().waitFor();
+        await page.locator('[name="plate"]').check();
         await saved(() => page.locator('#brandingSave').click());
         assert.equal(await page.locator('.shell-brand-name').isVisible(), false);
+        // A vector logo with empty edges is drawn, trimmed and sent as PNG; its script never runs.
+        await page.locator('#brandingFile').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><script>window.top.hacked = 1</script><rect x="100" y="150" width="200" height="100" fill="#f5c211"/></svg>') });
+        await page.waitForFunction(() => {
+            const image = document.querySelector('.mock-brand img');
+            return image.src.startsWith('data:image/png') && Math.abs(image.naturalWidth / image.naturalHeight - 2) < 0.05;
+        });
+        assert.equal(await page.evaluate(() => window.hacked), undefined);
+        await page.locator('[name="size"][value="small"]').focus();
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        assert.equal(await page.locator('#brandingMocks').getAttribute('data-size'), 'large');
+        await page.locator('[name="showName"]').check();
+        await saved(() => page.locator('#brandingSave').click());
+        for (const theme of ['light', 'dark']) for (const width of [360, 900, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            await page.evaluate(() => Promise.allSettled(document.getAnimations().map(animation => animation.finished)));
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+            const [logoBox, nameBox, toggleBox, barBox] = await Promise.all(['.shell-brand img', '.shell-brand-name', '.shell-toggle', '.sidebar'].map(item => page.locator(item).boundingBox()));
+            assert.ok(logoBox.height >= (width > 650 ? 60 : 40), `Large logo is ${logoBox.height} high at ${width}`);
+            assert.ok(Math.abs((logoBox.width - 6) / (logoBox.height - 6) - 2) < 0.1, `Logo is distorted at ${width}`);
+            assert.ok(logoBox.x + logoBox.width <= barBox.x + barBox.width, `Logo leaves the sidebar at ${width}`);
+            assert.ok(!toggleBox || nameBox.x + nameBox.width <= toggleBox.x + 1, `The name reaches the button at ${width}`);
+            assert.ok(!toggleBox || logoBox.y + logoBox.height <= toggleBox.y + 1 || logoBox.x + logoBox.width <= toggleBox.x + 1, `The logo reaches the button at ${width}`);
+            if (shots) {
+                await page.locator('#brandingForm').scrollIntoViewIfNeeded();
+                await page.screenshot({ path: path.join(shots, `large-${locale}-${theme}-${width}.png`) });
+            }
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.locator('.shell-toggle').click();
+        const small = await page.locator('.shell-brand img').boundingBox();
+        assert.ok(small.width <= 40 && small.height <= 40);
+        await page.locator('.shell-toggle').click();
+        const guest = await page.context().browser().newContext({ viewport: { width: 360, height: 760 } });
+        const large = await guest.newPage();
+        await large.goto(base + '/?lang=' + locale);
+        await large.locator('.signin-message').filter({ hasText: 'Vragen? Bel 1234' }).waitFor();
+        assert.ok((await large.locator('.signin-brand img').boundingBox()).height >= 100);
+        assert.equal(await large.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        if (shots) await large.screenshot({ path: path.join(shots, `large-signin-${locale}.png`) });
+        await guest.close();
         if (shots) await page.screenshot({ path: path.join(shots, `wide-${locale}.png`), clip: { x: 0, y: 0, width: 420, height: 300 } });
         await page.locator('#brandingName').fill('');
         await page.locator('#brandingDefaultColor').click();
+        await page.locator('#brandingText').fill('');
         await page.locator('#brandingRemove').click();
         await page.locator('[name="plate"]').evaluate(box => { box.checked = false; });
+        await page.locator('[name="size"][value="small"]').evaluate(box => { box.checked = true; });
         await saved(() => page.locator('#brandingSave').click());
         assert.equal(await accent(), original);
         assert.equal(await page.locator('.shell-brand-name').textContent(), 'ProxyPermit');

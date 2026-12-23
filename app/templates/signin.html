@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ _('Inloggen') }} · ProxyPermit</title>
+    <title>{{ _('Inloggen') }} · {{ brand.name or 'ProxyPermit' }}</title>
     {% include "_favicon.html" %}
     <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css', v=app_version) }}">
@@ -49,6 +49,7 @@
             <button type="submit" class="button button-primary" id="loginButton" disabled>{{ _('Inloggen') }}</button>
             <noscript><p>{{ _('Schakel JavaScript in om in te loggen.') }}</p></noscript>
         </form>
+        {% if brand.message %}<p class="signin-message">{{ brand.message }}</p>{% endif %}
         <p class="signin-privacy">{{ _('Aanmeldingen en beheeracties worden gelogd voor beveiliging en beheer.') }}
             <a href="{{ url_for('privacy_notice') }}" target="_blank" rel="noopener">{{ _('Privacy en logging') }}</a></p>
     </main>
