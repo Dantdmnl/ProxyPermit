@@ -1576,6 +1576,10 @@ function filterEntries() {
             if (entry.content && entry.content.toLowerCase().includes(searchQuery)) {
                 return true;
             }
+            // Find example.net inside a pattern that writes it as example\.net
+            if (entry.type === 'regex' && entry.content.replaceAll('\\', '').toLowerCase().includes(searchQuery)) {
+                return true;
+            }
             // Search in display
             if (entry.display && entry.display.toLowerCase().includes(searchQuery)) {
                 return true;
@@ -1609,53 +1613,10 @@ function clearSearch() {
 }
 
 // Edit entry
-// Try to convert a regex pattern back to a domain string if possible
+// Only IPv6 needs extra care here: the server has no name for it.
 function regexToDomain(regex) {
-    if (!regex) return '';
-    // IPv4: ^1\.2\.3\.4$
-    let m = regex.match(/^\^([0-9]{1,3}(?:\\.[0-9]{1,3}){3})\$$/);
-    if (m) return m[1].replace(/\\./g, '.');
-    // IPv6: ^\[....\]$
-    m = regex.match(/^\^\\\[([0-9a-fA-F:]+)\\\]\$$/);
-    if (m) return m[1];
-    // Domain style produced by domainToRegex: '(^|\\.)' + escapedDomain + '(:[0-9]+)?$'
-    // Handle patterns starting with '(^|\.)' or '^(.+\.)' (both used for subdomain matching)
-    if (regex.startsWith('(^|\\.)') || regex.startsWith('(^|\.)')) {
-        let inner = regex.replace(/^\(\^\|\\\.\)/, '');
-        const suffix = '(:[0-9]+)?$';
-        if (inner.endsWith(suffix)) {
-            inner = inner.slice(0, -suffix.length);
-        }
-        inner = inner.replace(/\\\./g, '.').replace(/\.\*/g, '*');
-        return inner;
-    }
-    // Current format '^(.+\.)?domain\.tld' and transitional '^(.+\.)domain\.tld' (no ?).
-    // Both start with '^(.+\.)'; strip the prefix plus an optional trailing '?'.
-    if (regex.startsWith('^(.+\\.)') || regex.startsWith('^(.+.)')) {
-        let inner = regex.replace(/^\^\(\.\+\\\.\)\??/, '');
-        inner = inner.replace(/^\^\(\.\+\.\)\??/, '');
-        const suffix = '(:[0-9]+)?$';
-        if (inner.endsWith(suffix)) inner = inner.slice(0, -suffix.length);
-        inner = inner.replace(/\\\./g, '.').replace(/\.\*/g, '*');
-        return '*.' + inner.replace(/^\*\./, '');
-    }
-    // Backwards compat: old Python '^([A-Za-z0-9-]+\.)*domain\.tld(:[0-9]+)?$'
-    const pyWildcardPfx = '^([A-Za-z0-9-]+\\.)*';
-    if (regex.startsWith(pyWildcardPfx)) {
-        let inner = regex.slice(pyWildcardPfx.length);
-        const suffix = '(:[0-9]+)?$';
-        if (inner.endsWith(suffix)) inner = inner.slice(0, -suffix.length);
-        inner = inner.replace(/\\\./g, '.').replace(/\\-/g, '-');
-        if (inner && inner.includes('.')) return '*.' + inner;
-    }
-    // Exact domain, possibly with escaped hyphens from old Python: '^domain\.tld(:[0-9]+)?$'
-    const exactSuffix = '(:[0-9]+)?$';
-    if (regex.startsWith('^') && !regex.startsWith('^(') && regex.endsWith(exactSuffix)) {
-        let inner = regex.slice(1, -exactSuffix.length);
-        inner = inner.replace(/\\\./g, '.').replace(/\\-/g, '-');
-        if (/^[a-zA-Z0-9.-]+$/.test(inner) && inner.includes('.')) return inner;
-    }
-    return '';
+    const ipv6 = /^\^\\\[([0-9a-fA-F:]+)\\\]\$$/.exec(regex || '');
+    return ipv6 ? ipv6[1] : RuleView.domainFromPattern(regex);
 }
 
 function editEntry(id) {

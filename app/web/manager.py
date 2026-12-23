@@ -3461,12 +3461,9 @@ def import_whitelist():
                 nd = validator.normalize_domain_input(e)
                 return nd.lower() if nd else e.lower()
             if etype == 'regex':
-                s = e
-                s = s.replace(r'(^|\.)', '')
-                s = s.replace(r'\.', '.')
-                s = s.replace(r'(:[0-9]+)?$', '')
-                s = s.strip('^$').strip()
-                return s.lower()
+                # Only the same rule is a duplicate, not another pattern around the same name.
+                name = whitelist_manager.domain_from_pattern(e)
+                return name.lower() if name else e
             return e.lower()
 
         for line_num, line in enumerate(lines, 1):
@@ -3505,35 +3502,10 @@ def import_whitelist():
                             else:
                                 validated_entries.append(regex_pattern)
                     else:
-                        # Normalize simple regular expressions to the canonical form.
-                        try:
-                            # Extract a domain or IP from the pattern when possible.
-                            extracted = whitelist_manager._extract_domain_from_regex(pattern_line)
-                            if extracted:
-                                # Generate the canonical pattern through the validator.
-                                normalized = validator.normalize_domain_input(extracted)
-                                if normalized:
-                                    regex_pattern = validator.domain_to_regex(normalized)
-                                    if description:
-                                        validated_entries.append(f"{regex_pattern}  # {description}")
-                                    else:
-                                        validated_entries.append(regex_pattern)
-                                else:
-                                    if description:
-                                        validated_entries.append(f"{pattern_line}  # {description}")
-                                    else:
-                                        validated_entries.append(pattern_line)
-                            else:
-                                if description:
-                                    validated_entries.append(f"{pattern_line}  # {description}")
-                                else:
-                                    validated_entries.append(pattern_line)
-                        except Exception:
-                            # Preserve the original pattern as a fallback.
-                            if description:
-                                validated_entries.append(f"{pattern_line}  # {description}")
-                            else:
-                                validated_entries.append(pattern_line)
+                        # Rewrite a domain rule to the current form; keep every other pattern unchanged.
+                        name = whitelist_manager.domain_from_pattern(pattern_line)
+                        pattern = validator.domain_to_regex(name.lower()) if name else pattern_line
+                        validated_entries.append(f"{pattern}  # {description}" if description else pattern)
                 else:
                     errors.append(f"Line {line_num}: {error_msg or 'Validatie gefaald'}")
                     skipped_count += 1

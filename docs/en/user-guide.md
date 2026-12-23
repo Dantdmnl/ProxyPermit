@@ -116,6 +116,11 @@ rule. Check its current contents before trying again.
 4. Review the restart choice and confirm import. Check the result, service state
    and, on HA, the applied revision on B.
 
+A pattern is shown and exported as a domain name only when it means exactly that
+domain or `*.domain`. Every other regular expression, such as
+`^mirror[0-9]+\.example\.net$`, stays as it is in the list, in a readable export
+and during an import.
+
 <figure class="docs-figure docs-figure--dialog" markdown="span">
 ![Import rules from text or a file](../assets/en/import.png){ loading=lazy width="638" height="576" }
 <figcaption>Choose a text file or paste one rule per line, then review the import mode.</figcaption>

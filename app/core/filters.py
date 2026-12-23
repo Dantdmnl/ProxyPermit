@@ -27,6 +27,13 @@ def serialized_change(method):
     return locked
 
 
+# A domain rule as domain_to_regex writes it, or as earlier releases wrote it.
+GENERATED_PATTERN = re.compile(
+    r'(?:(?P<subdomains>\^\(\.\+\\\.\)\??|\(\^\|\\\.\)|\^\(\[A-Za-z0-9-\]\+\\\.\)\*)|\^)'
+    r'(?P<name>(?:[A-Za-z0-9]|\\?-)+(?:\\\.(?:[A-Za-z0-9]|\\?-)+)+)'
+    r'(?:\(:\[0-9\]\+\)\?)?\$')
+
+
 class WhitelistManager:
     """Read and update Tinyproxy filter files."""
     
@@ -145,12 +152,8 @@ class WhitelistManager:
                 if entry_type == 'domain':
                     domain_for_edit = pattern_line
                 elif entry_type == 'regex':
-                    # Try to extract domain or IP from regex
-                    domain_for_edit = self._extract_domain_from_regex(pattern_line)
-                    # If the regex is a domain regex, convert it back to the domain string
-                    # Keep the extracted domain hint verbatim (including leading wildcard)
-                    # so the UI can show and preserve wildcards like "*.example.com".
-                    # domain_for_edit may be None or a domain/IP string.
+                    # None unless the pattern means exactly this domain or IP address.
+                    domain_for_edit = self.domain_from_pattern(pattern_line)
                 entries.append({
                     'id': len(entries),
                     'type': entry_type,
@@ -167,93 +170,37 @@ class WhitelistManager:
             logger.error(f'Could not read filter file: {e}')
             raise
     
-    def _extract_domain_from_regex(self, pattern: str) -> Optional[str]:
-        """Extract a domain from a regular expression for display."""
-        import re
-        try:
-            s = pattern.strip()
-            # Remove anchors
-            s = s.lstrip('^').rstrip('$')
-            # Detect if the regex contains/starts with common subdomain/group tokens
-            # that imply a wildcard/subdomain match (e.g. '(^|\\.)', '^(.+\\.)').
-            wildcard = False
-            try:
-                if ('(^|\\.)' in pattern or '(^|.)' in pattern
-                        or pattern.startswith('^(.+\\.)') or pattern.startswith('^(.+.')
-                        or pattern.startswith('(.+\\.)') or pattern.startswith('(.+.')
-                        or pattern.startswith('^([A-Za-z0-9-]+\\.)*')
-                        or pattern.startswith('^([A-Za-z0-9-]+\\.)+')):
-                    wildcard = True
-            except Exception:
-                wildcard = False
+    def domain_from_pattern(self, pattern: str) -> Optional[str]:
+        """Return the domain or IPv4 address that a pattern stands for, or None.
 
-            # Unescape common escaped characters used in generated patterns.
-            s = s.replace('\\.', '.')
-            s = s.replace('\\-', '-')
-            # Remove optional port suffix patterns
-            s = s.replace('(:[0-9]+)?', '')
-            # Remove common leading wildcard/group tokens like '(^|\.)' or '(.+\.)' so we get the base domain
-            s = re.sub(r'^\(\^\|\\\\\.\)', '', s)
-            s = re.sub(r'^\(\.\+\\\\\.\)', '', s)
-            s = re.sub(r'^\(\.\+\.\\\\\.\)', '', s)
-            s = re.sub(r'^\(\.\+\)\.', '', s)
-            s = re.sub(r'^\(\?:\^\|\\\\\.\)', '', s)
-            s = re.sub(r'^\(\.\+\)\.', '', s)
-            s = s.strip()
-            # Now try to find an IP
-            ip_m = re.search(r'([0-9]{1,3}(?:\.[0-9]{1,3}){3})', s)
-            if ip_m:
-                return ip_m.group(1)
-            # Try to find domain-like substring
-            dom_m = re.search(r'([A-Za-z0-9][A-Za-z0-9\-\*]*(?:\.[A-Za-z0-9\-\*]+)+)', s)
-            if dom_m:
-                dom = dom_m.group(1)
-                # If we detected a leading subdomain/group pattern, present the hint as a wildcard
-                # e.g. return "*.example.com" for patterns matching subdomains
-                if wildcard and not dom.startswith('*.'):
-                    # Don't prefix IPs
-                    if not re.match(r'^\d{1,3}(?:\.\d{1,3}){3}$', dom):
-                        dom = '*.' + dom
-                return dom
-            # Fallback cleanup: remove leftover regex tokens
-            domain = re.sub(r'[\^$\\()\[\]\+\*\?\|]', '', pattern)
-            domain = domain.replace('(:[0-9]+)?', '')
-            domain = domain.strip()
-            if domain and '.' in domain and len(domain) < 100:
-                # remove escaped characters for readable domain hints
-                return domain.replace('\\.', '.').replace('\\-', '-')
-        except Exception:
+        Only patterns with the same meaning as a domain rule have a name: the
+        generated form and the forms of earlier releases. Any other expression
+        must stay visible as it is, because a name such as example.net for
+        ^mirror[0-9]+\\.example\\.net$ hides what the rule matches, and
+        converting that name back would change the policy.
+        """
+        match = GENERATED_PATTERN.fullmatch(pattern.strip())
+        if match is None:
+            return None
+        name = match['name'].replace('\\', '')
+        try:
+            ipaddress.IPv4Address(name)
+            return None if match['subdomains'] else name
+        except ValueError:
             pass
-        return None
+        if re.fullmatch(r'[0-9.]+', name):
+            return None
+        if match['subdomains']:
+            name = '*.' + name
+        return name if self.validator.validate_domain(name)[0] else None
 
     def regex_to_export_entry(self, pattern: str) -> str:
-        """Render a regex as a readable export rule where possible."""
+        """Render a domain rule by name and leave every other pattern unchanged."""
         pattern = pattern.strip()
-        if not pattern:
+        name = self.domain_from_pattern(pattern)
+        if name is None or re.fullmatch(r'[0-9.]+', name):
             return pattern
-
-        domain_hint = self._extract_domain_from_regex(pattern)
-        if domain_hint:
-            normalized = self.validator.normalize_domain_input(domain_hint)
-            if normalized:
-                try:
-                    ip = ipaddress.ip_address(normalized.replace('*.', ''))
-                    if ip.version == 4:
-                        return self.validator.domain_to_regex(normalized)
-                except ValueError:
-                    canonical_domain_regex = self.validator.domain_to_regex(normalized)
-                    # Also accept older wildcard formats that may exist in existing whitelists.
-                    old_formats = []
-                    if normalized and normalized.startswith('*.'):
-                        import re as _re
-                        base_esc = _re.escape(normalized[2:])
-                        # Old Python ^([A-Za-z0-9-]+\.)* and transitional ^(.+\.) (without ?)
-                        old_formats.append(r'^([A-Za-z0-9-]+\.)*' + base_esc + r'(:[0-9]+)?$')
-                        old_formats.append(r'^(.+\.)' + base_esc + r'(:[0-9]+)?$')
-                    if pattern == canonical_domain_regex or pattern in old_formats:
-                        return domain_hint
-
-        return pattern
+        return name
 
     def render_export_content(self, prefer_readable: bool = False) -> str:
         """Export readable domain rules or the raw filter file."""

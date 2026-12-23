@@ -123,6 +123,11 @@ je het opnieuw probeert.
 4. Controleer de herstartkeuze en bevestig. Controleer daarna resultaat,
    servicestatus en bij HA de toegepaste revisie op B.
 
+Een patroon wordt alleen als domeinnaam getoond en geëxporteerd als het precies
+dat domein of `*.domein` betekent. Elke andere reguliere expressie, zoals
+`^mirror[0-9]+\.example\.net$`, blijft ongewijzigd in de lijst, in een leesbare
+export en bij een import.
+
 <figure class="docs-figure docs-figure--dialog" markdown="span">
 ![Filterregels importeren uit tekst of een bestand](../assets/nl/import.png){ loading=lazy width="638" height="576" }
 <figcaption>Open een tekstbestand of plak de filterregels, elk op een eigen regel. Controleer daarna de importwijze.</figcaption>

@@ -1,6 +1,15 @@
 'use strict';
 (() => {
     const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+    // Mirrors domain_from_pattern on the server: a name only when the pattern means exactly that name.
+    const generated = /^(?:(\^\(\.\+\\\.\)\??|\(\^\|\\\.\)|\^\(\[A-Za-z0-9-\]\+\\\.\)\*)|\^)((?:[A-Za-z0-9]|\\?-)+(?:\\\.(?:[A-Za-z0-9]|\\?-)+)+)(?:\(:\[0-9\]\+\)\?)?\$$/;
+    function domainFromPattern(pattern) {
+        const match = generated.exec(String(pattern ?? '').trim());
+        if (!match) return '';
+        const name = match[2].replaceAll('\\', '');
+        if (/^[0-9.]+$/.test(name)) return !match[1] && /^(?:(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(?:\.|$)){4}$/.test(name) ? name : '';
+        return (match[1] ? '*.' : '') + name;
+    }
     function render(entry, readOnly = false) {
         if (!Number.isInteger(entry.id) || entry.id < 0) throw new TypeError('Invalid rule ID');
         const id = entry.id;
@@ -19,5 +28,5 @@
             <div class="entry-actions" aria-label="${escape(t('Regelacties'))}">${edit}<button type="button" class="button button-danger" ${readOnly ? 'aria-disabled="true"' : ''} onclick="deleteEntry(${id})"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg><span>${escape(t('Verwijder'))}</span></button></div>
         </article>`;
     }
-    window.RuleView = Object.freeze({ render });
+    window.RuleView = Object.freeze({ render, domainFromPattern });
 })();
