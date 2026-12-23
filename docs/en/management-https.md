@@ -133,6 +133,77 @@ Only `1.3` and `1.2` are accepted; any other value stops the console from
 starting. Modern clients still use TLS 1.3. The internal HA endpoint always
 requires TLS 1.3.
 
+## Behind a reverse proxy
+
+Keep the console on loopback with HTTP, let the proxy handle HTTPS, and set these
+values in `/etc/proxypermit/.env`. Then restart the console.
+
+```ini
+MANAGER_SCHEME=http
+PROXY_FIX_ENABLED=true
+SESSION_COOKIE_SECURE=true
+```
+
+`PROXY_FIX_ENABLED=true` makes the console trust the forwarded headers, so only
+the proxy may be able to reach the application listener. The proxy must overwrite
+or remove these headers instead of passing on what a browser sends:
+
+| Header | Why the console needs it |
+| --- | --- |
+| `X-Forwarded-Proto` | Must be `https`. Otherwise the console sends no HSTS and refuses changes because the origin does not match. |
+| `X-Forwarded-Host`, or the original `Host` | Must be the address in the browser, with the port if it is not 443. A mismatch gives **The request origin is not allowed**. |
+| `X-Forwarded-Port` | Set it to the public port or remove it. |
+| `X-Forwarded-For` | The client address in the audit log. With more than one proxy, set `PROXY_FIX_X_FOR` to the number of trusted proxies. |
+
+The nginx examples in `deploy/nginx/` already set all of them. For other proxies:
+
+**Caddy**
+
+```caddyfile
+console.example.com {
+    reverse_proxy 127.0.0.1:8080 {
+        header_up -X-Forwarded-Port
+    }
+}
+```
+
+**HAProxy**
+
+```haproxy
+frontend console
+    mode http
+    bind :443 ssl crt /etc/haproxy/console.pem ssl-min-ver TLSv1.3
+    http-request set-header X-Forwarded-For %[src]
+    http-request set-header X-Forwarded-Proto https
+    http-request set-header X-Forwarded-Host %[req.hdr(host)]
+    http-request del-header X-Forwarded-Port
+    default_backend console
+backend console
+    mode http
+    server local 127.0.0.1:8080
+```
+
+**Apache**
+
+```apache
+<VirtualHost *:443>
+    ServerName console.example.com
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/certs/console.pem
+    SSLCertificateKeyFile /etc/ssl/private/console.key
+    ProxyPreserveHost On
+    RequestHeader unset X-Forwarded-Port
+    RequestHeader set X-Forwarded-Proto https
+    ProxyPass / http://127.0.0.1:8080/
+    ProxyPassReverse / http://127.0.0.1:8080/
+</VirtualHost>
+```
+
+Caddy sets the other headers itself. Apache needs `mod_ssl`, `mod_headers` and
+`mod_proxy_http`, and sets `X-Forwarded-For` and `X-Forwarded-Host` itself.
+Sign-in, cookies, redirects and origin checks were tested with these
+four proxies; see the [verification report](verification.md).
+
 ## HSTS and your own certificates
 
 This private-CA workflow initially disables HSTS. After clients trust the CA and

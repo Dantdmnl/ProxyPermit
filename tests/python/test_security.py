@@ -17,6 +17,17 @@ class RemotePreviewSecurityTests(unittest.TestCase):
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
         command.assert_not_called()
 
+    def test_session_cookie_is_secure_when_the_request_arrived_over_https(self):
+        with patch.dict(main.app.config, SESSION_COOKIE_SECURE=False):
+            for scheme, expected in (('https', True), ('http', False)):
+                with self.subTest(scheme=scheme), main.app.test_request_context('/', base_url=scheme + '://console.test'):
+                    response = main.app.response_class()
+                    main.session['user'] = 'example'
+                    main.app.session_interface.save_session(main.app, main.session, response)
+                    self.assertEqual('Secure' in response.headers['Set-Cookie'], expected)
+        with patch.dict(main.app.config, SESSION_COOKIE_SECURE=True), main.app.test_request_context('/', base_url='http://console.test'):
+            self.assertTrue(main.app.session_interface.get_cookie_secure(main.app))
+
     def test_peer_cors_is_limited_to_legacy_session_transfer(self):
         origin = 'https://peer.example.test'
         headers = {'Origin': origin, 'Access-Control-Request-Method': 'POST',

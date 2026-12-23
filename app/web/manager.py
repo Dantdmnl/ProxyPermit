@@ -1,5 +1,6 @@
 """Flask application for ProxyPermit web management and cluster synchronization."""
 
+from flask.sessions import SecureCookieSessionInterface
 from flask import Flask, render_template, request, jsonify, url_for, make_response, session, has_request_context
 import json
 import secrets
@@ -168,6 +169,15 @@ app.config['SESSION_COOKIE_NAME'] = os.getenv('SESSION_COOKIE_NAME') or (
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['SESSION_COOKIE_SECURE'] = os.getenv('SESSION_COOKIE_SECURE', '').lower() == 'true' or os.getenv('MANAGER_SCHEME', 'http') == 'https'
 app.permanent_session_lifetime = timedelta(hours=8)
+
+
+class SessionCookies(SecureCookieSessionInterface):
+    def get_cookie_secure(self, app):
+        """Also protect the cookie when only the trusted reverse proxy speaks HTTPS."""
+        return super().get_cookie_secure(app) or (has_request_context() and request.is_secure)
+
+
+app.session_interface = SessionCookies()
 
 # HSTS configuration (RFC 6797)
 ENABLE_HSTS = os.getenv('ENABLE_HSTS', 'true').lower() == 'true'
