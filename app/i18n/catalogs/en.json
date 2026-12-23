@@ -1704,5 +1704,20 @@
   "For each sign-in attempt, the full IP address and the type of browser and operating system are recorded. The sign-in overview shows them to system administrators and to the user concerned.": "For each sign-in attempt, the full IP address and the type of browser and operating system are recorded. The sign-in overview shows them to system administrators and to the user concerned.",
   "Updated at {0}": "Updated at {0}",
   "Status could not be refreshed": "Status could not be refreshed",
-  "Refreshing status…": "Refreshing status…"
+  "Refreshing status…": "Refreshing status…",
+  "Exporteren...": "Exporting…",
+  "Geëxporteerd": "Exported",
+  "Synchronisatie afgerond": "Synchronization completed.",
+  "Service actief": "Service active",
+  "Tinyproxy is weer actief": "Tinyproxy is running again.",
+  "Server fout": "Server error",
+  "Peer update faalde: {0}": "Updating the other node failed: {0}",
+  "Conflict status op peer niet gewist: {0}": "The conflict status on the other node was not cleared: {0}",
+  "{0} op peer toevoegen": "Add {0} to peer",
+  "Verbindingsprobleem": "Connection problem",
+  "Kan geen verbinding maken met de server. Controleer of de service draait.": "Cannot connect to the server. Check that the service is running.",
+  "Time-out": "Timeout",
+  "Server reageert niet op tijd. Probeer het nogmaals.": "The server did not respond in time. Try again.",
+  "Ongeldige aanvraag": "Invalid request",
+  "Er is een fout opgetreden op de server. Probeer het later opnieuw.": "An error occurred on the server. Try again later."
 }
