@@ -204,6 +204,12 @@ class BackupApiTests(unittest.TestCase):
             self.assertEqual(self.restore(content, ['rules'], 409)['error'], 'Managed on node A.')
             self.restore(content, ['accounts', 'branding'])
 
+    def test_a_console_without_sign_in_has_no_account_to_keep(self):
+        with patch.object(main, 'ENABLE_AUTH', False), self.client.session_transaction() as session:
+            del session['user']
+        with patch.object(main, 'ENABLE_AUTH', False):
+            self.assertIn('local user accounts', self.post('/inspect', 409, content='{}').json['error'])
+
     def test_other_roles_are_refused(self):
         accounts = json.loads(self.accounts.read_text())
         accounts['me']['role'] = 'manager'

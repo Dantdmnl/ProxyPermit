@@ -30,7 +30,8 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         token, supplied = session.get('settings_csrf', ''), request.headers.get('X-CSRF-Token', '')
         if not token or not supplied.isascii() or not secrets.compare_digest(token, supplied):
             return jsonify(error='The form expired. Reload the page and try again.'), 403
-        if not accounts_path():
+        # The account that restores is always kept, so there has to be one.
+        if not accounts_path() or session.get('user') not in load_accounts(accounts_path()):
             return jsonify(error='Backup requires local user accounts.'), 409
         return None
 
