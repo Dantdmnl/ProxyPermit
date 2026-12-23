@@ -4,6 +4,29 @@
 
 ## 23 december 2026
 
+### Kortere start van het VIP op het beveiligde Proxmox-paar
+
+Het paar (A 8104, B 8107, witness 8106; Keepalived 2.2.8) kreeg de
+[kortere beveiligde start](hoge-beschikbaarheid.md#kortere-start-van-het-vip-op-een-beveiligd-cluster)
+via een upgrade per node. Daarna gebruikten beide nodes de nieuwe configuratie,
+was het cluster `protected` en stond er een stand-by klaar. Elke meting is één
+keer gedaan.
+
+| Meting | Interval van 1 s | Interval van 0,2 s |
+| --- | --- | --- |
+| Start van Keepalived tot het master werd, tijdens de upgrade per node | 3,8 s (B) | 0,8 s (A) |
+| Start van Keepalived tot het master werd, na stroomuitval van B | niet gemeten | 0,8 s (A) |
+| Tijd zonder proxy na stroomuitval van A | 15,6 s | 13,5 s |
+| Tijd zonder proxy na stroomuitval van B | 19,1 s | 10,5 s |
+
+De kortere start scheelt ongeveer 3 seconden. De rest van het verschil in de
+laatste twee rijen komt door het wachten op de stem van de witness. Hoe lang dat
+duurt, hangt af van het moment van de laatste heartbeat. De waarden voor
+1 seconde komen uit de
+[eerdere meting](#duur-van-een-failover-na-stroomuitval-en-een-node-die-alleen-draait).
+Na elke test sloot de gestopte node weer aan en was het cluster weer beveiligd,
+met één node die het VIP had.
+
 ### Beheerconsole achter vier reverse proxy's
 
 Een afgezonderde console (ontwikkelserver van Flask, `MANAGER_SCHEME=http`,
