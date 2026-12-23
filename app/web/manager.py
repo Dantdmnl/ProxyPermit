@@ -1287,6 +1287,9 @@ def auth_login():
     if account:
         session['account_revision'] = account['revision']
     session['session_version'] = _get_session_version()
+    # Present from the start: a late answer to an earlier page would otherwise replace
+    # the cookie of the page that made them, and its first form would have expired.
+    session['settings_csrf'], session['proxy_csrf'] = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     session.permanent = True
     if AUTH_LOGIN_RATE_LIMIT_ENABLED:
         _clear_auth_login_failures(client_ip)

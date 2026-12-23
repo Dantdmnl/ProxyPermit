@@ -726,6 +726,14 @@ async function checkSignIns(page, base) {
         assert.match(await rows.first().textContent(), /127\.0\.0\.0\/24Firefox · Linux/);
         assert.equal(await page.locator('#sign-ins').getByText('typed-secret').count(), 0);
         assert.match(await page.locator('#signInNote').textContent(), /SIGNIN_IP_MODE=full/);
+        const item = { time: '2026-12-05T22:03:57Z', success: true, event: 'login_success', user: 'former', removed: true, address: '10.0.0.0/24', name: '', client: '', method: 'local', newAddress: false };
+        await page.route('**/api/sign-ins', route => route.fulfill({ json: { items: [item], everyone: true, days: 30, addressMode: 'full', partial: false } }));
+        await page.reload();
+        await rows.getByText(language === 'nl' ? 'Verwijderd account' : 'Removed account').waitFor();
+        assert.match(await page.locator('#signInNote').textContent(), language === 'nl' ? /nooit is bewaard/ : /never stored/);
+        await page.unroute('**/api/sign-ins');
+        await page.reload();
+        await rows.first().waitFor();
         await page.locator('#signInFailed').check();
         assert.equal(await page.locator('#signInList li[data-result=success]').count(), 0);
         for (const theme of ['light', 'dark']) for (const width of [320, 1440]) {

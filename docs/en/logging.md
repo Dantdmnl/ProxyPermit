@@ -202,6 +202,7 @@ their own. The list comes from the audit log and follows its retention period.
   through DHCP or a VPN.
 - A name that is not an existing account is shown as **Unknown username**, because
   people sometimes type a password there. The audit log keeps the entered text.
+  A name that did sign in before is shown with **Removed account**.
 - Behind a reverse proxy, the address is only correct when the trusted proxy
   headers are configured. Otherwise you see the address of the proxy itself.
 - Names from `CLIENT_IP_MAP_PATH` or `CLIENT_IP_MAP_JSON` appear next to full addresses.

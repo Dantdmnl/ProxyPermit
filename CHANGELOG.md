@@ -4,6 +4,8 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Show the name of a removed account in the sign-in list instead of **Unknown username**, and explain why sign-ins from before `SIGNIN_IP_MODE=full` show only a network. The first full address no longer counts as a new address when it belongs to a network that was recorded before.
+- Accept the first form after signing in. A late answer to the previous page could make Settings report that the form had expired.
 - Refuse filter rules that match every destination, such as `||ads.example.com^` from an ad blocker list. Tinyproxy reads the empty part before `|` as "anything", so one such line opened an allowlist completely. A rule like this that is already in the file stays visible with a warning. Network ranges, `\d` and names with special characters, which never did what they seemed to do, now get an explanation instead of being saved.
 - Edit a regular expression in the console again. The edit window required a domain name, so not even the description of such a rule could be saved.
 - Keep managing the list when it holds an invalid rule that was written by hand. One such rule blocked every other change, including removing it.

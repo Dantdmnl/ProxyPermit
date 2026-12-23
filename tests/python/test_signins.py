@@ -76,6 +76,20 @@ class SignInTests(unittest.TestCase):
         self.assertNotIn('my password', json.dumps(data))
         self.assertTrue(data['everyone'])
 
+    def test_removed_accounts_keep_their_name(self):
+        self.record('login_failed', 'former', '192.0.2.10', age=2)
+        self.record('login_success', 'former', '192.0.2.10', age=1)
+        self.record('login_failed', 'my password', '192.0.2.10')
+        self.assertEqual([(item['user'], item['removed']) for item in self.fetch()['items']], [(None, False), ('former', True), ('former', True)])
+
+    def test_a_full_address_in_a_network_recorded_before_is_not_new(self):
+        with patch.dict(os.environ, SIGNIN_IP_MODE='masked'):
+            self.record('login_success', 'alice', '192.0.2.10', age=3)
+        self.record('login_success', 'alice', '192.0.2.10', age=2)
+        self.record('login_success', 'alice', '198.51.100.7', age=1)
+        self.assertEqual([(item['address'], item['newAddress']) for item in self.fetch()['items']],
+                         [('198.51.100.7', True), ('192.0.2.10', False), ('192.0.2.0/24', False)])
+
     def test_other_users_see_only_their_own(self):
         self.record('login_success', 'alice', '192.0.2.10')
         self.record('login_failed', 'bob', '192.0.2.11')

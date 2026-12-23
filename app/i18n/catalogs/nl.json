@@ -1818,5 +1818,7 @@
   "Enter a name with special characters in its xn-- form (e.g. xn--mnchen-3ya.de)": "Vul een naam met speciale tekens in als xn--naam (bijv. xn--mnchen-3ya.de)",
   "Tinyproxy does not know \\d. Use [0-9] instead": "Tinyproxy kent \\d niet. Gebruik [0-9]",
   "This is ad blocker notation. Enter the domain itself, e.g. example.com or *.example.com": "Dit is de notatie van een adblocker. Vul het domein zelf in, bijv. example.com of *.example.com",
-  "A filter rule cannot contain a network range. Enter one IP address or a regular expression": "Een filterregel kan geen netwerkbereik bevatten. Vul één IP-adres of een reguliere expressie in"
+  "A filter rule cannot contain a network range. Enter one IP address or a regular expression": "Een filterregel kan geen netwerkbereik bevatten. Vul één IP-adres of een reguliere expressie in",
+  "Removed account": "Verwijderd account",
+  "Full addresses are recorded now. Older sign-ins show only the network, because the rest was never stored.": "Volledige adressen worden nu vastgelegd. Oudere aanmeldingen tonen alleen het netwerk, omdat de rest nooit is bewaard."
 }
