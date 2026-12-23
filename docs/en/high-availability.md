@@ -620,6 +620,23 @@ Continue only if `status` reports `recover-quorum` as the next step, and use its
 and Proxmox confirms that B is off. B is not removed and can rejoin later. There
 is no such command for B: if B is blocked, bring A back.
 
+#### Pacemaker stopped after a failure
+
+Pacemaker stays down after a fatal error, for example when the hypervisor pauses
+a node for almost a minute. ProxyPermit then stops Keepalived on that node, because
+nothing guards the VIP against a second owner any more. If the other node has
+quorum, it powers off the failed node and takes over the VIP. If no other node is
+available, the proxy is unreachable through the VIP until you start Pacemaker again:
+
+```bash
+sudo journalctl --namespace=proxypermit -u proxypermit-vip-release.service -u pacemaker.service -n 50
+sudo systemctl start corosync.service corosync-qdevice.service pacemaker.service
+sudo crm_mon --one-shot
+```
+
+Pacemaker starts the VIP only after it has quorum. If the node waits for the other
+node, follow the steps above. Do not start Keepalived yourself.
+
 #### Recover a node running alone automatically
 
 A or B can lift this wait by itself. Set this in `/etc/proxypermit/.env` on both

@@ -1,5 +1,6 @@
 """Status is derived from quorum, TLS witness and resource evidence, never secrets."""
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -130,6 +131,29 @@ class ClusterEvidenceTests(unittest.TestCase):
                 self.assertRegex(unit, rule)
             for unit in ('tinyproxy.service', 'pacemaker.service.d', 'xpacemaker.service', 'ssh.service'):
                 self.assertNotRegex(unit, rule)
+
+    def test_only_a_lasting_pacemaker_failure_releases_the_vip(self):
+        assets = {path.name: content for path, content in cluster_status.assets(Path('/opt/release')).items()}
+        hook, unit = assets['proxypermit-vip-release.conf'], assets[cluster_status.VIP_RELEASE]
+        self.assertIn('OnFailure=' + cluster_status.VIP_RELEASE, hook)
+        self.assertIn('"$$EXIT_STATUS" != 100', hook)
+        self.assertRegex(unit, r'ConditionPathExists=/\S+\n')
+        if os.name != 'posix':
+            return
+        script = re.search(r"ExecStart=/bin/sh -c '(.*)'\n", unit).group(1).replace('$$', '$')
+        for states, released in ((['deactivating', 'inactive'], True), (['failed'], True), (['activating'], True),
+                                 (['activating', 'active'], False), (['active', 'activating', 'active', 'failed'], True)):
+            with self.subTest(states), tempfile.TemporaryDirectory() as folder:
+                Path(folder, 'answers').write_text(''.join(state + '\n' for state in states + [states[-1]] * 20))
+                calls = Path(folder, 'calls')
+                calls.touch()
+                for name, body in (('sleep', ''), ('systemctl', 'if [ "$1" = is-active ]; then head -1 "$D/answers"; '
+                                                   'sed -i 1d "$D/answers"; else echo "$*" >> "$D/calls"; fi')):
+                    Path(folder, name).write_text('#!/bin/sh\n' + body + '\n')
+                    Path(folder, name).chmod(0o755)
+                subprocess.run(['/bin/sh', '-c', script], check=True, capture_output=True,
+                               env=dict(PATH=folder + ':/usr/bin:/bin', D=folder))
+                self.assertEqual(calls.read_text(), 'stop keepalived.service\n' if released else '')
 
     def test_local_expiry_reads_private_root_metadata_and_exports_only_state(self):
         with patch.object(cluster_status.cluster_setup, 'protected') as read:

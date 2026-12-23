@@ -24,7 +24,7 @@ SERVICES = ('manager', 'tinyproxy', 'proxy_traffic', 'keepalived', 'audit')
 UNITS = ('proxypermit.service', 'proxypermit-ha-policy.service', 'proxypermit-ha-tls.service',
          'proxypermit-ha-setup.service', 'proxypermit-ha-retire.service', 'proxypermit-ha-cert-recover.service',
          'proxypermit-cluster-status.service', 'proxypermit-vip-return.service', 'proxypermit-survivor.service',
-         'tinyproxy.service', 'keepalived.service')
+         'proxypermit-vip-release.service', 'tinyproxy.service', 'keepalived.service')
 UNITS += ('proxypermit-management-tls-renew.service', 'proxypermit-management-tls-recover.service',
           'proxypermit-management-tls-web.service', 'proxypermit-console-update.service',
           'proxypermit-policy-writer.service', 'proxypermit-policy-handback.service')

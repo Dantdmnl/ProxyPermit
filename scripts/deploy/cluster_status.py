@@ -108,6 +108,17 @@ def publish(value):
         print('Cluster protection status changed: ' + value['state'], flush=True)
 
 
+VIP_RELEASE = 'proxypermit-vip-release.service'
+# systemd also reports a crash that it recovers from; only then may Pacemaker keep the VIP.
+RELEASE_VIP = (
+    'up=0; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 1; '
+    'case $$(systemctl is-active pacemaker.service) in '
+    'active) up=$$((up+1)); [ $$up -lt 3 ] || exit 0;; '
+    'inactive|failed) break;; *) up=0;; esac; done; '
+    'echo "Pacemaker stopped after a failure. Stopping Keepalived, because the cluster no longer controls the VIP." >&2; '
+    'exec systemctl stop keepalived.service')
+
+
 def assets(release):
     result = {
         Path('/etc/systemd/system/proxypermit-cluster-status.service'): (
@@ -143,7 +154,18 @@ def assets(release):
         Path('/etc/systemd/system/proxypermit-survivor.timer'): (
             '[Unit]\nDescription=Check whether a ProxyPermit node running alone lost its quorum\n[Timer]\n'
             'OnBootSec=1min\nOnUnitActiveSec=15s\nAccuracySec=1s\n'
-            '[Install]\nWantedBy=timers.target\n')}
+            '[Install]\nWantedBy=timers.target\n'),
+        # Pacemaker stays down after a fatal error (exit status 100) and leaves Keepalived running.
+        # A planned stop, such as during key rotation, keeps the VIP.
+        Path('/etc/systemd/system/pacemaker.service.d/proxypermit-vip-release.conf'): (
+            f'[Unit]\nOnFailure={VIP_RELEASE}\n'
+            '[Service]\nExecStopPost=-/bin/sh -c \'[ "$$EXIT_STATUS" != 100 ] || '
+            f'exec /usr/bin/systemctl --no-block start {VIP_RELEASE}\'\n'),
+        Path('/etc/systemd/system') / VIP_RELEASE: (
+            '[Unit]\nDescription=Release the ProxyPermit VIP after Pacemaker failed\n'
+            f'ConditionPathExists={cluster.SERVICE_RESERVATION.as_posix()}\n'
+            '[Service]\nType=oneshot\nUser=root\nLogNamespace=proxypermit\n'
+            f"ExecStart=/bin/sh -c '{RELEASE_VIP}'\nTimeoutStartSec=90\n")}
     if NEEDRESTART.is_dir():
         # An automatic restart releases the virtual IP, and a protected node may then be
         # unable to take it over; restart these services only during planned maintenance.
