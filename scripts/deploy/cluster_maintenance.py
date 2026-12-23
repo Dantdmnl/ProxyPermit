@@ -233,8 +233,10 @@ def record(event, saved, install_dir):
 
 @contextmanager
 def rolling(health, install_dir):
+    from scripts.deploy import cluster_vip
     saved = acquire()
     try:
+        cluster_vip.planned_departure()
         record('cluster_maintenance_started', saved, install_dir)
         yield
         if not health():
