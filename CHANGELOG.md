@@ -4,6 +4,23 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+This release makes a node easier to manage from the console: install updates, make and
+restore backups, see and undo rule changes, and see who signed in. Upgrade to this
+version with the installer; later signed releases can be installed from the console.
+
+- Install signed updates from the console, with a review of the installer plan first. Every release is verified against the maintainer's signing key.
+- Back up a node to one file, with the parts you choose, and restore it per part under **Settings → Backup and restore**.
+- See what changed in the filter rules, who did it, and return to an earlier version with **History**. Check whether an address is allowed, and remove several rules at once.
+- Change the update server, sign-in protection and privacy settings in the console instead of in `.env`.
+- See who signed in, when and from which address under **Settings → Sign-ins**.
+- Use your own name, logo and accent colour under **Settings → Appearance**.
+- Find pages, settings and rules with Ctrl+K, and keep the docked log window as it was while you move between pages.
+- Refuse filter rules that match every destination, and keep regular expressions unchanged on import, edit and export. **Check your allowlist after upgrading:** a rule that is already in the file and matches everything stays active, but now shows a warning.
+- Replace your own management certificate with one command that an ACME client can call.
+- On protected clusters, which remain experimental: manage rules on B while A is off, fail over about three seconds sooner, hand over the VIP when Pacemaker stops after a failure, and replace an expired internal HA certificate.
+
+All changes are listed under 1.4.4-dev.1 below. New since that prerelease:
+
 - Release the VIP when Pacemaker stops for good after a failure on a protected cluster. Keepalived kept running without quorum or fencing, and the other node could not take over while Corosync still ran. ProxyPermit now stops Keepalived and starts Pacemaker again after 30 seconds, so the cluster decides who serves the VIP. A planned stop, for example during key rotation, still keeps the VIP, and so does a crash from which Pacemaker recovers.
 - Check an address against the filter rules. **Check an address** on the Overview page shows whether a host name, IP address or pasted URL is allowed or blocked, and by which rules. It compares with the same POSIX tools as Tinyproxy, and can start a new rule for an address without one.
 - Remove several filter rules at once. Choose **Select** above the list, mark the rules, or everything a search shows, and remove them in one change: Tinyproxy applies it once, and one step under **History** brings the rules back.

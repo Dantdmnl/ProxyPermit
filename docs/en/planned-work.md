@@ -6,7 +6,7 @@ Which improvements are coming, and what will they mean for administrators? The
 main development priority is HA with protection against unsafe takeover.
 Usability, HTTPS and logging are also areas of focus.
 
-Updated on 23 December 2026, using **v1.4.3** as the baseline for released
+Updated on 24 December 2026, using **v1.4.4** as the baseline for released
 features. There are no promised delivery dates, and the order may change.
 
 **How to read this page:** a checked item is an implemented or experimentally
@@ -17,7 +17,7 @@ technical test results and limitations.
 
 ## What you can use today
 
-The following capabilities are included in v1.4.3:
+The following capabilities are included in v1.4.4:
 
 | Capability | What it means for you |
 | --- | --- |
@@ -36,6 +36,20 @@ The normal HA wizard does not yet configure that cluster for you.
     out. Upgrading does not enable additional protection automatically. Read
     [HA setup and its limits](high-availability.md#understand-failover-protection)
     before choosing a production deployment.
+
+## Added in v1.4.4
+
+- **Updates from the console:** verify and install a signed release, with a review first. See [Update from the console](administration.md#update-from-the-console).
+- **Backup and restore:** save a complete node, or only the parts you choose, in one file and restore it per part. See [Back up and restore from the console](administration.md#back-up-and-restore-from-the-console).
+- **Change history:** see what changed in the filter rules and return to an earlier version. See [Review and undo rule changes](user-guide.md#review-and-undo-rule-changes).
+- **Check an address and select rules:** see whether a site is allowed and by which rule, and remove several rules in one change. See [Check an address](user-guide.md#check-an-address).
+- **Settings without server access:** change the update server, sign-in protection and privacy in the console. See [Sign-in protection and privacy](administration.md#sign-in-protection-and-privacy).
+- **Sign-ins:** see who signed in, when, from which address and with which browser.
+- **House style:** use your own name, logo and accent colour. See [Use your own house style](administration.md#use-your-own-house-style).
+- **Search and workspace:** find pages, settings and rules with Ctrl+K. A docked log window keeps its place between pages.
+- **Safer filter rules:** rules that match every destination are refused, and regular expressions no longer change on import, edit or export. See [How filter rules work](user-guide.md#how-filter-rules-work).
+- **Your own certificate:** replace the management certificate with one checked command. See [Replace and renew your own certificate](management-https.md#replace-and-renew-your-own-certificate).
+- **Protected clusters (experimental):** manage rules on B while A is off, faster failover, a VIP that moves when Pacemaker stops after a failure, and recovery from an expired internal certificate. See [Manage filter rules on B while A is off](high-availability.md#manage-filter-rules-on-b-while-a-is-off).
 
 ## Added in v1.4.3
 
@@ -67,7 +81,7 @@ The normal HA wizard does not yet configure that cluster for you.
 - **Policy recovery and diagnostics:** ProxyPermit checks the recovery copies before Tinyproxy starts. The console shows when local recovery pauses policy synchronization and when Corosync is waiting for both proxy nodes before forming quorum.
 
 Protected Corosync/Pacemaker setup remains experimental in
-[v1.4.3](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.3). Use a
+[v1.4.4](https://github.com/Dantdmnl/ProxyPermit/releases/tag/v1.4.4). Use a
 recoverable test deployment for protected cluster provisioning and migration.
 
 ## HA with protection against unsafe takeover
