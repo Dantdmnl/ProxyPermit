@@ -6,7 +6,7 @@ Welke verbeteringen komen eraan en wat heb je daar als beheerder aan? De
 belangrijkste ontwikkelprioriteit is HA met bescherming tegen onveilige overname.
 Ook gebruiksgemak, HTTPS en logging krijgen aandacht.
 
-Bijgewerkt op 21 december 2026, met **v1.4.3** als uitgangspunt voor uitgebrachte
+Bijgewerkt op 23 december 2026, met **v1.4.3** als uitgangspunt voor uitgebrachte
 functies. Er zijn geen toegezegde opleverdatums; de volgorde kan veranderen.
 
 **Zo lees je deze pagina:** een vinkje betekent dat een ontwikkelstap is afgerond
@@ -288,6 +288,20 @@ kleine schermen.
 
 Vensters blijven dialogen met de bestaande bevestiging bij niet-opgeslagen
 invoer; verplaatsen verandert niet wat een rol mag doen.
+
+## Een volledige node back-uppen en terugzetten
+
+**Wat heb je eraan?** Je downloadt één bestand met alles wat je hebt ingesteld en
+zet dat terug na een fout of op een nieuwe server.
+
+- [ ] **Eén bestand:** filterregels, de Tinyproxy-configuratie, console-instellingen, de huisstijl en accounts met hun rollen, met de versie waarmee het is gemaakt.
+- [ ] **Geheimen alleen versleuteld:** wachtwoordhashes, 2FA-sleutels en privésleutels gaan alleen mee in een back-up met een wachtwoordzin.
+- [ ] **Bekijken vóór terugzetten:** zie wat er verandert, kies de onderdelen en bevestig met je wachtwoord. Mislukt het toepassen, dan keert de node terug naar de vorige toestand.
+- [ ] **Veilig op een andere server:** het luisteradres, certificaten, het anti-lockoutprofiel en de HA-koppeling horen bij de machine en worden niet zonder aparte keuze vervangen.
+- [ ] **HA:** gedeeld beleid zet je terug op de node die de regels beheert, accounts op elke node.
+
+Exporteer tot die tijd de filterregels in de console en volg voor de andere bestanden
+[Back-up, upgrade en herstel](beheer.md#back-up-upgrade-en-herstel).
 
 ## Geabonneerde filterlijsten
 

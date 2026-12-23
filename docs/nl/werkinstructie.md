@@ -37,6 +37,11 @@ wachtwoorden, 2FA en rollen blijven lokaal op iedere node.
    een pagina, instelling of actie te vinden, of om vanaf elke pagina de
    filterregels te doorzoeken.
 
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Pagina's, acties en filterregels zoeken](../assets/nl/search.png){ loading=lazy width="580" height="189" }
+<figcaption>Eén zoekveld vindt pagina's, instellingen, acties en filterregels.</figcaption>
+</figure>
+
 Op **Overzicht** filteren de tellers boven de regels de lijst: kies
 **Opmerkingen** om alleen opmerkingen te zien, en kies het nogmaals om alles te
 zien. **Recente activiteit** toont de laatste wijzigingen van regels,
@@ -66,8 +71,42 @@ te wijzigen niet van A naar B. De blijvende melding op B legt dit uit. Zowel de
 interface als de server blokkeren pogingen om daar regels te wijzigen.
 
 Is A onbereikbaar? B blijft het laatst succesvol toegepaste beleid gebruiken.
-Herstel A voordat je gedeeld beleid wijzigt. Trek de koppeling niet in om de
+Herstel A voordat je gedeeld beleid wijzigt, of laat een systeembeheerder op een
+beschermd cluster [de filterregels op B overnemen](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat). Trek de koppeling niet in om de
 leesbeperking te omzeilen.
+
+## Hoe filterregels werken
+
+Een filterregel beschrijft een **bestemming**: de hostnaam of het IP-adres dat een
+client bij de proxy opvraagt. De actieve [modus](#wisselen-tussen-allowlist-en-blocklist)
+bepaalt wat een match betekent. Op een allowlist wordt een passende bestemming
+toegestaan en al het andere geblokkeerd. Op een blocklist is dat andersom.
+
+| Je vult in | Past op | Past niet op |
+| --- | --- | --- |
+| `example.com` | `example.com` | `www.example.com` |
+| `*.example.com` | `example.com`, `www.example.com`, `a.b.example.com` | `badexample.com` |
+| `192.0.2.10` | verzoeken naar precies dat IP-adres | namen die naar dat adres verwijzen |
+| Regex `^mirror[0-9]+\.example\.net$` | `mirror1.example.net`, `mirror25.example.net` | `mirror.example.net` |
+| Opmerking `Kantoor` | niets; het is een tussenkop in de lijst | |
+
+- **Eén passende regel is genoeg.** De volgorde maakt niet uit en een regel kan
+  geen uitzondering op een andere regel maken.
+- **Alleen de host telt.** Plak je `https://example.com/pagina`, dan bewaart de
+  console `example.com`. Je kunt niet één pagina van een website toestaan of blokkeren.
+- **Let op subdomeinen.** Veel websites laden onderdelen van andere namen. Werkt
+  een site maar half? Zoek de geblokkeerde namen op in **Live logs**.
+- **Namen met speciale tekens** vul je in als `xn--`-naam, bijvoorbeeld
+  `xn--mnchen-3ya.de`, omdat browsers die vorm opvragen.
+- **Kies liever een domeinnaam dan regex.** Regex gebruikt POSIX ERE: schrijf
+  `[0-9]` in plaats van `\d`, zet een backslash voor een punt en gebruik `^` en `$`
+  voor de volledige naam. Zonder die tekens past `example\.com` ook op
+  `example.com.attacker.test`.
+
+De console weigert een patroon dat op elke bestemming past. Staat zo'n regel al in
+het bestand, bijvoorbeeld na een handmatige wijziging, dan toont de lijst er een
+waarschuwing bij. Op een allowlist geeft die regel toegang tot elke bestemming:
+bewerk of verwijder hem.
 
 ## Een bestemmingsregel toevoegen
 
@@ -136,6 +175,11 @@ en probeer het opnieuw.
   Andere instellingen niet. Is het bestand buiten de console gewijzigd, dan meldt de
   geschiedenis dat er andere wijzigingen bij kunnen zitten.
 
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Wijzigingsgeschiedenis met het verschil en het herstelvoorbeeld](../assets/nl/history.png){ loading=lazy width="980" height="700" }
+<figcaption>Kies een wijziging om te zien wat die deed. Daaronder staat wat herstellen zou veranderen.</figcaption>
+</figure>
+
 ## Regels importeren of exporteren
 
 1. Exporteer de huidige lijst voor een grote wijziging en bewaar de download veilig.
@@ -145,6 +189,24 @@ en probeer het opnieuw.
    de bestaande lijst: kies dit alleen als het bestand de volledige gewenste lijst is.
 4. Controleer de herstartkeuze en bevestig. Controleer daarna resultaat,
    servicestatus en bij HA de toegepaste revisie op B.
+
+Bijvoorbeeld:
+
+```text
+# Bedrijfstoepassingen
+github.com # Broncode
+*.office.com # E-mail en documenten
+^mirror[0-9]+\.example\.net$ # Pakketmirrors
+```
+
+Ongeldige regels worden overgeslagen en met hun regelnummer gemeld; de rest wordt
+geïmporteerd. Regels die al bestaan, worden ook overgeslagen.
+
+!!! warning "Lijsten voor adblockers en DNS-filters"
+    Een regel als `||ads.example.com^` of `0.0.0.0 ads.example.com` is geen
+    filterregel en wordt overgeslagen. Zet zo'n lijst eerst om naar één domein per
+    regel en importeer hem alleen in een blocklist. Een lijst via een URL volgen
+    is [gepland](vervolgwerk.md#geabonneerde-filterlijsten).
 
 Een patroon wordt alleen als domeinnaam getoond en geëxporteerd als het precies
 dat domein of `*.domein` betekent. Elke andere reguliere expressie, zoals
@@ -218,6 +280,14 @@ tijdzone van je browser. Pauzeer tijdens het lezen en keer daarna terug naar liv
 <figcaption>Filter op bron of niveau en bekijk afzonderlijke gebeurtenissen. De getoonde logregels zijn voorbeelden.</figcaption>
 </figure>
 
+Op een breed scherm zet je het logvenster met de dockknop onder de pagina. Het
+blijft open met dezelfde filters en positie als je naar een andere pagina gaat.
+
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Het logvenster vastgezet onder de filterregels](../assets/nl/logs-docked.png){ loading=lazy width="1360" height="1160" }
+<figcaption>Met vastgezette logs voeg je een regel toe en zie je het effect op hetzelfde scherm.</figcaption>
+</figure>
+
 Herkenbaar lokaal verkeer van gezondheidscontroles is standaard verborgen. Met
 **Gezondheidscontroles tonen** of een expliciete serverzoekopdracht zie je het
 wel. Waarschuwingen, fouten, externe verzoeken en niet-herkende historische
@@ -244,6 +314,11 @@ herstelprocedure van de beheerder.
 Bekijk onder **Instellingen → Aanmeldingen** wanneer, vanaf welk IP-adres en met welke
 browser je account is gebruikt. Herken je iets niet, wijzig dan je wachtwoord en
 waarschuw je beheerder. Zie [aanmeldingen en IP-adressen](logging.md#aanmeldingen-en-ip-adressen).
+
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Recente aanmeldingen met tijd, adres en browser](../assets/nl/sign-ins.png){ loading=lazy width="851" height="319" }
+<figcaption>Mislukte pogingen en een eerste aanmelding vanaf een ander adres vallen op.</figcaption>
+</figure>
 
 Gebruik persoonlijke accounts in plaats van een gedeelde beheerderslogin. Voeg
 alleen beheerders toe na controle van de bedoelde toegang. Een consoleaccount

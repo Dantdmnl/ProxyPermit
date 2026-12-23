@@ -35,6 +35,11 @@ passwords, 2FA and roles remain local to each node.
 5. Press **Ctrl+K** (**Cmd+K** on a Mac) or choose **Search** in the sidebar to
    find a page, setting or action, or to search the filter rules from any page.
 
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Searching pages, actions and filter rules](../assets/en/search.png){ loading=lazy width="580" height="189" }
+<figcaption>One search box finds pages, settings, actions and filter rules.</figcaption>
+</figure>
+
 On **Overview**, the counters above the rules filter the list: choose
 **Comments** to see only comments, and choose it again to see everything.
 **Recent activity** shows the latest rule, configuration and account changes and
@@ -67,6 +72,39 @@ Repair A before changing shared policy, or let a system administrator
 [take over filter rules on B](high-availability.md#manage-filter-rules-on-b-while-a-is-off)
 on a protected cluster. Do not revoke pairing just to bypass the read-only
 restriction.
+
+## How filter rules work
+
+A filter rule describes a **destination**: the host name or IP address a client
+asks the proxy for. The active [mode](#switch-between-allowlist-and-blocklist)
+decides what a match means. On an allowlist a match is permitted and everything
+else is blocked. On a blocklist it is the other way round.
+
+| You enter | It matches | It does not match |
+| --- | --- | --- |
+| `example.com` | `example.com` | `www.example.com` |
+| `*.example.com` | `example.com`, `www.example.com`, `a.b.example.com` | `badexample.com` |
+| `192.0.2.10` | requests for that exact IP address | names that resolve to that address |
+| Regex `^mirror[0-9]+\.example\.net$` | `mirror1.example.net`, `mirror25.example.net` | `mirror.example.net` |
+| Comment `Office` | nothing; it is a heading in the list | |
+
+- **One rule is enough.** The order of the rules does not matter, and a rule
+  cannot make an exception to another rule.
+- **Only the host counts.** If you paste `https://example.com/page`, the console
+  keeps `example.com`. A rule cannot allow or block one page of a website.
+- **Check the subdomains.** Many websites load parts from other names. If a site
+  only half works, look up the blocked names in **Live logs**.
+- **Names with special characters** need their `xn--` form, for example
+  `xn--mnchen-3ya.de`, because that is what browsers ask for.
+- **Prefer a domain name over regex.** Regex uses POSIX ERE: write `[0-9]`
+  instead of `\d`, put a backslash before a dot, and use `^` and `$` to match
+  the whole name. Without them, `example\.com` also matches
+  `example.com.attacker.test`.
+
+The console refuses a pattern that matches every destination. If such a rule is
+already in the file, for example because it was edited by hand, the list shows a
+warning below it. On an allowlist that rule opens the proxy to every destination,
+so edit or remove it.
 
 ## Add a destination rule
 
@@ -129,6 +167,11 @@ window is open, nothing is restored: check the refreshed comparison and try agai
   Other settings are not. If the file was changed outside the console, the
   history says that other changes may be included.
 
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Change history with the difference and the restore preview](../assets/en/history.png){ loading=lazy width="980" height="700" }
+<figcaption>Select a change to see what it did. Below it, the console shows what restoring would change.</figcaption>
+</figure>
+
 ## Import or export rules
 
 1. Export the current list before a large change and store the download securely.
@@ -138,6 +181,24 @@ window is open, nothing is restored: check the refreshed comparison and try agai
    the existing list: do not select it unless the file is the complete desired list.
 4. Review the restart choice and confirm import. Check the result, service state
    and, on HA, the applied revision on B.
+
+For example:
+
+```text
+# Business applications
+github.com # Source control
+*.office.com # Email and documents
+^mirror[0-9]+\.example\.net$ # Package mirrors
+```
+
+Lines that are not valid are skipped and listed with their line number; the rest
+is imported. Rules that already exist are skipped too.
+
+!!! warning "Lists for ad blockers and DNS filters"
+    A line such as `||ads.example.com^` or `0.0.0.0 ads.example.com` is not a
+    filter rule and is skipped. Convert such a list to one domain per line
+    first, and import it only into a blocklist. Following a list by URL is
+    [planned](planned-work.md#subscribed-filter-lists).
 
 A pattern is shown and exported as a domain name only when it means exactly that
 domain or `*.domain`. Every other regular expression, such as
@@ -207,6 +268,14 @@ timezone. Pause the view while reading and use the live button to return to now.
 <figcaption>Filter by source or severity and inspect individual events. The log entries shown here are examples.</figcaption>
 </figure>
 
+On a wide screen, use the dock button to place the log window below the page. It
+stays open with the same filters and position when you go to another page.
+
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![The log window docked below the filter rules](../assets/en/logs-docked.png){ loading=lazy width="1360" height="1160" }
+<figcaption>With the logs docked, you can add a rule and see its effect on the same screen.</figcaption>
+</figure>
+
 Recognized local health-check traffic is hidden by default. **Show health checks**
 or an explicit server search includes it. Warnings, errors, remote requests and
 unidentified historical closed-socket errors remain visible. Downloads contain
@@ -231,6 +300,11 @@ procedure if access to the authenticator is lost.
 Check **Settings → Sign-ins** for the times, IP addresses and browsers used with your
 account. If you do not recognize one, change your password and tell your
 administrator. See [sign-ins and IP addresses](logging.md#sign-ins-and-ip-addresses).
+
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Recent sign-ins with time, address and browser](../assets/en/sign-ins.png){ loading=lazy width="851" height="319" }
+<figcaption>Failed attempts and a first sign-in from another address stand out.</figcaption>
+</figure>
 
 Use individual accounts rather than sharing an administrator login. Add and
 remove administrators only after checking their intended access. Removing a

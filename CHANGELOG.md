@@ -4,6 +4,14 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Refuse filter rules that match every destination, such as `||ads.example.com^` from an ad blocker list. Tinyproxy reads the empty part before `|` as "anything", so one such line opened an allowlist completely. A rule like this that is already in the file stays visible with a warning. Network ranges, `\d` and names with special characters, which never did what they seemed to do, now get an explanation instead of being saved.
+- Edit a regular expression in the console again. The edit window required a domain name, so not even the description of such a rule could be saved.
+- Keep managing the list when it holds an invalid rule that was written by hand. One such rule blocked every other change, including removing it.
+- Label ordinary domain rules as **Domain** instead of **Regex**, and count only real expressions as regex patterns. The preview for a pasted URL shows the pattern that is actually saved.
+- Wait up to 15 minutes for other package operations during installation, and say so. On a server that was just started, Ubuntu's automatic updates often kept the installer waiting for longer than two minutes, after which it stopped.
+- Leave no failed service or empty drop-in folders behind after removing ProxyPermit.
+- Explain how filter rules work, with examples of what does and does not match, and add pictures of the change history, search, docked logs and sign-ins.
+- Add a security policy that explains how to report a vulnerability privately.
 - Show your logo larger: choose small, medium or large, and whether the name stays next to it. The console removes empty edges, makes large images smaller and accepts SVG by converting it to PNG. The house style form shows a preview, and you can add a text to the sign-in page. Your name and a square logo also appear in the browser tab.
 - Keep the audit record of a change after a power loss. A rule change was written to disk at once, but the record of who made it could still be lost.
 - Return the VIP to A after one stable period, as documented, when A was restarted. It waited twice the configured time. Planned maintenance of A shortly after an automatic return no longer suspends the automatic return.
