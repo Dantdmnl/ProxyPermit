@@ -35,11 +35,6 @@ passwords, 2FA and roles remain local to each node.
 5. Press **Ctrl+K** (**Cmd+K** on a Mac) or choose **Search** in the sidebar to
    find a page, setting or action, or to search the filter rules from any page.
 
-<figure class="docs-figure docs-figure--dialog" markdown="span">
-![Searching pages, actions and filter rules](../assets/en/search.png){ loading=lazy width="580" height="189" }
-<figcaption>One search box finds pages, settings, actions and filter rules.</figcaption>
-</figure>
-
 On **Overview**, the counters above the rules filter the list: choose
 **Comments** to see only comments, and choose it again to see everything.
 **Recent activity** shows the latest rule, configuration and account changes and
@@ -52,6 +47,11 @@ do, what you can use now and where it stands on the [roadmap](planned-work.md).
 <figure class="docs-figure docs-figure--wide" markdown="span">
 ![Overview of the console](../assets/en/overview.png){ loading=lazy width="1360" height="1147" }
 <figcaption>The overview brings node status, service actions, destination rules and recent activity together.</figcaption>
+</figure>
+
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Searching pages, actions and filter rules](../assets/en/search.png){ loading=lazy width="580" height="189" }
+<figcaption>One search box finds pages, settings, actions and filter rules.</figcaption>
 </figure>
 
 ## Understand the two HA roles

@@ -1,6 +1,8 @@
 // Build and serve site/ first, then run with Playwright installed on NODE_PATH.
 // PP_DOCS_URL may include a subpath, e.g. http://127.0.0.1:8000/ProxyPermit/.
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
 const { chromium } = require('playwright');
 
 async function main() {
@@ -23,8 +25,9 @@ async function main() {
                     assert.equal(response.status(), 200);
                     await page.evaluate(value => { document.body.dataset.mdColorScheme = value; }, theme);
                     const screenshots = page.locator('figure.docs-figure a.glightbox');
-                    assert.equal(await screenshots.count(), 7);
-                    assert.equal(await page.locator('figure.docs-figure figcaption').count(), 7);
+                    const expected = readFileSync(path.join(__dirname, '../../docs', language, (language === 'nl' ? 'werkinstructie' : 'user-guide') + '.md'), 'utf8').match(/<figure class="docs-figure/g).length;
+                    assert.equal(await screenshots.count(), expected);
+                    assert.equal(await page.locator('figure.docs-figure figcaption').count(), expected);
                     for (const image of await screenshots.locator('img').all()) {
                         assert.equal(await image.evaluate(async element => { element.loading = 'eager'; await element.decode(); return element.naturalWidth > 0; }), true);
                     }
@@ -57,7 +60,7 @@ async function main() {
                         assert.equal(await dialog.evaluate(element => element.contains(document.activeElement)), true);
                     }
                     await page.keyboard.press('ArrowRight');
-                    await page.waitForFunction(() => document.querySelector('#glightbox-body .current img')?.src.includes('new-rule.png'));
+                    await page.waitForFunction(() => document.querySelector('#glightbox-body .current img')?.src.includes('search.png'));
                     await page.keyboard.press('ArrowLeft');
                     await page.waitForFunction(() => document.querySelector('#glightbox-body .current img')?.src.includes('overview.png'));
                     await visibleImage().evaluate(element => element.decode());
@@ -83,7 +86,7 @@ async function main() {
                     await dialog.locator('.gnext').click();
                     await zoomViewport.waitFor({ state: 'hidden' });
                     assert.equal(await level.innerText(), '100%');
-                    assert.match(await visibleImage().getAttribute('src'), /new-rule\.png$/);
+                    assert.match(await visibleImage().getAttribute('src'), /search\.png$/);
                     await page.keyboard.press('Escape');
                     await dialog.waitFor({ state: 'hidden' });
                     assert.equal(await opener.evaluate(element => element === document.activeElement), true);
