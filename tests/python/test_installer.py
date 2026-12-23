@@ -796,6 +796,22 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(plan['action'], 'install')
             self.assertEqual(list(Path(directory).iterdir()), [])
 
+    def test_plan_announces_reload_only_when_it_will_be_enabled(self):
+        def reload_plan(files):
+            with tempfile.TemporaryDirectory() as directory:
+                for name, content in files.items():
+                    path = Path(directory) / name
+                    path.parent.mkdir(parents=True)
+                    path.write_text(content, encoding='utf-8')
+                plan = installer.build_plan(directory, '/opt/proxypermit')
+                return (any('read-only ACLs' in step for step in plan['steps']),
+                        any('enabled for this new installation' in note for note in plan['notes']))
+        environment = 'etc/proxypermit/.env'
+        self.assertEqual(reload_plan({}), (True, True))
+        self.assertEqual(reload_plan({'etc/tinyproxy/tinyproxy.conf': 'Port 3128\n'}), (False, False))
+        self.assertEqual(reload_plan({environment: 'DEPLOYMENT_MODE=standalone\n'}), (False, False))
+        self.assertEqual(reload_plan({environment: 'TINYPROXY_RELOAD_ENABLED=true\n'}), (True, False))
+
     def test_unattended_http_console_and_http_upgrades_get_migration_guidance(self):
         with tempfile.TemporaryDirectory() as directory:
             def notes(*options):
