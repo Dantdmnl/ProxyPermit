@@ -238,7 +238,7 @@ uitkomt, kan pas een regel toevoegen als het VIP terug is op A.
 
 - [x] A na herstel weer de voorkeursnode voor beheer maken. Ontwerp automatische terugkeer van het VIP naar A nadat de node een tijd stabiel is en quorum, fencing en actueel beleid zijn bevestigd. Test dat het VIP niet heen en weer verhuist als A steeds kort uitvalt. Zie [automatische terugkeer](hoge-beschikbaarheid.md#het-vip-automatisch-terugzetten).
 - [x] Node B de filterregels laten beheren zolang A bevestigd uit staat, met één vastgelegde schrijver tegelijk en een gecontroleerde teruggave aan A. Zie [filterregels op B beheren](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat).
-- [ ] Deze overname testen op het beschermde Proxmox-paar: stroomuitval van A, de terugkeer, een conflict en opnieuw uitval tijdens de teruggave.
+- [x] Deze overname testen op het beschermde Proxmox-paar: stroomuitval van A, de terugkeer, een conflict en opnieuw uitval tijdens de teruggave. Zie de [proef](verification.md#filterregels-op-b-beheren-terwijl-a-uit-staat).
 - [ ] Testen vanuit een beheernetwerk dat alleen het VIP toestaat. Controleer of een systeembeheerder na overname en na terugkeer van A een regel kan toevoegen, met lokale aanmelding, rolcontrole, auditregistratie en bescherming tegen dubbele publicatie.
 
 Zo werkt het wijzigen van regels op B:

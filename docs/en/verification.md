@@ -4,6 +4,29 @@
 
 ## 23 December 2026
 
+### Managing filter rules on B while A is off
+
+The protected Proxmox pair (A 8104, B 8107, witness 8106) was upgraded to a source
+build of 1.4.4-dev.1 with rolling maintenance. Rules were read and changed through
+the API of each node's own console, with a local administrator account.
+
+| Trial | Result |
+| --- | --- |
+| Power loss of A | B refused rule changes until the takeover. It offered the takeover 8 seconds after it lost contact and managed the rules within 7 seconds of the confirmation |
+| A returns | A refused changes from its first request after booting. It published the rules of B and managed them again about 40 seconds after it became reachable |
+| A fails again during the return | B paused editing at once and continued only after new fencing, 9 seconds later. No rule was lost |
+| A had published a rule that B never received | Nothing was replaced. A showed one rule that existed only on A and two only on B, and refused changes. After choosing B, both nodes had the same rules within 40 seconds |
+| Normal shutdown of A | B refused with "the hypervisor has not confirmed that it is off". After `stonith_admin --fence` on B, the takeover was available within 4 seconds |
+| Choosing the rules of A | A kept its rules and B replaced its own with them |
+
+The trial found two errors that were then corrected and tried again. The release
+checks of the installer read the real cluster reservation of the node and stopped
+the first upgrade before the switch. After a quick return, B waited up to three
+minutes before it fetched policy again.
+
+Not tested: a management network that allows only the VIP, and fencing platforms
+other than Proxmox.
+
 ### Rule history and restore on a real proxy
 
 The Ubuntu 24.04 lab VM (standalone, HTTPS, allowlist) was upgraded from 1.4.3 to

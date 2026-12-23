@@ -4,6 +4,29 @@
 
 ## 23 december 2026
 
+### Filterregels op B beheren terwijl A uit staat
+
+Het beveiligde Proxmox-paar (A 8104, B 8107, witness 8106) is met rollend onderhoud
+bijgewerkt naar een bronbuild van 1.4.4-dev.1. Regels zijn gelezen en gewijzigd via
+de API van de eigen console van elke node, met een lokaal beheerdersaccount.
+
+| Proef | Resultaat |
+| --- | --- |
+| Stroomuitval van A | B weigerde regelwijzigingen tot de overname. De overname was 8 seconden na het verlies van contact beschikbaar, en B beheerde de regels binnen 7 seconden na de bevestiging |
+| A komt terug | A weigerde wijzigingen vanaf het eerste verzoek na het opstarten. A publiceerde de regels van B en beheerde ze weer ongeveer 40 seconden nadat A bereikbaar was |
+| A valt tijdens de teruggave opnieuw uit | B pauzeerde het bewerken meteen en ging pas verder na nieuwe fencing, 9 seconden later. Er ging geen regel verloren |
+| A had een regel gepubliceerd die B nooit ontving | Er werd niets vervangen. A toonde één regel die alleen op A stond en twee alleen op B, en weigerde wijzigingen. Na de keuze voor B hadden beide nodes binnen 40 seconden dezelfde regels |
+| A normaal afgesloten | B weigerde met "de hypervisor heeft niet bevestigd dat die uit staat". Na `stonith_admin --fence` op B was de overname binnen 4 seconden beschikbaar |
+| Kiezen voor de regels van A | A behield de eigen regels en B verving de zijne daardoor |
+
+De proef vond twee fouten, die daarna zijn verholpen en opnieuw beproefd. De
+releasecontroles van de installer lazen de echte clusterreservering van de node en
+stopten de eerste upgrade vóór de omschakeling. Na een snelle terugkeer wachtte B
+tot drie minuten voordat het weer beleid ophaalde.
+
+Niet getest: een beheernetwerk dat alleen het VIP toestaat, en andere
+fencingplatformen dan Proxmox.
+
 ### Regelgeschiedenis en herstel op een echte proxy
 
 De lab-VM met Ubuntu 24.04 (zelfstandig, HTTPS, allowlist) is van 1.4.3 bijgewerkt

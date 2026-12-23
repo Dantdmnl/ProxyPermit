@@ -234,7 +234,7 @@ rule until the VIP returns to A.
 
 - [x] Make A the preferred node for management after recovery. Design automatic return of the VIP to A after a stable health window with confirmed quorum, fencing and current policy. Test that a node repeatedly dropping offline does not move the VIP back and forth. See [automatic return](high-availability.md#return-the-vip-automatically).
 - [x] Let node B manage the filter rules while A is confirmed off, with one recorded writer at a time and a controlled return to A. See [managing filter rules on B](high-availability.md#manage-filter-rules-on-b-while-a-is-off).
-- [ ] Test this takeover on the protected Proxmox pair: a power loss of A, the return, a conflict and a second failure during the return.
+- [x] Test this takeover on the protected Proxmox pair: a power loss of A, the return, a conflict and a second failure during the return. See the [trial](verification.md#managing-filter-rules-on-b-while-a-is-off).
 - [ ] Test from a management network that allows only the VIP. Verify that a system administrator can add a rule after takeover and after A returns, with local sign-in, role checks, audit attribution and protection against duplicate publication.
 
 How editing rules on B works:
