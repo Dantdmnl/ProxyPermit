@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Rewrite `.env.example` as a reference in one language: only the two required values are set, every other setting shows its default with a short explanation, and settings for older installations are grouped at the end. Fifteen settings that nothing read are gone, and the example no longer opens the console on every network interface.
 - Translate the notifications that still appeared in Dutch in the English console, such as "Service actief" after a service restart. The catalog test now covers notifications as well.
 - Give the name in the sidebar more room. The tiny capitals below it nearly touched the collapse button, and on tablet widths the button covered part of the name.
 - Show unreleased builds as `1.4.4-dev.1`. They still called themselves 1.4.3, in the console as well as in the documentation screenshots.
