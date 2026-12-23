@@ -80,6 +80,14 @@ uitdrukkelijk ongewijzigd. Beschrijf de geteste functies, bekende beperkingen en
 het bedoelde testgebruik in de notities. Een prerelease is geen advies om
 productie-installaties bij te werken.
 
+### Begin aan de volgende versie
+
+Zet `VERSION` na een stabiele release op het volgende patchnummer met `-dev.1`
+en voer `python scripts/release.py sync` uit. De console, screenshots en
+testinstallaties laten dan zien dat ze nog niet uitgebrachte code bevatten. Dit
+nummer wordt niet vanzelf gepubliceerd. Maak de screenshots vóór een stabiele
+release opnieuw met `PP_DOC_SCREENSHOTS=1`, zodat ze de uitgebrachte versie tonen.
+
 ## 3. Controleer de kandidaat
 
 Vanuit een virtuele Python-omgeving met `requirements/dev.txt` geïnstalleerd:
