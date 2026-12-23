@@ -45,7 +45,7 @@ body>.container,body>main { max-width:1600px; margin:0; padding:36px 42px 60px; 
 
 .shell-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .shell-brand { min-width:0; }
-.shell-brand-text { white-space:nowrap; }
+.shell-brand-text { white-space:nowrap; line-height:1.2; }
 .shell-brand .brand-symbol { flex-shrink:0; width:32px; height:32px; border-radius:0; background:none; }
 .shell-toggle { display:grid; place-items:center; flex:0 0 34px; min-height:34px; padding:0; color:#d9e8e9; background:#1e3840; border:1px solid #43616a; cursor:pointer; }
 .shell-toggle:hover { background:#34564f; }
@@ -147,11 +147,15 @@ body:has(.rule-dialog:modal) { overflow:hidden; }
         margin-left:calc(var(--sidebar-width) + max(0px,(100vw - var(--sidebar-width) - 1600px)/2));
         width:calc(100% - var(--sidebar-width));
     }
-    .shell-brand { font-size:15px; }
-    .shell-brand small { font-size:7px; letter-spacing:1.25px; }
+    .shell-brand { font-size:15px; gap:9px; letter-spacing:-.4px; }
+    .shell-brand small { margin-top:3px; font-size:10px; font-weight:400; letter-spacing:.1px; color:#9db6b8; }
 }
 @media (min-width:651px) and (max-width:950px) {
     :root:not(.shell-collapsed) { --sidebar-width:178px; }
+    :root:not(.shell-collapsed) .shell-brand { font-size:14px; gap:7px; }
+    :root:not(.shell-collapsed) .shell-brand .brand-symbol { width:26px; height:26px; }
+    :root:not(.shell-collapsed) .shell-toggle { flex-basis:30px; min-height:30px; }
+    .shell-brand small { display:none; }
 }
 @media(max-width:450px) {
     .header-top,.header-actions { flex-wrap:wrap; }

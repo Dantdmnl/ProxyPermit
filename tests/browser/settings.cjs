@@ -1001,6 +1001,17 @@ async function main() {
         assert.deepEqual(lowContrastTitles, []);
         await page.locator('#loggingModal .modal-close-btn:not(.log-window-tool)').click();
         await page.waitForFunction(() => window.location.hash === '');
+        // The name in the sidebar keeps clear of the collapse button at every width.
+        for (const width of [1440, 960, 900, 651]) {
+            await page.setViewportSize({ width, height: 900 });
+            const gap = await page.evaluate(() => {
+                const text = document.createRange();
+                text.selectNodeContents(document.querySelector('.shell-brand-text'));
+                return document.querySelector('.shell-toggle').getBoundingClientRect().left - text.getBoundingClientRect().right;
+            });
+            assert.ok(gap >= 6, `sidebar name at ${width}: ${gap}`);
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
         // Dock the log window below the page: the page stays usable and the panel follows navigation.
         const logWindow = page.locator('#loggingModal');
         const logState = () => logWindow.evaluate(dialog => ({ open: dialog.open, modal: dialog.matches(':modal'),

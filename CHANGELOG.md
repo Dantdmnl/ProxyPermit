@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Give the name in the sidebar more room. The tiny capitals below it nearly touched the collapse button, and on tablet widths the button covered part of the name.
 - Show unreleased builds as `1.4.4-dev.1`. They still called themselves 1.4.3, in the console as well as in the documentation screenshots.
 - Keep a docked log window as it was when you open another page: source, level, search, period, page, pause and reading position stay, the window and its lines no longer disappear while the page loads, and the focus stays on the page.
 - Show who signed in, when, from which IP address and with which browser, under **Settings → Sign-ins**. Administrators see every account, other users only their own. Failed attempts and a user's first sign-in from another address stand out. New installations record the full address of sign-in attempts (`SIGNIN_IP_MODE=full`); upgrades keep following `LOG_IP_MODE`. General logs keep hiding full addresses.
