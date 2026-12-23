@@ -1146,6 +1146,8 @@ def _apply_locked(plan, args, frozen=False, source=None):
                                  ('AUDIT_ENTRY_MODE', 'hash'), ('HTTP_ACCESS_LOGS', 'false')):
                 if key not in values:
                     additions[key] = default
+            if not legacy and not values.get('SIGNIN_IP_MODE'):
+                additions['SIGNIN_IP_MODE'] = 'full'  # Upgrades keep the recorded detail that was chosen before.
             additions['PROXYPERMIT_MANAGED_LOGGING'] = 'true'
             audit_path = Path(additions.get('AUDIT_LOG_PATH', values.get('AUDIT_LOG_PATH', '/var/log/proxypermit/audit.log')))
             if audit_path.parent != Path('/var/log/proxypermit'):

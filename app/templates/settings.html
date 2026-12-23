@@ -22,6 +22,7 @@
     <script src="{{ url_for('static', filename='js/cluster-setup.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/management-https.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/updates.js', v=app_version) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/signins.js', v=app_version) }}" defer></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/connectivity.css', v=app_version) }}">
     <script src="{{ url_for('static', filename='js/connectivity.js', v=app_version) }}"></script>
 </head>
@@ -497,6 +498,16 @@
             </button>
         </div>
         {% endif %}
+    </section>
+    <section class="card settings-panel" id="sign-ins" aria-labelledby="signInTitle">
+        <header><div><h2 id="signInTitle">{{ _('Sign-ins') }}</h2>
+            <p>{{ _('See who signed in to this node, when and from which IP address.') if permissions.admin else _('See when and from which IP address your account was used on this node.') }}</p></div>
+            <label class="sign-in-filter"><input type="checkbox" id="signInFailed"> {{ _('Failed only') }}</label>
+        </header>
+        <ul class="sign-in-list" id="signInList"></ul>
+        <p id="signInMessage" role="status">{{ _('Laden...') }}</p>
+        <div class="settings-actions"><button type="button" class="button-secondary" id="signInMore" hidden>{{ _('Show more') }}</button></div>
+        <p class="settings-source-help" id="signInNote"></p>
     </section>
     {% if permissions.admin %}
     <section class="card settings-panel" aria-labelledby="diagnostics-title">

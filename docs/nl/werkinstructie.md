@@ -241,6 +241,10 @@ authenticator en bevestig met een verse code. 2FA is optioneel. Deel geen foto
 van de QR-code of instelsleutel. Volg bij verlies van je authenticator de
 herstelprocedure van de beheerder.
 
+Bekijk onder **Instellingen → Aanmeldingen** wanneer, vanaf welk IP-adres en met welke
+browser je account is gebruikt. Herken je iets niet, wijzig dan je wachtwoord en
+waarschuw je beheerder. Zie [aanmeldingen en IP-adressen](logging.md#aanmeldingen-en-ip-adressen).
+
 Gebruik persoonlijke accounts in plaats van een gedeelde beheerderslogin. Voeg
 alleen beheerders toe na controle van de bedoelde toegang. Een consoleaccount
 verwijderen verwijdert geen afzonderlijke Tinyproxy-proxy-authenticatie.

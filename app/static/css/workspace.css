@@ -131,3 +131,11 @@
     .history-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(90px, 34%) minmax(0, 1fr); }
     .history-list { border-right: 0; border-bottom: 1px solid var(--line); }
 }
+
+/* Result of a requested or automatic status check */
+.status-checked { display: inline-flex; align-items: center; color: var(--muted-text, #526976); font-size: 12px; }
+.status-checked[data-state=error] { color: var(--danger, #9e392e); font-weight: 600; }
+[data-theme="dark"] .status-checked:not([data-state=error]) { color: var(--muted); }
+#refreshStatusButton[aria-busy=true] .icon { animation: status-refresh .8s linear infinite; }
+@keyframes status-refresh { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #refreshStatusButton[aria-busy=true] .icon { animation: none; opacity: .4; } }

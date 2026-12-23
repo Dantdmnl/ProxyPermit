@@ -137,3 +137,17 @@
 .update-install h3 { margin: 0 0 6px; }
 .update-install dialog p code { overflow-wrap: anywhere; }
 .update-install dialog li { margin-block: 4px; }
+
+/* Recent sign-ins with address and browser */
+.sign-in-list { padding: 0; margin: 14px 0 0; list-style: none; }
+.sign-in-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 4px 16px; align-items: center; padding: 10px 0 10px 12px; border-top: 1px solid var(--line); border-left: 3px solid transparent; font-size: 13px; }
+.sign-in-list li[data-result=failed] { border-left-color: var(--danger, #9e392e); }
+.sign-in-list li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
+.sign-in-user { font-weight: 600; overflow-wrap: anywhere; }
+.sign-in-list code { overflow-wrap: anywhere; }
+.sign-in-list :is(time, .sign-in-detail, .sign-in-result) { color: var(--muted-text, #526976); font-size: 12px; }
+[data-theme="dark"] .sign-in-list :is(time, .sign-in-detail, .sign-in-result) { color: var(--muted); }
+.sign-in-list li[data-result=failed] .sign-in-result { color: var(--danger, #9e392e); font-weight: 600; }
+.sign-in-filter { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+#signInMessage:empty { display: none; }
+@media (max-width: 640px) { .sign-in-list li { grid-template-columns: minmax(0, 1fr); } }

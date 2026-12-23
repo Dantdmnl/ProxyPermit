@@ -143,7 +143,8 @@ record does not come from the request that queued it.
 
 Audit records retain the administrator username, event, time and necessary
 change metadata for accountability. Defaults mask IPv4 to /24 and IPv6 to /64
-before audit storage. Rule payloads use a keyed digest; descriptions are not
+before audit storage, except for
+[sign-in attempts on new installations](#sign-ins-and-ip-addresses). Rule payloads use a keyed digest; descriptions are not
 copied into default audit records. Passwords, OTPs, tokens, cookies and
 Authorization fields are excluded. Audit records are not also copied to the
 operational journal. The unused, unbounded full-rule addition log is no longer
@@ -183,6 +184,39 @@ staff behaviour and to rules on employee personal data
 The retention periods and the `masked` and `hash` modes above help with
 minimization; they do not replace either step.
 
+## Sign-ins and IP addresses
+
+**Settings → Sign-ins** lists successful and failed sign-ins on this node: the
+user, time, IP address, browser and operating system family, and whether 2FA or
+RADIUS was used. System administrators see every account; other users see only
+their own. The list comes from the audit log and follows its retention period.
+
+- **New address** marks a sign-in from an address that user did not use before
+  within the retention period. A changed address can be harmless, for example
+  through DHCP or a VPN.
+- A name that is not an existing account is shown as **Unknown username**, because
+  people sometimes type a password there. The audit log keeps the entered text.
+- Behind a reverse proxy, the address is only correct when the trusted proxy
+  headers are configured. Otherwise you see the address of the proxy itself.
+- Names from `CLIENT_IP_MAP_PATH` or `CLIENT_IP_MAP_JSON` appear next to full addresses.
+
+`SIGNIN_IP_MODE` controls the address of sign-in attempts separately from other
+events:
+
+| Value | Recorded for sign-in attempts |
+| --- | --- |
+| `full` | The full address. Default for new installations. |
+| `masked` | The network only: /24 for IPv4, /64 for IPv6. |
+| `hash` | A code; the same address always gives the same code. |
+| empty | Follows `LOG_IP_MODE`. Upgraded installations keep this. |
+
+To change it, edit `/etc/proxypermit/.env` and restart `proxypermit.service`. Only
+new sign-ins change. With `LOG_IP_MODE=masked`, the general logs keep showing
+shortened addresses, also for sign-ins. The full address is then visible only in
+the sign-in list and in the protected audit file on the host. A full address is
+personal data: record the security purpose in your privacy policy. `/privacy`
+mentions it automatically.
+
 ## Configure and verify
 
 Settings shows the configured periods. Change `/etc/proxypermit/.env` and run
@@ -195,6 +229,7 @@ PROXY_TRAFFIC_RETENTION_DAYS=7
 AUDIT_LOG_MAX_BYTES=2097152
 AUDIT_LOG_BACKUP_COUNT=5
 LOG_IP_MODE=masked
+SIGNIN_IP_MODE=
 AUDIT_ENTRY_MODE=hash
 HTTP_ACCESS_LOGS=false
 ```

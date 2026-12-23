@@ -211,6 +211,8 @@ async function checkModeAndCapture(page, base, filterPath) {
             await page.addStyleTag({ content: '#demoBanner { display: none !important; } .status-dot { animation: none !important; }' });
             const overviewHeight = await page.evaluate(() => Math.max(900, document.documentElement.scrollHeight));
             await page.setViewportSize({ width: 1360, height: overviewHeight });
+            // A fixed time keeps the picture the same on every run.
+            await page.locator('#statusChecked').evaluate((label, dutch) => { label.textContent = dutch ? 'Bijgewerkt om 10:30:00' : 'Updated at 10:30:00'; }, nl);
             const sidebar = await page.locator('.sidebar').boundingBox();
             assert.ok(sidebar.height >= overviewHeight - 1, 'Overview capture must include the full sidebar');
             await page.screenshot({ animations: 'disabled', path: path.join(root, 'docs/assets', locale, 'overview.png') });
@@ -409,6 +411,31 @@ async function checkFilterHistory(page, base) {
     assert.deepEqual((await entries()).entries.map(entry => entry.original), original);
     assert.match(await page.locator('#historyList li').first().textContent(), /Earlier filter rules restored/);
     await page.keyboard.press('Escape');
+    await page.goto(base + '/?lang=en');
+}
+
+async function checkSignIns(page, base) {
+    const attempt = await page.context().browser().newContext({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' });
+    const failed = await attempt.request.post(base + '/api/auth/login', { data: { username: 'typed-secret', password: 'wrong' }, headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' } });
+    assert.equal(failed.status(), 401);
+    await attempt.close();
+    for (const language of ['nl', 'en']) {
+        await page.goto(base + '/settings?lang=' + language);
+        const rows = page.locator('#signInList li');
+        await rows.first().waitFor();
+        assert.match(await rows.first().textContent(), /127\.0\.0\.0\/24Firefox · Linux/);
+        assert.equal(await page.locator('#sign-ins').getByText('typed-secret').count(), 0);
+        assert.match(await page.locator('#signInNote').textContent(), /SIGNIN_IP_MODE=full/);
+        await page.locator('#signInFailed').check();
+        assert.equal(await page.locator('#signInList li[data-result=success]').count(), 0);
+        for (const theme of ['light', 'dark']) for (const width of [320, 1440]) {
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            await page.setViewportSize({ width, height: 900 });
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+            await page.locator('#signInFailed').uncheck();
+            if (process.env.PP_SIGNIN_SHOT) await page.locator('#sign-ins').screenshot({ path: `${process.env.PP_SIGNIN_SHOT}-${language}-${theme}-${width}.png` });
+        }
+    }
     await page.goto(base + '/?lang=en');
 }
 
@@ -678,6 +705,7 @@ async function main() {
         if (part !== 'console') await checkWorkspaceTools(page, base);
         if (part !== 'console') await checkConsoleUpdate(page, base);
         if (part !== 'console') await checkFilterHistory(page, base);
+        if (part !== 'console') await checkSignIns(page, base);
         if (part === 'workspace') {
             console.log('Playwright workspace tools passed.');
             return;
@@ -746,13 +774,24 @@ async function main() {
         assert.equal(await page.locator('#regexEntries + .label').textContent(), 'Regex pattern');
         assert.equal(await page.locator('#commentEntries + .label').textContent(), 'Comment');
         const savedFilter = readFileSync(filter, 'utf8');
-        await page.locator('button[onclick="refreshStatus()"]').click();
+        const refresh = async () => {
+            await page.locator('#refreshStatusButton:not([aria-busy])').click();
+            assert.equal(await page.locator('#refreshStatusButton').getAttribute('aria-busy'), 'true');
+            assert.equal(await page.locator('#statusChecked').textContent(), 'Refreshing status…');
+            await page.locator('#refreshStatusButton:not([aria-busy])').waitFor();
+        };
+        await refresh();
+        assert.match(await page.locator('#statusChecked').textContent(), /^Updated at \d\d:\d\d:\d\d$/);
+        await page.route('**/api/status', route => route.abort());
+        await refresh();
+        assert.equal(await page.locator('#statusChecked').textContent(), 'Status could not be refreshed');
+        await page.unroute('**/api/status');
         writeFileSync(filter, savedFilter + '\n# external comment\n');
-        await page.locator('button[onclick="refreshStatus()"]').click();
+        await refresh();
         await page.locator('.stat-card').getByText('Comments', { exact: true }).waitFor();
         assert.equal(await page.locator('#totalEntries').textContent(), '1');
         writeFileSync(filter, savedFilter);
-        await page.locator('button[onclick="refreshStatus()"]').click();
+        await refresh();
         await page.locator('.stat-card').getByText('Comment', { exact: true }).waitFor();
         await page.getByRole('button', { name: 'Collapse navigation' }).click();
         assert.equal(await page.locator('.sidebar').evaluate(sidebar => {
@@ -1369,7 +1408,7 @@ async function main() {
         await page.getByRole('button', { name: 'Remove account reviewer' }).click();
         await page.locator('#currentAccountPassword').fill(password);
         await page.locator('#accountSubmit').click();
-        await page.getByRole('list').getByText('reviewer', { exact: true }).waitFor({ state: 'detached' });
+        await page.locator('.settings-accounts').getByText('reviewer', { exact: true }).waitFor({ state: 'detached' });
         assert.equal((await other.request.get(base + '/api/config')).status(), 401);
         await page.setViewportSize({ width: 390, height: 700 });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

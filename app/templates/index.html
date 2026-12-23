@@ -74,7 +74,8 @@
                     </div>
                 </div>
                 <div class="status-row status-actions auth-required">
-                    <button type="button" class="button button-secondary" onclick="refreshStatus()">
+                    <span class="status-checked" id="statusChecked" role="status"></span>
+                    <button type="button" id="refreshStatusButton" class="button button-secondary" onclick="requestStatus()">
                         <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> {{ _('Ververs Status') }}
                     </button>
                     <button type="button" id="manualSyncButton" class="button button-secondary" onclick="triggerManualSync()" {% if app_config.managedHa %}hidden{% endif %}>

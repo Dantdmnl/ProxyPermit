@@ -226,6 +226,10 @@ your authenticator, then confirm using a fresh code. It is optional. Do not
 photograph or share the QR code or setup key. Follow the administrator's recovery
 procedure if access to the authenticator is lost.
 
+Check **Settings → Sign-ins** for the times, IP addresses and browsers used with your
+account. If you do not recognize one, change your password and tell your
+administrator. See [sign-ins and IP addresses](logging.md#sign-ins-and-ip-addresses).
+
 Use individual accounts rather than sharing an administrator login. Add and
 remove administrators only after checking their intended access. Removing a
 console account does not remove any proxy authentication configured in Tinyproxy.

@@ -124,7 +124,6 @@ let currentEditId = null;
 let currentEditRevision = null;
 let currentEditType = null;
 let entriesRevision = null;
-let statusPending = false;
 let statusExpiry;
 let nodeStatusEpoch = 0;
 let lastStatusAt = 0;
@@ -1304,26 +1303,56 @@ async function applyMerge() {
 }
 
 // Refresh node status
-async function refreshStatus() {
+let statusRequest = null;
+function refreshStatus() {
+    // A manual request joins a running automatic check, so it always gets an answer.
+    if (!statusRequest) statusRequest = loadStatus().finally(() => { statusRequest = null; });
+    return statusRequest;
+}
+
+function showStatusChecked(ok) {
+    const label = document.getElementById('statusChecked');
+    label.dataset.state = ok ? 'ok' : 'error';
+    // Only a requested check is announced; the automatic checks stay silent for screen readers.
+    label.setAttribute('aria-live', 'off');
+    label.textContent = ok ? I18n.msg`Updated at ${new Date(lastStatusAt).toLocaleTimeString(I18n.tag)}` : I18n.t('Status could not be refreshed');
+}
+
+async function requestStatus() {
+    const button = document.getElementById('refreshStatusButton');
+    if (button.getAttribute('aria-busy') === 'true') return;
+    button.setAttribute('aria-busy', 'true');
+    const label = document.getElementById('statusChecked');
+    label.setAttribute('aria-live', 'polite');
+    label.dataset.state = 'busy';
+    label.textContent = I18n.t('Refreshing status…');
+    // Keep the feedback visible when the answer arrives at once.
+    const [ok] = await Promise.all([refreshStatus(), new Promise(resolve => setTimeout(resolve, 500))]);
+    button.removeAttribute('aria-busy');
+    showStatusChecked(ok === true);
+    label.setAttribute('aria-live', 'polite');
+}
+
+async function loadStatus() {
     if (authEnabled && !isAuthenticated) {
-        return;
+        return false;
     }
+    const waiting = () => document.getElementById('refreshStatusButton')?.getAttribute('aria-busy') === 'true';
     try {
-        if (statusPending) return;
-        statusPending = true;
         const epoch = nodeStatusEpoch;
         const response = await fetch('/api/status', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
         const result = { ok: response.ok, data: response.ok ? await response.json() : null };
-        statusPending = false;
-        if (epoch !== nodeStatusEpoch) { markNodeStatusUnknown(); return; }
+        if (epoch !== nodeStatusEpoch) { markNodeStatusUnknown(); return false; }
 
         if (!result.ok || !result.data) {
             markNodeStatusUnknown();
-            return;
+            if (!waiting()) showStatusChecked(false);
+            return false;
         }
 
         const status = result.data;
         lastStatusAt = Date.now();
+        if (!waiting()) showStatusChecked(true);
         window.dispatchEvent(new CustomEvent('proxypermit:node-status', { detail: status }));
         clearTimeout(statusExpiry);
         statusExpiry = setTimeout(markNodeStatusUnknown, 12000);
@@ -1453,12 +1482,14 @@ async function refreshStatus() {
         }
 
         // Last sync display is handled via sync state (checkSyncConflicts)
+        return true;
 
     } catch (error) {
-        statusPending = false;
         markNodeStatusUnknown();
+        if (!waiting()) showStatusChecked(false);
         // Fail silently - status refresh is niet kritisch
         console.warn('Status refresh gefaald:', error.message);
+        return false;
     }
 }
 
