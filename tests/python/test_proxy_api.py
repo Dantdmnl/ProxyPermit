@@ -89,6 +89,18 @@ class ProxyApiTests(unittest.TestCase):
                     self.assertEqual(self.filter.read_bytes(), before)
             restart.assert_not_called()
 
+    def test_import_keeps_expressions_and_only_drops_equal_rules(self):
+        self.config.write_text(self.content.replace('fnmatch', 'ere'), encoding='utf-8')
+        self.filter.write_text('# existing\n', encoding='utf-8')
+        kept = [r'^mirror[0-9]+\.example\.net$', r'^(10\.0\.0\.1|10\.0\.0\.2)$', r'example\.org$  # suffix']
+        with patch.object(main.whitelist_manager, 'whitelist_path', self.filter):
+            result = self.client.post('/api/import', json={
+                'content': '\n'.join([*kept, r'^example\.org$', r'(^|\.)example\.org$', '*.example.org']), 'mode': 'replace'})
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(self.filter.read_text(encoding='utf-8').splitlines(),
+                         [*kept, r'^example\.org(:[0-9]+)?$', r'^(.+\.)?example\.org(:[0-9]+)?$'])
+        self.assertEqual(result.json['skipped_count'], 1)
+
     def test_import_counts_each_skipped_nonempty_line_once(self):
         self.config.write_text(self.content.replace('fnmatch', 'ere'), encoding='utf-8')
         self.filter.write_text('# existing\n', encoding='utf-8')

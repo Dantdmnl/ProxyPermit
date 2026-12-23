@@ -8,10 +8,10 @@ function renderer(locale) {
     const context = { window: {}, document: { getElementById: () => ({ textContent: JSON.stringify({ locale, messages }) }) } };
     vm.createContext(context);
     for (const name of ['i18n.js', 'rules.js']) vm.runInContext(fs.readFileSync(path.join(root, 'app/static/js', name), 'utf8'), context);
-    return context.window.RuleView.render;
+    return context.window.RuleView;
 }
 for (const locale of ['nl', 'en']) {
-    const render = renderer(locale);
+    const { render, domainFromPattern } = renderer(locale);
     const html = render({ id: 1, type: 'regex', domain_hint: '*.example.com', display: '^example\\.com$', description: 'User <script>data</script>' });
     assert.ok(html.includes('class="rule-body"'));
     assert.ok(html.indexOf('class="entry-actions"') > html.indexOf('class="rule-body"'));
@@ -22,6 +22,11 @@ for (const locale of ['nl', 'en']) {
     assert.ok(html.includes(locale === 'en' ? '>Edit</span>' : '>Bewerk</span>'));
     assert.ok(html.includes(locale === 'en' ? 'Technical pattern' : 'Technisch patroon'));
     assert.ok(!html.includes('Oorspronkelijk:'));
+    // The browser and the server must give the same rule the same name.
+    const names = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/rule-names.json'), 'utf8'));
+    for (const [pattern, name] of Object.entries(names)) assert.equal(domainFromPattern(pattern), name || '', pattern);
+    const expression = render({ id: 2, type: 'regex', domain_hint: null, display: '^mirror[0-9]+\\.example\\.net$' });
+    assert.ok(expression.includes('<span class="rule-title">^mirror[0-9]+\\.example\\.net$</span>'));
     assert.throws(() => render({ id: '1);alert(1)', type: 'regex' }), /Invalid rule ID/);
 }
 console.log('Rule layout, localization and escaping checks passed.');

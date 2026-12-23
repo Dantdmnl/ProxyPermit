@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +22,16 @@ class WhitelistManagerTests(unittest.TestCase):
         success, error = self.manager.add_entry('example.com')
         self.assertTrue(success, error)
         self.assertIn(r'^example\.com(:[0-9]+)?$', self.whitelist_path.read_text(encoding='utf-8'))
+
+    def test_only_patterns_equal_to_a_domain_rule_get_a_name(self):
+        cases = json.loads((Path(__file__).parents[1] / 'fixtures/rule-names.json').read_text(encoding='utf-8'))
+        self.whitelist_path.write_text(''.join(pattern + '\n' for pattern in cases), encoding='utf-8')
+        entries = self.manager.read_whitelist()
+        self.assertEqual({entry['content']: entry['domain_hint'] for entry in entries}, cases)
+        exported = self.manager.render_export_content(prefer_readable=True).splitlines()
+        for (pattern, name), line in zip(cases.items(), exported):
+            with self.subTest(pattern=pattern):
+                self.assertEqual(line, name if name and not name[0].isdigit() else pattern)
 
     def test_replace_uses_validated_writer(self):
         success, error = self.manager.replace_all_entries([r'^example\.com$'])
