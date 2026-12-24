@@ -164,7 +164,8 @@ administrator. The application has no public log endpoint.
 
 A short notice appears at sign-in and in the log viewer. `/privacy` is public
 and describes categories, purposes and configured periods without disclosing
-accounts or network topology. Set the organization's actual contact and policy:
+accounts or network topology. Set the organization's actual contact and policy
+under **Settings → Sign-in protection and privacy**, or in `.env`:
 
 ```dotenv
 PRIVACY_CONTACT=privacy@example.com
@@ -217,8 +218,9 @@ events:
 | `hash` | A code; the same address always gives the same code. |
 | empty | Follows `LOG_IP_MODE`. Upgraded installations keep this. |
 
-To change it, edit `/etc/proxypermit/.env` and restart `proxypermit.service`. Only
-new sign-ins change. With `LOG_IP_MODE=masked`, the general logs keep showing
+Change it under **Settings → Sign-in protection and privacy**; it works at once. You can
+also edit `/etc/proxypermit/.env` and restart `proxypermit.service`, but a choice made
+in the console goes first. Only new sign-ins change. With `LOG_IP_MODE=masked`, the general logs keep showing
 shortened addresses, also for sign-ins. The full address is then visible only in
 the sign-in list and in the protected audit file on the host. A full address is
 personal data: record the security purpose in your privacy policy. `/privacy`
@@ -240,6 +242,10 @@ SIGNIN_IP_MODE=
 AUDIT_ENTRY_MODE=hash
 HTTP_ACCESS_LOGS=false
 ```
+
+`LOG_IP_MODE`, `SIGNIN_IP_MODE` and `AUDIT_ENTRY_MODE` can also be changed
+[in the console](administration.md#sign-in-protection-and-privacy), without an installer
+upgrade.
 
 `LOG_IP_MODE=full` and `AUDIT_ENTRY_MODE=full` are explicit choices that increase
 personal data collection. `hash` is pseudonymization, not anonymization.

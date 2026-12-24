@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from ..core import console_settings
 from ..core.tinyproxy import parse
 from ..core.proxy_health import HEALTH_PATH, probe_settings
 from ..core.audit import audit_lock, audit_paths, bounded_setting, open_audit, record_time
@@ -181,7 +182,7 @@ def scrub_message(message):
     text = re.sub(r'https?://[^\s\"<>]+', clean_url, str(message))
     text = re.sub(r'(?i)\b(authorization|cookie|set-cookie)\s*[:=][^\r\n]*', r'\1=[redacted]', text)
     text = re.sub(r'(?i)\b(password|passwd|secret|token|otp|totp|code)\s*[:=]\s*[^\s,;]+', r'\1=[redacted]', text)
-    mode = os.getenv('LOG_IP_MODE', 'masked')
+    mode = console_settings.live.get('LOG_IP_MODE', 'masked')
     if mode != 'full':
         def mask(match):
             try:
@@ -217,7 +218,7 @@ def journal_pattern(query):
         return None
     if re.fullmatch(r'[0-9tz:+.\- ]+', query) or re.search(r'\d', query) and re.search(r'[.:]', query):
         return None
-    if os.getenv('LOG_IP_MODE', 'masked') == 'hash' and re.fullmatch(r'[0-9a-f]+', query):
+    if console_settings.live.get('LOG_IP_MODE', 'masked') == 'hash' and re.fullmatch(r'[0-9a-f]+', query):
         return None
     return re.escape(query)
 

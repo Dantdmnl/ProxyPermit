@@ -24,6 +24,7 @@
     <script src="{{ url_for('static', filename='js/management-https.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/updates.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/signins.js', v=app_version) }}" defer></script>
+    {% if permissions.admin %}<script src="{{ url_for('static', filename='js/server-settings.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/branding.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/rule-difference.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/backup.js', v=app_version) }}" defer></script>{% endif %}
@@ -121,6 +122,7 @@
         </div>
     </section>
     {% if permissions.admin and not sign_in %}
+    {% include "_server_settings.html" %}
     <section class="card settings-panel settings-info-panel" id="updates" aria-labelledby="updates-title"
              data-current="{{ _('Je gebruikt de nieuwste release.') }}" data-newer="{{ _('Versie {0} is beschikbaar. Lees eerst de release notes.') }}"
              data-disabled="{{ _('The daily check is off. Choose Update server to turn it on.') }}" data-invalid="{{ _('The saved address is not valid, so there is no check. Choose Update server to correct it.') }}"

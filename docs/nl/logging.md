@@ -173,7 +173,8 @@ publiek logendpoint.
 
 Bij het inloggen en in het logvenster staat een korte melding. `/privacy` is
 publiek en beschrijft categorieën, doelen en ingestelde termijnen, zonder
-accounts of netwerktopologie te tonen. Stel het echte contact en beleid in:
+accounts of netwerktopologie te tonen. Stel het echte contact en beleid in onder
+**Instellingen → Inlogbeveiliging en privacy**, of in `.env`:
 
 ```dotenv
 PRIVACY_CONTACT=privacy@example.com
@@ -227,7 +228,9 @@ auditlogboek en volgt de bewaartermijn daarvan.
 | `hash` | Een code; hetzelfde adres geeft steeds dezelfde code. |
 | leeg | Volgt `LOG_IP_MODE`. Zo blijft het bij bijgewerkte installaties. |
 
-Wijzigen doe je in `/etc/proxypermit/.env`; herstart daarna `proxypermit.service`.
+Wijzigen doe je onder **Instellingen → Inlogbeveiliging en privacy**; dat werkt direct.
+Het kan ook in `/etc/proxypermit/.env`, gevolgd door een herstart van
+`proxypermit.service`, maar een keuze in de console gaat voor.
 Alleen nieuwe aanmeldingen veranderen. Met `LOG_IP_MODE=masked` blijven de gewone
 logs ingekorte adressen tonen, ook bij aanmeldingen. Het volledige adres staat dan
 alleen in de lijst met aanmeldingen en in het beveiligde auditbestand op de host.
@@ -250,6 +253,9 @@ SIGNIN_IP_MODE=
 AUDIT_ENTRY_MODE=hash
 HTTP_ACCESS_LOGS=false
 ```
+
+`LOG_IP_MODE`, `SIGNIN_IP_MODE` en `AUDIT_ENTRY_MODE` kun je ook
+[in de console](beheer.md#inlogbeveiliging-en-privacy) wijzigen, zonder installerupgrade.
 
 `LOG_IP_MODE=full` en `AUDIT_ENTRY_MODE=full` zijn expliciete keuzes die meer
 persoonsgegevens vastleggen. `hash` is pseudonimisering, geen anonimisering.

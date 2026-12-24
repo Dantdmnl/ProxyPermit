@@ -126,7 +126,7 @@ sudo journalctl --namespace=proxypermit -u keepalived.service -n 100 --no-pager
 
 | Symptoom | Controle |
 | --- | --- |
-| Tijdelijke blokkade bij het inloggen | Wacht tot de blokkade is verlopen. Een taalwissel of een nieuw tabblad verandert de wachttijd op de server niet. |
+| Tijdelijke blokkade bij het inloggen | Wacht tot de blokkade is verlopen. De grenzen staan onder **Instellingen → Inlogbeveiliging en privacy**. Een taalwissel of een nieuw tabblad verandert de wachttijd op de server niet. |
 | Beheer opent niet | Controleer de manager-unit, de lokale luisterpoort en de SSH-tunnel of TLS-reverse-proxy. |
 | Proxy geeft onverwacht 403 | Controleer de client-ACL, de filtermodus, de doelregel en of het concept is geactiveerd. |
 | Failover werkt niet | Controleer welke node het virtuele IP heeft, bekijk de Keepalived-logs en controleer het VRRP-verkeer. Test vervolgens vanaf de client via het virtuele IP. |
@@ -162,6 +162,35 @@ Wijzigingen staan als `branding_changed` in het auditlog. De huisstijl staat op 
 node in `/var/lib/proxypermit/branding.json`; stel hem bij een HA-paar op beide nodes
 in. `MANAGER_LOGO_URL` blijft werken en toont een apart logo in de paginakop.
 
+## Inlogbeveiliging en privacy
+
+Onder **Instellingen → Inlogbeveiliging en privacy** wijzigt een systeembeheerder deze
+instellingen zonder toegang tot de server:
+
+| Instelling | Naam in `.env` | Standaard |
+| --- | --- | --- |
+| Blokkeren na mislukte aanmeldingen | `AUTH_LOGIN_RATE_LIMIT_ENABLED` | Aan |
+| Mislukte pogingen | `AUTH_LOGIN_MAX_ATTEMPTS` | 5 |
+| Binnen (minuten) | `AUTH_LOGIN_WINDOW_SECONDS` | 5 minuten |
+| Blokkering (minuten) | `AUTH_LOGIN_LOCKOUT_SECONDS` | 2 minuten |
+| Verdubbel de blokkering bij elke herhaling | `AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED` | Uit |
+| Langste blokkering (minuten) | `AUTH_LOGIN_MAX_LOCKOUT_SECONDS` | 15 minuten |
+| IP-adressen in logs en van aanmeldingen | `LOG_IP_MODE`, `SIGNIN_IP_MODE` | Zie [logging](logging.md#aanmeldingen-en-ip-adressen) |
+| Filterregels in het auditlogboek | `AUDIT_ENTRY_MODE` | Een code in plaats van de regel |
+| Privacycontact en adres van het beleid | `PRIVACY_CONTACT`, `PRIVACY_POLICY_URL` | Leeg |
+
+Een wijziging werkt direct, vraagt om je wachtwoord en eventueel 2FA, en komt in het
+auditlogboek. Bestaande logregels blijven zoals ze zijn.
+
+Een instelling die je hier wijzigt, gaat vóór dezelfde naam in `/etc/proxypermit/.env`; de
+andere blijven dat bestand volgen. De keuzes staan in `console-settings.json`, naast de
+sessiestatus in de datamap van ProxyPermit. Terug naar `.env`? Dan verwijdert een
+OS-beheerder dat bestand. Dat zet ook de [updateserver](#updatemelding) terug. Bij HA heeft
+elke node zijn eigen instellingen.
+
+Bewaartermijnen staan hier niet bij: die veranderen ook timers en journallimieten, en
+daarvoor is een [installerupgrade](logging.md#instellen-en-controleren) nodig.
+
 ## Back-up, upgrade en herstel
 
 ### Back-uppen en terugzetten vanuit de console
@@ -175,7 +204,7 @@ bestand met de configuratie van deze node:
 | Proxyconfiguratie | Limieten, toegangsregels, filtermodus, upstreams en logging. Proxywachtwoorden alleen in een versleutelde back-up | Ja |
 | Huisstijl | Naam, logo, kleur en inlogtekst | Ja |
 | Gebruikers en rollen | Alleen in een versleutelde back-up, met wachtwoordhashes en 2FA-sleutels | Ja |
-| Serverinstellingen | Overdraagbare keuzes uit `.env`, zoals bewaartermijnen en aanmeldlimieten | De updateserver; voor de rest toont de console de regels die je instelt |
+| Serverinstellingen | Overdraagbare keuzes uit `.env`, zoals bewaartermijnen en aanmeldlimieten | De updateserver, inlogbeveiliging en privacy; voor de rest toont de console de regels die je instelt |
 
 **Versleuteld met een wachtwoordzin** beveiligt het hele bestand met een wachtwoordzin van
 minstens 12 tekens (scrypt en AES-256-GCM). Bewaar de wachtwoordzin apart: zonder kan
