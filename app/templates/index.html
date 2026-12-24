@@ -19,6 +19,7 @@
     <script src="{{ url_for('static', filename='js/dialog-dismiss.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/dialog-drag.js', v=app_version) }}" defer></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/connectivity.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/touch.css', v=app_version) }}">
     <script src="{{ url_for('static', filename='js/connectivity.js', v=app_version) }}"></script>
 </head>
 <body data-role="{{ current_role }}">
@@ -190,6 +191,7 @@
                     <button type="button" id="reloadRuleInterface" class="button button-secondary">{{ _('Reload interface') }}</button>
                 </div>
 
+                <p class="sr-only" id="orderStatus" role="status"></p>
                 <div class="entries-list" id="entriesList">
                     <p style="text-align: center; color: var(--muted, #666);">
                         <span class="loading"></span> {{ _('Laden...') }}
@@ -366,6 +368,7 @@
     <script src="{{ url_for('static', filename='js/rules.js', v=app_version) }}"></script>
     <script src="{{ url_for('static', filename='js/cluster-overview.js', v=app_version) }}" defer></script>
     <script defer src="{{ url_for('static', filename='js/manager.js', v=app_version) }}"></script>
+    <script defer src="{{ url_for('static', filename='js/rule-order.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/activity.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-difference.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/history.js', v=app_version) }}"></script>

@@ -49,6 +49,7 @@ body:has(.workspace-dialog:modal) { overflow: hidden; }
     display: grid;
     place-items: center;
     flex: 0 0 36px;
+    width: 36px; /* Safari leaves the flex basis out of the width of the row around it. */
     height: 36px;
     padding: 0;
     border: 1px solid var(--line);
@@ -69,7 +70,7 @@ body:has(.workspace-dialog:modal) { overflow: hidden; }
 .import-body label { font-weight: 600; margin: 0; }
 .import-field-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .import-body textarea { resize: vertical; min-height: 6rem; max-height: min(12rem, 32dvh); font-family: ui-monospace, Consolas, monospace; }
-.workspace-dialog :is(textarea, select, input[type=search]) {
+.workspace-dialog :is(textarea, select, input[type=search], input[type=datetime-local]) {
     min-width: 0;
     width: 100%;
     padding: 8px 10px;
@@ -220,7 +221,7 @@ body:has(.workspace-dialog:modal) { overflow: hidden; }
 .log-window-actions { display: flex; flex: none; gap: 8px; }
 .log-window-tool svg { display: block; }
 .log-window-resize[aria-pressed="false"] .log-icon-restore, .log-window-resize[aria-pressed="true"] .log-icon-maximize { display: none; }
-@media (max-width: 720px) { .log-window-resize { display: none; } }
+@media (max-width: 720px) { .workspace-dialog-header .log-window-resize { display: none; } }
 
 @media (min-width: 721px) {
     /* The floating log window can be resized; its size is remembered per browser. */

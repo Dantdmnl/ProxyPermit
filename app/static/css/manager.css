@@ -664,46 +664,6 @@ body {
     opacity: 0.5;
 }
 
-.entry-item[draggable="true"] {
-    cursor: move;
-    transition: all 0.2s ease;
-}
-
-.entry-item.dragging {
-    opacity: 0.4;
-    transform: scale(0.95);
-}
-
-.entry-item.drag-over {
-    border-color: var(--brand-pink) !important;
-    border-style: dashed !important;
-    background: rgba(214, 0, 126, 0.05);
-    transform: translateY(-2px);
-}
-
-.entry-item:active {
-    cursor: grabbing;
-}
-
-.entry-drag-handle {
-    color: #999;
-    user-select: none;
-    transition: color 0.2s;
-    font-size: 18px;
-    padding: 5px;
-    margin-right: 10px;
-    cursor: grab;
-    display: inline-block;
-}
-
-.entry-drag-handle:active {
-    cursor: grabbing;
-}
-
-.entry-item:hover .entry-drag-handle {
-    color: var(--brand-pink);
-}
-
 .entry-header {
     display: flex;
     justify-content: space-between;

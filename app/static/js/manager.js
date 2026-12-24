@@ -161,9 +161,6 @@ window.addEventListener('proxypermit:connection', event => {
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden && Date.now() - lastStatusAt > 12000) { markNodeStatusUnknown(); refreshStatus(); }
 });
-let draggedEntryId = null;
-let isSavingOrder = false;
-let autoScrollInterval = null;
 let searchQuery = '';
 let loadEntriesTimer = null;
 let isLoadingEntries = false;
@@ -1511,7 +1508,7 @@ async function loadEntries() {
         return;
     }
     // Voorkom overlappende requests
-    if (isLoadingEntries) {
+    if (isLoadingEntries || window.RuleOrder?.busy()) {
         return;
     }
 
@@ -1519,6 +1516,8 @@ async function loadEntries() {
 
     try {
         const result = await apiRequest('/api/entries', {}, { timeoutSeconds: 15, retries: 3, retryDelayMs: 1000 });
+
+        if (window.RuleOrder?.busy()) return;
 
         if (result.ok && result.data && result.data.success) {
             entries = result.data.entries;
@@ -2103,189 +2102,6 @@ async function validateEditInput() {
         previewEl.innerHTML = I18n.fragment('<strong>⚠</strong> Validatie tijdelijk niet beschikbaar');
         previewEl.className = 'domain-hint';
         saveButtonEl.disabled = false;
-    }
-}
-
-// Drag & drop handlers
-function handleDragStart(event, entryId) {
-    if (!requireRulesWritable() || isSavingOrder) { event.preventDefault(); return; }
-    draggedEntryId = entryId;
-    event.target.classList.add('dragging');
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/html', event.target.innerHTML);
-
-    // Start auto-scroll check
-    startAutoScroll();
-}
-
-function startAutoScroll() {
-    const container = document.getElementById('entriesList');
-    const scrollZone = 80; // pixels from edge to trigger scroll
-
-    autoScrollInterval = setInterval(() => {
-        if (draggedEntryId === null) {
-            stopAutoScroll();
-            return;
-        }
-
-        const rect = container.getBoundingClientRect();
-        const mouseY = window.lastDragY || 0;
-
-        // Calculate dynamic scroll speed based on distance from edge
-        let scrollSpeed = 0;
-
-        // Scroll up
-        if (mouseY < rect.top + scrollZone && container.scrollTop > 0) {
-            const distance = rect.top + scrollZone - mouseY;
-            scrollSpeed = Math.min(300, Math.max(40, distance * 2));
-            container.scrollTop -= scrollSpeed;
-        }
-        // Scroll down
-        else if (mouseY > rect.bottom - scrollZone &&
-                 container.scrollTop < container.scrollHeight - container.clientHeight) {
-            const distance = mouseY - (rect.bottom - scrollZone);
-            scrollSpeed = Math.min(300, Math.max(40, distance * 2));
-            container.scrollTop += scrollSpeed;
-        }
-    }, 16); // ~60fps
-}
-
-function stopAutoScroll() {
-    if (autoScrollInterval) {
-        clearInterval(autoScrollInterval);
-        autoScrollInterval = null;
-    }
-}
-
-function handleDragOver(event) {
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-
-    // Track mouse position for auto-scroll
-    window.lastDragY = event.clientY;
-
-    // Highlight drop target
-    const target = event.currentTarget;
-    if (target && !target.classList.contains('dragging')) {
-        target.classList.add('drag-over');
-    }
-
-    return false;
-}
-
-function handleDragLeave(event) {
-    event.currentTarget.classList.remove('drag-over');
-}
-
-function handleDrop(event, targetId) {
-    if (!requireRulesWritable() || isSavingOrder) { event.preventDefault(); return; }
-    event.preventDefault();
-    event.currentTarget.classList.remove('drag-over');
-
-    if (draggedEntryId === null || draggedEntryId === targetId) {
-        return;
-    }
-
-    // Zoek indices van dragged en target entries
-    const draggedIndex = entries.findIndex(e => e.id === draggedEntryId);
-    const targetIndex = entries.findIndex(e => e.id === targetId);
-
-    if (draggedIndex === -1 || targetIndex === -1) {
-        return;
-    }
-
-    // Herorden lokaal
-    const [draggedEntry] = entries.splice(draggedIndex, 1);
-    entries.splice(targetIndex, 0, draggedEntry);
-
-    // Render direct voor snelle feedback
-    renderEntries();
-
-    // Sla op naar backend
-    saveOrder();
-
-    return false;
-}
-
-function handleDragEnd(event) {
-    event.target.classList.remove('dragging');
-    // Remove all drag-over classes
-    document.querySelectorAll('.drag-over').forEach(el => {
-        el.classList.remove('drag-over');
-    });
-    draggedEntryId = null;
-
-    // Stop auto-scrolling
-    stopAutoScroll();
-}
-
-// Save entry order to backend
-async function saveOrder() {
-    if (!requireRulesWritable()) return;
-    if (isSavingOrder) {
-        return; // Voorkom dubbele saves
-    }
-
-    isSavingOrder = true;
-
-    try {
-        const entryIds = entries.map(e => e.id);
-
-        // Toon loading indicator
-        const statusDot = document.getElementById('statusDot');
-        const originalClass = statusDot ? statusDot.className : null;
-        if (statusDot) {
-            statusDot.className = 'status-dot';
-            statusDot.style.background = '#ffc107';
-        }
-
-        const response = await fetchWithTimeout('/api/entries/reorder', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                entry_ids: entryIds,
-                revision: entriesRevision,
-                auto_restart: false
-            })
-        }, 10);
-
-        const data = await response.json();
-
-        if (data.success) {
-            // Herlaad entries om IDs te synchroniseren met nieuwe volgorde
-            loadEntriesDebounced(600);
-
-            // Toon korte success indicator
-            if (statusDot) {
-                statusDot.style.background = '#28a745';
-                setTimeout(() => {
-                    if (statusDot && originalClass) {
-                        statusDot.className = originalClass;
-                        statusDot.style.background = '';
-                    }
-                }, 1000);
-            }
-        } else {
-            showToast('error', I18n.t('Volgorde niet opgeslagen'), I18n.t(data.error || 'Onbekende fout'));
-            loadEntriesDebounced(500); // Reload om te herstellen
-            if (statusDot && originalClass) {
-                statusDot.className = originalClass;
-                statusDot.style.background = '';
-            }
-        }
-    } catch (error) {
-        showToast('error', I18n.t('Volgorde niet opgeslagen'), I18n.t(error.message));
-        loadEntriesDebounced(500); // Reload om te herstellen
-
-        const statusDot = document.getElementById('statusDot');
-        if (statusDot) {
-            statusDot.className = 'status-dot';
-            statusDot.style.background = '';
-        }
-    } finally {
-        isSavingOrder = false;
     }
 }
 
