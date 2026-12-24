@@ -432,6 +432,13 @@ hooguit één korte onderbreking merken.
 
 3. Wacht tot **Bescherming bij overname** weer gezond is en werk dan de andere node bij.
 
+Tijdens het bijwerken kan maar één node het VIP bedienen. Een fout op die node, bijvoorbeeld doordat een
+overbelaste hypervisor hem even stilzet, stopt het VIP dan tot de fout na 10 minuten verloopt. Werk bij op
+een rustig moment en geef de hypervisor intussen geen ander zwaar werk. Wil je het eerder opnieuw
+proberen, zie dan [De oorzaak zoeken en opnieuw proberen](#de-oorzaak-zoeken-en-opnieuw-proberen). Meldt
+de installer **Cluster maintenance was not released**, wacht dan tot het VIP werkt en volg
+[Na een onderbroken upgrade](#na-een-onderbroken-upgrade).
+
 De installer start niet zonder quorum, een verbonden witness en werkende fencing. Pakketten van het
 besturingssysteem, de Keepalived-configuratie en de clusterdiensten blijven zoals ze zijn. Regels
 wijzig je nog steeds op A, ook terwijl B het VIP heeft. Na elke start zijn de regels op A alleen-lezen
