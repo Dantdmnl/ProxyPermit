@@ -775,7 +775,7 @@ async function checkNodeBackup(page, base, filterPath) {
         const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
         assert.match(download.suggestedFilename(), /^proxypermit-.+\.json$/);
         const encrypted = readFileSync(await download.path(), 'utf8');
-        assert.equal(/one|admin|scrypt:/.test(encrypted.replace('proxypermit', '')), false);
+        assert.equal(/\.example|"admin"|scrypt:/.test(encrypted), false);
         await form.waitFor({ state: 'hidden' });
         await page.locator('#backupOpen').click();
         const part = name => form.locator(`[name=part][value=${name}]`);
