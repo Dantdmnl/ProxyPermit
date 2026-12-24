@@ -2304,6 +2304,9 @@ def direct_management_network(value):
 
 def console_port_available(port, bind='127.0.0.1'):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        if os.name == 'posix':
+            # Connections that just closed keep the port for a minute, although nothing listens on it.
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             listener.bind((bind, port))
         except OSError:

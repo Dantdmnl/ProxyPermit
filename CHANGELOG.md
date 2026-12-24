@@ -47,6 +47,7 @@ All changes are listed under 1.4.4-dev.1 below. New since that prerelease:
 - Label ordinary domain rules as **Domain** instead of **Regex**, and count only real expressions as regex patterns. The preview for a pasted URL shows the pattern that is actually saved.
 - Wait up to 15 minutes for other package operations during installation, and say so. On a server that was just started, Ubuntu's automatic updates often kept the installer waiting for longer than two minutes, after which it stopped.
 - Leave no failed service or empty drop-in folders behind after removing ProxyPermit.
+- Accept the console port when ProxyPermit is installed again right after it was removed. The installer reported the port as in use for up to a minute, although nothing listened on it.
 - Explain how filter rules work, with examples of what does and does not match, and add pictures of the change history, search, docked logs and sign-ins.
 - Add a security policy that explains how to report a vulnerability privately.
 - Show your logo larger: choose small, medium or large, and whether the name stays next to it. The console removes empty edges, makes large images smaller and accepts SVG by converting it to PNG. The house style form shows a preview, and you can add a text to the sign-in page. Your name and a square logo also appear in the browser tab.
