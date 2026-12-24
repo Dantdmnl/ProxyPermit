@@ -500,6 +500,11 @@ try:
 except ValueError:
     AUDIT_ENTRY_MAX_LEN = 160
 
+if not ENABLE_AUTH:
+    logger.warning('Sign-in is off (ENABLE_AUTH=false): anyone who can reach this console manages the proxy.')
+if DEMO_MODE:
+    logger.warning('Demo mode is on (DEMO_MODE=true): changes do not reach Tinyproxy.')
+
 # Validate authentication settings when enabled.
 if ENABLE_AUTH and not AUTH_ACCOUNTS_FILE and (not AUTH_USERNAME or (not AUTH_PASSWORD_HASH and not AUTH_PASSWORD)):
     raise RuntimeError('When ENABLE_AUTH=true, set AUTH_USERNAME and either AUTH_PASSWORD_HASH (recommended) or AUTH_PASSWORD (legacy)')
@@ -3724,6 +3729,9 @@ register_branding(app, requires_auth, lambda: SESSION_STATE_FILE, _audit_event)
 from .history import register_filter_history
 register_filter_history(app, requires_auth, whitelist_manager, mutation=filter_mutation,
                         activate=lambda action: restart_tinyproxy_async(action), audit=_audit_event, audit_path=lambda: audit_log_path())
+from .rule_selection import register_rule_selection
+register_rule_selection(app, requires_auth, whitelist_manager, mutation=filter_mutation,
+                        activate=lambda action: restart_tinyproxy_async(action), audit=_audit_event)
 from .server_settings import register_server_settings
 register_server_settings(app, requires_auth, _audit_event, settings_path=lambda: console_settings.location(SESSION_STATE_FILE))
 from .filter_check import register_filter_check

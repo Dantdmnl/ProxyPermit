@@ -363,15 +363,16 @@ class WhitelistManager:
     @serialized_change
     def delete_entry(self, entry_id: int) -> Tuple[bool, Optional[str]]:
         """Remove a rule by its line ID."""
+        return self.delete_entries([entry_id])
+
+    @serialized_change
+    def delete_entries(self, entry_ids: List[int]) -> Tuple[bool, Optional[str]]:
+        """Remove rules by their line IDs in one change."""
         current_entries = self.read_whitelist()
-        
-        if entry_id < 0 or entry_id >= len(current_entries):
+        chosen = set(entry_ids)
+        if not chosen or not all(0 <= entry_id < len(current_entries) for entry_id in chosen):
             return False, 'Invalid rule ID.'
-        
-        # Remove the rule.
-        new_entries = [e['original'] for idx, e in enumerate(current_entries) if idx != entry_id]
-        
-        return self.write_whitelist(new_entries)
+        return self.write_whitelist([entry['original'] for index, entry in enumerate(current_entries) if index not in chosen])
     
     @serialized_change
     def update_entry(self, entry_id: int, new_content: str, description: Optional[str] = None, is_comment: bool = False, domain_field: Optional[str] = None) -> Tuple[bool, Optional[str]]:

@@ -1956,5 +1956,18 @@
   "Check the values. At least one is outside the allowed range.": "Check the values. At least one is outside the allowed range.",
   "The longest lockout cannot be shorter than the first one.": "The longest lockout cannot be shorter than the first one.",
   "IP addresses are shortened to their network. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy.": "IP addresses are shortened to their network. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy.",
-  "IP addresses are replaced by a code. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy.": "IP addresses are replaced by a code. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy."
+  "IP addresses are replaced by a code. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy.": "IP addresses are replaced by a code. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy.",
+  "Several filter rules removed": "Several filter rules removed",
+  "Selected rules": "Selected rules",
+  "Select all shown": "Select all shown",
+  "Clear selection": "Clear selection",
+  "{0} selected": "{0} selected",
+  "Select {0}": "Select {0}",
+  "Remove the selected rules ({0})?": "Remove the selected rules ({0})?",
+  "Not shown in the current search: {0}.": "Not shown in the current search: {0}.",
+  "No filter rules remain. The default action of the filter then applies to every destination.": "No filter rules remain. The default action of the filter then applies to every destination.",
+  "You can undo this under History.": "You can undo this under History.",
+  "Rules removed: {0}.": "Rules removed: {0}.",
+  "SIGN-IN IS OFF": "SIGN-IN IS OFF",
+  "Anyone who can reach this address manages the proxy. Set ENABLE_AUTH=true in .env and restart the service.": "Anyone who can reach this address manages the proxy. Set ENABLE_AUTH=true in .env and restart the service."
 }

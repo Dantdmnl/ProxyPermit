@@ -1026,6 +1026,7 @@ const LOG_AUDIT_LABELS = new Map([
     ['whitelist_add', 'Filterregel toegevoegd'],
     ['whitelist_update', 'Filterregel gewijzigd'],
     ['whitelist_delete', 'Filterregel verwijderd'],
+    ['whitelist_delete_many', 'Several filter rules removed'],
     ['whitelist_reorder', 'Filterregels opnieuw geordend'],
     ['whitelist_import', 'Filter rules imported'],
     ['whitelist_restore', 'Earlier filter rules restored']

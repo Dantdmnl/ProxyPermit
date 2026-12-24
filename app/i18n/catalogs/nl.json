@@ -1956,5 +1956,18 @@
   "Check the values. At least one is outside the allowed range.": "Controleer de waarden. Er valt er minstens één buiten het toegestane bereik.",
   "The longest lockout cannot be shorter than the first one.": "De langste blokkering kan niet korter zijn dan de eerste.",
   "IP addresses are shortened to their network. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy.": "IP-adressen zijn ingekort tot hun netwerk. Een systeembeheerder kan bij Inlogbeveiliging en privacy het volledige adres van nieuwe aanmeldingen laten vastleggen.",
-  "IP addresses are replaced by a code. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy.": "IP-adressen zijn vervangen door een code. Een systeembeheerder kan bij Inlogbeveiliging en privacy het volledige adres van nieuwe aanmeldingen laten vastleggen."
+  "IP addresses are replaced by a code. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy.": "IP-adressen zijn vervangen door een code. Een systeembeheerder kan bij Inlogbeveiliging en privacy het volledige adres van nieuwe aanmeldingen laten vastleggen.",
+  "Several filter rules removed": "Meerdere filterregels verwijderd",
+  "Selected rules": "Geselecteerde regels",
+  "Select all shown": "Alles in beeld selecteren",
+  "Clear selection": "Selectie wissen",
+  "{0} selected": "{0} geselecteerd",
+  "Select {0}": "Selecteer {0}",
+  "Remove the selected rules ({0})?": "De geselecteerde regels verwijderen ({0})?",
+  "Not shown in the current search: {0}.": "Niet zichtbaar in de huidige zoekopdracht: {0}.",
+  "No filter rules remain. The default action of the filter then applies to every destination.": "Er blijven geen filterregels over. De standaardactie van het filter geldt dan voor elke bestemming.",
+  "You can undo this under History.": "Je kunt dit terugdraaien via Geschiedenis.",
+  "Rules removed: {0}.": "Regels verwijderd: {0}.",
+  "SIGN-IN IS OFF": "INLOGGEN STAAT UIT",
+  "Anyone who can reach this address manages the proxy. Set ENABLE_AUTH=true in .env and restart the service.": "Iedereen die dit adres kan bereiken, beheert de proxy. Zet ENABLE_AUTH=true in .env en herstart de service."
 }
