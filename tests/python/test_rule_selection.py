@@ -65,7 +65,9 @@ class RuleSelectionTests(unittest.TestCase):
 class ExposedRoutesTests(unittest.TestCase):
     """What answers without signing in. Extend this list only on purpose."""
     PUBLIC = {'static', 'index', 'auth_login', 'auth_me', 'auth_consume', 'handle_preflight', 'connection_check', 'privacy_notice',
-              'branding.styles', 'branding.logo', 'settings.page', 'proxy.page'}
+              'branding.styles', 'branding.logo', 'settings.page', 'proxy.page',
+              # The visitor has no session yet; the flow has its own state, nonce and rate limit.
+              'company.start', 'company.callback'}
     # Requests between nodes have their own signature, checked by the handler.
     NODES = {'proxy.ha_peer', 'sync_clear_conflict', 'sync_download', 'sync_info', 'sync_set_conflict', 'sync_status', 'sync_upload'}
 
