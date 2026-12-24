@@ -12,6 +12,8 @@ from .tinyproxy import ConfigError
 PROFILE = Path('/etc/proxypermit/cluster-protection.json')
 SERVICE_RESERVATION = Path('/etc/systemd/system/keepalived.service.d/proxypermit-cluster.conf')
 SETUP_CHECKPOINT = Path('/etc/proxypermit/cluster-bootstrap.json')
+RESERVATIONS = (PROFILE, SERVICE_RESERVATION, SETUP_CHECKPOINT)
+MANAGED_HA = Path('/etc/proxypermit/ha-firewall.json')
 STATUS = Path('/run/proxypermit-cluster/status.json')
 MAX_STATUS_AGE = 20
 MIGRATION_PHASES = ('reserving', 'reserved', 'transport', 'running', 'configured', 'activating', 'active')
@@ -39,6 +41,13 @@ def reserved(profile=None):
     return False
 
 
+def managed_ha():
+    try:
+        return MANAGED_HA.exists()
+    except OSError:
+        return True
+
+
 def require_independent_control(action, profile=None):
     if reserved(profile):
         raise ConfigError('This node is reserved for cluster-managed HA. Arrange OS-level cluster maintenance before ' + action + '.')
@@ -48,6 +57,8 @@ def read_status(now=None, *, include_migration=False):
     """Never retain a healthy claim when protected root evidence is unavailable."""
     unknown = dict(state='unknown')
     configured = reserved()
+    if not configured and not managed_ha():
+        return dict(state='not-configured')  # Nothing refreshes the report here; an old file proves nothing.
     try:
         descriptor = os.open(STATUS, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
     except FileNotFoundError:

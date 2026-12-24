@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from app.core.cluster_evidence import summarize, xml, fencing_coverage
+from app.core import cluster
 from scripts.deploy import cluster_status
 from xml.etree import ElementTree as ET
 
@@ -131,6 +132,18 @@ class ClusterEvidenceTests(unittest.TestCase):
                 self.assertRegex(unit, rule)
             for unit in ('tinyproxy.service', 'pacemaker.service.d', 'xpacemaker.service', 'ssh.service'):
                 self.assertNotRegex(unit, rule)
+
+    def test_cluster_timers_skip_nodes_without_ha_and_keep_routine_starts_out_of_the_journal(self):
+        assets = {path.name: content for path, content in cluster_status.assets(Path('/opt/release')).items()}
+        reserved = {'ConditionPathExists=|' + path.as_posix() for path in cluster.RESERVATIONS}
+        managed = 'ConditionPathExists=|' + cluster.MANAGED_HA.as_posix()
+        for name, expected in (('proxypermit-cluster-status', reserved | {managed}),
+                               ('proxypermit-vip-return', reserved), ('proxypermit-survivor', reserved)):
+            with self.subTest(name):
+                unit, service = assets[name + '.service'].split('[Service]')
+                self.assertEqual({line for line in unit.splitlines() if line.startswith('Condition')}, expected)
+                # The service's own messages need the same level, or systemd would drop them too.
+                self.assertIn('\nSyslogLevel=notice\nLogLevelMax=notice\n', service)
 
     def test_only_a_lasting_pacemaker_failure_releases_the_vip(self):
         assets = {path.name: content for path, content in cluster_status.assets(Path('/opt/release')).items()}

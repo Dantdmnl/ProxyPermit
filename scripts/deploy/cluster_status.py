@@ -122,11 +122,19 @@ RELEASE_VIP = (
     'sleep 30; exec systemctl --no-block start pacemaker.service')
 
 
+# These timers run on every node. Without HA there is nothing to check, so systemd skips the service.
+PROTECTED = ''.join(f'ConditionPathExists=|{path.as_posix()}\n' for path in cluster.RESERVATIONS)
+MANAGED = PROTECTED + f'ConditionPathExists=|{cluster.MANAGED_HA.as_posix()}\n'
+# systemd reports every start and finish. Several runs a minute would fill the system journal;
+# messages of the service itself, warnings and failures stay.
+QUIET = 'SyslogLevel=notice\nLogLevelMax=notice\n'
+
+
 def assets(release):
     result = {
         Path('/etc/systemd/system/proxypermit-cluster-status.service'): (
             '[Unit]\nDescription=Export private ProxyPermit cluster status\nAfter=network.target\n'
-            '[Service]\nType=oneshot\nUser=root\nGroup=proxypermit\nLogNamespace=proxypermit\n'
+            f'{MANAGED}[Service]\nType=oneshot\nUser=root\nGroup=proxypermit\nLogNamespace=proxypermit\n{QUIET}'
             f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m scripts.deploy.cluster_status\n'
             'RuntimeDirectory=proxypermit-cluster\nRuntimeDirectoryMode=0750\nRuntimeDirectoryPreserve=yes\n'
             'UMask=0027\nNoNewPrivileges=yes\nProtectHome=yes\nPrivateTmp=yes\nProtectSystem=strict\n'
@@ -140,7 +148,7 @@ def assets(release):
         # Exits at once unless VIP_AUTO_RETURN=true on node A of a protected cluster.
         Path('/etc/systemd/system/proxypermit-vip-return.service'): (
             '[Unit]\nDescription=Return the ProxyPermit VIP to node A when enabled\nAfter=network.target pacemaker.service\n'
-            '[Service]\nType=oneshot\nUser=root\nLogNamespace=proxypermit\n'
+            f'{PROTECTED}[Service]\nType=oneshot\nUser=root\nLogNamespace=proxypermit\n{QUIET}'
             f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m scripts.deploy.cluster_vip auto\n'
             'UMask=0077\nProtectHome=yes\nPrivateTmp=yes\nTimeoutStartSec=180\n'),
         Path('/etc/systemd/system/proxypermit-vip-return.timer'): (
@@ -151,7 +159,7 @@ def assets(release):
         Path('/etc/systemd/system/proxypermit-survivor.service'): (
             '[Unit]\nDescription=Recover ProxyPermit quorum on a node running alone when enabled\n'
             'After=network.target corosync.service\n'
-            '[Service]\nType=oneshot\nUser=root\nLogNamespace=proxypermit\n'
+            f'{PROTECTED}[Service]\nType=oneshot\nUser=root\nLogNamespace=proxypermit\n{QUIET}'
             f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m scripts.deploy.cluster_survivor\n'
             'UMask=0077\nProtectHome=yes\nPrivateTmp=yes\nTimeoutStartSec=90\n'),
         Path('/etc/systemd/system/proxypermit-survivor.timer'): (

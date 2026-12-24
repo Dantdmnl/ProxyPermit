@@ -66,7 +66,10 @@ def assets(release, values):
         if name == 'keepalived' and values.get('DEPLOYMENT_MODE') != 'ha':
             continue
         namespace = 'proxypermit-traffic' if name == 'tinyproxy' else 'proxypermit'
-        result[Path(f'/etc/systemd/system/{name}.service.d/20-proxypermit-logging.conf')] = MARKER + f'[Service]\nLogNamespace={namespace}\n'
+        # The policy timer runs every 15 seconds; keep its routine starts out of the system journal.
+        quiet = 'SyslogLevel=notice\nLogLevelMax=notice\n' if name == 'proxypermit-ha-policy' else ''
+        result[Path(f'/etc/systemd/system/{name}.service.d/20-proxypermit-logging.conf')] = (
+            MARKER + f'[Service]\nLogNamespace={namespace}\n{quiet}')
     result[Path('/etc/systemd/system/proxypermit-audit-retention.service')] = MARKER + (
         '[Unit]\nDescription=Expire ProxyPermit audit records\n'
         '[Service]\nType=oneshot\nUser=proxypermit\nGroup=proxypermit\n'

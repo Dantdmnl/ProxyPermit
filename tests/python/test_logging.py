@@ -512,6 +512,9 @@ class LoggingTests(unittest.TestCase):
         self.assertNotIn(Path('/etc/systemd/system/keepalived.service.d/20-proxypermit-logging.conf'), generated)
         traffic = generated[Path('/etc/systemd/journald@proxypermit-traffic.conf.d/20-proxypermit.conf')]
         self.assertIn('MaxRetentionSec=7day', traffic)
+        drop_in = '/etc/systemd/system/{}.service.d/20-proxypermit-logging.conf'
+        self.assertIn('LogLevelMax=notice', generated[Path(drop_in.format('proxypermit-ha-policy'))])
+        self.assertNotIn('LogLevelMax', generated[Path(drop_in.format('proxypermit'))])
         self.assertIn('ForwardToSyslog=no', traffic)
         audit = generated[Path('/etc/systemd/system/proxypermit-audit-retention.service')]
         self.assertIn('User=proxypermit', audit)

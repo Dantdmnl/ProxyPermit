@@ -57,7 +57,7 @@ class WhitelistManager:
         else:
             self.backup_dir.mkdir(exist_ok=True, mode=0o750)
         
-        logger.info(f"WhitelistManager initialized: {self.whitelist_path}")
+        logger.debug(f"WhitelistManager initialized: {self.whitelist_path}")
     
     def record_version(self, before: str, after: str) -> Optional[Dict[str, Any]]:
         """Keep the rules from before a change; the caller holds the filter lock."""

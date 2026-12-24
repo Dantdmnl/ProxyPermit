@@ -19,13 +19,20 @@ class ClusterBoundaryTests(unittest.TestCase):
         self.status = self.root / 'status.json'
         self.context = patch.multiple(cluster, PROFILE=self.profile, STATUS=self.status,
                                       SERVICE_RESERVATION=self.root / 'service-reservation.conf',
-                                      SETUP_CHECKPOINT=self.root / 'cluster-bootstrap.json')
+                                      SETUP_CHECKPOINT=self.root / 'cluster-bootstrap.json',
+                                      MANAGED_HA=self.root / 'ha-firewall.json')
         self.context.start()
         self.addCleanup(self.context.stop)
 
     def test_regular_nodes_keep_independent_control(self):
         cluster.require_independent_control('upgrading')
         self.assertEqual(cluster.read_status(), {'state': 'not-configured'})
+
+    def test_an_old_report_means_nothing_on_a_node_without_ha(self):
+        self.status.write_text(json.dumps(dict(version=1, checked=1, state='not-configured')))
+        self.assertEqual(cluster.read_status(), {'state': 'not-configured'})
+        cluster.MANAGED_HA.write_text('{}')
+        self.assertEqual(cluster.read_status(), {'state': 'unknown'})
 
     def test_unreadable_reservation_fails_closed_without_crashing_status(self):
         real_exists = Path.exists
