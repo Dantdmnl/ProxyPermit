@@ -3720,6 +3720,8 @@ register_branding(app, requires_auth, lambda: SESSION_STATE_FILE, _audit_event)
 from .history import register_filter_history
 register_filter_history(app, requires_auth, whitelist_manager, mutation=filter_mutation,
                         activate=lambda action: restart_tinyproxy_async(action), audit=_audit_event, audit_path=lambda: audit_log_path())
+from .filter_check import register_filter_check
+register_filter_check(app, requires_auth)
 from .backup import register_backup
 register_backup(app, requires_auth, whitelist_manager, _audit_event,
                 accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,

@@ -1,0 +1,62 @@
+"""Show whether the filter lets an address through, and which rule decides that."""
+import ipaddress
+
+from flask import Blueprint, jsonify, request
+
+from ..core.native_filter import matching_lines
+from ..core.tinyproxy import ConfigError, parse, summary
+from ..core.validators import WhitelistValidator
+from .proxy import config_store
+
+
+def host_of(text):
+    """The name a browser asks the proxy for, from an address, a URL or a name with special characters."""
+    host = WhitelistValidator.normalize_domain_input(text)
+    if not host.isascii():
+        try:
+            host = host.encode('idna').decode('ascii')
+        except UnicodeError:
+            return None
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        return host if '*' not in host and WhitelistValidator.validate_domain(host)[0] else None
+
+
+def register_filter_check(app, requires_auth):
+    routes = Blueprint('filter_check', __name__)
+
+    @routes.after_request
+    def private(response):
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    @routes.post('/api/filter/check')
+    @requires_auth
+    def check():
+        data = request.get_json(silent=True)
+        text = data.get('address') if isinstance(data, dict) else None
+        host = host_of(text) if isinstance(text, str) and len(text) <= 2048 else None
+        if not host:
+            return jsonify(error='Enter a host name or IP address, such as www.example.com.'), 400
+        try:
+            config = config_store().path.read_text(encoding='utf-8-sig')
+            mode = summary(config)
+            if mode['filterMode'] == 'disabled':
+                return jsonify(host=host, allowed=True, mode='disabled', rules=[], more=False)
+            if mode['filterURLs']:
+                return jsonify(error='This proxy filters complete URLs, so a name alone cannot be checked.'), 409
+            sensitive = any(row['name'].lower() == 'filtercasesensitive' and row['args'] and row['args'][0].lower() in ('yes', 'on')
+                            for row in parse(config))
+            # Refuses a filter file that is not the one the proxy uses.
+            filters = app.extensions['ha_policy_tools']['filter_store'](config)[0]
+            found, more = matching_lines(filters.read()['content'], mode['filterType'].lower(), host, case_sensitive=sensitive)
+        except ConfigError as error:
+            return jsonify(error=str(error)), 409
+        except (OSError, ValueError, TimeoutError):
+            app.logger.exception('The address could not be compared with the filter rules.')
+            return jsonify(error='The address could not be checked. Review the system log.'), 500
+        return jsonify(host=host, allowed=bool(found) == (mode['filterMode'] == 'allowlist'), mode=mode['filterMode'],
+                       rules=[app.extensions['describe_rule'](line) for line in found], more=more)
+
+    app.register_blueprint(routes)

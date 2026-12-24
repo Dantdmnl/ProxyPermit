@@ -44,6 +44,7 @@ def register_filter_history(app, requires_auth, manager, *, mutation, activate, 
         return dict(shown, reordered=result['reordered'],
                     removedCount=len(result['removed']), addedCount=len(result['added']))
 
+    app.extensions['describe_rule'] = describe
     app.extensions['describe_rule_changes'] = present
 
     def attribution(identifiers):
