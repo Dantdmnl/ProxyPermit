@@ -1,6 +1,7 @@
 """Anti-lockout boundaries, local HA exceptions and protected UFW ownership."""
 import json
 import os
+import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -231,3 +232,14 @@ class AccessSafetyTests(unittest.TestCase):
             defaults.write_text('DEFAULT_INPUT_POLICY="DROP"\n', encoding='utf-8')
             self.assertTrue(install.prepare_ufw_activation(transaction))
         transaction.track.assert_called_once_with(config)
+
+    def test_a_port_is_free_as_soon_as_nothing_listens_on_it(self):
+        with socket.create_server(('127.0.0.1', 0)) as server:
+            port = server.getsockname()[1]
+            self.assertFalse(install.console_port_available(port))
+            client = socket.create_connection(('127.0.0.1', port), 5)
+            accepted, _ = server.accept()
+            accepted.close()  # The server closes first, so its side of the connection lingers.
+            self.assertEqual(client.recv(1), b'')
+            client.close()
+        self.assertTrue(install.console_port_available(port))
