@@ -14,6 +14,7 @@ backups and install updates. For the daily work with rules, see the
 | Let people sign in through a RADIUS server | [RADIUS](#sign-in-through-radius) |
 | Use your own name and logo | [House style](#use-your-own-house-style) |
 | Get a message when something is wrong | [Notifications](#receive-notifications) |
+| Follow the node in Prometheus | [Monitoring](#monitor-with-prometheus) |
 | Make or restore a backup | [Backup and restore](#backup-and-restore) |
 | Install a new version | [Updates](#updates) |
 | Keep access to the server and console | [Anti-lockout profile](#anti-lockout-profile) |
@@ -315,6 +316,56 @@ What to expect:
 
 The settings `ENABLE_RADIUS` and `RADIUS_*` in `.env` belong to older installations
 with a single login. They have no effect when you use local accounts.
+
+## Monitor with Prometheus
+
+ProxyPermit can give measurements to Prometheus or another system that reads its text
+format. This is off until you create a token. The token gives access to the
+measurements only, not to rules, logs or settings.
+
+1. Open **Settings → Monitoring**, enter your password and choose **Create token**.
+   Copy the token; the console shows it once.
+2. Save the token on the monitoring server in a file that only Prometheus can read.
+   With the local CA of the installer, also copy `/etc/proxypermit/management-tls/ca.pem`.
+3. Add the example from the console to `prometheus.yml`. The monitoring server needs
+   access to the console port; check the firewall rules of the node.
+
+| Measurement | Meaning |
+| --- | --- |
+| `proxypermit_check_ok{check="…"}` | 1 is good, 0 needs attention: `proxy`, `disk`, `certificate`, `signins` (0 for 15 minutes after a lockout), and on HA nodes `protection`, `standby` and `sync` |
+| `proxypermit_tinyproxy_requests_total` | Requests since Tinyproxy started |
+| `proxypermit_tinyproxy_denied_connections_total` | Requests blocked by the filter or the access list |
+| `proxypermit_tinyproxy_open_connections` | Connections that are open now |
+| `proxypermit_filter_rules`, `proxypermit_filter_changed_timestamp_seconds` | Number of rules and the last change |
+| `proxypermit_certificate_expires_timestamp_seconds` | End of the console certificate and the internal HA certificate |
+| `proxypermit_disk_free_ratio` | Free part of the disk, from 0 to 1 |
+| `proxypermit_virtual_ip_active` | 1 on the node that has the virtual IP address |
+
+A measurement without a known value is left out. The `tinyproxy` counters come from
+Tinyproxy's own statistics page. With an allowlist, they appear only after you add the
+rule `tinyproxy.stats`. Everyone who can use the proxy can then open that page and see
+the same five numbers. The counters start again when Tinyproxy restarts, which
+Prometheus takes into account.
+
+Example alerts:
+
+```yaml
+groups:
+  - name: proxypermit
+    rules:
+      - alert: ProxyPermitUnreachable
+        expr: up{job="proxypermit"} == 0
+        for: 5m
+      - alert: ProxyPermitNeedsAttention
+        expr: proxypermit_check_ok == 0
+        for: 5m
+      - alert: ProxyPermitCertificateExpires
+        expr: proxypermit_certificate_expires_timestamp_seconds - time() < 14 * 86400
+```
+
+**Replace token** ends the old token at once. The token belongs to one node and is not
+part of a backup: monitor both nodes of an HA pair on their own address, not on the
+virtual IP address.
 
 ## Backup and restore
 

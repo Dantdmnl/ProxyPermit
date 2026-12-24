@@ -83,6 +83,20 @@ The first run found that **Close** fell outside the log window in Safari, and th
 moved with the keyboard. This release fixes both. A real drag was simulated on Android only: WebKit
 offers no way to do that in a test, so there the test sends the events that a finger causes.
 
+## 24 December 2026: measurements with Prometheus
+
+Tested with a development build of 1.5, Tinyproxy 1.11.3 and Prometheus 3.17.0 over HTTPS
+with a private certificate.
+
+| Check | Result |
+| --- | --- |
+| `promtool check metrics` | No remarks |
+| Three allowed and three blocked requests | Blocked requests counted three; requests increased |
+| Tinyproxy stopped | `proxypermit_check_ok{check="proxy"}` became 0; the other measurements continued |
+| Another token on the monitoring server | Refused; `up` became 0 |
+
+Not tested on an HA pair yet.
+
 ## 24 December 2026: company sign-in with Keycloak and RADIUS with FreeRADIUS
 
 Tested with development builds of 1.5 and real servers in containers: Keycloak 26.8.4
@@ -110,23 +124,6 @@ and two FreeRADIUS 3.2.11 servers.
 No password, client secret or shared secret appeared in the audit log. Microsoft Entra
 ID, Microsoft NPS and approval on a phone have not been tested. An automated test covers
 an answer that arrives after several seconds.
-
-## 23 December 2026: notifications
-
-Tested with a development build on a standalone Ubuntu 24.04 server. The installed
-timer ran the checks and an SMTP server on the same host received the messages.
-
-| Time | Event |
-| --- | --- |
-| 17:27:17 | Tinyproxy and the console stopped |
-| 17:29:14 | Two e-mails: the proxy and the console are not running |
-| 17:29:15 | Both services started |
-| 17:31:19 | Two e-mails: both problems are over |
-
-The checks do not depend on the console, so its own failure is also reported.
-Webhook messages, encrypted SMTP, sign-in to a mail server and the other conditions
-are covered by automated tests. Delivery to a real Microsoft Teams, Slack, Mattermost
-or Discord channel was not tested.
 
 ## 24 December 2026: settings and address check on a standalone server
 
@@ -171,6 +168,23 @@ When only one part of Pacemaker crashed, Pacemaker restarted it by itself and th
 release service did nothing. In one variant with a permanently failing attribute
 daemon, Pacemaker kept trying to stop and the VIP stayed on that node, which still had
 quorum; restarting the node solved it.
+
+## 23 December 2026: notifications
+
+Tested with a development build on a standalone Ubuntu 24.04 server. The installed
+timer ran the checks and an SMTP server on the same host received the messages.
+
+| Time | Event |
+| --- | --- |
+| 17:27:17 | Tinyproxy and the console stopped |
+| 17:29:14 | Two e-mails: the proxy and the console are not running |
+| 17:29:15 | Both services started |
+| 17:31:19 | Two e-mails: both problems are over |
+
+The checks do not depend on the console, so its own failure is also reported.
+Webhook messages, encrypted SMTP, sign-in to a mail server and the other conditions
+are covered by automated tests. Delivery to a real Microsoft Teams, Slack, Mattermost
+or Discord channel was not tested.
 
 ## 23 December 2026: backup and restore of a node
 

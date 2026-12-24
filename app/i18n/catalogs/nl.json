@@ -2188,5 +2188,18 @@
   "The RADIUS server answered without a Message-Authenticator. Install its security updates.": "De RADIUS-server antwoordde zonder Message-Authenticator. Installeer de beveiligingsupdates van die server.",
   "The answer of the RADIUS server could not be verified. Check the shared secret.": "Het antwoord van de RADIUS-server kon niet worden gecontroleerd. Controleer het gedeelde geheim.",
   "The RADIUS server could not be reached.": "De RADIUS-server is niet bereikbaar.",
-  "The RADIUS server returned an unusable answer.": "De RADIUS-server gaf een onbruikbaar antwoord."
+  "The RADIUS server returned an unusable answer.": "De RADIUS-server gaf een onbruikbaar antwoord.",
+  "Monitoring": "Monitoring",
+  "Let Prometheus or a similar system read measurements of this node. A token gives access to the measurements only.": "Laat Prometheus of een vergelijkbaar systeem meetwaarden van deze node lezen. Een token geeft alleen toegang tot de meetwaarden.",
+  "Create token": "Token maken",
+  "Replace token": "Token vervangen",
+  "Turn off": "Uitzetten",
+  "Copy this token now. It is not shown again.": "Kopieer dit token nu. Je ziet het niet nog een keer.",
+  "Example for prometheus.yml:": "Voorbeeld voor prometheus.yml:",
+  "On since {0}. Address: {1}": "Aan sinds {0}. Adres: {1}",
+  "Off. Nobody can read the measurements.": "Uit. Niemand kan de meetwaarden lezen.",
+  "The token is ready. An earlier token no longer works.": "Het token is klaar. Een eerder token werkt niet meer.",
+  "Monitoring is off.": "Monitoring staat uit.",
+  "Open this console over HTTPS to change monitoring.": "Open deze console via HTTPS om monitoring te wijzigen.",
+  "Monitoring could not be saved. Review the system log.": "Monitoring kon niet worden opgeslagen. Bekijk het systeemlog."
 }

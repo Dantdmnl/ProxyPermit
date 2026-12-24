@@ -18,7 +18,7 @@ Accounts, wachtwoorden, 2FA en rollen worden niet naar de andere HA-node gekopie
 | Servicegebruiker/-groep, luisterbindingen of bestandspaden wijzigen | Nee | Nee | Ja |
 | De huisstijl wijzigen: naam, accentkleur, logo en tekst op de aanmeldpagina | Nee | Nee | Ja |
 | Een back-up van de node downloaden en terugzetten | Nee | Nee | Ja |
-| Meldingen instellen | Nee | Nee | Ja |
+| Meldingen en monitoring instellen | Nee | Nee | Ja |
 | Aanmelden met een bedrijfsaccount of via RADIUS instellen | Nee | Nee | Alleen lokale accounts |
 | HA aanmaken, een node koppelen of uit bedrijf nemen, of de koppeling intrekken | Nee | Nee | Ja |
 | Gebruikers toevoegen, verwijderen of een andere rol geven | Nee | Nee | Ja |

@@ -34,6 +34,7 @@
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/rule-difference.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/backup.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/notifications.js', v=app_version) }}" defer></script>{% endif %}
+    {% if permissions.admin %}<script src="{{ url_for('static', filename='js/metrics.js', v=app_version) }}" defer></script>{% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/connectivity.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/touch.css', v=app_version) }}">
     <script src="{{ url_for('static', filename='js/connectivity.js', v=app_version) }}"></script>
@@ -604,6 +605,7 @@
     {% if editable %}{% include "_company.html" %}{% endif %}
     {% if editable %}{% include "_radius.html" %}{% endif %}
     {% if editable %}{% include "_notifications.html" %}{% endif %}
+    {% if editable %}{% include "_metrics.html" %}{% endif %}
     {% if editable %}{% include "_backup.html" %}{% endif %}
     <section class="card settings-panel" aria-labelledby="accounts-title">
         <header><div><h2 id="accounts-title">{{ _('Gebruikers en rollen') }}</h2>

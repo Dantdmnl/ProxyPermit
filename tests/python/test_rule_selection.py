@@ -67,7 +67,9 @@ class ExposedRoutesTests(unittest.TestCase):
     PUBLIC = {'static', 'index', 'auth_login', 'auth_me', 'auth_consume', 'handle_preflight', 'connection_check', 'privacy_notice',
               'branding.styles', 'branding.logo', 'settings.page', 'proxy.page',
               # The visitor has no session yet; the flow has its own state, nonce and rate limit.
-              'company.start', 'company.callback'}
+              'company.start', 'company.callback',
+              # Off until an administrator creates a token, and then only with that token.
+              'metrics.scrape'}
     # Requests between nodes have their own signature, checked by the handler.
     NODES = {'proxy.ha_peer', 'sync_clear_conflict', 'sync_download', 'sync_info', 'sync_set_conflict', 'sync_status', 'sync_upload'}
 

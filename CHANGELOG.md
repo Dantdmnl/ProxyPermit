@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Read measurements with Prometheus. Under **Settings → Monitoring**, a system administrator creates a token for `/metrics`: health checks, requests and blocked requests, certificate dates, disk space and, on HA nodes, who has the virtual IP address. Without a token, the address does not exist.
 - Sign in through a RADIUS server, such as Microsoft NPS or FreeRADIUS. Under **Settings → RADIUS**, a local system administrator sets one or two servers, which attribute value gives which role, and tests this before saving. Answers without a valid Message-Authenticator are refused (CVE-2024-3596). Local accounts keep working when the server is down.
 - Sign in with a company account through OpenID Connect, for example from Microsoft Entra ID or Keycloak. A role in the directory decides what someone may do, and a sensitive change asks for a new sign-in instead of a password. Local accounts keep working. Set it up under **Settings → Company account**.
 - Receive a message by e-mail, Microsoft Teams, Slack, Mattermost, Discord or another webhook when the proxy, console, disk, cluster or a certificate needs attention, when sign-ins are blocked or when a new version is available, and again when a problem is over. Set it up under **Settings → Notifications**. A complete backup includes these settings.

@@ -2188,5 +2188,18 @@
   "The RADIUS server answered without a Message-Authenticator. Install its security updates.": "The RADIUS server answered without a Message-Authenticator. Install its security updates.",
   "The answer of the RADIUS server could not be verified. Check the shared secret.": "The answer of the RADIUS server could not be verified. Check the shared secret.",
   "The RADIUS server could not be reached.": "The RADIUS server could not be reached.",
-  "The RADIUS server returned an unusable answer.": "The RADIUS server returned an unusable answer."
+  "The RADIUS server returned an unusable answer.": "The RADIUS server returned an unusable answer.",
+  "Monitoring": "Monitoring",
+  "Let Prometheus or a similar system read measurements of this node. A token gives access to the measurements only.": "Let Prometheus or a similar system read measurements of this node. A token gives access to the measurements only.",
+  "Create token": "Create token",
+  "Replace token": "Replace token",
+  "Turn off": "Turn off",
+  "Copy this token now. It is not shown again.": "Copy this token now. It is not shown again.",
+  "Example for prometheus.yml:": "Example for prometheus.yml:",
+  "On since {0}. Address: {1}": "On since {0}. Address: {1}",
+  "Off. Nobody can read the measurements.": "Off. Nobody can read the measurements.",
+  "The token is ready. An earlier token no longer works.": "The token is ready. An earlier token no longer works.",
+  "Monitoring is off.": "Monitoring is off.",
+  "Open this console over HTTPS to change monitoring.": "Open this console over HTTPS to change monitoring.",
+  "Monitoring could not be saved. Review the system log.": "Monitoring could not be saved. Review the system log."
 }
