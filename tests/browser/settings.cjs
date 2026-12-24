@@ -238,11 +238,11 @@ async function captureFeatures(page, base, locale) {
     await shot(page.locator('#serverSettingsDialog'), 'server-settings.png');
     await page.keyboard.press('Escape');
     await page.locator('#updateSourceButton').click();
+    await page.locator('#updateSourceForm [name=enabled]').check();
     await page.locator('#updateSourceForm [value=other]').check();
     await page.locator('#updateSourceForm [name=source]').fill('https://git.example.com/it/proxypermit');
     await page.evaluate(() => document.activeElement.blur());
     await shot(page.locator('#updateSourceDialog'), 'update-server.png');
-    page.once('dialog', question => question.accept());
     await page.keyboard.press('Escape');
     await page.locator('#backupFile').setInputFiles({ name: 'proxypermit-proxy-01.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
     await page.locator('#restoreParts summary').click();

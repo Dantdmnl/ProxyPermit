@@ -179,6 +179,11 @@ instellingen zonder toegang tot de server:
 | Filterregels in het auditlogboek | `AUDIT_ENTRY_MODE` | Een code in plaats van de regel |
 | Privacycontact en adres van het beleid | `PRIVACY_CONTACT`, `PRIVACY_POLICY_URL` | Leeg |
 
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Inlogbeveiliging en privacy wijzigen](../assets/nl/server-settings.png){ loading=lazy width="496" height="936" }
+<figcaption>Het formulier begint met de waarden die nu gelden.</figcaption>
+</figure>
+
 Een wijziging werkt direct, vraagt om je wachtwoord en eventueel 2FA, en komt in het
 auditlogboek. Bestaande logregels blijven zoals ze zijn.
 
@@ -269,6 +274,11 @@ een offline netwerk, of om releases bij een andere server op te halen:
    `https://git.example.org/team/proxypermit`. GitHub, Gitea en Forgejo werken.
 2. Bevestig met je wachtwoord en, als 2FA aan staat, je authenticatorcode. De console
    leest eerst de releases en slaat niets op als dat mislukt.
+
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Een andere updateserver kiezen](../assets/nl/update-server.png){ loading=lazy width="496" height="586" }
+<figcaption>Het adres van de repository is genoeg; de console zoekt de releases zelf.</figcaption>
+</figure>
 
 [Bijwerken vanuit de console](#bijwerken-vanuit-de-console) gebruikt dezelfde server, maar
 installeert alleen releases die zijn ondertekend met een sleutel die de geïnstalleerde

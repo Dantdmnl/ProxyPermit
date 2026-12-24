@@ -169,6 +169,11 @@ these settings without access to the server:
 | Filter rules in the audit log | `AUDIT_ENTRY_MODE` | A code instead of the rule |
 | Privacy contact and policy address | `PRIVACY_CONTACT`, `PRIVACY_POLICY_URL` | Empty |
 
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Changing sign-in protection and privacy](../assets/en/server-settings.png){ loading=lazy width="496" height="936" }
+<figcaption>The form starts with the values that are in use.</figcaption>
+</figure>
+
 A change works at once, needs your password and optional 2FA, and is recorded in the
 audit log. Existing log records stay as they are.
 
@@ -255,6 +260,11 @@ offline network, or to get releases from another server:
    `https://git.example.org/team/proxypermit`. GitHub, Gitea and Forgejo work.
 2. Confirm with your password and, if enabled, your authenticator code. The console
    reads the releases first and saves nothing when that fails.
+
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Choosing another update server](../assets/en/update-server.png){ loading=lazy width="496" height="566" }
+<figcaption>The address of the repository is enough; the console finds the releases.</figcaption>
+</figure>
 
 [Update from the console](#update-from-the-console) uses the same server, but installs
 only releases that are signed with a key the installed version trusts. A copy of the

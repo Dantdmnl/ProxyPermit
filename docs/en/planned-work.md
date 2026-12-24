@@ -308,7 +308,9 @@ back after a mistake or on a new server.
 - [x] **Secrets only when encrypted:** password hashes, 2FA secrets and proxy passwords are included only in a backup protected with a passphrase.
 - [x] **Review before restoring:** see what would change, choose the parts, and confirm with your password. If applying fails, the node returns to its previous state.
 - [x] **Safe on another server:** the listener address, certificates, anti-lockout profile and HA pairing belong to the machine and are not in the file.
-- [ ] **Server settings:** apply the settings from `.env` from the console as well. For now the console shows the lines to set.
+- [x] **Your choice of parts:** leave out the filter rules, for example, to copy only the settings.
+- [x] **Server settings in the console:** change and restore the update server, [sign-in protection and privacy](administration.md#sign-in-protection-and-privacy).
+- [ ] **Other server settings:** change retention periods and the other settings from `.env` in the console as well. For now the console shows the lines to set.
 - [ ] **Scheduled backups:** make an encrypted backup regularly and store it outside the node.
 
 See [back up and restore from the console](administration.md#back-up-and-restore-from-the-console).

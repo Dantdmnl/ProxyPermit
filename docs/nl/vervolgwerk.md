@@ -312,7 +312,9 @@ zet dat terug na een fout of op een nieuwe server.
 - [x] **Geheimen alleen versleuteld:** wachtwoordhashes, 2FA-sleutels en proxywachtwoorden gaan alleen mee in een back-up met een wachtwoordzin.
 - [x] **Bekijken vóór terugzetten:** zie wat er verandert, kies de onderdelen en bevestig met je wachtwoord. Mislukt het toepassen, dan keert de node terug naar de vorige toestand.
 - [x] **Veilig op een andere server:** het luisteradres, certificaten, het anti-lockoutprofiel en de HA-koppeling horen bij de machine en staan niet in het bestand.
-- [ ] **Serverinstellingen:** ook de instellingen uit `.env` vanuit de console toepassen. Voorlopig toont de console de regels die je instelt.
+- [x] **Zelf onderdelen kiezen:** laat bijvoorbeeld de filterregels weg om alleen de instellingen te kopiëren.
+- [x] **Serverinstellingen in de console:** de updateserver, [inlogbeveiliging en privacy](beheer.md#inlogbeveiliging-en-privacy) wijzigen en terugzetten.
+- [ ] **Overige serverinstellingen:** ook bewaartermijnen en de andere instellingen uit `.env` in de console wijzigen. Voorlopig toont de console de regels die je instelt.
 - [ ] **Geplande back-ups:** regelmatig een versleutelde back-up maken en buiten de node bewaren.
 
 Zie [back-uppen en terugzetten vanuit de console](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).

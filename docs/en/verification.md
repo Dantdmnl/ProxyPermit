@@ -2,6 +2,24 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 24 December 2026: settings and address check on a standalone server
+
+Tested through the console of a standalone Ubuntu server with two web workers and a
+temporary administrator, on unreleased builds of 1.4.4-dev.2.
+
+| Check | Result |
+| --- | --- |
+| Update server: a repository that does not exist | Refused; nothing saved |
+| Update server: a public Forgejo repository | Saved in a file that only the service account can read; the installation job reads the same address |
+| Backup without filter rules | The file name ends in `-partial`; restoring its settings leaves the rules unchanged |
+| Wrong password or a value outside the range | Refused; nothing saved |
+| Three failed attempts and a lockout of 10 seconds | The third attempt was blocked at once; a new attempt was possible after 11 seconds |
+| New privacy contact | Shown in 12 of 12 requests, spread over the workers |
+| **Check an address** for three allowed and two blocked names | The same answer as a request through Tinyproxy, five times out of five |
+
+Real release sources on GitHub, Gitea and Forgejo were read as well. GitLab has another
+interface and is refused.
+
 ## 24 December 2026: Pacemaker stops while a node has the VIP
 
 On 23 December the hypervisor of the lab paused node B (8107) for almost a minute.

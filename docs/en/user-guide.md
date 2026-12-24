@@ -45,7 +45,7 @@ Functions marked **Planned** do not exist yet. Choose one to read what it will
 do, what you can use now and where it stands on the [roadmap](planned-work.md).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Overview of the console](../assets/en/overview.png){ loading=lazy width="1360" height="1147" }
+![Overview of the console](../assets/en/overview.png){ loading=lazy width="1360" height="1179" }
 <figcaption>The overview brings node status, service actions, destination rules and recent activity together.</figcaption>
 </figure>
 
@@ -112,6 +112,11 @@ Someone reports that a website does not work? Choose **Check an address** on the
 Overview page and enter the host name, an IP address or the complete URL. The console
 shows whether the saved rules allow or block it, and which rules match.
 
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Checking an address against the filter rules](../assets/en/check-address.png){ loading=lazy width="560" height="266" }
+<figcaption>Each matching rule is shown with its description.</figcaption>
+</figure>
+
 - If no rule matches, **New rule for this address** opens the rule window with the name
   filled in.
 - A website often loads parts from other names. Look those up in **Live logs** and
@@ -156,6 +161,11 @@ To remove several rules at once:
    between two rules. Search first and choose **Select all shown** to take every rule
    that was found; earlier choices stay when you search again.
 2. Choose **Remove** and check the number in the question.
+
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Selecting several rules](../assets/en/select-rules.png){ loading=lazy width="770" height="925" }
+<figcaption>The bar above the list shows how many rules are selected.</figcaption>
+</figure>
 
 Tinyproxy applies this as one change. **History** brings all rules back in one step.
 
