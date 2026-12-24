@@ -48,7 +48,8 @@ def summarize(records, accounts, names):
     """Newest first. Marks a successful sign-in from an address that user did not use before."""
     seen, result = {}, []
     # A successful sign-in proves that the name was an account, even when it has been removed since.
-    signed_in = {record['audit']['username'] for record in records if record['audit']['event'] in SUCCESS}
+    signed_in = {record['audit']['username'] for record in records if record['audit']['event'] in SUCCESS
+                 or record['fields'].get('auth_method') == 'company'}
     for record in sorted(records, key=lambda item: item['_time']):
         event, user, fields = record['audit']['event'], record['audit']['username'], record['fields']
         address, success = fields['ip'], event in SUCCESS

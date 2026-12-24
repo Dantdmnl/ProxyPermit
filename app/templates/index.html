@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% if company_user %}<meta name="company-user" content="1">{% endif %}
     <title>{{ brand.name or 'ProxyPermit' }}</title>
     {% include "_favicon.html" %}
     <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
@@ -374,7 +375,7 @@
     <script defer src="{{ url_for('static', filename='js/history.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-check.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-selection.js', v=app_version) }}"></script>
-    {% if management_node_role %}<script defer src="{{ url_for('static', filename='js/policy-writer.js', v=app_version) }}"></script>{% endif %}
+    {% if management_node_role %}<script defer src="{{ url_for('static', filename='js/company-confirm.js', v=app_version) }}"></script><script defer src="{{ url_for('static', filename='js/policy-writer.js', v=app_version) }}"></script>{% endif %}
     <script defer src="{{ url_for('static', filename='js/rule-dialog.js', v=app_version) }}"></script>
 
     <!-- Merge Modal -->

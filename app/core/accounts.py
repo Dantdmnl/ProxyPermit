@@ -2,6 +2,7 @@
 import hmac
 import json
 import re
+import secrets
 import time
 from pathlib import Path
 
@@ -29,8 +30,18 @@ def permits(role, permission):
     return permission in ROLE_PERMISSIONS.get(role, ())
 
 
+COMPANY_HASH = '!company'  # Not a password hash: no password ever matches it.
+COMPANY_KEEP = 90 * 86400
+
+
+def is_company(account):
+    """Whether the identity provider signs this account in, instead of a local password."""
+    return isinstance(account, dict) and isinstance(account.get('company'), dict)
+
+
 def admin_count(accounts):
-    return sum(account_role(account) == 'admin' and isinstance(account.get('revision'), str)
+    """Local administrators only: they still get in when the identity provider does not answer."""
+    return sum(account_role(account) == 'admin' and not is_company(account) and isinstance(account.get('revision'), str)
                and bool(account['revision']) and isinstance(account.get('password_hash'), str)
                and bool(account['password_hash']) for account in accounts.values())
 
@@ -54,7 +65,7 @@ def account_for(path, username):
 
 
 def verify_password(account, password):
-    return bool(account and check_password_hash(account['password_hash'], password))
+    return bool(account and not is_company(account) and check_password_hash(account['password_hash'], password))
 
 
 def matching_totp_step(secret, code, now=None):
@@ -85,3 +96,35 @@ def consume_totp(path, username, revision, step):
         entries[key] = step
         atomic_write(path, json.dumps(entries))
         return True
+
+
+def save_company(path, name, identity, role, now=None):
+    """Record a company account with its current role; without a role, remove it and end its sessions."""
+    now = int(time.time() if now is None else now)
+    path = Path(path)
+    with file_lock(str(path) + '.lock'):
+        accounts = load_accounts(path)
+        if name in accounts and not is_company(accounts[name]):
+            raise ValueError('A local account already has this name.')
+        previous = next((item for item in accounts.values() if is_company(item) and item['company'] == identity), None)
+        # The same person under a new name, a name that went to someone else, and accounts nobody used for months.
+        result = {key: item for key, item in accounts.items() if not is_company(item) or (
+            key != name and item['company'] != identity and now - item.get('seen', 0) < COMPANY_KEEP)}
+        if role in ROLES:
+            same = previous is not None and previous is accounts.get(name) and account_role(previous) == role
+            result[name] = dict(password_hash=COMPANY_HASH, role=role, company=identity, seen=now,
+                                revision=previous['revision'] if same else secrets.token_hex(16))
+        if result != accounts:
+            atomic_write(path, json.dumps(result, indent=2))
+        return result.get(name)
+
+
+def remove_company(path):
+    """Remove every company account, which ends their sessions. Returns how many there were."""
+    path = Path(path)
+    with file_lock(str(path) + '.lock'):
+        accounts = load_accounts(path)
+        local = {name: item for name, item in accounts.items() if not is_company(item)}
+        if len(local) != len(accounts):
+            atomic_write(path, json.dumps(local, indent=2))
+        return len(accounts) - len(local)

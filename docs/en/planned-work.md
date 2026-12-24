@@ -72,7 +72,7 @@ yourself.
 your organization already uses. Planned for version 1.5, in this order.
 
 - [x] **Notifications:** [e-mail and webhook messages](administration.md#receive-notifications) about the proxy, HA, certificates, blocked sign-ins and new versions.
-- [ ] **Company sign-in:** sign in through OpenID Connect, for example Microsoft Entra ID, with roles from groups. A local recovery account stays available.
+- [x] **Company sign-in:** [sign in through OpenID Connect](administration.md#sign-in-with-a-company-account), for example Microsoft Entra ID, with roles from the directory. A local recovery account stays available.
 - [ ] **Monitoring:** read-only metrics for Prometheus and similar systems.
 - [ ] **Audit forwarding:** send audit events to a central log server or SIEM.
 

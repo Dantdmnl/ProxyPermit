@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Sign in with a company account through OpenID Connect, for example from Microsoft Entra ID or Keycloak. A role in the directory decides what someone may do, and a sensitive change asks for a new sign-in instead of a password. Local accounts keep working. Set it up under **Settings → Company account**.
 - Receive a message by e-mail, Microsoft Teams, Slack, Mattermost, Discord or another webhook when the proxy, console, disk, cluster or a certificate needs attention, when sign-ins are blocked or when a new version is available, and again when a problem is over. Set it up under **Settings → Notifications**. A complete backup includes these settings.
 
 ## [1.4.4] - 2026-12-25

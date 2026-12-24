@@ -37,7 +37,8 @@ PYRAD_AVAILABLE = importlib.util.find_spec('pyrad') is not None
 
 from ..core.activation import service_activation_action
 from ..core.filters import WhitelistManager
-from ..core.accounts import account_role, permits, account_for, consume_totp, load_accounts, matching_totp_step, verify_password
+from ..core.accounts import account_role, permits, account_for, consume_totp, is_company, load_accounts, matching_totp_step, verify_password
+from ..core import oidc
 from ..core.audit import SharedAuditHandler, bounded_setting
 from ..core.files import file_lock
 from ..core import cluster, console_settings
@@ -1014,6 +1015,8 @@ def _is_authenticated_request() -> bool:
     if not AUTH_ACCOUNTS_FILE:
         return user == AUTH_USERNAME
     account = account_for(AUTH_ACCOUNTS_FILE, user)
+    if is_company(account) and time.time() >= session.get('company_until', 0):
+        return False  # Ask the directory again whether this person still has access.
     return bool(account and session.get('account_revision') == account['revision'])
 
 
@@ -1198,6 +1201,10 @@ def login_locked(state):
 
 
 def settings_reauth(actor, account, password, otp):
+    if is_company(account):
+        if 0 <= time.time() - session.get('company_confirmed', 0) <= oidc.CONFIRM_AGE:
+            return None, None
+        return (jsonify(error='Confirm with your company account first.', companyConfirm=True), 401), None
     key = 'settings:' + actor
     state = _get_auth_login_state(key)
     if state['locked']:
@@ -1308,6 +1315,16 @@ def auth_login():
             _auth_audit('login_failed', level='warning', reason='invalid_credentials', username=username[:64] or '-')
         return jsonify({'success': False, 'error': 'Invalid credentials.'}), 401
 
+    if AUTH_LOGIN_RATE_LIMIT_ENABLED:
+        _clear_auth_login_failures(client_ip)
+    auth_method = 'local' if account or not ENABLE_RADIUS else 'RADIUS'
+    if account and 'totp_secret' in account:
+        auth_method = 'local+totp'
+    start_session(username, account, auth_method)
+    return jsonify({'success': True}), 200
+
+
+def start_session(username, account, auth_method):
     session.clear()
     session['user'] = username
     if account:
@@ -1317,13 +1334,7 @@ def auth_login():
     # the cookie of the page that made them, and its first form would have expired.
     session['settings_csrf'], session['proxy_csrf'] = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     session.permanent = True
-    if AUTH_LOGIN_RATE_LIMIT_ENABLED:
-        _clear_auth_login_failures(client_ip)
-    auth_method = 'local' if account or not ENABLE_RADIUS else 'RADIUS'
-    if account and 'totp_secret' in account:
-        auth_method = 'local+totp'
     _auth_audit('login_success', username=username, auth_method=auth_method)
-    return jsonify({'success': True}), 200
 
 
 @app.route('/api/auth/logout', methods=['POST'])
@@ -3720,6 +3731,7 @@ def reauthenticate_admin_change(data):
 
 app.extensions['has_permission'] = lambda permission: permits(current_role(), permission)
 app.extensions['reauthenticate_admin_change'] = reauthenticate_admin_change
+app.extensions['signed_in'] = lambda: ENABLE_AUTH and _is_authenticated_request()
 from .https_settings import register_https_settings
 register_https_settings(app, requires_auth, lambda: (Path(AUTH_ACCOUNTS_FILE) if AUTH_ACCOUNTS_FILE else None,
                                                    Path(SESSION_STATE_FILE)), _audit_event)
@@ -3765,6 +3777,9 @@ register_backup(app, requires_auth, whitelist_manager, _audit_event,
                 alerts_path=lambda: Path(SESSION_STATE_FILE).with_name('notifications.json'), describe=app.extensions['describe_rule_changes'])
 from .notifications import register_notifications
 register_notifications(app, requires_auth, lambda: Path(SESSION_STATE_FILE).parent, _audit_event)
+from .company import register_company
+register_company(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_auth_audit, start_session=start_session,
+                 accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None)
 from .policy_writer import register_policy_writer
 register_policy_writer(app, requires_auth, whitelist_manager,
                        lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,

@@ -13,7 +13,7 @@ import pyotp
 from werkzeug.security import generate_password_hash
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from app.core.accounts import ROLES, account_role, admin_count, load_accounts, matching_totp_step
+from app.core.accounts import ROLES, account_role, admin_count, is_company, load_accounts, matching_totp_step
 from app.core.files import file_lock
 from app.core.tinyproxy import atomic_write
 
@@ -57,7 +57,8 @@ def main():
         accounts = read(path)
         if args.action == 'list':
             for username, account in sorted(accounts.items()):
-                print(f"{username}\t{account_role(account) or 'invalid'}\t2FA {'enabled' if 'totp_secret' in account else 'disabled'}")
+                print(f"{username}\t{account_role(account) or 'invalid'}\t"
+                      + ('company account' if is_company(account) else f"2FA {'enabled' if 'totp_secret' in account else 'disabled'}"))
             return 0
         if not re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', args.username):
             raise ValueError('Enter a valid administrator username.')

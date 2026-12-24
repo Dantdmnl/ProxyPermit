@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf | default('') }}">
+    {% if company_user %}<meta name="company-user" content="1">{% endif %}
     <title>{{ _('Instellingen') }} · {{ brand.name or 'ProxyPermit' }}</title>
     {% include "_favicon.html" %}
     <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
@@ -17,6 +18,8 @@
     <script src="{{ url_for('static', filename='js/i18n.js', v=app_version) }}"></script>
     <script src="{{ url_for('static', filename='js/dialog-dismiss.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/dialog-drag.js', v=app_version) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/company-confirm.js', v=app_version) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/company.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/settings.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/ha-settings.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/ha-policy.js', v=app_version) }}" defer></script>
@@ -566,9 +569,11 @@
     {% endif %}
     <section class="card settings-panel" aria-labelledby="profile-title">
         <header><div><h2 id="profile-title">{{ _('Mijn account') }}</h2><p>{{ actor }} · {{ _(role_labels.get(current_role, 'Monitor')) }}</p></div>
-            {% if own %}<span class="settings-badge" data-enabled="{{ 'true' if mfa else 'false' }}">{{ _('2FA aan') if mfa else _('2FA uit') }}</span>{% endif %}
+            {% if company_user %}<span class="settings-badge">{{ _('Company account') }}</span>{% elif own %}<span class="settings-badge" data-enabled="{{ 'true' if mfa else 'false' }}">{{ _('2FA aan') if mfa else _('2FA uit') }}</span>{% endif %}
         </header>
-        {% if editable %}
+        {% if company_user %}
+        <p class="settings-source-help">{{ _('Your organization manages your password, 2FA and role. You sign in again after eight hours.') }}</p>
+        {% elif editable %}
         <div class="settings-actions">
             <button type="button" class="button-secondary" data-action="password">{{ _('Wachtwoord wijzigen') }}</button>
             <button type="button" class="button-secondary" data-action="{{ 'totp-disable' if mfa else 'totp-start' }}">
@@ -594,6 +599,7 @@
             <a class="button button-secondary" href="{{ url_for('settings.diagnostics') }}">{{ _('Download diagnostic report') }}</a>
         </header>
     </section>
+    {% if editable %}{% include "_company.html" %}{% endif %}
     {% if editable %}{% include "_notifications.html" %}{% endif %}
     {% if editable %}{% include "_backup.html" %}{% endif %}
     <section class="card settings-panel" aria-labelledby="accounts-title">
@@ -606,11 +612,12 @@
             {% for username, account in accounts | dictsort %}
             <li><strong>{{ username }}{% if username == actor %}<small>{{ _('Jij') }}</small>{% endif %}</strong>
                 <span class="settings-badge">{{ _(role_labels.get(account_roles.get(username), 'Monitor')) }}</span>
+                {% if account.company %}<span class="settings-badge">{{ _('Company account') }}</span>{% else %}
                 <span class="settings-badge" data-enabled="{{ 'true' if 'totp_secret' in account else 'false' }}">
                     {{ _('2FA aan') if 'totp_secret' in account else _('2FA uit') }}
-                </span>
-                {% if editable and username != actor %}
-                    <button type="button" class="button-secondary" data-action="role" data-username="{{ username }}" data-role="{{ account_roles.get(username) }}" aria-label="{{ _('Rol wijzigen') }} {{ username }}">{{ _('Rol wijzigen') }}</button>
+                </span>{% endif %}
+                {% if editable and username != actor %}{% if not account.company %}
+                    <button type="button" class="button-secondary" data-action="role" data-username="{{ username }}" data-role="{{ account_roles.get(username) }}" aria-label="{{ _('Rol wijzigen') }} {{ username }}">{{ _('Rol wijzigen') }}</button>{% endif %}
                     <button type="button" class="button-danger" data-action="remove" data-username="{{ username }}"
                             aria-label="{{ _('Account verwijderen') }} {{ username }}">{{ _('Verwijderen') }}</button>
                 {% endif %}

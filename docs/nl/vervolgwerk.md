@@ -72,7 +72,7 @@ Je kunt nu al zelf [een node back-uppen en terugzetten](beheer.md#back-uppen-en-
 systemen die je organisatie al gebruikt. Gepland voor versie 1.5, in deze volgorde.
 
 - [x] **Meldingen:** [berichten via e-mail en webhook](beheer.md#meldingen-ontvangen) over de proxy, HA, certificaten, geblokkeerde aanmeldingen en nieuwe versies.
-- [ ] **Aanmelden met je bedrijfsaccount:** inloggen via OpenID Connect, bijvoorbeeld Microsoft Entra ID, met rollen op basis van groepen. Een lokaal herstelaccount blijft beschikbaar.
+- [x] **Aanmelden met je bedrijfsaccount:** [aanmelden via OpenID Connect](beheer.md#aanmelden-met-een-bedrijfsaccount), bijvoorbeeld Microsoft Entra ID, met rollen uit de directory. Een lokaal herstelaccount blijft beschikbaar.
 - [ ] **Monitoring:** alleen-lezen meetwaarden voor Prometheus en vergelijkbare systemen.
 - [ ] **Auditlog doorsturen:** auditgebeurtenissen naar een centrale logserver of SIEM sturen.
 

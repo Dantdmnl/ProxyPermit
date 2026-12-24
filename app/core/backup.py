@@ -9,7 +9,7 @@ import zlib
 from datetime import datetime, timezone
 
 from . import branding, console_settings, notifications
-from .accounts import ROLES, account_role
+from .accounts import ROLES, account_role, is_company
 from .ha_policy import POLICY, portable_config
 from .tinyproxy import ConfigError, parse, summary, validate
 
@@ -56,8 +56,10 @@ def create(*, config, rules, settings, style, accounts, alerts, node, version, s
     """The chosen parts. Accounts, notifications and proxy passwords are present only when the file will be encrypted."""
     proxy, omitted = policy_lines(config, secret)
     mode = summary(config)
+    # The identity provider recreates its accounts at the next sign-in.
+    local = {name: item for name, item in accounts.items() if not is_company(item)}
     content = dict(rules=rules, proxy=proxy, settings={key: settings[key] for key in SETTINGS if settings.get(key)}, branding=style,
-                   accounts=accounts if secret else None, notifications=alerts if secret else None)
+                   accounts=local if secret else None, notifications=alerts if secret else None)
     return dict(format=FORMAT, schema=SCHEMA, version=version, node=node, omitted=omitted if 'proxy' in parts else [],
                 created=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                 filterType=mode['filterType'].lower(), filterMode=mode['filterMode'],
@@ -189,7 +191,8 @@ def merge_accounts(current, restored, actor):
             and account_role(present) == value['role']
         # A new revision ends the sessions of an account that changed.
         result[name] = present if same else dict(value, revision=secrets.token_hex(16))
-    return {**result, actor: current[actor]}
+    company = {name: value for name, value in current.items() if is_company(value)}
+    return {**result, **company, actor: current[actor]}
 
 
 def account_changes(current, merged):
