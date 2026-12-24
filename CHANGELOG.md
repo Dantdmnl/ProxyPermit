@@ -4,7 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
-- Release the VIP when Pacemaker stops for good after a failure on a protected cluster. Keepalived kept running without quorum or fencing, so nothing guarded the VIP against a second owner any more. A planned stop, for example during key rotation, still keeps the VIP, and so does a crash from which Pacemaker recovers.
+- Release the VIP when Pacemaker stops for good after a failure on a protected cluster. Keepalived kept running without quorum or fencing, and the other node could not take over while Corosync still ran. ProxyPermit now stops Keepalived and starts Pacemaker again after 30 seconds, so the cluster decides who serves the VIP. A planned stop, for example during key rotation, still keeps the VIP, and so does a crash from which Pacemaker recovers.
 - Offer prereleases to development builds, as documented. The default release source leaves them out, so a development build was only told about stable releases.
 
 ## [1.4.4-dev.1] - 2026-12-23
