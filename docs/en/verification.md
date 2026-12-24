@@ -10,10 +10,11 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Install, upgrade, go back and remove | A clean Ubuntu 24.04 server | [Passed](#24-december-2026-release-archive-of-144-on-a-standalone-server) |
 | Settings, update server and address check | Ubuntu server with two web workers | [Passed](#24-december-2026-settings-and-address-check-on-a-standalone-server) |
 | Backup and restore | Ubuntu server | [Passed](#23-december-2026-backup-and-restore-of-a-node) |
+| Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
 | Protected HA: failure of Pacemaker | Two nodes and a witness on Proxmox | [Passed after a correction](#24-december-2026-pacemaker-stops-while-a-node-has-the-vip) |
 | Protected HA: failover, power loss, expired certificate | The same Proxmox lab | [Passed](#23-december-2026) |
 
-**Not tested:** fencing on VMware and on physical servers, and nodes on separate hypervisors. The
+**Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
 
 ## 24 December 2026: release archive of 1.4.4 on a standalone server
@@ -44,6 +45,24 @@ without HA, and windows close with a click next to them. Both were tested separa
 ```text
 8f86e9e3c9a2a7587acdacf78e184ba66a5546ad10cf8c914bf503041f9d7eff
 ```
+
+## 24 December 2026: the console on phones and tablets
+
+An automated test opens the console on five simulated devices: iPhone SE, iPhone 13 and iPad with
+WebKit, the engine of Safari, and a Pixel 5 upright and sideways with Chromium. It covers English and
+Dutch, and the light and dark theme.
+
+| Check | Result |
+| --- | --- |
+| Pages and windows fit on the screen, also with wide letters | Passed |
+| Buttons and links are at least 24 pixels high and wide | Passed |
+| Selecting a field does not make Safari zoom in | Passed: the text is at least 16 pixels |
+| Menu, rule windows, history and live logs open with a tap | Passed |
+| Move a rule with a finger and with the arrow keys | Passed |
+
+The first run found that **Close** fell outside the log window in Safari, and that rules could not be
+moved with the keyboard. This release fixes both. A real drag was simulated on Android only: WebKit
+offers no way to do that in a test, so there the test sends the events that a finger causes.
 
 ## 24 December 2026: settings and address check on a standalone server
 

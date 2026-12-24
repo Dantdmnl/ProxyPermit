@@ -426,6 +426,13 @@ one short interruption at most.
 
 3. Wait until **Failover protection** is healthy again, then update the other node.
 
+During the update, only one node can serve the VIP. An error on that node, for example because the
+hypervisor is overloaded and pauses it, then stops the VIP until the error expires after 10 minutes.
+Update at a quiet moment and do not put other heavy work on the hypervisor. To retry sooner, see
+[Find the cause and retry](#find-the-cause-and-retry). If the installer reports **Cluster maintenance
+was not released**, wait until the VIP works and follow
+[After an interrupted upgrade](#after-an-interrupted-upgrade).
+
 The installer refuses to start without quorum, a connected witness and working fencing. It leaves
 the operating system packages, the Keepalived configuration and the cluster services as they are.
 Rules are still changed on A, also while B has the VIP. After each start, A keeps its rules read

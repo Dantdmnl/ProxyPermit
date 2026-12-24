@@ -10,10 +10,11 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Installeren, bijwerken, teruggaan en verwijderen | Een schone server met Ubuntu 24.04 | [Geslaagd](#24-december-2026-het-releasearchief-van-144-op-een-zelfstandige-server) |
 | Instellingen, updateserver en adrescontrole | Ubuntu-server met twee webworkers | [Geslaagd](#24-december-2026-instellingen-en-adrescontrole-op-een-zelfstandige-server) |
 | Back-up en terugzetten | Ubuntu-server | [Geslaagd](#23-december-2026-een-node-back-uppen-en-terugzetten) |
+| Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
 | Beveiligde HA: uitval van Pacemaker | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#24-december-2026-pacemaker-stopt-terwijl-een-node-het-vip-heeft) |
 | Beveiligde HA: overname, stroomuitval, verlopen certificaat | Hetzelfde Proxmox-lab | [Geslaagd](#23-december-2026) |
 
-**Niet getest:** fencing op VMware en op fysieke servers, en nodes op aparte hypervisors. Bij de
+**Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
 
 ## 24 december 2026: het releasearchief van 1.4.4 op een zelfstandige server
@@ -44,6 +45,25 @@ niet meer op servers zonder HA, en vensters sluiten met een klik ernaast. Beide 
 ```text
 8f86e9e3c9a2a7587acdacf78e184ba66a5546ad10cf8c914bf503041f9d7eff
 ```
+
+## 24 december 2026: de console op telefoons en tablets
+
+Een automatische test opent de console op vijf nagebootste toestellen: iPhone SE, iPhone 13 en iPad met
+WebKit, de techniek achter Safari, en een Pixel 5 rechtop en gekanteld met Chromium. De test gebruikt
+Engels en Nederlands, en het lichte en donkere thema.
+
+| Controle | Resultaat |
+| --- | --- |
+| Pagina's en vensters passen op het scherm, ook met brede letters | Geslaagd |
+| Knoppen en links zijn minstens 24 pixels hoog en breed | Geslaagd |
+| Safari zoomt niet in als je een veld kiest | Geslaagd: de tekst is minstens 16 pixels |
+| Menu, regelvensters, geschiedenis en live logs openen met een tik | Geslaagd |
+| Een regel verplaatsen met een vinger en met de pijltjestoetsen | Geslaagd |
+
+De eerste ronde vond dat de knop **Sluiten** in Safari buiten het logvenster viel, en dat je regels niet
+met het toetsenbord kon verplaatsen. Deze release lost beide op. Echt slepen is alleen op Android
+nagebootst: WebKit biedt daar in een test geen manier voor, dus daar stuurt de test de signalen die een
+vinger veroorzaakt.
 
 ## 24 december 2026: instellingen en adrescontrole op een zelfstandige server
 
