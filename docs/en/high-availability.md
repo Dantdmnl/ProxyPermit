@@ -624,18 +624,18 @@ is no such command for B: if B is blocked, bring A back.
 
 Pacemaker stays down after a fatal error, for example when the hypervisor pauses
 a node for almost a minute. ProxyPermit then stops Keepalived on that node, because
-nothing guards the VIP against a second owner any more. If the other node has
-quorum, it powers off the failed node and takes over the VIP. If no other node is
-available, the proxy is unreachable through the VIP until you start Pacemaker again:
+nothing guards the VIP against a second owner any more. It starts Pacemaker again
+after 30 seconds. If the other node was running, it has usually powered off the
+failed node and taken over the VIP by then.
+
+Pacemaker starts the VIP only after the node has quorum. A node that runs alone may
+wait for the other node first; follow the steps above. The proxy is unreachable
+through the VIP until then. Do not start Keepalived yourself. The cause is in the log:
 
 ```bash
 sudo journalctl --namespace=proxypermit -u proxypermit-vip-release.service -u pacemaker.service -n 50
-sudo systemctl start corosync.service corosync-qdevice.service pacemaker.service
 sudo crm_mon --one-shot
 ```
-
-Pacemaker starts the VIP only after it has quorum. If the node waits for the other
-node, follow the steps above. Do not start Keepalived yourself.
 
 #### Recover a node running alone automatically
 

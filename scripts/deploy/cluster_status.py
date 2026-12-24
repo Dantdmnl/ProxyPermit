@@ -109,14 +109,17 @@ def publish(value):
 
 
 VIP_RELEASE = 'proxypermit-vip-release.service'
-# systemd also reports a crash that it recovers from; only then may Pacemaker keep the VIP.
+# systemd also reports a crash that it recovers from; only then may the VIP stay. After releasing it,
+# start Pacemaker again: while only Corosync runs here, the other node waits and serves no VIP either.
 RELEASE_VIP = (
     'up=0; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 1; '
     'case $$(systemctl is-active pacemaker.service) in '
     'active) up=$$((up+1)); [ $$up -lt 3 ] || exit 0;; '
     'inactive|failed) break;; *) up=0;; esac; done; '
     'echo "Pacemaker stopped after a failure. Stopping Keepalived, because the cluster no longer controls the VIP." >&2; '
-    'exec systemctl stop keepalived.service')
+    'systemctl stop keepalived.service || exit 1; '
+    'systemctl is-enabled --quiet pacemaker.service || exit 0; '
+    'sleep 30; exec systemctl --no-block start pacemaker.service')
 
 
 def assets(release):
@@ -165,7 +168,7 @@ def assets(release):
             '[Unit]\nDescription=Release the ProxyPermit VIP after Pacemaker failed\n'
             f'ConditionPathExists={cluster.SERVICE_RESERVATION.as_posix()}\n'
             '[Service]\nType=oneshot\nUser=root\nLogNamespace=proxypermit\n'
-            f"ExecStart=/bin/sh -c '{RELEASE_VIP}'\nTimeoutStartSec=90\n")}
+            f"ExecStart=/bin/sh -c '{RELEASE_VIP}'\nTimeoutStartSec=120\n")}
     if NEEDRESTART.is_dir():
         # An automatic restart releases the virtual IP, and a protected node may then be
         # unable to take it over; restart these services only during planned maintenance.

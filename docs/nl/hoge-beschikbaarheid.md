@@ -653,18 +653,18 @@ breng dan A terug.
 
 Pacemaker blijft uit na een fatale fout, bijvoorbeeld als de hypervisor een node
 bijna een minuut stilzet. ProxyPermit stopt dan Keepalived op die node, omdat niets
-het VIP nog beschermt tegen een tweede eigenaar. Heeft de andere node quorum, dan
-schakelt die de defecte node uit en neemt het VIP over. Is er geen andere node
-beschikbaar, dan is de proxy via het VIP onbereikbaar tot je Pacemaker weer start:
+het VIP nog beschermt tegen een tweede eigenaar. Na 30 seconden start het Pacemaker
+opnieuw. Draaide de andere node, dan heeft die de defecte node meestal al
+uitgeschakeld en het VIP overgenomen.
+
+Pacemaker start het VIP pas als de node quorum heeft. Een node die alleen draait,
+wacht soms eerst op de andere node; volg dan de stappen hierboven. Tot die tijd is de
+proxy via het VIP onbereikbaar. Start Keepalived niet zelf. De oorzaak staat in het log:
 
 ```bash
 sudo journalctl --namespace=proxypermit -u proxypermit-vip-release.service -u pacemaker.service -n 50
-sudo systemctl start corosync.service corosync-qdevice.service pacemaker.service
 sudo crm_mon --one-shot
 ```
-
-Pacemaker start het VIP pas als er quorum is. Wacht de node op de andere node, volg
-dan de stappen hierboven. Start Keepalived niet zelf.
 
 #### Een node die alleen draait automatisch laten herstellen
 

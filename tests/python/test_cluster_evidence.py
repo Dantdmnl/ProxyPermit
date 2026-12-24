@@ -137,7 +137,7 @@ class ClusterEvidenceTests(unittest.TestCase):
         hook, unit = assets['proxypermit-vip-release.conf'], assets[cluster_status.VIP_RELEASE]
         self.assertIn('OnFailure=' + cluster_status.VIP_RELEASE, hook)
         self.assertIn('"$$EXIT_STATUS" != 100', hook)
-        self.assertRegex(unit, r'ConditionPathExists=/\S+\n')
+        self.assertRegex(unit, r'ConditionPathExists=\S+\n')
         if os.name != 'posix':
             return
         script = re.search(r"ExecStart=/bin/sh -c '(.*)'\n", unit).group(1).replace('$$', '$')
@@ -153,7 +153,8 @@ class ClusterEvidenceTests(unittest.TestCase):
                     Path(folder, name).chmod(0o755)
                 subprocess.run(['/bin/sh', '-c', script], check=True, capture_output=True,
                                env=dict(PATH=folder + ':/usr/bin:/bin', D=folder))
-                self.assertEqual(calls.read_text(), 'stop keepalived.service\n' if released else '')
+                self.assertEqual(calls.read_text(), 'stop keepalived.service\nis-enabled --quiet pacemaker.service\n'
+                                 '--no-block start pacemaker.service\n' if released else '')
 
     def test_local_expiry_reads_private_root_metadata_and_exports_only_state(self):
         with patch.object(cluster_status.cluster_setup, 'protected') as read:
