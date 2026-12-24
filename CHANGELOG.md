@@ -47,6 +47,7 @@ All changes are listed under 1.4.4-dev.1 below. New since that prerelease:
 - Label ordinary domain rules as **Domain** instead of **Regex**, and count only real expressions as regex patterns. The preview for a pasted URL shows the pattern that is actually saved.
 - Wait up to 15 minutes for other package operations during installation, and say so. On a server that was just started, Ubuntu's automatic updates often kept the installer waiting for longer than two minutes, after which it stopped.
 - Leave no failed service or empty drop-in folders behind after removing ProxyPermit.
+- Keep the proxy running when rules change quickly. Six changes within ten seconds reached a limit of systemd, which then left Tinyproxy stopped. Changes that follow each other within half a second now share one restart, and the limit is higher.
 - Accept the console port when ProxyPermit is installed again right after it was removed. The installer reported the port as in use for up to a minute, although nothing listened on it.
 - Explain how filter rules work, with examples of what does and does not match, and add pictures of the change history, search, docked logs and sign-ins.
 - Add a security policy that explains how to report a vulnerability privately.
