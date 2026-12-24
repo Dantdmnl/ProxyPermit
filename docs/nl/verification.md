@@ -2,6 +2,24 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 24 december 2026: instellingen en adrescontrole op een zelfstandige server
+
+Getest via de console van een zelfstandige Ubuntu-server met twee webworkers en een
+tijdelijke beheerder, op niet-uitgebrachte builds van 1.4.4-dev.2.
+
+| Controle | Resultaat |
+| --- | --- |
+| Updateserver: een repository die niet bestaat | Geweigerd; niets opgeslagen |
+| Updateserver: een openbare Forgejo-repository | Opgeslagen in een bestand dat alleen het serviceaccount kan lezen; de installatietaak leest hetzelfde adres |
+| Back-up zonder filterregels | De bestandsnaam eindigt op `-partial`; de instellingen terugzetten laat de regels ongemoeid |
+| Een verkeerd wachtwoord of een waarde buiten het bereik | Geweigerd; niets opgeslagen |
+| Drie mislukte pogingen en een blokkering van 10 seconden | De derde poging werd meteen geblokkeerd; na 11 seconden kon het opnieuw |
+| Nieuw privacycontact | Zichtbaar in 12 van de 12 verzoeken, verdeeld over de workers |
+| **Adres controleren** voor drie toegestane en twee geblokkeerde namen | Vijf van de vijf keer hetzelfde antwoord als een verzoek via Tinyproxy |
+
+Ook echte releasebronnen op GitHub, Gitea en Forgejo zijn gelezen. GitLab heeft een andere
+interface en wordt geweigerd.
+
 ## 24 december 2026: Pacemaker stopt terwijl een node het VIP heeft
 
 Op 23 december pauzeerde de hypervisor van het lab node B (8107) bijna een minuut.

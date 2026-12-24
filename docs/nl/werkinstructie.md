@@ -48,7 +48,7 @@ de functie gaat doen, wat je nu kunt gebruiken en wat de status is op de
 [roadmap](vervolgwerk.md).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1147" }
+![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1179" }
 <figcaption>Het overzicht brengt nodestatus, serviceacties, bestemmingsregels en recente activiteit samen.</figcaption>
 </figure>
 
@@ -114,6 +114,11 @@ Meldt iemand dat een website niet werkt? Kies **Adres controleren** op de pagina
 Overzicht en vul de hostnaam, een IP-adres of de volledige URL in. De console toont of
 de opgeslagen regels het adres toestaan of blokkeren, en welke regels passen.
 
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Een adres controleren met de filterregels](../assets/nl/check-address.png){ loading=lazy width="560" height="266" }
+<figcaption>Bij elke passende regel staat de omschrijving.</figcaption>
+</figure>
+
 - Past er geen regel, dan opent **Nieuwe regel voor dit adres** het regelvenster met de
   naam ingevuld.
 - Een website laadt vaak onderdelen van andere namen. Zoek die op in **Live logs** en
@@ -160,6 +165,11 @@ Meerdere regels verwijderen doe je in één keer:
    tussen twee regels aan. Zoek eerst en kies **Alles in beeld selecteren** om alle
    gevonden regels te nemen; eerdere keuzes blijven staan als je opnieuw zoekt.
 2. Kies **Verwijderen** en controleer het aantal in de vraag.
+
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Meerdere regels kiezen](../assets/nl/select-rules.png){ loading=lazy width="770" height="925" }
+<figcaption>De balk boven de lijst toont hoeveel regels je hebt gekozen.</figcaption>
+</figure>
 
 Tinyproxy verwerkt dit als één wijziging. Met **Geschiedenis** zet je alle regels
 in één stap terug.
