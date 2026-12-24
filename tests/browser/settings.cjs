@@ -938,6 +938,58 @@ async function checkAddress(page, base, filterPath) {
     await page.goto(base + '/?lang=en');
 }
 
+// A click next to a window closes it, on every page. Unsaved input asks first, and selecting text does not close anything.
+async function checkOutsideClick(page, base) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const path of ['/', '/proxy', '/settings']) {
+        await page.goto(base + path + '?lang=en');
+        await page.waitForLoadState('networkidle');
+        const ids = await page.evaluate(() => [...document.querySelectorAll('dialog')].filter(item => !item.open).map(item => item.id));
+        assert.ok(ids.length > 1 && ids.every(Boolean), path);
+        for (const id of ids) {
+            await page.evaluate(name => {
+                const dialog = document.getElementById(name);
+                // Some windows belong to a part of the page that is shown only when it applies.
+                for (let area = dialog.parentElement; area; area = area.parentElement) {
+                    area.hidden = false;
+                    if (area.tagName === 'DETAILS') area.open = true;
+                }
+                dialog.showModal();
+            }, id);
+            await page.mouse.click(3, 3);
+            assert.equal(await page.evaluate(name => document.getElementById(name).open, id), false, `${path} #${id} stays open`);
+        }
+    }
+    await page.goto(base + '/?lang=en');
+    await page.locator('.rule-card').first().waitFor();
+    const exporting = page.locator('#exportModal'), editing = page.locator('#editModal');
+    await page.locator('button[onclick="openExportModal()"]').click();
+    await exporting.waitFor();
+    await page.mouse.click(3, 3);
+    await exporting.waitFor({ state: 'hidden' });
+    const edit = page.locator('.rule-card').first().getByRole('button', { name: 'Edit' });
+    await edit.click();
+    await editing.waitFor();
+    await page.mouse.click(3, 3);
+    await editing.waitFor({ state: 'hidden' });
+    await edit.click();
+    const description = page.locator('#editDescription');
+    const original = await description.inputValue();
+    await description.fill('changed text');
+    const box = await description.boundingBox();
+    await page.mouse.move(box.x + 40, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(3, 3);
+    await page.mouse.up();
+    assert.equal(await editing.isVisible(), true);
+    page.once('dialog', question => question.dismiss());
+    await page.mouse.click(3, 3);
+    assert.equal(await description.inputValue(), 'changed text');
+    await description.fill(original);
+    await page.mouse.click(3, 3);
+    await editing.waitFor({ state: 'hidden' });
+}
+
 // Select rules, also through a search and with Shift, remove them in one change and look at the layout.
 async function checkRuleSelection(page, base, filterPath) {
     const original = readFileSync(filterPath, 'utf8');
@@ -1383,6 +1435,7 @@ async function main() {
         if (part !== 'console') await checkServerSettings(page, base);
         if (part !== 'console') await checkRuleSelection(page, base, filter);
         if (part !== 'console') await checkAddress(page, base, filter);
+        if (part !== 'console') await checkOutsideClick(page, base);
         if (part !== 'console') await checkFilterHistory(page, base);
         if (part !== 'console') await checkRegexRule(page, base, filter);
         if (part !== 'console') await checkSignIns(page, base);

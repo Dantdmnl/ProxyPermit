@@ -2828,6 +2828,10 @@ function openImportModal() {
     importDialog.showModal();
 }
 
+for (const [id, close] of [['editModal', () => closeEditModal()], ['mergeModal', () => closeMergeModal()], ['exportModal', () => closeExportModal()]]) {
+    const modal = document.getElementById(id);
+    if (modal) closeOnOutsideClick(modal, close);
+}
 protectDialogDismiss(importDialog, importDialog.querySelectorAll('[data-close-import]'),
     () => !importApplied && Boolean(importContent.value.trim()), () => importInProgress);
 importContent.addEventListener('input', updateImportDraft);

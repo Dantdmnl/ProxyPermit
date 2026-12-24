@@ -221,10 +221,13 @@
         }
         window.setTimeout(poll, 2000);
     }
+    let sending = false;
+    protectDialogDismiss(dialog, [document.getElementById('haSetupCancel')],
+        () => Boolean(document.getElementById('haSetupPassword').value), () => sending);
     applyForm.addEventListener('submit', async event => {
-        if (event.submitter?.value === 'cancel') return;
         event.preventDefault();
-        if (!reviewed || working) return;
+        if (!reviewed || working || sending) return;
+        sending = true;
         const password = document.getElementById('haSetupPassword').value;
         const otp = document.getElementById('haSetupOtp')?.value || '';
         const controls = applyForm.querySelectorAll('button');
@@ -245,6 +248,7 @@
             error.textContent = failure.message || I18n.t('HA setup could not be started. Check the host service log.');
             document.getElementById('haSetupPassword').value = '';
         } finally {
+            sending = false;
             controls.forEach(control => { control.disabled = false; });
         }
     });

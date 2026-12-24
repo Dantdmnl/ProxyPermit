@@ -72,7 +72,7 @@
         dialog.showModal();
         address.select();
     });
-    dialog.querySelector('[data-close-check]').addEventListener('click', () => dialog.close());
+    protectDialogDismiss(dialog, dialog.querySelectorAll('[data-close-check]'), () => false, () => false);
     add?.addEventListener('click', () => {
         dialog.close();
         find('openRuleDialog').click();

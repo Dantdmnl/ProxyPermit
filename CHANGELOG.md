@@ -33,6 +33,7 @@ All changes are listed under 1.4.4-dev.1 below. New since that prerelease:
 - Choose what goes in a backup, for example everything except the filter rules. The file name shows when parts are missing, and a restore names them. Restoring a backup now also restores the update server, sign-in protection and privacy settings.
 - Return every part to its previous state when a restore fails, even when one of them cannot be put back.
 - Stop starting cluster checks every few seconds on servers without HA, and keep the routine start and finish lines of these checks out of the system journal. A standalone server got about 70,000 of these lines a day. Messages, warnings and failures of the checks are still logged.
+- Close every window with a click next to it. **Check an address**, editing a rule, exporting, a backup or restore, changing the filter mode and setting up HA stayed open. When you typed something that is not saved yet, the console still asks first.
 - Follow redirects of the update server only over HTTPS.
 - Offer prereleases to development builds, as documented. The default release source leaves them out, so a development build was only told about stable releases.
 

@@ -226,7 +226,8 @@
 
     // Passwords and the file itself do not stay behind in a closed dialog.
     for (const form of [backup, restore]) {
-        form.querySelector('[data-backup-close]').addEventListener('click', () => form.parentElement.close());
+        protectDialogDismiss(form.parentElement, form.querySelectorAll('[data-backup-close]'),
+            () => [...form.querySelectorAll('input[type=password]')].some(input => input.value), () => busy);
         form.parentElement.addEventListener('close', () => {
             form.reset();
             if (form === restore) [content, passphrase, review] = ['', '', null];

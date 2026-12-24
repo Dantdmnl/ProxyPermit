@@ -202,7 +202,7 @@
             : 'Je kiest blocklist: bestemmingen die bij de regels passen, worden geblokkeerd.');
         $('filter-policy-dialog').showModal();
     });
-    $('filter-policy-cancel').addEventListener('click', () => $('filter-policy-dialog').close('cancel'));
+    protectDialogDismiss($('filter-policy-dialog'), [$('filter-policy-cancel')], () => false, () => false);
     $('filter-policy-dialog').addEventListener('close', () => {
         if ($('filter-policy-dialog').returnValue !== 'apply' || !$('filter-policy-confirm').checked || !canEdit) return;
         const value = $('filter-policy-mode').value === 'allowlist' ? 'Yes' : 'No';
