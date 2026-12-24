@@ -2,9 +2,21 @@
 
 [Nederlands](../nl/problemen-oplossen.md) · [Documentation](README.md)
 
-Start with the symptom. Avoid repeating a write action if its response was lost:
-the server may already have saved it. Reconnect and check the actual result first.
-For OS or cluster recovery over SSH, use the [recovery command reference](recovery.md).
+Find your problem below. Did the connection drop while you were saving? Check first whether the change was made, before
+you repeat it.
+
+| Problem | Go to |
+| --- | --- |
+| The console does not open | [Console](#the-console-does-not-open) |
+| You cannot sign in | [Signing in](#sign-in-is-blocked-or-a-2fa-code-is-rejected) |
+| A website is blocked | [Blocked website](#a-website-is-blocked-unexpectedly) |
+| A change has no effect | [Change not active](#a-saved-change-is-not-active) |
+| The proxy does not start | [Interrupted publication](#tinyproxy-fails-to-start-after-an-interrupted-publication) |
+| You cannot edit rules | [On B](#i-cannot-edit-rules-on-b) or [on A](#rules-on-a-are-read-only-after-a-restart) |
+| Two nodes do not agree | [Revisions and VIP](#the-nodes-show-different-revisions-or-the-vip-does-not-move) |
+| Logs are missing | [Older logs](#older-logs-are-missing) |
+
+To recover a server or cluster over SSH, use [Recovery from the command line](recovery.md).
 
 ## The console does not open
 
@@ -35,43 +47,31 @@ Check these separately:
 4. **Activation:** did you publish the configuration or save with restart enabled?
 5. **Client setup:** is the device using the intended proxy address and port?
 
-An HTTP 403 means a request was denied; it does not by itself tell you which
-rule caused it. Use **Live logs**, filter by Tinyproxy and a narrow date range,
-and compare with a known allowed request. The [user guide](user-guide.md)
-explains domain rules and mode changes.
+The quickest check: choose [**Check an address**](user-guide.md#check-an-address) on the Overview page. It shows which rule
+allows or blocks the address.
+
+An `HTTP 403` means that the proxy refused the request, but not why. Look in **Live logs**, choose Tinyproxy as the
+source, and compare with a website that does work. For the names of blocked websites, the log level must be `Notice`; see
+[Logging](logging.md#what-is-retained).
 
 ## A saved change is not active
 
-Open **Proxy configuration → Your draft**. A saved draft is deliberately separate
-from the active configuration. Review the difference and use **Publish and activate**
-when ready. If activation failed, read the error; do not assume the draft became active.
+Open **Proxy configuration → Your draft**. A saved draft does nothing until you choose **Publish and activate**. Did that
+fail? Then the previous configuration is still active, and the message tells you why.
 
-If someone else changed the file, reload the latest version and review your change
-again. Do not overwrite a newer version just to dismiss a conflict message.
+If someone else changed the file, load the latest version and make your change again.
 
 ### Tinyproxy fails to start after an interrupted publication
 
-Managed installations attempt to restore the last confirmed policy before
-Tinyproxy starts. A normal publication may restart Tinyproxy after both
-policy files have been written. If the publication process was interrupted,
-recovery uses the saved configuration and filter copies. It also removes
-temporary files that an interrupted write left in `/etc/tinyproxy`.
+If a publication is interrupted, for example by a power failure, ProxyPermit restores the last confirmed rules and
+configuration before Tinyproxy starts. Usually you do not have to do anything.
 
-If a publication reports that **the new policy is active, but ProxyPermit could
-not confirm that the publication completed**, the disk usually ran out of space
-or failed at the last step. Free space first. Until a system administrator has
-checked the node, a restart of Tinyproxy may restore the previous policy.
+| Message | What it means and what to do |
+| --- | --- |
+| **Policy recovery required** | Restoring did not work. Your drafts are kept, but you cannot change anything until a system administrator has checked the node. Upgrades, rollbacks and removal wait as well. |
+| The new policy is active, but ProxyPermit **could not confirm that the publication completed** | Usually the disk is full. Free some space first. Until this is solved, a restart can bring back the previous rules. |
 
-If **Proxy configuration** shows **Policy recovery required**, the editor
-keeps any drafts and pauses changes until a system administrator checks the node.
-On paired nodes, **Policy synchronization** also identifies when it is waiting
-for recovery on the node you are managing. Open that node directly to diagnose it.
-The uninstaller also pauses while recovery is pending so the startup hook stays available.
-Managed upgrades and protected release rollbacks pause before backing up the
-active files. Complete recovery on the affected node and retry the operation.
-Restoring an installation backup also waits for policy recovery. If pausing
-the console or standby timer reveals an interrupted publication, the rollback
-resumes the previously running services and leaves the backup unapplied.
+With two servers, **Policy synchronization** shows that it is waiting. Solve this on the node that has the problem.
 
 Run these commands through direct SSH to the affected node.
 
@@ -82,23 +82,22 @@ sudo df -h /etc/tinyproxy
 sudo df -i /etc/tinyproxy
 ```
 
-If recovery reports a problem, preserve the files in
-`/etc/tinyproxy/.proxypermit-config-backups` and check the journal message.
-For a full filesystem, check both free space and free inodes. For a
-permissions error, check whether the ProxyPermit service account can access
-the policy and backup directories. An invalid checkpoint or missing rollback
-copy needs a review of the saved files before restarting. On a protected cluster, use the
-[recovery guide](recovery.md) before attempting a service restart. Once
-service is back, test an allowed and a denied destination before retrying
-publication.
+1. **Disk full?** Free up space. Check both the space (`df -h`) and the number of files (`df -i`).
+2. **No permission?** The service account `proxypermit` must be able to read and write the folder `/etc/tinyproxy` and its
+   backups.
+3. **Backup damaged or missing?** Keep the folder `/etc/tinyproxy/.proxypermit-config-backups` and look at the files in it
+   before you restart anything.
+4. Start the service again. With protected HA, first follow [Recovery](recovery.md).
+5. Test an allowed and a blocked address before you publish again.
 
 ## I cannot edit rules on B
 
-That is expected for a paired backup. Edit shared policy on A, even when B holds
-the VIP. If A is unavailable, restore A; do not revoke pairing to bypass the
-restriction. On a protected cluster, a system administrator can
-[manage filter rules on B](high-availability.md#manage-filter-rules-on-b-while-a-is-off)
-while A is confirmed off; the cluster overview shows what is missing.
+That is how it works: with two servers, you change shared rules on A, also while B has the shared address. If A does not work,
+repair it. Do not remove the pairing just to be able to edit.
+
+With protected HA, a system administrator can
+[manage the rules on B](protected-ha.md#manage-filter-rules-on-b-while-a-is-off) while A is off. The cluster overview shows what
+is still missing for that.
 
 ## Rules on A are read only after a restart
 
@@ -109,30 +108,27 @@ its rules or waiting for your choice.
 
 ## The nodes show different revisions or the VIP does not move
 
-A revision identifies a policy version. Allow time for B's next fetch, then check
-the last successful contact and any error shown on each node. Confirm that the
-change was actually published on A and the nodes are still paired.
+**Different revisions.** A revision is the version of the shared rules. B fetches a new one after a moment. Does it stay
+different? Check on both nodes the last contact and any error, and whether the change was really published on A.
 
-For takeover problems, check which host actually has the VIP and test traffic
-through that address. A stale or unavailable status is not proof of health.
-The host administrator should inspect Keepalived and network/firewall state using
-the [administrator guide](administration.md#troubleshoot-a-deployment).
+**The shared address does not move.** Check on the servers which node has it, and test the proxy through that address. The
+[administrator guide](administration.md#investigate-a-problem) has the commands.
 
-On a protected cluster, open a direct management session to each available
-node and check the cluster with `sudo corosync-quorumtool -s` and
-`sudo crm_mon --one-shot --failcounts`. If Corosync shows `WaitForAll` with
-`Activity blocked` even though the witness is connected, follow the
-[protected recovery procedure](recovery.md) to restore confirmed membership.
-If Tinyproxy is active but the VIP is stopped, retain the timestamp and the
-resource monitor's exit reason for diagnosis.
+**With protected HA**, also look at the cluster on each node:
+
+```bash
+sudo corosync-quorumtool -s
+sudo crm_mon --one-shot --failcounts
+```
+
+If it shows `WaitForAll` with `Activity blocked`, or the VIP has stopped while the proxy works, continue at
+[Check a stopped or failing VIP](protected-ha.md#check-a-stopped-or-failing-vip).
 
 ## Older logs are missing
 
-Narrow the date range and check the selected source. Defaults are 30 days for
-audit/management and 7 days for Tinyproxy/traffic. Storage limits can remove
-records sooner. Exports, old host logs and custom files have separate retention.
-Read any incomplete-result notice before assuming there were no matching events.
-See [Logging](logging.md).
+Audit and management logs are kept for 30 days and proxy traffic for 7 days, or shorter if the storage limit is reached. Check the
+chosen source and choose a shorter period. If the console says that a result is incomplete, there may be more. See
+[Logging](logging.md).
 
 ## What to include in a support request
 

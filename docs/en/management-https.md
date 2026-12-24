@@ -2,49 +2,42 @@
 
 [Nederlands](../nl/beheer-https.md) · [Administration](administration.md)
 
-With **v1.4.0**, the guided installer suggests HTTPS with a local CA for new
-installations. You can also choose HTTP or supply your own certificate and key.
-An upgrade preserves your existing management transport settings.
+With HTTPS, nobody on the network can read your password or change what you see. The installer suggests it for a new installation. This
+page explains how to turn it on later, and how to renew certificates.
 
-Gunicorn and Granian can serve management HTTPS directly. A reverse proxy is
-optional. Management certificates are separate from the internal HA certificates;
-renewal does not change replication pins or restart Tinyproxy and Keepalived.
+| Situation | Go to |
+| --- | --- |
+| The console still uses HTTP | [Use the web interface](#use-the-web-interface) |
+| Your browser warns about the certificate | [Trust the node CA](#trust-the-node-ca) |
+| You have a certificate of your own | [Replace and renew it](#replace-and-renew-your-own-certificate) |
+| There is a reverse proxy in front of the console | [Behind a reverse proxy](#behind-a-reverse-proxy) |
+| A renewal failed | [Renewal and recovery](#renewal-and-recovery) |
+
+This is about the website you manage ProxyPermit with. The proxy itself and the connection between two nodes have nothing to do with it and
+keep running when you change something here.
 
 ## Use the web interface
 
-Open **Settings → Management HTTPS** using a **System administrator** account.
-Proxy managers and monitors cannot start HTTPS jobs or download the CA through
-the management API. Existing installations need one supported app upgrade to
-install the restricted system helper.
+You need the role system administrator. For the first time, open the console through an [SSH tunnel](installation.md#open-the-console): over an
+ordinary HTTP connection someone could read along, so the console refuses it.
 
-- For an HTTP node, choose **Prepare HTTPS** and confirm your current password
-  and a fresh authenticator code if 2FA is enabled. Preparation does not restart
-  the interface. Initial HTTP setup is permitted only through a local SSH tunnel;
-  a remote HTTP connection cannot perform these actions.
-- Download the public node CA, verify its displayed fingerprint and trust it
-  according to your organisation's policy. Confirm **I have verified and trusted
-  this node CA**, choose **Activate HTTPS** and reauthenticate. The same address
-  and port switch to HTTPS. The page offers the secure URL while the manager restarts.
-  If the activation response is lost, open that secure URL before trying again;
-  the interface does not automatically repeat the maintenance request.
-- For a managed HTTPS node, choose **Renew certificate** and reauthenticate.
-  The existing CA is retained. Daily automatic renewal remains enabled.
+1. Open **Settings → Management HTTPS** and choose **Prepare HTTPS**. Confirm with your password and, if you use 2FA, your code. Nothing restarts
+   yet.
+2. Download the CA and compare its fingerprint with the one shown. [Trust it](#trust-the-node-ca) on your computer.
+3. Tick **I have verified and trusted this node CA** and choose **Activate HTTPS**.
+4. Open the secure address that the page shows. Address and port stay the same, only `http` becomes `https`.
 
-The panel identifies the target node and lists OS-approved management names.
-The browser cannot select file paths, run root commands or issue certificates
-for arbitrary domains. Additional DNS identities require OS approval. A stale
-plan, changed configuration or revoked administrator role is refused. Passwords
-and authenticator codes are never stored in maintenance job files.
+If you get no answer after step 3, try the secure address before you start again.
 
-Through the VIP, check the target node first. HTTPS management remains local to
-that node; its certificates are not copied to the peer. A takeover can require
-signing in again. Certificate replacement supplied by an external issuer still
-uses that issuer's renewal process.
+**Renew earlier than needed:** choose **Renew certificate**. Your computer keeps trusting it, because the CA stays the same. This normally happens by
+itself.
+
+With two servers, do this on each node, using its own address: every node has its own certificate. To add a name to the certificate, use the
+command line below.
 
 ## OS fallback: enable HTTPS
 
-Keep an SSH session open for recovery and check the node clock. Choose that
-node's actual management DNS name and IP address:
+On the server, you can do the same with a command. Use the name and address of this node:
 
 ```bash
 cd /opt/proxypermit/current
@@ -52,31 +45,30 @@ sudo .venv/bin/python -m scripts.deploy.management_tls enable \
   --dns proxy.example.internal --ip 192.0.2.11
 ```
 
-Without `--apply`, this prints a plan. Check the names and listener, then repeat
-with `--apply`. For custom installations, also pass `--install-dir`. Repeat on
-each node with its own addresses. The existing bind address, port and firewall
-are preserved. Existing administrator-provided TLS is not overwritten.
+This shows a plan. Check it and repeat the command with `--apply`. Add `--install-dir` if you use another folder. Keep an SSH session open and
+check that the clock is right.
 
-The tool creates a unique node CA, whose key is root-only, and a 90-day server
-certificate. The management service briefly restarts during activation and renewal.
-Settings shows the expiry and fingerprint and warns in the final 30 days.
+The command creates a CA for this node and a certificate that is valid for 90 days, and restarts the console briefly. The address, port and
+firewall stay the same. A certificate of your own is not replaced.
 
 ## Trust the node CA
 
-Retrieve the **public** `/etc/proxypermit/management-tls/ca.pem` over trusted SSH.
-Compare its SHA-256 fingerprint with the tool's output through that trusted
-channel, then trust it in your browser/client according to organisational policy.
-Never copy `ca-key.pem` or any `key.pem` to client devices. Each node has its own CA.
+Your browser does not know this CA yet, so it warns you. That is normal until you have trusted it:
 
-Use `https://` with the existing address and port. SSH tunnels still work; their
-local port now carries HTTPS. `localhost`, `127.0.0.1` and `::1` are included for
-local verification. A browser warning before explicitly trusting the CA is
-expected: this CA is not publicly trusted.
+1. Get `/etc/proxypermit/management-tls/ca.pem` over SSH, or download it in the console.
+2. Compare the SHA-256 fingerprint with the one the server shows.
+3. Add the file as a trusted CA to your computer or browser, or let your IT department distribute it.
+
+Never copy `ca-key.pem` or another file with `key` in its name. With two servers, trust the CA of both.
+
+An SSH tunnel keeps working; use `https://` with the local port. `localhost` and `127.0.0.1` are in the certificate.
 
 ## Renewal and recovery
 
-The daily timer renews when 30 days or less remain, including an already expired
-server certificate. The server key changes; the trusted CA stays the same.
+A certificate from the node CA is renewed automatically when it is valid for 30 days or less. The CA itself lasts ten years and stays the same,
+so you do not have to trust it again. **Settings** shows the expiry date and warns when renewal did not happen.
+
+Look at the status, or start the renewal yourself:
 
 ```bash
 sudo .venv/bin/python -m scripts.deploy.management_tls status
@@ -84,15 +76,11 @@ sudo systemctl list-timers proxypermit-management-tls-renew.timer
 sudo systemctl start proxypermit-management-tls-renew.service
 ```
 
-Use `renew --force --apply` for an early renewal test. The CA lasts ten years.
-If it cannot cover a new server certificate's lifetime, renewal requires explicit
-CA trust migration; it never silently replaces the trusted CA.
+To test a renewal, use `renew --force --apply`. In the last months of the CA, renewal stops and asks for a new CA, which you then trust on every
+computer.
 
-Activation validates the pair and the live HTTPS listener using CA validation
-and the expected certificate fingerprint. Failed readiness restores the previous
-management configuration. A durable checkpoint and boot guard recover interrupted
-activation; a verified activation is completed forward. External environment
-edits during a pending operation require OS review instead of being overwritten.
+When a new certificate is put into use, the console checks that it really works. If not, the previous one returns. If this is interrupted, the
+server finishes it at the next start. You can also do that yourself, and look at the messages:
 
 ```bash
 sudo .venv/bin/python -m scripts.deploy.management_tls recover --apply
@@ -100,9 +88,10 @@ sudo journalctl --namespace=proxypermit \
   -u proxypermit-management-tls-renew.service --since today
 ```
 
-App upgrades retain TLS. App rollback preserves its current certificate binding
-and rejects releases predating this workflow. Uninstallation removes matching
-owned renewal/recovery units and retains certificates in `/etc/proxypermit`.
+If you edited `/etc/proxypermit/.env` in the meantime, the command stops and does not overwrite your change.
+
+An upgrade or rollback keeps the certificate. Returning to a version that does not know this setup is refused. After removing the
+console, the certificates stay in `/etc/proxypermit`.
 
 ## TLS 1.3 and post-quantum key exchange
 
@@ -255,16 +244,12 @@ PKCS#8 key; the command converts the key when needed.
 
 ## HSTS
 
-This private-CA workflow initially disables HSTS. After clients trust the CA and
-HTTPS recovery is verified, the OS administrator can explicitly set
-`ENABLE_HSTS=true` and a suitable `HSTS_MAX_AGE`, then restart the manager. HSTS
-is emitted only over HTTPS and may prevent browser recovery to HTTP on that
-hostname. Subdomain and preload options are not enabled by this workflow.
+HSTS tells a browser to open this address only over HTTPS from now on. With the node CA it is off at first, because a browser that does not trust
+the CA would then no longer let you in.
 
-To clear a browser's active policy for the management hostname, keep trusted
-HTTPS working and serve `ENABLE_HSTS=true` with `HSTS_MAX_AGE=0` on that hostname.
-Have the affected browser visit it over HTTPS before switching listeners.
-An independently preloaded hostname may require removal from the browser's
-preload list. Invalid ages are reported in the manager log. The optional
-legacy Nginx renderer uses a single HSTS header and defaults to the current
-hostname. [HSTS specification](https://www.rfc-editor.org/rfc/rfc6797.html)
+**Turn it on** when everyone trusts the CA and HTTPS works well: set `ENABLE_HSTS=true` and a period in seconds in `HSTS_MAX_AGE` in
+`/etc/proxypermit/.env`, and restart the console. Start with a short period. Use `HSTS_INCLUDE_SUBDOMAINS=true` only if every subdomain supports
+HTTPS.
+
+**Turn it off again:** set `HSTS_MAX_AGE=0` and leave `ENABLE_HSTS=true`. Open the console once over HTTPS with every browser before you return to
+HTTP. See the [HSTS specification](https://www.rfc-editor.org/rfc/rfc6797.html).

@@ -2,10 +2,21 @@
 
 [English](../en/troubleshooting.md) · [Documentatie](README.md)
 
-Begin bij het verschijnsel. Herhaal een wijziging niet meteen wanneer het antwoord
-wegvalt: de server kan de wijziging al hebben opgeslagen. Herstel de verbinding en
-controleer eerst het daadwerkelijke resultaat.
-Voor herstel van de host of het cluster via SSH gebruik je de [herstelcommando’s](noodprocedures.md).
+Zoek hieronder je probleem op. Viel de verbinding weg tijdens het opslaan? Controleer dan eerst of de wijziging is doorgevoerd,
+voordat je haar herhaalt.
+
+| Probleem | Ga naar |
+| --- | --- |
+| De console opent niet | [Console](#de-beheerinterface-opent-niet) |
+| Je kunt niet inloggen | [Inloggen](#inloggen-is-geblokkeerd-of-een-2fa-code-wordt-geweigerd) |
+| Een website is geblokkeerd | [Geblokkeerde website](#een-website-wordt-onverwacht-geblokkeerd) |
+| Een wijziging heeft geen effect | [Wijziging niet actief](#een-opgeslagen-wijziging-is-niet-actief) |
+| De proxy start niet | [Onderbroken publicatie](#tinyproxy-start-niet-na-een-onderbroken-publicatie) |
+| Je kunt geen regels wijzigen | [Op B](#ik-kan-op-b-geen-regels-aanpassen) of [op A](#regels-op-a-zijn-na-een-herstart-alleen-lezen) |
+| Twee nodes verschillen | [Revisies en VIP](#de-nodes-tonen-verschillende-revisies-of-het-vip-verhuist-niet) |
+| Logs ontbreken | [Oudere logs](#oudere-logs-ontbreken) |
+
+Een server of cluster herstellen via SSH staat bij [Herstel via de commandoregel](noodprocedures.md).
 
 ## De beheerinterface opent niet
 
@@ -37,52 +48,31 @@ Controleer deze onderdelen afzonderlijk:
 4. **Activering:** heb je gepubliceerd of opgeslagen met herstart ingeschakeld?
 5. **Clientinstelling:** gebruikt het apparaat het bedoelde proxyadres en de juiste poort?
 
-HTTP 403 betekent dat een verzoek is geweigerd. Het vertelt op zichzelf niet
-welke regel de oorzaak was. Open **Live logs**, filter op Tinyproxy en een kleine
-periode, en vergelijk met een verzoek dat wel is toegestaan. De
-[werkinstructie](werkinstructie.md) legt domeinregels en moduswissels uit.
+De snelste controle: kies [**Adres controleren**](werkinstructie.md#een-adres-controleren) op de pagina Overzicht. Je ziet dan welke
+regel het adres toestaat of blokkeert.
+
+Een `HTTP 403` betekent dat de proxy het verzoek heeft geweigerd, maar niet waarom. Kijk in **Live logs**, kies Tinyproxy als bron en
+vergelijk met een website die wel werkt. Voor de namen van geblokkeerde websites moet het logniveau `Notice` zijn; zie
+[Logging](logging.md#wat-wordt-bewaard).
 
 ## Een opgeslagen wijziging is niet actief
 
-Open **Proxyconfiguratie → Jouw concept**. Een opgeslagen concept staat bewust los
-van de actieve configuratie. Controleer het verschil en kies **Publiceren en activeren**
-als de wijziging klaar is. Lees bij een mislukte activering de foutmelding; neem
-niet aan dat het concept actief is geworden.
+Open **Proxyconfiguratie → Jouw concept**. Een opgeslagen concept doet niets totdat je **Publiceren en activeren** kiest. Is dat
+mislukt? Dan is de vorige configuratie nog actief, en vertelt de melding waarom.
 
-Heeft iemand anders het bestand gewijzigd? Laad de nieuwste versie en controleer
-je wijziging opnieuw. Overschrijf een nieuwere versie niet alleen om een
-conflictmelding weg te krijgen.
+Heeft iemand anders het bestand gewijzigd, laad dan de nieuwste versie en maak je wijziging opnieuw.
 
 ### Tinyproxy start niet na een onderbroken publicatie
 
-Bij een beheerde installatie probeert ProxyPermit het laatst bevestigde
-beleid terug te zetten voordat Tinyproxy start. Bij een normale publicatie
-mag Tinyproxy herstarten zodra beide beleidsbestanden zijn geschreven.
-Raakt de publicatie onderbroken, dan gebruikt het herstel de opgeslagen
-kopieën van de configuratie en de filterregels. Het verwijdert ook tijdelijke
-bestanden die een onderbroken schrijfactie in `/etc/tinyproxy` heeft
-achtergelaten.
+Wordt een publicatie onderbroken, bijvoorbeeld door stroomuitval, dan herstelt ProxyPermit de laatst bevestigde regels en configuratie
+voordat Tinyproxy start. Meestal hoef je niets te doen.
 
-Meldt een publicatie dat **het nieuwe beleid actief is, maar ProxyPermit niet
-kon bevestigen dat de publicatie is voltooid**? Dan raakte de schijf meestal vol
-of faalde de laatste stap. Maak eerst ruimte vrij. Tot een systeembeheerder de
-node heeft gecontroleerd, kan een herstart van Tinyproxy het vorige beleid
-terugzetten.
+| Melding | Wat het betekent en wat je doet |
+| --- | --- |
+| **Beleidsherstel nodig** | Het herstellen is niet gelukt. Je concepten blijven bewaard, maar je kunt niets wijzigen totdat een systeembeheerder de node heeft gecontroleerd. Ook upgrades, terugdraaien en verwijderen wachten daarop. |
+| Het nieuwe beleid is actief, maar ProxyPermit **kon niet bevestigen dat de publicatie is voltooid** | Meestal is de schijf vol. Maak eerst ruimte vrij. Totdat dit is opgelost, kan een herstart de vorige regels terugbrengen. |
 
-Staat er **Beleidsherstel nodig** bij **Proxyconfiguratie**? Concepten blijven
-bewaard. Je kunt weer wijzigingen aanbrengen nadat een systeembeheerder de
-node heeft hersteld.
-Op gekoppelde nodes meldt **Beleidssynchronisatie** ook wanneer de synchronisatie
-op lokaal herstel wacht. Open voor diagnose het beheeradres van die node.
-De uninstaller wacht ook op herstel, zodat de controle bij het opstarten
-beschikbaar blijft.
-Een beheerde upgrade of het terugzetten van een release op een beschermd
-cluster stopt vóór de back-up van de actieve bestanden. Rond het herstel op
-de getroffen node af en probeer de handeling opnieuw.
-Ook het terugzetten van een installatieback-up wacht op beleidsherstel.
-Komt tijdens het pauzeren van de console of synchronisatietimer een
-onderbroken publicatie aan het licht, dan starten de eerder actieve diensten
-weer en wordt de installatieback-up niet teruggezet.
+Bij twee servers toont **Beleid synchroniseren** dat er wordt gewacht. Los dit op de node op die het probleem heeft.
 
 Voer deze opdrachten uit via directe SSH naar de getroffen node.
 
@@ -93,24 +83,21 @@ sudo df -h /etc/tinyproxy
 sudo df -i /etc/tinyproxy
 ```
 
-Meldt het herstel een fout? Bewaar dan de bestanden in
-`/etc/tinyproxy/.proxypermit-config-backups` en lees de melding in het
-logboek. Controleer bij een vol bestandssysteem de vrije ruimte en inodes.
-Controleer bij een rechtenfout of de ProxyPermit-servicegebruiker toegang heeft
-tot de beleidsmap en de back-upmap. Bekijk de bewaarde bestanden vóór een
-herstart als een herstelbestand ongeldig is of een herstelkopie ontbreekt.
-Volg op een beschermd cluster eerst
-de [noodprocedures](noodprocedures.md) voordat je een dienst herstart. Test
-na herstel een toegestane en een geblokkeerde bestemming voordat je opnieuw
-publiceert.
+1. **Schijf vol?** Maak ruimte vrij. Controleer zowel de ruimte (`df -h`) als het aantal bestanden (`df -i`).
+2. **Geen toestemming?** Het serviceaccount `proxypermit` moet de map `/etc/tinyproxy` en de back-ups daarin kunnen lezen en schrijven.
+3. **Back-up beschadigd of weg?** Bewaar de map `/etc/tinyproxy/.proxypermit-config-backups` en bekijk de bestanden daarin voordat je
+   iets herstart.
+4. Start de dienst opnieuw. Volg bij beveiligde HA eerst [Herstel](noodprocedures.md).
+5. Test een toegestaan en een geblokkeerd adres voordat je opnieuw publiceert.
 
 ## Ik kan op B geen regels aanpassen
 
-Dat is normaal bij een gekoppelde back-upnode. Pas gedeeld beleid op A aan, ook wanneer
-B het VIP heeft. Herstel A als deze niet beschikbaar is. Trek de koppeling niet in
-om de beperking te omzeilen. Op een beschermd cluster kan een systeembeheerder
-[filterregels op B beheren](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat)
-zolang A bevestigd uit staat; het clusteroverzicht toont wat er ontbreekt.
+Zo hoort het: bij twee servers wijzig je gedeelde regels op A, ook terwijl B het gedeelde adres heeft. Werkt A niet, herstel die dan.
+Verwijder de koppeling niet alleen om te kunnen wijzigen.
+
+Met beveiligde HA kan een systeembeheerder
+[de regels op B beheren](beveiligde-ha.md#filterregels-op-b-beheren-terwijl-a-uit-staat) terwijl A uit staat. Het clusteroverzicht toont
+wat daarvoor nog ontbreekt.
 
 ## Regels op A zijn na een herstart alleen-lezen
 
@@ -121,30 +108,26 @@ terug of wacht B op jouw keuze.
 
 ## De nodes tonen verschillende revisies of het VIP verhuist niet
 
-Een revisie is een kenmerk waarmee je een versie van het beleid herkent. Geef B tijd voor de volgende ophaalronde.
-Controleer daarna het laatste succesvolle contact en foutmeldingen op beide
-nodes. Controleer of de wijziging echt op A is gepubliceerd en de nodes nog gekoppeld zijn.
+**Verschillende revisies.** Een revisie is de versie van de gedeelde regels. B haalt een nieuwe na een moment op. Blijft het verschil?
+Controleer op beide nodes het laatste contact en eventuele fouten, en of de wijziging echt op A is gepubliceerd.
 
-Controleer bij overnameproblemen welke host het VIP daadwerkelijk heeft en test
-verkeer via dat adres. Een verouderde of onbekende status bewijst niet dat een
-node gezond is. Laat de hostbeheerder Keepalived en netwerk-/firewallinstellingen
-controleren met de [beheerdershandleiding](beheer.md).
+**Het gedeelde adres verhuist niet.** Controleer op de servers welke node het heeft en test de proxy via dat adres. De opdrachten staan in de
+[beheerdershandleiding](beheer.md#een-storing-onderzoeken).
 
-Open op een beschermd cluster een rechtstreekse beheersessie naar elke
-bereikbare node. Controleer het cluster met `sudo corosync-quorumtool -s` en
-`sudo crm_mon --one-shot --failcounts`. Meldt Corosync `WaitForAll` met
-`Activity blocked` terwijl de witness verbonden is? Volg de
-[noodprocedures](noodprocedures.md) om het clusterlidmaatschap te herstellen.
-Draait Tinyproxy terwijl het VIP gestopt is? Noteer het tijdstip en de
-foutreden van de VIP-monitor voor het onderzoek.
+**Met beveiligde HA** kijk je op elke node ook naar het cluster:
+
+```bash
+sudo corosync-quorumtool -s
+sudo crm_mon --one-shot --failcounts
+```
+
+Zie je `WaitForAll` met `Activity blocked`, of is het VIP gestopt terwijl de proxy werkt? Ga dan verder bij
+[Een gestopt of haperend VIP onderzoeken](beveiligde-ha.md#een-gestopt-of-haperend-vip-onderzoeken).
 
 ## Oudere logs ontbreken
 
-Kies een kortere periode en controleer de gekozen bron. Standaard wordt audit-/beheerlogging
-maximaal 30 dagen bewaard en Tinyproxy-/verkeerslogging 7 dagen. Schijflimieten
-kunnen records eerder verwijderen. Exports, oude systeemlogs en eigen bestanden
-hebben afzonderlijk beleid. Lees een melding over onvolledige resultaten voordat
-je aanneemt dat er geen passende gebeurtenissen zijn. Zie [Logging](logging.md).
+Audit- en beheerlogs blijven 30 dagen bewaard en proxyverkeer 7 dagen, of korter als de opslaglimiet is bereikt. Controleer de gekozen bron
+en kies een kortere periode. Meldt de console dat een resultaat onvolledig is, dan kan er meer zijn. Zie [Logging](logging.md).
 
 ## Wat vermeld je in een hulpvraag?
 

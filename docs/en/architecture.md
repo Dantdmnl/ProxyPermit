@@ -1,68 +1,79 @@
-# Architecture and HA
+# Architecture
 
 [Nederlands](../nl/architecture.md) · [Documentation](README.md)
 
-## Current design
+**For:** developers, and administrators who want to know how the parts fit together.
 
-ProxyPermit runs a Flask management console alongside Tinyproxy. The console
-handles accounts, filter rules, configuration drafts, and logs. Tinyproxy
-handles client traffic. The management console has its own listening address
-and access controls. The proxy configuration editor validates the structure
-and consistency of native configuration. Available directives depend on the
-Tinyproxy build. HTTPS CONNECT exposes the tunnel destination and port, while
-the encrypted HTTP paths and headers inside the tunnel remain opaque.
+## The parts
 
-The installer supports one node or two nodes with Keepalived. New HA deployments
-pair a primary policy writer A with standby B over pinned TLS. Publishing on A
-replicates filters and shared Tinyproxy directives automatically. Upgrades can
-retain existing legacy synchronization.
-The application separates staged drafts from active configuration and restores
-the previous files when activation fails. Service health after activation and
-successful client traffic are separate checks.
+| Part | Task |
+| --- | --- |
+| Tinyproxy | Handles the traffic of your devices and applies the filter rules |
+| ProxyPermit console | A web application (Flask) for accounts, rules, settings and logs. It never handles proxy traffic. |
+| systemd | Starts both, restarts them after a failure and runs the scheduled jobs |
+| Helpers with root rights | Do the few things the console may not do itself, such as restarting Tinyproxy or installing an update. They accept only fixed actions. |
+
+The console and the proxy each have their own address, port and access rules. If the console stops, the proxy keeps
+working with its last rules.
+
+## From draft to active
+
+1. A **draft** is stored apart from the files that Tinyproxy uses.
+2. **Publishing** checks the draft, makes a restore point and replaces the configuration and the filter rules together.
+3. Tinyproxy restarts, or [reloads only the filter](administration.md#optional-filter-reload). If that fails, the previous
+   files return.
+4. After a power failure halfway, the last confirmed version is restored before Tinyproxy starts.
+
+If two people change the same thing, the second one gets a message instead of overwriting the first.
+
+Tinyproxy sees only the name and port of an HTTPS website. The page and its contents are encrypted. Which settings are
+available depends on the installed version of Tinyproxy.
+
+## Two servers
+
+Two tasks are kept apart: **who changes the rules** and **who handles the traffic**.
+
+- Node A is the only one that changes shared rules. B fetches them over an encrypted connection and applies them itself.
+- Keepalived decides which node has the shared address. That can be B, without B being allowed to change rules.
+
+With only two nodes, neither can tell whether the other has failed or only the connection between them. That is why there
+are two forms:
+
+| | Ordinary HA | Protected HA (experimental) |
+| --- | --- | --- |
+| Moves the address after a failure | Keepalived | Keepalived, controlled by Pacemaker |
+| Two active nodes at the same time | Possible when the network between them fails | Prevented by a third server and fencing |
+| Rules when A is off | Read only on B | An administrator can take over on B |
+
+See [High availability](high-availability.md) and [Protected HA](protected-ha.md).
+
+**Other solutions that people ask about:** Proxmox HA can start a virtual machine on another host, but does not check whether
+the proxy works. A load balancer such as HAProxy is useful only if one server cannot handle the traffic. Older installations
+can still use the earlier synchronization, in which both nodes could change rules; new ones do not.
 
 ## Web server
 
-Gunicorn is the default WSGI server. Granian is an optional Rust HTTP server
-running the same Flask application. The entry point for both is
-`python -m app.runtime.server`. Choose Granian with `--server granian` or install
-`requirements/granian.txt` and set `APP_SERVER=granian`. Granian uses one
-blocking thread per worker. Performance depends on workload and needs a
-representative benchmark.
+The console runs on Gunicorn. Granian, written in Rust, is an optional alternative for the same application. Both support
+HTTPS and a reverse proxy; see [Choose a web server](installation.md#choose-a-web-server). We have not compared
+their speed.
 
-Both servers support direct TLS on a TCP listener and can run behind a reverse
-proxy. For a Granian Unix socket, grant the reverse-proxy worker
-access through the appropriate group with socket permissions of `0660`.
+To run the console during development, install `requirements/granian.txt` and use:
 
-## High availability
+```bash
+python -m app.runtime.server --backend granian
+```
 
-| Layer | Component | Responsibility |
-| --- | --- | --- |
-| Local process recovery | systemd | Restarts the manager or proxy on the same host. |
-| Virtual IP failover | Keepalived / VRRP | Moves the proxy address between nodes based on health. |
-| TCP load balancing | HAProxy, if required | Distributes connections when multiple active backends are needed. |
-| VM recovery | Proxmox HA, if used | Can restart a VM elsewhere after host loss. |
-| Cluster resource management | Pacemaker / Corosync, if required | Requires explicit quorum and fencing design. |
-| Policy distribution | Primary A with pinned-TLS standby pulls | Shared policy replicates automatically after pairing. Legacy sync remains a separate compatibility path. |
+`APP_BIND` and `APP_WORKERS` set the address and number of processes, and `--check` only shows the command. If Granian listens
+on a Unix socket, give the reverse proxy access through its group, with mode `0660`.
 
-VRRP controls address ownership. It cannot enforce a single policy writer
-during a network partition. Legacy bidirectional sync also cannot establish
-consensus. Managed replication uses one authoritative writer A and revision-checked
-activation on B. Each node keeps its last active
-configuration if management is unreachable. VIP failover does not promote B
-into a policy writer. Management-plane failover and quorum/fencing remain
-separate design work.
+## The code
 
-## Roadmap and verification
+| Folder | Contents |
+| --- | --- |
+| `app/core` | Rules, configuration, accounts and file locking, independent of the web framework |
+| `app/web` | The web application: pages, sign-in, audit log and the link to systemd |
+| `app/runtime` | Chooses the web server |
+| `scripts/deploy` | Installation, upgrades and the helpers with root rights |
+| `tests` | Tests for Python, JavaScript and the browser |
 
-1. Keep software rollback separate from policy rollback and verify client
-   traffic during activation.
-2. Extend the forms for client networks, destination policy, and upstreams.
-   Preserve comments and order and protect credentials in shareable output.
-3. Track rollout health and configuration versions per node.
-4. Validate process failure, host loss, and network partitions on separate hosts.
-
-`python scripts/dev/test.py` uses isolated fixture files. Run
-`python scripts/dev/check_server.py --backend gunicorn` or `--backend granian`
-to test a real server on a temporary loopback port. The
-[verification report](verification.md) distinguishes WSL lab tests from checks
-that still require separate hosts.
+The [verification report](verification.md#reproduce-the-checks) shows how to run the tests.

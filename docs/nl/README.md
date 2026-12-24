@@ -2,9 +2,9 @@
 
 [English](../en/README.md) · [ProxyPermit op GitHub](https://github.com/Dantdmnl/ProxyPermit)
 
-Met ProxyPermit beheer je een Tinyproxy-server via een webinterface. Je bepaalt
-welke apparaten de proxy mogen gebruiken en welke websites zij mogen bereiken.
-Je kunt ook logs bekijken en twee servers gebruiken die elkaar bij uitval overnemen.
+Met ProxyPermit beheer je een Tinyproxy-server via een webinterface. Je bepaalt welke
+apparaten de proxy mogen gebruiken en welke websites zij mogen bereiken, en je ziet in de
+logs wat er gebeurt. Met twee servers neemt de ene het over als de andere uitvalt.
 
 ## Wat wil je doen?
 
@@ -14,23 +14,25 @@ Je kunt ook logs bekijken en twee servers gebruiken die elkaar bij uitval overne
 | Ik wil een website toevoegen, regels importeren of instellingen wijzigen | [De interface gebruiken](werkinstructie.md) |
 | Ik wil ProxyPermit installeren, bijwerken of verwijderen | [Installeren](installatie.md) |
 | Ik wil weten welke pakketten nodig zijn en waarop ProxyPermit is getest | [Vereisten en geteste platformen](vereisten.md) |
+| Ik wil weten wat elk account mag | [Gebruikers en rollen](rollen.md) |
+| Ik beheer een server: back-ups, updates, inloggen en HTTPS | [Beheerdershandleiding](beheer.md) |
 | Ik wil twee servers die elkaar kunnen overnemen | [Hoge beschikbaarheid](hoge-beschikbaarheid.md) |
+| Ik wil voorkomen dat beide servers tegelijk actief zijn | [Beveiligde HA](beveiligde-ha.md) (experimenteel) |
 | Iets werkt niet | [Problemen oplossen](problemen-oplossen.md) |
-| Ik moet een host of onderbroken clusterbewerking via SSH herstellen | [Herstelcommando’s](noodprocedures.md) |
+| Ik moet een server of cluster via SSH herstellen | [Herstelcommando’s](noodprocedures.md) |
 | Ik heb een beveiligingsprobleem gevonden | [Meld het vertrouwelijk](https://github.com/Dantdmnl/ProxyPermit/security/policy) |
 | Ik begrijp een technische term niet | [Begrippen uitgelegd](begrippen.md) |
 
-## Voor de systeembeheerder
+## Twee adressen
 
-Gebruik na installatie de [beheerdershandleiding](beheer.md) om toegang te
-controleren, verkeer te testen en back-ups voor te bereiden. De
-[logginghandleiding](logging.md) legt uit wat wordt vastgelegd, hoelang dat wordt
-bewaard en hoe je het terugvindt.
+ProxyPermit heeft twee adressen die je makkelijk verwart:
 
-Het beheeradres en het proxyadres hebben verschillende functies. In de
-beheerinterface pas je instellingen aan. Apparaten gebruiken het proxyadres om
-websites te bereiken. Een beheeraccount aanmaken stelt de proxy op een apparaat
-niet automatisch in.
+- **De console** is de website waar je de instellingen beheert. Je opent hem in je browser
+  en logt in.
+- **De proxy** is het adres dat apparaten gebruiken om websites te bereiken, meestal op
+  poort 3128.
+
+Een account voor de console stelt de proxy op een apparaat niet in.
 
 ## Voor ontwikkelaars
 
@@ -39,9 +41,7 @@ niet automatisch in.
 - [Releases en CI](releases.md) beschrijft controles en het maken van releases.
 - [Documentatiewebsite](documentatiewebsite.md) legt lokaal bekijken en publiceren uit.
 - [Verificatie](verification.md) beschrijft wat daadwerkelijk is getest.
-- De [roadmap](vervolgwerk.md) maakt onderscheid tussen beschikbare, experimentele en geplande functies.
+- De [roadmap](vervolgwerk.md) toont wat beschikbaar, experimenteel en gepland is.
 
 Deze pagina's volgen `main`, inclusief werk dat nog niet is uitgebracht.
 Gebruik voor een oudere versie de documentatie die bij die release hoort.
-
-[Gebruikers en rollen](rollen.md) legt uit welke rechten bij welk werk passen.

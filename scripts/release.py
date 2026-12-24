@@ -246,7 +246,7 @@ def publish(tag, run_id, repository, dry_run=False):
                      'experimental HA provisioning is not production-ready.\n\n' + notes)
         notes += '\n[English documentation](https://dantdmnl.github.io/ProxyPermit/en/) · [Nederlandse documentatie](https://dantdmnl.github.io/ProxyPermit/nl/)\n'
         notes += '\nFor an existing installation, review the upgrade plan first. Pass your existing `--install-dir` if it differs from the default.\n'
-        notes += '\nOS-prepared quorum/fencing clusters require [protected-cluster maintenance](https://dantdmnl.github.io/ProxyPermit/en/administration/#maintenance-on-an-os-protected-cluster) instead of the ordinary upgrade commands below.\n'
+        notes += '\nOS-prepared quorum/fencing clusters require [protected-cluster maintenance](https://dantdmnl.github.io/ProxyPermit/en/protected-ha/#maintenance) instead of the ordinary upgrade commands below.\n'
         notes += '\n```sh\nsudo bash install.sh --upgrade --plan\nsudo bash install.sh --upgrade --apply\n```\n'
         output = work / 'assets'
         subprocess.run(['gh', 'run', 'download', run_id, '--repo', repository, '--name',

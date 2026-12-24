@@ -2,14 +2,10 @@
 
 [English](../en/getting-started.md) · [Documentatie](README.md)
 
-Hier lees je hoe je voor het eerst inlogt en de juiste node kiest. Je hebt het
-adres van de beheerinterface en een gebruikersaccount nodig. Die krijg je van
-je systeembeheerder.
+Log voor het eerst in en voeg je eerste regel toe. Je hebt het adres van de beheerinterface
+en een account nodig; die krijg je van je systeembeheerder.
 
-Met de rol **Monitor** kun je status, regels en logs bekijken. Als
-**Proxybeheerder** of **Systeembeheerder** kun je ook regels toevoegen en wijzigen.
-
-Moet je ProxyPermit nog installeren? Volg dan eerst de
+Is ProxyPermit nog niet geïnstalleerd? Begin dan bij de
 [installatiehandleiding](installatie.md).
 
 ## 1. Gebruik het juiste adres
@@ -37,45 +33,37 @@ Stuur wachtwoorden, QR-codes voor 2FA en koppelcodes nooit mee in een supporttic
 
 ## 3. Controleer op welke node je werkt
 
-**Overzicht** toont de node en de status van Tinyproxy. Een node is één server.
-Heeft jouw installatie twee gekoppelde nodes? Dan pas je gedeelde regels aan op
-**node A**. **Node B** ontvangt de wijzigingen automatisch en toont dat de
-regels daar alleen-lezen zijn. Bij één zelfstandige node werk je op die node.
+**Overzicht** toont of de proxy draait. Heb je één server, ga dan meteen door naar stap 4.
 
-Bij een storing kan een andere node het verkeer overnemen. Dat maakt B niet de
-node waarop je gedeelde regels aanpast. Lees [Hoge beschikbaarheid](hoge-beschikbaarheid.md).
+Heb je twee servers, dan zie je ook of je op **node A** of **node B** werkt. Regels wijzig
+je op A. B ontvangt ze automatisch en toont dat de regels daar alleen-lezen zijn, ook als B
+het verkeer afhandelt. Lees [Hoge beschikbaarheid](hoge-beschikbaarheid.md).
 
 ## 4. Voeg één regel toe
 
-Hiervoor heb je de rol **Proxybeheerder** of **Systeembeheerder** nodig.
-Met de rol **Monitor** kun je regels bekijken. Lees meer over [rollen](rollen.md).
+Hiervoor heb je de rol **Proxybeheerder** of **Systeembeheerder** nodig. Een **Monitor** kan
+de regels alleen bekijken. Zie [Gebruikers en rollen](rollen.md).
 
-Controleer eerst onder **Proxyconfiguratie → Allowlist of blocklist** welke
-filtermodus actief is. Een monitor kan deze pagina niet openen; vraag bij
-twijfel een proxybeheerder. De gekozen modus bepaalt wat een regel doet:
+Wat een regel doet, hangt af van de modus onder **Proxyconfiguratie → Allowlist of
+blocklist**:
 
-- Een allowlist laat overeenkomende bestemmingen toe en blokkeert de rest.
-- Een blocklist blokkeert overeenkomende bestemmingen en laat de rest toe.
+- **Allowlist:** alleen de bestemmingen in de lijst zijn toegestaan.
+- **Blocklist:** de bestemmingen in de lijst zijn geblokkeerd, de rest is toegestaan.
 
-Het effect van een regel hangt dus af van de actieve filtermodus.
+1. Kies **Nieuwe regel** op de pagina Overzicht.
+2. Laat **Domeinnaam** staan en vul een website in, bijvoorbeeld `www.example.com`.
+3. Voeg een omschrijving toe, zodat anderen weten waarom de regel er is.
+4. Laat **Tinyproxy na het opslaan herstarten** aangevinkt en kies **Regel opslaan**. Wacht
+   op de melding dat de regel actief is. De herstart kan verbindingen kort onderbreken.
+5. Test op een apparaat dat de proxy gebruikt: open een website die moet werken en een die
+   niet mag werken.
 
-1. Kies op de zelfstandige node of op A voor **Nieuwe regel**.
-2. Kies **Domeinnaam** en vul een echte testbestemming in die je beheert.
-3. Beschrijf waarom de regel nodig is.
-4. Controleer de melding onder het invoerveld. Laat **Tinyproxy na het opslaan
-   herstarten** aangevinkt als je de wijziging nu wilt toepassen en kies
-   **Regel opslaan**. Wacht op de melding dat de regel is opgeslagen en de
-   herstart is voltooid. Een herstart kan actieve verbindingen onderbreken.
-5. Test vanaf een apparaat dat de proxy daadwerkelijk gebruikt. Controleer een
-   toegestane én een geblokkeerde bestemming. De beheerinterface openen is geen
-   test van het proxyverkeer.
-6. Controleer bij gekoppelde HA-nodes onder **Instellingen → Hoge beschikbaarheid
-   (HA) → Beleid synchroniseren** of de gepubliceerde revisie op A overeenkomt
-   met de toegepaste revisie op B. Synchronisatie kan even duren.
+`example.com` geldt alleen voor precies die naam en niet voor `www.example.com`. Gebruik
+`*.example.com` om alle subdomeinen mee te nemen. Zie
+[Hoe filterregels werken](werkinstructie.md#hoe-filterregels-werken).
 
-De regel `example.com` geldt alleen voor precies die naam, dus niet voor
-`www.example.com`. `*.example.com` neemt alle subdomeinen mee. Dit zijn voorbeelden,
-geen websites die je moet toestaan. Zie [Hoe filterregels werken](werkinstructie.md#hoe-filterregels-werken).
+Heb je twee servers? Controleer dan onder **Instellingen → Hoge beschikbaarheid (HA) →
+Beleid synchroniseren** of B de wijziging heeft ontvangen. Dat kan even duren.
 
 Iets fout gedaan? Kies **Geschiedenis** boven de regels om elke wijziging te bekijken
 en [terug te draaien](werkinstructie.md#regelwijzigingen-bekijken-en-terugdraaien).
@@ -88,8 +76,7 @@ en [terug te draaien](werkinstructie.md#regelwijzigingen-bekijken-en-terugdraaie
 | Een configuratieconcept opslaan | De server bewaart het, maar Tinyproxy gebruikt nog de actieve versie |
 | Publiceren en activeren | De gecontroleerde configuratie wordt toegepast en Tinyproxy herstart |
 
-Regelvensters hebben ook een herstartkeuze. Een regel opslaan zonder herstart
-activeert het nieuwe beleid niet. Let op het resultaat dat de interface toont.
+Een regel die je zonder herstart opslaat, is bewaard maar nog niet actief.
 
 Lees daarna de [werkinstructie](werkinstructie.md) voor importeren, filtermodi,
 logs en accountinstellingen. Is het resultaat anders dan verwacht? Begin bij

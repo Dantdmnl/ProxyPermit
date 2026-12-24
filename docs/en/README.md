@@ -2,9 +2,9 @@
 
 [Nederlands](../nl/README.md) · [ProxyPermit on GitHub](https://github.com/Dantdmnl/ProxyPermit)
 
-ProxyPermit helps you manage a Tinyproxy server through a web interface. You
-choose which devices may use the proxy and which websites they may reach.
-You can also inspect logs and use two servers for automatic takeover.
+ProxyPermit helps you manage a Tinyproxy server through a web interface. You choose which
+devices may use the proxy and which websites they may reach, and you can see what
+happens in the logs. With two servers, one takes over when the other fails.
 
 ## What do you want to do?
 
@@ -14,21 +14,24 @@ You can also inspect logs and use two servers for automatic takeover.
 | I want to add a website, import rules or change settings | [Using the console](user-guide.md) |
 | I want to install, update or remove ProxyPermit | [Installation](installation.md) |
 | I want to check dependencies or platform coverage | [Requirements and tested platforms](requirements.md) |
+| I want to know what each account may do | [Users and roles](roles.md) |
+| I manage a server: backups, updates, sign-in and HTTPS | [Administrator guide](administration.md) |
 | I want two servers to take over from each other | [High availability](high-availability.md) |
+| I want to prevent both servers from being active at once | [Protected HA](protected-ha.md) (experimental) |
 | Something is not working | [Troubleshooting](troubleshooting.md) |
-| I need to recover a host or an interrupted cluster operation over SSH | [Recovery commands](recovery.md) |
+| I need to recover a server or cluster over SSH | [Recovery commands](recovery.md) |
 | I found a security problem | [Report it privately](https://github.com/Dantdmnl/ProxyPermit/security/policy) |
 | I do not recognize a technical term | [Terms explained](glossary.md) |
 
-## For the administrator
+## Two addresses
 
-After installation, use the [administrator guide](administration.md) to check
-access, test client traffic and prepare backups. The [logging guide](logging.md)
-explains what is recorded, how long it is kept and how to search it.
+ProxyPermit has two addresses that are easy to confuse:
 
-The console address and the proxy address serve different purposes. Your browser
-opens the console to manage settings; client devices use the proxy address to
-reach websites. Creating a console account does not configure a client device.
+- **The console** is the website where you manage settings. You open it in your browser
+  and sign in.
+- **The proxy** is the address that devices use to reach websites, usually on port 3128.
+
+An account for the console does not set up the proxy on a device.
 
 ## For contributors
 
@@ -37,9 +40,7 @@ reach websites. Creating a console account does not configure a client device.
 - [Releases and CI](releases.md) covers checks and packaging.
 - [Documentation website](documentation-site.md) explains previewing and publishing.
 - [Verification](verification.md) records what has actually been tested.
-- [Roadmap](planned-work.md) distinguishes available, experimental and planned capabilities.
+- [Roadmap](planned-work.md) shows what is available, experimental and planned.
 
 These pages follow `main`, including work that has not been released yet.
 For an older version, consult the documentation shipped with that release.
-
-[Users and roles](roles.md) explains which permissions each account needs.

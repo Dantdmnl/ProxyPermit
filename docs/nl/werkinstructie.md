@@ -2,37 +2,44 @@
 
 [English](../en/user-guide.md) · [Documentatie](README.md)
 
-Deze instructie volgt de knoppen in de webinterface. De schermafbeeldingen komen uit
-een afzonderlijke voorbeeldinstallatie; adressen, accounts en regels zijn geen
-productiegegevens. Installatie- en herstelcommando's staan in de
-[beheerdershandleiding](beheer.md).
+Voor iedereen die met de webinterface werkt: inloggen, regels beheren, instellingen publiceren en logs
+lezen. De schermafbeeldingen komen uit een voorbeeldinstallatie.
 
-Nieuw in de interface? Begin bij [Eerste stappen](eerste-stappen.md). Onbekende
-termen vind je bij [Begrippen uitgelegd](begrippen.md).
+| Wat wil je doen? | Ga naar |
+| --- | --- |
+| Uitzoeken waarom een website niet werkt | [Een adres controleren](#een-adres-controleren) |
+| Een bestemming toestaan of blokkeren | [Een regel toevoegen](#een-bestemmingsregel-toevoegen) |
+| Een wijziging terugdraaien | [Wijzigingen bekijken en terugdraaien](#regelwijzigingen-bekijken-en-terugdraaien) |
+| Veel regels tegelijk toevoegen | [Regels importeren of exporteren](#regels-importeren-of-exporteren) |
+| Wijzigen wat een match betekent | [Wisselen tussen allowlist en blocklist](#wisselen-tussen-allowlist-en-blocklist) |
+| Zien wat er is gebeurd | [Logs lezen](#logs-bekijken-en-problemen-onderzoeken) |
+| Je wachtwoord wijzigen of 2FA gebruiken | [Je account](#accounts-wachtwoorden-en-optionele-2fa) |
 
-Klik op een schermafbeelding om die te vergroten. Blader met de pijltjes en sluit met **×** of **Escape**.
+Nieuw hier? Begin bij [Eerste stappen](eerste-stappen.md). Onbekende woorden staan bij
+[Begrippen uitgelegd](begrippen.md), en de [beheerdershandleiding](beheer.md) gaat over de server zelf.
+
+Klik op een schermafbeelding om die te vergroten. Blader met de pijltjes en sluit met **×** of
+**Escape**.
 
 ## Voor je begint
 
-Vraag de beheerder om het beheeradres en een persoonlijk account. De beheerconsole
-is iets anders dan de proxyverbinding, die meestal poort 3128 gebruikt. Gebruik
-het vertrouwde beheernetwerk en het HTTPS-adres van je organisatie. Negeer geen
-certificaatwaarschuwingen.
+Vraag je beheerder om het adres van de console en een eigen account. De console is iets anders dan de
+proxy die apparaten gebruiken, meestal op poort 3128. Waarschuwt je browser voor het certificaat, ga dan
+niet verder maar vraag het je beheerder.
 
-Je account heeft een [rol](rollen.md): monitor, proxybeheerder of systeembeheerder.
-Voor sommige stappen heb je proxy- of systeembeheerdersrechten nodig. Accounts,
-wachtwoorden, 2FA en rollen blijven lokaal op iedere node.
+Je account heeft een [rol](rollen.md): monitor, proxybeheerder of systeembeheerder. De rol bepaalt welke
+acties je kunt gebruiken. Bij twee servers heeft elke node eigen accounts en wachtwoorden.
 
 ## Inloggen en de weg vinden
 
 1. Open het beheeradres en kies **NL** of **EN**. Met de themaknop wissel je
    tussen de lichte en donkere weergave.
-2. Vul gebruikersnaam en wachtwoord in. Met het oogje kun je het ingevulde wachtwoord bekijken.
+2. Vul je gebruikersnaam en wachtwoord in. Met het oogje zie je wat je hebt getypt.
 3. Gebruikt je account 2FA? Vul de actuele zescijferige code uit je authenticator
    in. Je kunt ook een volledige code plakken.
 4. Open **Overzicht** voor diensten en bestemmingsregels, **Proxyconfiguratie**
    voor concepten en activering, of **Instellingen** voor HA en accounts.
-   **Live logs** opent boven de huidige pagina; je verlaat die pagina niet.
+   **Live logs** opent boven de huidige pagina.
 5. Druk op **Ctrl+K** (**Cmd+K** op een Mac) of kies **Zoeken** in de zijbalk om
    een pagina, instelling of actie te vinden, of om vanaf elke pagina de
    filterregels te doorzoeken.
@@ -42,6 +49,9 @@ Op **Overzicht** filteren de tellers boven de regels de lijst: kies
 zien. **Recente activiteit** toont de laatste wijzigingen van regels,
 configuratie en accounts en de laatste aanmeldingen uit het auditlogboek. Kies een
 regelwijziging om te zien [wat er veranderde en die terug te draaien](#regelwijzigingen-bekijken-en-terugdraaien).
+
+Een venster sluit je met **Escape** of door ernaast te klikken. Had je al iets ingevuld, dan vraagt de
+console eerst of je dat wilt weggooien.
 
 Functies met het label **Gepland** bestaan nog niet. Kies er een om te lezen wat
 de functie gaat doen, wat je nu kunt gebruiken en wat de status is op de
@@ -66,14 +76,12 @@ de functie gaat doen, wat je nu kunt gebruiken en wat de status is op de
 | Clients via het VIP bedienen | Wanneer deze node het VIP heeft | Na overname, wanneer deze node het VIP heeft |
 | Accounts en 2FA beheren | Lokale accounts | Afzonderlijke lokale accounts |
 
-Het VIP kan van eigenaar wisselen. Daarmee verhuist het recht om gedeeld beleid
-te wijzigen niet van A naar B. De blijvende melding op B legt dit uit. Zowel de
-interface als de server blokkeren pogingen om daar regels te wijzigen.
+Het gedeelde adres (VIP) kan naar B verhuizen als A uitvalt. B handelt het verkeer dan af met de laatst
+ontvangen regels, maar regels wijzigen doe je nog steeds op A. De melding op B herinnert je daaraan.
 
-Is A onbereikbaar? B blijft het laatst succesvol toegepaste beleid gebruiken.
-Herstel A voordat je gedeeld beleid wijzigt, of laat een systeembeheerder op een
-beschermd cluster [de filterregels op B overnemen](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat). Trek de koppeling niet in om de
-leesbeperking te omzeilen.
+Is A langer onbereikbaar? Herstel die eerst. Op een cluster met
+[beveiligde HA](beveiligde-ha.md#filterregels-op-b-beheren-terwijl-a-uit-staat) kan een systeembeheerder
+de regels intussen op B beheren. Verwijder de koppeling niet alleen om te kunnen wijzigen.
 
 ## Hoe filterregels werken
 
@@ -132,32 +140,28 @@ de opgeslagen regels het adres toestaan of blokkeren, en welke regels passen.
 1. Kies op de zelfstandige node of op A **Nieuwe regel**.
 2. Gebruik **Domeinnaam** voor normale bestemmingen. `example.com` geldt voor
    dat domein; `*.example.com` neemt ook de subdomeinen mee.
-3. Voeg eventueel een omschrijving toe die de reden uitlegt. Gebruik
-   **Opmerking** voor een tussenkop. Gebruik regex alleen als je het ingestelde
-   POSIX-patroontype begrijpt.
-4. Wacht op de validatie naast de invoer en los fouten op voordat je opslaat.
+3. Voeg eventueel een omschrijving toe, zodat anderen de reden begrijpen. Gebruik
+   **Opmerking** voor een tussenkop in de lijst. Gebruik regex alleen als je weet hoe dat werkt.
+4. Wacht op de controle naast de invoer en los fouten op voordat je opslaat.
 5. Laat **Tinyproxy herstarten na opslaan** aangevinkt om de wijziging toe te
    passen. Kies **Regel opslaan** en wacht op het resultaat van opslaan en herstarten.
 6. Controleer bij HA op beide nodes **Instellingen → Hoge beschikbaarheid →
-   Beleidssynchronisatie**. De gepubliceerde en toegepaste revisie moeten gelijk
-   worden. De overdracht verloopt asynchroon; een geopende regellijst op B wordt
-   automatisch ververst.
+   Beleid synchroniseren**. Na een moment tonen beide dezelfde revisie. Een regellijst
+   die op B openstaat, ververst vanzelf.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
 ![Een nieuwe bestemmingsregel](../assets/nl/new-rule.png){ loading=lazy width="520" height="554" }
 <figcaption>Voeg een domein en eventueel een omschrijving toe. De validatie staat bij de invoer.</figcaption>
 </figure>
 
-Zonder automatische herstart wordt het bestand wel opgeslagen, maar is het
-nieuwe filtergedrag daarmee nog niet actief of als gewijzigd actief beleid
-gepubliceerd. Herstart na controle via de console. Ga er niet van uit dat alleen
-opslaan de wijziging al naar B heeft gebracht.
+Zet je de herstart uit, dan is de regel wel opgeslagen maar nog niet actief, en ontvangt B hem niet.
+Herstart Tinyproxy in de console als je klaar bent.
 
 ## Regels bewerken, verwijderen en ordenen
 
 Zoek op domein, patroon of omschrijving. Met **Bewerk** wijzig je de gekozen regel.
-**Verwijder** vraagt om bevestiging: controleer welke regel je verwijdert.
-Wijzigingen kunnen de toegang van clients direct veranderen.
+**Verwijder** toont eerst om welke regel het gaat. Een wijziging kan direct gevolgen
+hebben voor wie de proxy gebruikt.
 
 Meerdere regels verwijderen doe je in één keer:
 
@@ -174,18 +178,12 @@ Meerdere regels verwijderen doe je in één keer:
 Tinyproxy verwerkt dit als één wijziging. Met **Geschiedenis** zet je alle regels
 in één stap terug.
 
-Versleep de handgreep op de zelfstandige node of A om regels te ordenen. De
-volgorde wordt automatisch naar B gepubliceerd. Heeft iemand de lijst intussen
-gewijzigd? Ververs de lijst voordat je opnieuw sleept; een oude volgorde mag nieuw
-werk niet overschrijven. Opmerkingen en ordening maken de lijst leesbaarder.
-Welke bestemmingen passen, wordt bepaald door filtermodus en patroontype, niet
-alleen door de zichtbare groepering.
+Versleep de handgreep om de volgorde te wijzigen. Dat maakt de lijst leesbaarder, maar verandert niet
+welke bestemmingen passen.
 
-Wijzigt een andere beheerder de lijst terwijl je een regel bewerkt of een
-verwijdering bevestigt? Dan wordt jouw actie geweigerd. Je invoer blijft in het
-bewerkvenster staan. Kopieer tekst die je wilt bewaren, sluit het venster, ververs
-de lijst en open de bedoelde regel opnieuw. Controleer de huidige inhoud voordat
-je het opnieuw probeert.
+Heeft iemand anders de lijst gewijzigd terwijl je bezig was? Dan wordt je actie geweigerd, zodat er niets
+wordt overschreven. Je tekst blijft in het venster staan: kopieer wat je nodig hebt, ververs de lijst en
+open de regel opnieuw.
 
 ## Regelwijzigingen bekijken en terugdraaien
 
@@ -219,10 +217,10 @@ en probeer het opnieuw.
 1. Exporteer de huidige lijst voor een grote wijziging en bewaar de download veilig.
 2. Kies **Importeren** en plak regels of open een tekstbestand. Zet iedere regel
    op een eigen regel; opmerkingen beginnen met `#`.
-3. Controleer de validatie en kies toevoegen of vervangen. Vervangen verwijdert
-   de bestaande lijst: kies dit alleen als het bestand de volledige gewenste lijst is.
-4. Controleer de herstartkeuze en bevestig. Controleer daarna resultaat,
-   servicestatus en bij HA de toegepaste revisie op B.
+3. Bekijk het resultaat van de controle en kies of je de regels toevoegt of de lijst vervangt.
+   Vervangen verwijdert alle bestaande regels; kies dat alleen voor een complete lijst.
+4. Kies of Tinyproxy herstart en bevestig. Controleer daarna het resultaat. Controleer bij HA op B
+   of dezelfde revisie actief is.
 
 Bijvoorbeeld:
 
@@ -252,62 +250,69 @@ export en bij een import.
 <figcaption>Open een tekstbestand of plak de filterregels, elk op een eigen regel. Controleer daarna de importwijze.</figcaption>
 </figure>
 
-Een export bevat bestemmingsinformatie. Volg het opslag- en verwijderbeleid van
-je organisatie; downloads hebben geen automatische bewaartermijn.
+Een export laat zien welke bestemmingen je toestaat of blokkeert. Bewaar het bestand zorgvuldig en
+verwijder het als je het niet meer nodig hebt.
 
 ## Wisselen tussen allowlist en blocklist
 
 Een **allowlist** staat passende bestemmingen toe en blokkeert de rest. Een
-**blocklist** blokkeert passende bestemmingen en staat de rest toe. Clienttoegang,
-proxy-authenticatie en CONNECT-poortbeperkingen blijven in beide modi gelden.
+**blocklist** blokkeert passende bestemmingen en staat de rest toe. In beide gevallen controleert de
+proxy nog steeds wie hem mag gebruiken en welke poorten zijn toegestaan.
 
 1. Open **Proxyconfiguratie → Allowlist of blocklist**.
 2. Kies de gewenste modus en klik op **Wijziging bekijken**.
-3. Lees de gevolgen. Bestaande regels blijven behouden en krijgen een omgekeerde
-   betekenis. Een lege allowlist blokkeert alles; een lege blocklist blokkeert geen
+3. Lees wat dit betekent. Je regels blijven staan, maar hun betekenis draait om. Een lege allowlist blokkeert alles; een lege blocklist blokkeert geen
    bestemmingen.
 4. Bevestig dat je dit begrijpt en kies **Toepassen op concept**. Er is nog niets actief.
-5. Controleer alle bestaande regels. Sla een gewijzigd filterconcept op voordat
-   je publiceert. Controleer het concept en sla het eventueel eerst op voor review.
-6. Kies **Publiceren en activeren** en bevestig de herstart. Mislukt de activering,
-   dan wordt de vorige configuratie teruggezet. Onderzoek de getoonde fout.
-7. Test vanaf een echte proxyclient zowel een bestemming die toegestaan moet
-   zijn als een bestemming die geblokkeerd moet zijn. Controleer bij HA ook de
-   toegepaste revisie op B.
+5. Loop alle regels na. Sla het concept op als iemand anders het eerst moet controleren.
+6. Kies **Publiceren en activeren** en bevestig de herstart. Mislukt dit, dan komt de vorige
+   configuratie terug en toont de console de fout.
+7. Test vanaf een apparaat dat de proxy gebruikt: één bestemming die moet werken en één die
+   geblokkeerd moet zijn. Controleer bij HA ook op B of dezelfde revisie actief is.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
 ![De gevolgen van een moduswijziging controleren](../assets/nl/filter-mode.png){ loading=lazy width="760" height="384" }
 <figcaption>Controleer het effect voordat je een andere filtermodus op je concept toepast.</figcaption>
 </figure>
 
-Is filtering uitgeschakeld, configureer dan eerst het bedoelde filterbestand.
-Deze snelkoppeling maakt niet stilzwijgend een nieuw bestand, wist geen regels,
-verandert geen patroontype en schakelt clientbeperkingen niet uit. Bij HTTPS kan
-Tinyproxy de CONNECT-bestemming filteren; URL-paden binnen de versleutelde tunnel
-zijn niet zichtbaar.
+Staat filteren uit? Stel dan eerst het filterbestand in; de modus wisselen maakt er geen aan.
 
-## Actuele status en overname controleren
+Bij HTTPS ziet de proxy alleen de naam van de website, niet de pagina. Hij kan een website daarom alleen
+in zijn geheel toestaan of blokkeren.
 
-De VIP-indicator toont eigenaarschap op de node waarvan je de console hebt
-geopend, geen garantie voor het hele cluster. **Status niet bevestigd** betekent
-dat de actuele toestand niet gecontroleerd kon worden. Een oude groene status
-is geen bewijs dat een node nog werkt.
+## Precies zien wat in je concept staat
 
-Keepalived controleert lokale HTTP-antwoorden van Tinyproxy met een tijdslimiet
-en wisselt VRRP-berichten uit. Daarmee kan ook een proxy worden afgekeurd die nog
-een luisterpoort heeft, maar niet meer antwoordt. Dit test geen externe DNS,
-achterliggende proxyservers, elke toegangsregel of volledige proxyverzoeken. Test die apart.
+**Jouw concept** op de pagina **Proxyconfiguratie** laat zien of je werk nog niet is opgeslagen, wel is
+opgeslagen maar niet actief is, of gelijk is aan de actieve configuratie. Rode regels met een min
+verdwijnen; groene regels met een plus komen erbij. Wachtwoorden zijn verborgen.
 
-Gebruik voor een geplande overnametest het [VM-testlab](vm-lab.md). Noteer
-VIP-eigenaar, clientresultaat en beleidsrevisies voor en na de test. VRRP met twee
-nodes sluit split-brain bij een netwerkonderbreking niet uit. Redundante netwerken
-en een passend fencing-ontwerp zijn afzonderlijke beheerkeuzes.
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![De werkversie controleren](../assets/nl/draft.png){ loading=lazy width="1078" height="365" }
+<figcaption>De vergelijking toont precies welke instellingen je concept toevoegt of verwijdert.</figcaption>
+</figure>
+
+Met de knoppen in het paneel sla je het concept op, publiceer je het of gooi je het weg. Een opgeslagen
+concept staat er nog als je de pagina opnieuw opent; tekst die je niet hebt opgeslagen niet. Het concept
+van de instellingen en dat van het filterbestand staan los van elkaar. Gebruik bij heel grote bestanden de
+editor om alles te zien.
+
+## De status controleren
+
+De status op **Overzicht** gaat over de node waarvan je de console open hebt. **Status niet bevestigd**
+betekent dat de console de huidige toestand niet kon controleren; een eerdere groene status zegt dan niets.
+
+Elke node controleert regelmatig of de eigen proxy antwoordt. Dat zegt niet of een bepaalde website werkt:
+test dat vanaf een apparaat dat de proxy gebruikt, of [controleer het adres](#een-adres-controleren).
+
+Bij twee servers kan de beheerder een overname oefenen in het [testlab](vm-lab.md). Bij
+[bescherming bij overname](hoge-beschikbaarheid.md#begrijp-de-bescherming-bij-overname) staat wat HA wel en
+niet voorkomt.
 
 ## Logs bekijken en problemen onderzoeken
 
-Open **Live logs** vanaf de huidige pagina. Kies bron en niveau, zoek tekst of
-gebruik **Periode** met begin- en einddatum. De datums gebruiken de lokale
-tijdzone van je browser. Pauzeer tijdens het lezen en keer daarna terug naar live.
+Open **Live logs** op elke pagina. Kies een bron en niveau, zoek op tekst of gebruik **Periode** voor een
+begin- en einddatum in je eigen tijdzone. Pauzeer de weergave tijdens het lezen en ga met de liveknop terug
+naar de nieuwste regels.
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
 ![Live logs in donkere modus met voorbeeldgebeurtenissen](../assets/nl/logs-dark.png){ loading=lazy width="1118" height="624" }
@@ -322,32 +327,26 @@ blijft open met dezelfde filters en positie als je naar een andere pagina gaat.
 <figcaption>Met vastgezette logs voeg je een regel toe en zie je het effect op hetzelfde scherm.</figcaption>
 </figure>
 
-Herkenbaar lokaal verkeer van gezondheidscontroles is standaard verborgen. Met
-**Gezondheidscontroles tonen** of een expliciete serverzoekopdracht zie je het
-wel. Waarschuwingen, fouten, externe verzoeken en niet-herkende historische
-gesloten-socketmeldingen blijven zichtbaar. Een download bevat de geselecteerde
-pagina, niet de volledige bewaarde geschiedenis.
+- Controles door de server zelf zijn verborgen. **Gezondheidscontroles tonen** laat ze zien.
+- Een download bevat de pagina die je ziet, niet alles wat is bewaard.
+- Audit- en beheerlogs blijven 30 dagen bewaard en proxyverkeer 7 dagen, tenzij de opslaglimiet eerder is
+  bereikt. Is een resultaat onvolledig, dan meldt de console dat.
 
-Beheerde logs worden standaard 30 dagen bewaard voor audit en beheer, en 7 dagen
-voor Tinyproxy-verkeer. Schijflimieten kunnen de geschiedenis verkorten. Let op
-meldingen over onvolledige resultaten en lees de [logginghandleiding](logging.md).
-Een ontbrekende logregel bewijst niet dat een actie nooit is uitgevoerd.
+Niets vinden bewijst niet dat iets niet is gebeurd: het kan ouder zijn dan de logs. Meer uitleg staat in de
+[logginghandleiding](logging.md).
 
 ## Accounts, wachtwoorden en optionele 2FA
 
-Gebruik onder **Instellingen** de knop **Wachtwoord wijzigen** voor je eigen
-account. Volg de labels voor het nieuwe wachtwoord en de bevestiging met je
-huidige wachtwoord; gevoelige acties kunnen ook je huidige authenticatorcode
-vragen. Een wachtwoordwijziging trekt oude sessies in.
+**Wijzig je wachtwoord** onder **Instellingen → Wachtwoord wijzigen**. Je hebt je huidige wachtwoord nodig
+en, als je 2FA gebruikt, je huidige code. Daarna ben je overal elders uitgelogd.
 
-Kies **2FA instellen**, bevestig je identiteit, scan de QR-code met je
-authenticator en bevestig met een verse code. 2FA is optioneel. Deel geen foto
-van de QR-code of instelsleutel. Volg bij verlies van je authenticator de
-herstelprocedure van de beheerder.
+**Zet 2FA aan** met **2FA instellen**. Scan de QR-code met je authenticator-app en bevestig met een nieuwe
+code. 2FA is optioneel, maar aanbevolen. Deel de QR-code of sleutel met niemand. Raak je je authenticator
+kwijt, dan kan je beheerder je toegang herstellen.
 
-Bekijk onder **Instellingen → Aanmeldingen** wanneer, vanaf welk IP-adres en met welke
-browser je account is gebruikt. Herken je iets niet, wijzig dan je wachtwoord en
-waarschuw je beheerder. Zie [aanmeldingen en IP-adressen](logging.md#aanmeldingen-en-ip-adressen).
+**Controleer je aanmeldingen** onder **Instellingen → Aanmeldingen**: de tijden, IP-adressen en browsers
+waarmee je account is gebruikt. Herken je iets niet, wijzig dan je wachtwoord en waarschuw je beheerder. Zie
+[aanmeldingen en IP-adressen](logging.md#aanmeldingen-en-ip-adressen).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
 ![Recente aanmeldingen met tijd, adres en browser](../assets/nl/sign-ins.png){ loading=lazy width="851" height="319" }
@@ -361,55 +360,26 @@ Systeembeheerders kunnen [een back-up van de node downloaden en terugzetten](beh
 <figcaption>Bekijk wat een back-up verandert voordat je hem terugzet, en kies de onderdelen.</figcaption>
 </figure>
 
-Gebruik persoonlijke accounts in plaats van een gedeelde beheerderslogin. Voeg
-alleen beheerders toe na controle van de bedoelde toegang. Een consoleaccount
-verwijderen verwijdert geen afzonderlijke Tinyproxy-proxy-authenticatie.
+Geef iedereen een eigen account en verwijder het als iemand vertrekt. Vraagt de proxy zelf om een
+gebruikersnaam, dan is dat een aparte lijst: een consoleaccount verwijderen verandert daar niets aan.
 
 ## Verbinding verloren tijdens een wijziging
 
-Houd het tabblad open: invoer en dialoogvensters blijven op de pagina staan.
-De console probeert automatisch opnieuw verbinding te maken. Schrijfverzoeken
-worden niet herhaald en de pagina wordt bij herstel niet herladen. Ging een
-antwoord verloren, controleer dan eerst het resultaat voordat je de actie
-herhaalt. Herladen of een nieuwe pagina openen vereist een bereikbare server.
-
-Geplande verbeteringen staan bij [Vervolgwerk](vervolgwerk.md).
-
-## Precies zien wat in je concept staat
-
-Het paneel **Jouw concept** laat zien of werk nog niet is opgeslagen, is opgeslagen
-maar nog niet actief is, of gelijk is aan de actieve configuratie. Rode minregels
-verdwijnen; groene plusregels worden toegevoegd. Ook een andere regelvolgorde in
-het Tinyproxy-configuratiebestand wordt zichtbaar. Wachtwoordhoudende instellingen worden
-in deze vergelijking afgeschermd. Controleer grote bestanden in de editor voor het configuratiebestand.
-
-<figure class="docs-figure docs-figure--wide" markdown="span">
-![De werkversie controleren](../assets/nl/draft.png){ loading=lazy width="1078" height="365" }
-<figcaption>De vergelijking toont precies welke instellingen je concept toevoegt of verwijdert.</figcaption>
-</figure>
-
-Gebruik de zichtbare actie om het betreffende concept op te slaan, te publiceren
-of te verwerpen. Een opgeslagen configuratieconcept blijft na herladen bestaan;
-niet-opgeslagen editortekst niet. Een filterconcept wordt afzonderlijk aangegeven
-en kan afzonderlijk worden verworpen. De back-upnode blijft alleen-lezen, ook wanneer
-die het VIP bedient. Op een beschermd cluster kan een systeembeheerder
-[filterregels op B beheren](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat)
-zolang A bevestigd uit staat.
+Houd het tabblad open: wat je hebt ingevuld, blijft op de pagina staan. De console probeert steeds opnieuw
+verbinding te maken en herhaalt niets vanzelf. Controleer of je wijziging is doorgevoerd voordat je het
+opnieuw probeert.
 
 ## Anti-lockoutbescherming
 
-Onder **Instellingen → Anti-lockout** zie je de vertrouwde beheernetwerken en de
-beschermde SSH-, web- en proxypoorten. Een OS-beheerder zet het profiel via de
-installer vast. De webinterface kan het vaste Allow-beheerblok niet verwijderen en kan de
-beschermde proxypoort of luisterbinding niet beperken. Deze lokale uitzonderingen
-worden niet door HA-beleid vervangen. Bij HA-verwijdering blijven de aparte
-UFW-beheerregels behouden.
+**Instellingen → Anti-lockout** toont de netwerken van waaruit de server altijd te beheren is, en de poorten
+die daarvoor open blijven. Geen enkele wijziging in de console kan die sluiten, dus je kunt jezelf niet
+buitensluiten. Bij twee servers heeft elke node een eigen lijst.
 
-Bestemmingsfilters blijven gelden: dit geeft geen onbeperkte internettoegang.
-Gebruik directe beheertoegang of een proxy-uitzondering voor het consoleadres in
-je browser. Het profiel herstelt geen routering, externe firewalls of verkeerde
-certificaten. Staat er **Nog niet ingesteld**, laat het profiel dan inrichten
-volgens de [beheerdersinstructies](beheer.md#anti-lockoutprofiel).
+Dit geeft die netwerken geen vrije toegang tot websites: de filterregels blijven gelden. Gebruikt je browser
+de proxy, maak dan een uitzondering voor het adres van de console.
+
+Staat er **Nog niet ingesteld**? Vraag de beheerder om
+[het profiel in te stellen](beheer.md#anti-lockoutprofiel).
 
 ## Op een telefoon of kleiner scherm
 

@@ -2,15 +2,10 @@
 
 [Nederlands](../nl/eerste-stappen.md) · [Documentation](README.md)
 
-This guide explains how to sign in for the first time and choose the correct
-node. You need the management console address and a user account, supplied by
-your system administrator.
+Sign in for the first time and add your first rule. You need the address of the console
+and an account; your system administrator gives you both.
 
-A **Monitor** can view status, rules and logs. **Proxy managers** and
-**System administrators** can also add and change rules.
-
-If you still need to install ProxyPermit, follow the
-[installation guide](installation.md) first.
+Is ProxyPermit not installed yet? Start with the [installation guide](installation.md).
 
 ## 1. Get the right address
 
@@ -37,42 +32,37 @@ Never send passwords, setup QR codes or pairing codes in a support ticket.
 
 ## 3. Check where you are
 
-**Overview** shows the node and service status. A node is one server. In a paired setup, shared rule changes belong on
-**node A**. **Node B**
-receives those changes automatically and shows a read-only notice.
+**Overview** shows whether the proxy is running. With one server, you can go straight on to
+step 4.
 
-The node handling traffic can change during a failure. That does not make B the
-node where you edit shared rules. See [High availability](high-availability.md).
+With two servers, the page also shows whether you are on **node A** or **node B**. You
+change rules on A. B receives them automatically and shows that its rules are read only,
+even while B handles the traffic. See [High availability](high-availability.md).
 
 ## 4. Add one rule
 
-This requires **Proxy manager** or **System administrator** rights. Monitors can
-view the rules. See [Users and roles](roles.md).
+You need the role **Proxy manager** or **System administrator** for this. A **Monitor** can
+only view the rules. See [Users and roles](roles.md).
 
-Check the active mode under **Proxy configuration → Allowlist or blocklist**.
-Monitors cannot open this page; ask a proxy manager if unsure. The mode determines
-what a rule does:
+What a rule does depends on the mode, shown under **Proxy configuration → Allowlist or
+blocklist**:
 
-- An allowlist permits matching destinations and blocks the rest.
-- A blocklist blocks matching destinations and permits the rest.
+- **Allowlist:** only the destinations in the list are allowed.
+- **Blocklist:** the destinations in the list are blocked, everything else is allowed.
 
-A rule therefore has a different effect depending on the active mode.
+1. Choose **New rule** on the Overview page.
+2. Keep **Domain name** and enter a website, for example `www.example.com`.
+3. Add a description, so that others know why the rule exists.
+4. Leave **Restart Tinyproxy after saving** selected and choose **Save rule**. Wait for the
+   message that the rule is active. The restart can briefly interrupt connections.
+5. Test it on a device that uses the proxy: open one website that should work and one that
+   should not.
 
-1. On the standalone node or A, choose **New rule**.
-2. Choose **Domain name** and enter a real test destination you control.
-3. Add a description explaining why the rule is needed.
-4. Wait for validation. Keep **Restart Tinyproxy after saving** selected if you
-   intend to apply this change now, then choose **Save rule**. Wait for the save
-   and restart results. A restart can interrupt active connections.
-5. Test from a device that actually uses the proxy. Check one allowed and one
-   blocked destination. Being able to open the console does not test proxy traffic.
-6. For paired HA, open **Settings → High availability (HA) → Policy synchronization**
-   and check that B has applied the revision published on A. Synchronization can
-   take a little time.
+`example.com` matches only that name and not `www.example.com`. Use `*.example.com` to
+include every subdomain. See [How filter rules work](user-guide.md#how-filter-rules-work).
 
-A plain domain such as `example.com` matches only that name, so not
-`www.example.com`. `*.example.com` includes all subdomains. These are examples,
-not websites you must permit. See [How filter rules work](user-guide.md#how-filter-rules-work).
+With two servers, open **Settings → High availability (HA) → Policy synchronization** to
+check that B received the change. This can take a little time.
 
 Made a mistake? Choose **History** above the rules to see each change and
 [undo it](user-guide.md#review-and-undo-rule-changes).
@@ -85,8 +75,7 @@ Made a mistake? Choose **History** above the rules to see each change and
 | Save a configuration draft | The server stores it, but Tinyproxy keeps using the active version |
 | Publish and activate | The reviewed configuration is applied and Tinyproxy restarts |
 
-Rule dialogs also have a restart choice. Saving a rule with restart turned off
-does not activate the new policy. Follow the result shown by the interface.
+A rule that you save without the restart is stored, but not active yet.
 
 Next: [Using the console](user-guide.md) for imports, changing filter modes,
 logs and account settings. If a result is unexpected, start with

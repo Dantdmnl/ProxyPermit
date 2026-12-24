@@ -11,7 +11,7 @@ toegang te houden tijdens firewalltests.
 | --- | --- |
 | Installatie, aanmelden, proxyregels, upgrade, uninstall en herstel | Eén zelfstandige VM |
 | Virtueel IP, VRRP, UFW en het uit bedrijf nemen van een node | Twee VM’s en een client in het toegestane labnetwerk |
-| Snel proxyverkeer en failover oefenen | [Het bestaande WSL-lab](verification.md#herhaalbaar-ha-lab-met-lokale-beheerinterfaces) |
+| Snel proxyverkeer en failover oefenen | [Het bestaande WSL-lab](verification-history.md#herhaalbaar-ha-lab-met-lokale-beheerinterfaces) |
 
 ## VM’s voorbereiden
 

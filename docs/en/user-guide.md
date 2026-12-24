@@ -2,25 +2,32 @@
 
 [Nederlands](../nl/werkinstructie.md) · [Documentation](README.md)
 
-This guide follows the controls in the web interface. Screenshots use an isolated
-example installation; addresses, accounts and rules are not production data.
-For installation and recovery commands, use the [administrator guide](administration.md).
+For everyone who works with the web interface: signing in, managing rules, publishing settings and
+reading logs. The screenshots come from an example installation.
 
-New to the console? Start with [First steps](getting-started.md). Unfamiliar
-words are explained in [Terms explained](glossary.md).
+| What do you want to do? | Go to |
+| --- | --- |
+| Find out why a website does not work | [Check an address](#check-an-address) |
+| Allow or block a destination | [Add a destination rule](#add-a-destination-rule) |
+| Undo a change | [Review and undo rule changes](#review-and-undo-rule-changes) |
+| Add many rules at once | [Import or export rules](#import-or-export-rules) |
+| Change what a match means | [Switch between allowlist and blocklist](#switch-between-allowlist-and-blocklist) |
+| See what happened | [Read the logs](#inspect-logs-and-troubleshoot) |
+| Change your password or use 2FA | [Your account](#accounts-passwords-and-optional-2fa) |
+
+New here? Start with [First steps](getting-started.md). [Terms explained](glossary.md) describes
+unfamiliar words, and the [administrator guide](administration.md) covers the server itself.
 
 Select a screenshot to enlarge it. Use the arrows to browse and **×** or **Escape** to close it.
 
 ## Before you start
 
-Get the management URL and your individual account from your administrator. The
-management console is separate from the proxy listener, usually on port 3128.
-Keep the management console on the trusted management network and use your
-organization's HTTPS address. Do not ignore certificate warnings.
+Ask your administrator for the address of the console and an account of your own. The console is
+something else than the proxy that devices use, usually on port 3128. If your browser warns about
+the certificate, do not continue, but ask your administrator.
 
-Your account has a [role](roles.md): monitor, proxy manager or system administrator.
-Some actions in this guide require proxy or system management rights. Accounts,
-passwords, 2FA and roles remain local to each node.
+Your account has a [role](roles.md): monitor, proxy manager or system administrator. The role
+decides which actions you can use. With two servers, each node has its own accounts and passwords.
 
 ## Sign in and find your way
 
@@ -31,7 +38,7 @@ passwords, 2FA and roles remain local to each node.
    Pasting a complete code also works.
 4. Open **Overview** for service status and destination rules, **Proxy
    configuration** for drafts and activation, or **Settings** for HA and accounts.
-   **Live logs** opens over the current page without changing your location.
+   **Live logs** opens over the current page.
 5. Press **Ctrl+K** (**Cmd+K** on a Mac) or choose **Search** in the sidebar to
    find a page, setting or action, or to search the filter rules from any page.
 
@@ -40,6 +47,9 @@ On **Overview**, the counters above the rules filter the list: choose
 **Recent activity** shows the latest rule, configuration and account changes and
 sign-ins from the audit log. Choose a rule change to see
 [what changed and undo it](#review-and-undo-rule-changes).
+
+A window closes with **Escape** or with a click next to it. If you had already filled something in,
+the console first asks whether you want to discard it.
 
 Functions marked **Planned** do not exist yet. Choose one to read what it will
 do, what you can use now and where it stands on the [roadmap](planned-work.md).
@@ -63,15 +73,12 @@ do, what you can use now and where it stands on the [roadmap](planned-work.md).
 | Serve clients through the VIP | When it owns the VIP | After failover, when it owns the VIP |
 | Manage accounts and 2FA | Local accounts | Separate local accounts |
 
-The active VIP node can change. This does not transfer policy editing authority
-from A to B. The backup's persistent notice explains this restriction; attempts
-to change rules are blocked in both the interface and server.
+The shared address (VIP) can move to B when A fails. B then handles the traffic with the rules it
+last received, but you still change rules on A. The notice on B reminds you of this.
 
-If A is unavailable, B continues using its last successfully applied policy.
-Repair A before changing shared policy, or let a system administrator
-[take over filter rules on B](high-availability.md#manage-filter-rules-on-b-while-a-is-off)
-on a protected cluster. Do not revoke pairing just to bypass the read-only
-restriction.
+Is A unavailable for longer? Repair it first. On a cluster with
+[protected HA](protected-ha.md#manage-filter-rules-on-b-while-a-is-off), a system administrator can
+manage the rules on B in the meantime. Do not remove the pairing just to be able to edit.
 
 ## How filter rules work
 
@@ -130,30 +137,28 @@ shows whether the saved rules allow or block it, and which rules match.
 1. On the standalone node or node A, choose **New rule**.
 2. Keep **Domain name** for ordinary destinations. `example.com` matches that
    domain; `*.example.com` includes the domain and its subdomains.
-3. Optionally add a description so another administrator understands the reason.
-   Use **Comment** for a section heading. Use regex only if you understand the
-   configured POSIX pattern type.
+3. Add a description if you like, so that others understand the reason.
+   Use **Comment** for a heading in the list. Use regex only if you know how it works.
 4. Wait for the validation result next to the input. Correct errors before saving.
 5. Leave **Restart Tinyproxy after saving** selected to apply the change. Choose
    **Save rule** and wait for the save and service result.
 6. On HA, check **Settings → High availability → Policy synchronization** on
-   both nodes. The published and applied revisions should converge. The backup
-   receives changes asynchronously; its open rule list refreshes automatically.
+   both nodes. After a moment, both show the same revision. A rule list that is open
+   on B refreshes by itself.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
 ![New destination rule](../assets/en/new-rule.png){ loading=lazy width="520" height="534" }
 <figcaption>Add a domain and an optional description. Validation appears beside the input.</figcaption>
 </figure>
 
-If automatic restart is unchecked, saving the file does not by itself activate
-the new filtering behavior or publish a changed active policy. Restart through
-the console after reviewing the changes. Never assume a save alone reached B.
+If you turn off the restart, the rule is saved but not yet active, and B does not receive it.
+Restart Tinyproxy in the console when you are ready.
 
 ## Edit, delete and arrange rules
 
 Use the search box to find a domain, pattern or description. **Edit** updates
-the selected rule. **Remove** asks for confirmation; confirm the actual rule
-you intend to remove. Changes can immediately affect client access.
+the selected rule. **Remove** first shows which rule it is about. A change can have
+an immediate effect on the people who use the proxy.
 
 To remove several rules at once:
 
@@ -169,16 +174,12 @@ To remove several rules at once:
 
 Tinyproxy applies this as one change. **History** brings all rules back in one step.
 
-Drag the handle to change the order on the standalone node or A. Ordering is
-published to B automatically. If someone changed the list in the meantime,
-refresh it before trying again; a stale reorder must not overwrite newer work.
-Comments and order help readability; destination matching is governed by the
-filter mode and pattern type, not by visual grouping alone.
+Drag the handle to change the order. This makes the list easier to read, but does not change which
+destinations match.
 
-If another administrator changes the list while you edit a rule or confirm a
-deletion, the action is refused. Your editor input stays available. Copy any
-text you want to keep, close the editor, refresh the list and reopen the intended
-rule. Check its current contents before trying again.
+Did someone else change the list while you were working? Your action is then refused, so that nothing
+is overwritten. Your text stays in the window: copy what you need, refresh the list and open the rule
+again.
 
 ## Review and undo rule changes
 
@@ -210,10 +211,10 @@ window is open, nothing is restored: check the refreshed comparison and try agai
 1. Export the current list before a large change and store the download securely.
 2. Choose **Import** and paste rules or open a text file. Put one rule on each
    line; comments begin with `#`.
-3. Review validation and choose whether to append or replace. Replacement removes
-   the existing list: do not select it unless the file is the complete desired list.
-4. Review the restart choice and confirm import. Check the result, service state
-   and, on HA, the applied revision on B.
+3. Check the result of the validation and choose whether to add to the list or replace it.
+   Replacing removes all existing rules, so choose it only for a complete list.
+4. Choose whether Tinyproxy restarts and confirm. Then check the result. With HA, check on B
+   that the same revision is active.
 
 For example:
 
@@ -243,58 +244,68 @@ and during an import.
 <figcaption>Choose a text file or paste one rule per line, then review the import mode.</figcaption>
 </figure>
 
-An exported list contains destination information. Follow your organization's
-storage and deletion policy; downloaded files have no automatic retention timer.
+An exported file shows which destinations you allow or block. Store it with care and delete it
+when you no longer need it.
 
 ## Switch between allowlist and blocklist
 
 **Allowlist** permits matching destinations and blocks the rest. **Blocklist**
-blocks matching destinations and permits the rest. Client access, proxy
-authentication and CONNECT port restrictions still apply in both modes.
+blocks matching destinations and permits the rest. In both modes, the proxy still checks who may
+use it and which ports are allowed.
 
 1. Open **Proxy configuration → Allowlist or blocklist**.
 2. Select the desired mode and choose **Review change**.
-3. Read the impact statement. Existing rules are preserved and reverse meaning.
+3. Read what it means. Your rules stay, but their meaning is reversed.
    An empty allowlist blocks all destinations; an empty blocklist blocks none.
-4. Acknowledge the effect and choose **Apply to draft**. Nothing is active yet.
-5. Review every existing rule. Save any changed filter draft before publishing.
-   Check the draft and save it if another administrator must review it first.
-6. Choose **Publish and activate** and confirm the service restart. Failed
-   activation restores the previous configuration; investigate the reported error.
-7. Test both an expected allowed destination and an expected blocked destination
-   from an actual proxy client. On HA, also verify the applied revision on B.
+4. Confirm that you understand this and choose **Apply to draft**. Nothing is active yet.
+5. Go through all rules. Save the draft if someone else must check it first.
+6. Choose **Publish and activate** and confirm the restart. If this fails, the previous
+   configuration returns and the console shows the error.
+7. Test from a device that uses the proxy: one destination that must work and one that must be
+   blocked. With HA, also check on B that the same revision is active.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
 ![Reviewing a filter mode change](../assets/en/filter-mode.png){ loading=lazy width="760" height="384" }
 <figcaption>Review the effect before applying a different filter mode to your draft.</figcaption>
 </figure>
 
-If filtering is disabled, first configure the intended filter file. This shortcut
-does not silently create a new file, erase rules, change their pattern type, or
-disable the client network restrictions. For HTTPS, Tinyproxy can filter the
-CONNECT destination; it cannot see URL paths inside an encrypted tunnel.
+Is filtering turned off? Then set the filter file first; switching the mode does not create one.
 
-## Read status without mistaking stale information for health
+For HTTPS, the proxy sees only the name of the website, not the page. It can therefore allow or block
+a website as a whole.
 
-The VIP indicator reports ownership on the node whose console you opened, not a
-cluster-wide promise. **Status unconfirmed** means the latest state could not be
-verified. Do not interpret an old green indicator as proof that a node is alive.
+## See exactly what is in your draft
 
-Keepalived monitors bounded local Tinyproxy HTTP responses as well as exchanging
-VRRP messages. This can detect a stopped or non-responsive proxy even when its
-TCP port still exists. It does not test external DNS, upstream servers, every
-client ACL, or complete real-world forwarding. Test those separately.
+**Your draft** on the page **Proxy configuration** shows whether your work is unsaved, saved but not
+active, or equal to the active configuration. Red lines with a minus disappear; green lines with a
+plus are added. Passwords are hidden.
 
-For a planned failover test, use the [VM lab](vm-lab.md) and record the VIP owner,
-client result and policy revisions before and after. Two-node VRRP does not
-eliminate split-brain risk during a network partition; redundant networking and
-an appropriate fencing design are separate operational decisions.
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Reviewing the working draft](../assets/en/draft.png){ loading=lazy width="1078" height="365" }
+<figcaption>The draft comparison shows exactly which settings would be added or removed.</figcaption>
+</figure>
+
+Use the buttons in the panel to save, publish or discard the draft. A saved draft is still there when
+you open the page again; text that you did not save is not. Drafts of the settings and of the filter
+file are separate. For very large files, use the editor to see everything.
+
+## Check the status
+
+The status on **Overview** is about the node whose console you have open. **Status unconfirmed** means
+that the console could not check the current state; an older green status then proves nothing.
+
+Each node regularly checks whether its own proxy answers. That does not tell you whether a particular
+website works: test that from a device that uses the proxy, or [check the address](#check-an-address).
+
+With two servers, the administrator can practise a failover in the [test lab](vm-lab.md). See
+[failover protection](high-availability.md#understand-failover-protection) for what HA does and does
+not prevent.
 
 ## Inspect logs and troubleshoot
 
-Open **Live logs** from any page. Select source and severity, search for text, or
-use **Period** for local start/end dates. The dates refer to your browser's local
-timezone. Pause the view while reading and use the live button to return to now.
+Open **Live logs** on any page. Choose a source and severity, search for text, or use **Date range** for a
+start and end date in your own time zone. Pause the view while you read and choose the live button to
+return to the newest lines.
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
 ![Live logs in dark mode with example events](../assets/en/logs-dark.png){ loading=lazy width="1118" height="624" }
@@ -309,30 +320,26 @@ stays open with the same filters and position when you go to another page.
 <figcaption>With the logs docked, you can add a rule and see its effect on the same screen.</figcaption>
 </figure>
 
-Recognized local health-check traffic is hidden by default. **Show health checks**
-or an explicit server search includes it. Warnings, errors, remote requests and
-unidentified historical closed-socket errors remain visible. Downloads contain
-the selected page, not every retained record.
+- Checks by the server itself are hidden. **Show health checks** shows them.
+- A download contains the page you see, not everything that is stored.
+- Audit and management logs are kept for 30 days and proxy traffic for 7 days, unless the storage
+  limit is reached earlier. If a result is incomplete, the console says so.
 
-The default managed retention is 30 days for audit/management and 7 days for
-Tinyproxy traffic. Storage limits can shorten history. Review incomplete-result
-notices and the [logging guide](logging.md) before drawing conclusions from an
-empty result. A missing log entry does not prove an action never happened.
+Finding nothing does not prove that something did not happen: it may be older than the logs. The
+[logging guide](logging.md) explains more.
 
 ## Accounts, passwords and optional 2FA
 
-In **Settings**, use **Change password** for your account. Follow the labels for
-the new password and current-password confirmation; sensitive changes can also
-require your current authenticator code. A password change revokes old sessions.
+**Change your password** under **Settings → Change password**. You need your current password and, if
+you use 2FA, your current code. You are then signed out everywhere else.
 
-To enable 2FA, choose **Set up 2FA**, confirm your identity, scan the QR code with
-your authenticator, then confirm using a fresh code. It is optional. Do not
-photograph or share the QR code or setup key. Follow the administrator's recovery
-procedure if access to the authenticator is lost.
+**Turn on 2FA** with **Set up 2FA**. Scan the QR code with your authenticator app and confirm with a
+new code. 2FA is optional, but recommended. Never share the QR code or the key. If you lose your
+authenticator, your administrator can restore your access.
 
-Check **Settings → Sign-ins** for the times, IP addresses and browsers used with your
-account. If you do not recognize one, change your password and tell your
-administrator. See [sign-ins and IP addresses](logging.md#sign-ins-and-ip-addresses).
+**Check your sign-ins** under **Settings → Sign-ins**: the times, IP addresses and browsers used with
+your account. If you do not recognize one, change your password and tell your administrator. See
+[sign-ins and IP addresses](logging.md#sign-ins-and-ip-addresses).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
 ![Recent sign-ins with time, address and browser](../assets/en/sign-ins.png){ loading=lazy width="851" height="319" }
@@ -346,50 +353,25 @@ System administrators can [download a backup of the node and restore it](adminis
 <figcaption>See what a backup would change before you restore it, and choose the parts.</figcaption>
 </figure>
 
-Use individual accounts rather than sharing an administrator login. Add and
-remove administrators only after checking their intended access. Removing a
-console account does not remove any proxy authentication configured in Tinyproxy.
+Give everyone an account of their own and remove it when someone leaves. If the proxy itself asks for
+a user name, that is a separate list: removing a console account does not change it.
 
 ## Connection lost during a change
 
-Keep the tab open: your input and dialogs remain on the page. The console checks
-again automatically. It does not replay write requests or reload the page after
-recovery. If a response was lost, verify the actual result before repeating the
-action. Reloading or opening a page still requires a reachable server.
-
-For planned improvements, see [Follow-up work](planned-work.md).
-
-## See exactly what is in your draft
-
-The **Your draft** panel shows whether work is unsaved, saved but inactive, or
-already identical to the active configuration. Red minus lines will be removed;
-green plus lines will be added. This also shows changes to rule order in the
-native configuration. Password-bearing directives are masked in this comparison.
-For very large files, review the complete native editor instead.
-
-<figure class="docs-figure docs-figure--wide" markdown="span">
-![Reviewing the working draft](../assets/en/draft.png){ loading=lazy width="1078" height="365" }
-<figcaption>The draft comparison shows exactly which settings would be added or removed.</figcaption>
-</figure>
-
-Use the panel's save, publish or discard action for the indicated draft. A saved
-configuration draft survives reloading; unsaved editor text does not. A pending
-filter draft is identified separately and can be discarded separately. The
-backup stays read only even when it currently owns the VIP.
+Keep the tab open: what you filled in stays on the page. The console keeps trying to connect and
+repeats nothing by itself. Check whether your change was made before you try it again.
 
 ## Anti-lockout protection
 
-**Settings → Anti-lockout** shows the trusted management networks and protected
-SSH, web and proxy ports. An OS administrator pins this profile during installation
-or upgrade. The GUI cannot delete the protected client Allow block or narrow the
-protected proxy port/listener. These are local exceptions and do not get replaced
-by policy synchronization. HA retirement keeps the dedicated UFW safety rules.
+**Settings → Anti-lockout** shows the networks from which the server can always be managed, and the
+ports that stay open for this. No change in the console can close them, so you cannot lock yourself
+out. With two servers, each node has its own list.
 
-Destination filtering is still enforced. This does not grant unrestricted web
-access: configure direct management access or a browser proxy-bypass entry for
-the console. The profile cannot fix routing, upstream firewalls or incorrect
-certificates. If the panel says **Not configured**, ask the OS administrator to
-commission it using the [administrator instructions](administration.md#anti-lockout-profile).
+This does not give those networks free access to websites: the filter rules still apply. If your
+browser uses the proxy, make an exception for the address of the console.
+
+Does the panel say **Not configured**? Ask the administrator to
+[set up the profile](administration.md#anti-lockout-profile).
 
 ## On a phone or smaller screen
 

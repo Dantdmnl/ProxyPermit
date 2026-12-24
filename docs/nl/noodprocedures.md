@@ -2,11 +2,12 @@
 
 [English](../en/recovery.md) · [Beheerdershandleiding](beheer.md)
 
-Open SSH-sessies via de **eigen adressen van de nodes**. Gebruik de
-beheerconsole van het platform als SSH niet bereikbaar is. Houd een sessie
-open terwijl je een nieuwe verbinding test. Noteer de geïnstalleerde versie
-en bewaar de back-up met tijdstempel en de private herstelgegevens voordat
-je iets wijzigt.
+Voor als de console niet werkt of een installatie is onderbroken. Voor elke opdracht heb je root- of sudotoegang nodig.
+
+- Maak verbinding met het **adres van de server zelf**, niet met het gedeelde adres. Werkt SSH niet, gebruik dan de console van de hypervisor
+  of de server.
+- Houd één sessie open terwijl je een nieuwe test.
+- Noteer de geïnstalleerde versie en bewaar de back-ups en herstelbestanden totdat alles weer werkt.
 
 ## Lees eerst de status uit
 
@@ -24,16 +25,11 @@ sudo crm_mon --one-shot --failcounts
 ip -4 address show
 ```
 
-Controleer quorum, fencing en welke node het VIP werkelijk voert. Test de
-proxy ook vanaf een client. Kun je quorum of fencing niet bevestigen, laat
-dan Pacemaker het VIP beheren en herstel de toegang via het OS of het
-fencingplatform.
+Controleer quorum, fencing en welke node het VIP heeft, en test de proxy vanaf een apparaat. Is quorum of fencing niet zeker, laat het VIP dan
+aan Pacemaker over en herstel eerst de toegang tot de servers.
 
-Meldt de beheerinterface dat de status van de Pacemaker-controller ontbreekt,
-controleer Pacemaker dan los van Corosync. Corosync kan nog actuele informatie
-geven over quorum of de opstartwachttijd terwijl de controller niet kan
-bevestigen wie het VIP voert. Leg via directe SSH of de console beide
-statussen vast voordat je iets wijzigt.
+Kan de console de status van Pacemaker niet lezen, bekijk die dan apart. Corosync kan nog weten of er quorum is terwijl Pacemaker niet weet wie
+het VIP heeft.
 
 ```bash
 sudo systemctl status pacemaker.service corosync.service corosync-qdevice.service --no-pager
@@ -42,23 +38,31 @@ sudo journalctl --namespace=proxypermit -u pacemaker.service --since '30 minutes
 
 ## Kies de herstelactie die bij de situatie past
 
-| Situatie | Commando of procedure |
+| Situatie | Wat doe je? |
 | --- | --- |
-| Ingebouwde Proxmox-migratie onderbroken | Voer op beide nodes vanuit de geïnstalleerde applicatiemap `sudo .venv/bin/python -m scripts.deploy.cluster_native --phase status` uit. Vergelijk het operatie-ID en de planvingerafdruk. Deze opdracht leest alleen. Volg de [tabel met migratiefasen](hoge-beschikbaarheid.md#een-onderbroken-ha-activering-beoordelen). |
-| Beschermde upgrade of rollback onderbroken | Voer vanuit de geïnstalleerde applicatiemap `sudo .venv/bin/python -m scripts.deploy.cluster_maintenance --status` uit om de lokale herstelgegevens te vergelijken met de actieve reservering. Herstel eerst de lokale beheerinterface en proxy. Gebruik daarna dezelfde opdracht met `--recover`. Dit controleert beide nodes voordat de reservering wordt vrijgegeven. |
-| Een afgeronde beschermde applicatie-upgrade terugdraaien | Voer vanuit de uitgepakte release waarmee je bijwerkte `sudo bash install.sh --rollback BACKUP_NAME --cluster-maintenance --plan` uit. Controleer de gekozen release en voer dezelfde opdracht daarna met `--apply` uit. De andere node moet eerst het beschermde VIP bedienen. |
-| Een al losgekoppelde node uit gebruik nemen | Controleer of de andere node quorum kan houden en het VIP kan bedienen. Voer op de vertrekkende host vanuit de uitgepakte release `sudo bash install.sh --retire-ha --detached-ha --plan` uit. Lees [welke diensten je eerst moet loskoppelen en maskeren](beheer.md#een-losgekoppelde-beschermde-node-verwijderen). |
-| Beheerconsole verwijderen na geslaagde uitbedrijfname | Test eerst een nieuwe SSH-login. Gebruik `sudo bash install.sh --uninstall --detached-ha --plan` en na controle `--apply`. De lokale webconsole stopt. SSH en de vaste beheerregels in de firewall blijven behouden. |
-| Fencingtoken verlopen | Gebruik het eigen adres van de getroffen host en volg [de herstelprocedure voor het token](hoge-beschikbaarheid.md#herstellen-na-het-verlopen-van-een-lokaal-proxmox-fencingtoken). |
+| De console start niet na een upgrade | [Zet de back-up terug](installatie.md#terugzetten-vanuit-een-back-up) van vóór de upgrade |
+| Niemand kan meer inloggen | [Stel een nieuw wachtwoord in of zet 2FA uit](installatie.md#persoonlijke-beheerdersaccounts-en-optionele-2fa) op de server |
+| De regels zijn beschadigd na stroomuitval | [Onderbroken publicatie](problemen-oplossen.md#tinyproxy-start-niet-na-een-onderbroken-publicatie) |
+| Het interne HA-certificaat is verlopen | [Vervang het](hoge-beschikbaarheid.md#een-verlopen-intern-certificaat-vervangen) |
 
-De voorbeelden gaan uit van `/opt/proxypermit`. Ga bij een aangepaste
-installatie naar de eigen `current`-map en geef `--install-dir` op bij opdrachten
-die deze optie accepteren. Vervang `BACKUP_NAME` door de werkelijke back-upnaam
-met tijdstempel. Gebruik het terugzetten van een volledige installatieback-up
-voor zelfstandig beheerde nodes. Een beschermde applicatierollback en herstel
-van het OS-cluster hebben elk een eigen procedure.
+Met beveiligde HA:
 
-Meldt de status `reservation-mismatch` of een herstelbestand van een andere
-node? Vergelijk beide hosts, beoordeel de reservering op OS-niveau en bewaar
-het herstelbestand. Bij `peerServingProtectedVIP: false` kon de lokale
-controle niet bevestigen dat de andere node het beschermde VIP bedient.
+| Situatie | Wat doe je? |
+| --- | --- |
+| Het activeren van het cluster is onderbroken | Voer op beide nodes `sudo .venv/bin/python -m scripts.deploy.cluster_native --phase status` uit. Dat wijzigt niets. Volg de [tabel met stappen](beveiligde-ha.md#het-cluster-activeren). |
+| Een upgrade of het terugdraaien is onderbroken | Herstel de console en proxy op de node. Bekijk het onderhoud met `sudo .venv/bin/python -m scripts.deploy.cluster_maintenance --status` en beëindig het met `--recover`. Zie [Na een onderbroken upgrade](beveiligde-ha.md#na-een-onderbroken-upgrade). |
+| De nieuwe versie werkt niet | [Terug naar de vorige versie](beveiligde-ha.md#terug-naar-de-vorige-versie) |
+| Het gedeelde adres is weg | [Een gestopt of haperend VIP onderzoeken](beveiligde-ha.md#een-gestopt-of-haperend-vip-onderzoeken) |
+| Een node moet het cluster verlaten | [Een losgekoppelde node verwijderen](beveiligde-ha.md#een-losgekoppelde-beschermde-node-verwijderen) |
+| Het fencingtoken is verlopen | [Vernieuw het token](beveiligde-ha.md#een-fencingtoken-vernieuwen) |
+
+Voer de opdrachten die met `.venv` beginnen uit in de map `/opt/proxypermit/current`.
+
+Vervang `BACKUP_NAME` door de naam die de installer toonde. Gebruik je een andere map dan `/opt/proxypermit`, open dan de map `current` daarin en
+voeg `--install-dir` toe. Gebruik voor een server zonder beveiligde HA
+[Terugzetten vanuit een back-up](installatie.md#terugzetten-vanuit-een-back-up).
+
+De onderhoudsstatus kan ook dit melden:
+
+- `reservation-mismatch`, of het herstelbestand van een andere node: vergelijk beide servers en bewaar de bestanden.
+- `peerServingProtectedVIP: false`: deze node kon niet bevestigen dat de andere het VIP heeft.

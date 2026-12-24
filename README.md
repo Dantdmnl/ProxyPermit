@@ -34,163 +34,112 @@ available in **English and Dutch**, with light and dark themes.
 *Example installation with synthetic data. [See the console in
 use](https://dantdmnl.github.io/ProxyPermit/en/user-guide/).*
 
-## What you can manage
+## What you can do
 
-- **Access and filtering:** manage client network access and destination
-  allowlists or blocklists, using domains, wildcard patterns or regular
-  expressions. Import, export, search and reorder filter rules.
-- **Proxy configuration:** edit native Tinyproxy settings, validate drafts,
-  review their impact and publish them with activation and recovery checks.
-- **Users and accountability:** assign Monitor, Proxy manager or System
-  administrator roles, enable optional authenticator-based 2FA, and identify
-  the account responsible for changes through audit logs.
-- **Logs and history:** filter live and retained logs by source, severity,
-  text and date. Managed installations default to 30 days for audit/management
-  logs and 7 days for Tinyproxy/traffic logs; storage limits can shorten history.
-- **Installation and maintenance:** use a guided Linux installer and documented
-  upgrade, migration, rollback and removal workflows.
+- **Decide who goes where:** choose which networks may use the proxy and which
+  destinations they may reach, with an allowlist or a blocklist. Import and export rules,
+  and check whether an address is allowed.
+- **Change settings safely:** prepare a draft, see what changes, then activate it. If
+  Tinyproxy does not accept it, the previous configuration returns.
+- **See and undo changes:** the history shows who changed which rules, and brings back an
+  earlier version.
+- **Work with several people:** give each person their own account with the role monitor,
+  proxy manager or system administrator, with optional two-factor authentication (2FA).
+- **Follow what happens:** search live and stored logs, and see who signed in and from
+  which address.
+- **Maintain it from the browser:** install signed updates, back up and restore a node,
+  manage HTTPS, and use your own name, logo and colour.
 
-HTTPS destinations use Tinyproxy's CONNECT support. Destination filtering can
-match the tunnel's destination, not URL paths inside encrypted HTTPS traffic.
-See the [user guide](docs/en/user-guide.md) for examples and filter-mode behavior.
+Tinyproxy sees the host name of an HTTPS connection, not the page inside it. A rule can
+therefore allow or block a website, but not one page of it. See
+[How filter rules work](docs/en/user-guide.md#how-filter-rules-work).
 
-## Choose your deployment
+## One server or two
 
 | Setup | How it works |
 | --- | --- |
-| Standalone | One Linux host runs the proxy and management console. No HA peer or Keepalived is required. |
-| Two-node HA | Keepalived manages a shared virtual IP. Pair the nodes through the console, publish policy on A, and B automatically receives active filter rules and shared Tinyproxy settings over pinned TLS. |
+| Standalone | One Linux server runs the proxy and the console. |
+| High availability (HA) | Two servers share one proxy address. If one fails, the other takes over. You change the rules on node A; node B receives them automatically over a secure connection. |
 
-In paired HA, **A remains the policy publisher** and B stays read-only for
-shared policy, even when B serves proxy traffic. Accounts, passwords, 2FA,
-sessions and host-specific settings remain local to each node. Signing in
-through the virtual IP after takeover can require the other node's credentials.
+Accounts, passwords and 2FA belong to one node and are not copied. After a takeover, sign
+in with your account on the other node.
 
-**HA protection has limits.** The normal setup configures Keepalived and policy
-synchronization, not quorum, a witness or fencing. A network partition can still
-leave both nodes owning the virtual IP. The experimental Pacemaker/Corosync
-integration is a separate, OS-prepared workflow; it is not enabled by an upgrade
-or the normal HA wizard. Read [HA protection and its
-limits](docs/en/high-availability.md#understand-failover-protection) before
-choosing a production setup.
+> [!IMPORTANT]
+> Ordinary HA uses Keepalived. If the network between the two servers fails, both can use
+> the shared address at the same time. [Protected HA](docs/en/protected-ha.md) prevents
+> this with quorum and fencing, but is still experimental and needs separate preparation.
 
-## What's new in v1.4
+## New in version 1.4.4
 
-In **v1.4.4**, system administrators can install signed updates, back up or restore
-a node, and change sign-in and privacy settings from the console. It shows what
-changed in the filter rules, can return to an earlier version, checks whether an
-address is allowed, and lists who signed in and from where. You can use your own
-name, logo and colour. In v1.4.3, the console and the internal HA endpoint require TLS 1.3, which
-enables post-quantum key exchange with OpenSSL 3.5. System administrators see
-when a newer release is available. A protected cluster can return the VIP to
-node A automatically, and the console shows when no standby is available.
-In v1.4.2, an OS administrator can replace the standby of a protected
-Proxmox cluster with guided, checked steps and return the VIP to node A with one
-command. The console adds a Cluster panel on the Overview page, movable dialogs
-and a log window you can dock below the page. In v1.4.1, the guided installer
-offers direct HTTPS with a local CA or your own certificate. In v1.4,
-ProxyPermit recovers interrupted policy changes before Tinyproxy starts, and live
-logs load recent events first while keeping retained history searchable.
+- Install signed updates from the console.
+- Back up a node to one file and restore the parts you choose.
+- See what changed in the filter rules and undo it.
+- Check whether an address is allowed, and by which rule.
+- Change sign-in protection, privacy and the update server without editing files.
+- See who signed in, and use your own name, logo and colour.
 
-Standalone and Keepalived deployments use the standard installer. Protected
-Corosync/Pacemaker HA remains experimental. The guided standby replacement was
-rehearsed on Proxmox with a fresh VM. See the
-[release notes](CHANGELOG.md) and
-[verification report](docs/en/verification.md).
+The [release notes](CHANGELOG.md) list every change and the earlier versions.
 
 ## Get started
 
-For a new installation, use **Debian or Ubuntu with systemd, Python 3.10 or
-later, and root/sudo access**. Download and extract a tagged archive from
-[Releases](https://github.com/Dantdmnl/ProxyPermit/releases), then run the guided
-installer from the directory containing `install.sh`:
+You need a **Debian or Ubuntu** server with systemd, Python 3.10 or later, and root or
+sudo access.
 
-```bash
-sudo bash install.sh
-```
+1. Download and extract an archive from
+   [Releases](https://github.com/Dantdmnl/ProxyPermit/releases).
+2. Run the installer in the extracted folder. It asks a few questions and shows the plan
+   before it changes anything.
 
-The wizard guides you through the installation and asks you to review the plan.
-To inspect a plan separately without applying changes:
+   ```bash
+   sudo bash install.sh
+   ```
 
-```bash
-sudo bash install.sh --plan
-```
+3. Open the address that the installer shows and sign in. If it starts with
+   `https://127.0.0.1`, open an SSH tunnel on your own computer first and keep it open:
 
-A fresh standalone installation binds the console and proxy to loopback.
-Open a management tunnel, replacing `user@proxy-host` with your SSH login:
+   ```bash
+   ssh -N -L 8444:127.0.0.1:8444 user@proxy-server
+   ```
 
-```bash
-ssh -N -L 8080:127.0.0.1:8080 user@proxy-host
-```
+4. Allow your client networks under **Proxy configuration**, and set the proxy address on
+   the devices. A new proxy listens only on the server itself until you change that.
 
-Visit **<http://127.0.0.1:8080>** and sign in with the administrator account
-configured during installation. Before connecting LAN clients, configure
-Tinyproxy's listener and client access rules for your network. The console
-address and the client proxy address serve different purposes; a console
-account alone does not configure a device to use the proxy.
-
-Use the [installation guide](docs/en/installation.md) for network access, HTTPS,
-unattended installation, upgrades and removal. For two nodes, start with the
-[HA prerequisites](docs/en/installation.md#new-two-node-ha-cluster).
+To see the plan without installing, run `sudo bash install.sh --plan`. The
+[installation guide](docs/en/installation.md) covers HTTPS, two servers, unattended
+installation, upgrades and removal.
 
 ## Documentation
 
-The documentation website is the main guide for users and administrators.
-It follows `main` and may describe unreleased work; use the documentation
-bundled with a release when you need instructions for that exact version.
-
-| Documentation | English | Nederlands |
+| Topic | English | Nederlands |
 | --- | --- | --- |
-| Start here / Begin hier | [Documentation](https://dantdmnl.github.io/ProxyPermit/en/) | [Documentatie](https://dantdmnl.github.io/ProxyPermit/nl/) |
-| First steps / Eerste stappen | [Get started](docs/en/getting-started.md) | [Aan de slag](docs/nl/eerste-stappen.md) |
-| Use the console / De interface gebruiken | [User guide](docs/en/user-guide.md) | [Werkinstructie](docs/nl/werkinstructie.md) |
-| Users and roles / Gebruikers en rollen | [Permissions](docs/en/roles.md) | [Rechten](docs/nl/rollen.md) |
-| Install, upgrade, or remove / Installeren, bijwerken of verwijderen | [Installation guide](docs/en/installation.md) | [Installatiehandleiding](docs/nl/installatie.md) |
-| Requirements and tested platforms / Vereisten en geteste platformen | [Requirements](docs/en/requirements.md) | [Vereisten](docs/nl/vereisten.md) |
-| Daily operations / Dagelijks beheer | [Administrator guide](docs/en/administration.md) | [Beheerdershandleiding](docs/nl/beheer.md) |
-| Command-line recovery / Herstel via de commandoregel | [Recovery commands](docs/en/recovery.md) | [Herstelcommando’s](docs/nl/noodprocedures.md) |
-| High availability / Hoge beschikbaarheid | [HA guide](docs/en/high-availability.md) | [HA-handleiding](docs/nl/hoge-beschikbaarheid.md) |
-| Logging, privacy and retention / Logging, privacy en bewaartermijnen | [Logging guide](docs/en/logging.md) | [Logginghandleiding](docs/nl/logging.md) |
+| Start here | [Documentation](https://dantdmnl.github.io/ProxyPermit/en/) | [Documentatie](https://dantdmnl.github.io/ProxyPermit/nl/) |
+| First steps | [First steps](docs/en/getting-started.md) | [Eerste stappen](docs/nl/eerste-stappen.md) |
+| Use the console | [User guide](docs/en/user-guide.md) | [Werkinstructie](docs/nl/werkinstructie.md) |
+| Requirements | [Requirements](docs/en/requirements.md) | [Vereisten](docs/nl/vereisten.md) |
+| Install, upgrade or remove | [Installation](docs/en/installation.md) | [Installatie](docs/nl/installatie.md) |
+| Manage a server | [Administrator guide](docs/en/administration.md) | [Beheerdershandleiding](docs/nl/beheer.md) |
+| Users and roles | [Roles](docs/en/roles.md) | [Rollen](docs/nl/rollen.md) |
+| Logs and privacy | [Logging](docs/en/logging.md) | [Logging](docs/nl/logging.md) |
+| Two servers | [High availability](docs/en/high-availability.md) | [Hoge beschikbaarheid](docs/nl/hoge-beschikbaarheid.md) |
+| Solve a problem | [Troubleshooting](docs/en/troubleshooting.md) | [Problemen oplossen](docs/nl/problemen-oplossen.md) |
+| What is coming | [Roadmap](docs/en/planned-work.md) | [Roadmap](docs/nl/vervolgwerk.md) |
 
-## Project status and roadmap
-
-Use a tagged release for a versioned installation. The `main` branch contains
-ongoing development; [Unreleased in the changelog](CHANGELOG.md#unreleased)
-identifies changes that are not yet in a published release.
-
-Current development includes direct management HTTPS with certificate setup and
-renewal in the console, and preparation for guided quorum/fencing protection.
-These are separate from Tinyproxy's support for HTTPS destinations. Protected
-cluster provisioning, witness setup and migration are not yet a complete guided
-workflow. Experimental features should be evaluated in a disposable lab first.
-
-Follow the [English roadmap](docs/en/planned-work.md) or
-[Nederlandse roadmap](docs/nl/vervolgwerk.md) for verified steps, experimental
-work and remaining priorities. Checked steps do not mean that an entire
-milestone is production-ready. Future work has no promised delivery dates.
+The website follows the `main` branch and can describe work that is not released yet.
+Every release contains the documentation for that version.
 
 ## Development
 
-Use the [VM test lab](docs/en/vm-lab.md) to exercise the installer, proxy
-traffic, upgrade, recovery, or two-node HA on disposable guests.
-
-In a Python 3.11+ virtual environment, install the development dependencies and
-run the same checks used by CI:
+Use a virtual environment with Python 3.11 or later:
 
 ```bash
 python -m pip install -r requirements/dev.txt
 python scripts/check.py
 ```
 
-Use Linux or WSL for Gunicorn, shell and service checks. Windows development
-uses Granian and skips platform-specific tests. For browser changes, run the
-Playwright checks described in [AGENTS.md](AGENTS.md). The [verification
-report](docs/en/verification.md) records the environments and failure scenarios
-checked so far, along with remaining limits.
-
-Preview the Zensical documentation site locally or publish it with GitHub Pages;
-see [English](docs/en/documentation-site.md) /
-[Nederlands](docs/nl/documentatiewebsite.md).
+This runs the same checks as CI. On Windows, tests that need Linux are skipped; use WSL for
+those. [AGENTS.md](AGENTS.md) describes the browser tests and working agreements, and the
+[test lab](docs/en/vm-lab.md) helps you try installations on disposable servers. The
+[verification report](docs/en/verification.md) shows what has been tested and what has not.
 
 ## Contribute and support the project
 
