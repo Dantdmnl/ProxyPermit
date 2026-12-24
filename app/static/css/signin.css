@@ -129,3 +129,7 @@
 .not-found-card h1 { margin: 0 0 10px; }
 .not-found-description { margin: 0; color: var(--muted); line-height: 1.55; }
 .not-found-home { display: inline-flex; align-items: center; min-height: 44px; margin-top: 20px; text-decoration: none; }
+.signin-company { display: grid; gap: 12px; margin-top: 16px; text-align: center; }
+.signin-company > span { color: var(--muted); }
+.signin-company .button { display: flex; align-items: center; justify-content: center; min-height: 44px; overflow-wrap: anywhere; color: var(--ink, inherit); background: transparent; border: 1px solid var(--accent); text-decoration: none; }
+.signin-company .button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }

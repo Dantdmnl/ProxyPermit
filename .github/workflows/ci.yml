@@ -182,6 +182,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/proxypermit-browser" --no-audit --no-fund playwright@1.65.0
           node "$RUNNER_TEMP/proxypermit-browser/node_modules/playwright/cli.js" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/proxypermit-browser/node_modules" PP_TEST_PYTHON="$(command -v python)" node tests/browser/settings.cjs
+          NODE_PATH="$RUNNER_TEMP/proxypermit-browser/node_modules" PP_TEST_PYTHON="$(command -v python)" node tests/browser/company.cjs
           NODE_PATH="$RUNNER_TEMP/proxypermit-browser/node_modules" PP_TEST_PYTHON="$(command -v python)" node tests/browser/ha-security.cjs
 
       - name: Verify documentation screenshots and gallery

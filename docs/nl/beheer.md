@@ -10,6 +10,7 @@ maken en updates installeren. Voor het dagelijkse werk met regels is er de
 | --- | --- |
 | Een nieuwe installatie controleren | [Voordat je begint](#voordat-je-begint) |
 | Bepalen wanneer iemand wordt geblokkeerd | [Inlogbeveiliging en privacy](#inlogbeveiliging-en-privacy) |
+| Mensen met hun werkaccount laten inloggen | [Bedrijfsaccount](#aanmelden-met-een-bedrijfsaccount) |
 | Je eigen naam en logo gebruiken | [Huisstijl](#je-eigen-huisstijl-gebruiken) |
 | Een bericht krijgen als er iets mis is | [Meldingen](#meldingen-ontvangen) |
 | Een back-up maken of terugzetten | [Back-up en herstel](#back-up-en-herstel) |
@@ -192,6 +193,58 @@ in het auditlog staat.
 Bij **Anders (JSON)** heeft elk verzoek de headers `X-ProxyPermit-Timestamp` en
 `X-ProxyPermit-Signature`: `sha256=` gevolgd door de HMAC-SHA256 van het tijdstip, een
 punt en de inhoud. De sleutel is de waarde `key` van de webhook in het instellingenbestand.
+
+## Aanmelden met een bedrijfsaccount
+
+Mensen kunnen zich via OpenID Connect aanmelden met hun werkaccount, bijvoorbeeld van
+Microsoft Entra ID of Keycloak. De identiteitsprovider controleert het wachtwoord en
+2FA; een rol in de directory bepaalt wat iemand mag. Lokale accounts blijven
+daarnaast werken. Houd minstens één lokale systeembeheerder, zodat je ook binnenkomt
+als de identiteitsprovider niet antwoordt.
+
+De console moet via HTTPS bereikbaar zijn, en de server moet de identiteitsprovider
+via HTTPS kunnen bereiken.
+
+1. Open **Instellingen → Bedrijfsaccount** en kies **Aanmelden met een
+   bedrijfsaccount**. Kopieer het omleidingsadres.
+2. Registreer ProxyPermit als webapplicatie bij de identiteitsprovider. Vul daar het
+   omleidingsadres in, voor elk adres waarmee mensen de console openen.
+3. Maak een clientgeheim en rollen aan, en geef mensen of groepen een rol.
+4. Vul het adres van de uitgever, de client-ID, het clientgeheim en de waarden per
+   rol in. Bevestig met je wachtwoord. ProxyPermit controleert eerst de identiteitsprovider.
+5. Test de knop op de aanmeldpagina in een privévenster.
+
+Voor **Microsoft Entra ID**:
+
+- Kies onder **App-registraties** het platform **Web** voor het omleidingsadres.
+- Het adres van de uitgever is `https://login.microsoftonline.com/TENANT_ID/v2.0`,
+  met je eigen tenant-ID.
+- Maak onder **App-rollen** bijvoorbeeld `ProxyPermit.Admin`, `ProxyPermit.Manager`
+  en `ProxyPermit.Monitor` aan. Wijs ze toe onder **Bedrijfstoepassingen → Gebruikers
+  en groepen**. Laat de claim op `roles` staan.
+- Entra ID kan ook groepen meesturen. Gebruik dan de claim `groups` en vul de
+  object-ID's in. Wie in meer dan ongeveer 200 groepen zit, kan zich zo niet aanmelden.
+- Noteer wanneer het clientgeheim verloopt en vervang het op tijd.
+
+Voor **Keycloak** gebruik je `https://SERVER/realms/REALM` en de claim
+`realm_access.roles`. Voeg de realmrollen in het clientbereik toe aan het ID-token.
+
+Wat je kunt verwachten:
+
+- De rol wordt bij elke aanmelding gelezen. Zonder passende waarde krijgt iemand geen toegang.
+- Een sessie eindigt na acht uur. Wie in de directory is geblokkeerd, kan een open
+  sessie dus tot dat moment houden. Verwijder het account onder **Gebruikers en
+  rollen** om die eerder te beëindigen.
+- Een gevoelige wijziging, zoals terugzetten of bijwerken, vraagt om een nieuwe
+  aanmelding in plaats van een wachtwoord. Entra ID meldt het tijdstip daarvan alleen
+  als je de optionele claim `auth_time` toevoegt; ProxyPermit controleert het dan.
+- Alleen een lokale systeembeheerder kan deze instellingen wijzigen. Elke wijziging
+  meldt alle bedrijfsaccounts af.
+- De instellingen horen bij één node. Stel ze op beide nodes van een HA-paar in.
+  Ze zitten niet in een back-up.
+
+Lukt aanmelden niet, dan noemt de aanmeldpagina de reden. In het systeemlog staan de
+technische details.
 
 ## Back-up en herstel
 
@@ -417,8 +470,8 @@ De melding gaat over de console. De proxy kan intussen gewoon doorwerken.
 
 ## Wat ProxyPermit nog niet doet
 
-- **Accounts zijn lokaal.** Elke node heeft eigen accounts; inloggen met een bedrijfsaccount is
-  [gepland](vervolgwerk.md#versie-15-aansluiten-op-je-organisatie).
+- **Accounts zijn lokaal.** Elke node heeft eigen accounts. Met
+  [bedrijfsaccounts](#aanmelden-met-een-bedrijfsaccount) beheer je mensen op één plek.
 - **Auditlogs blijven op de node.** Moet je ze elders bewaren, haal ze dan met je eigen
   logsoftware op uit `/var/log/proxypermit`.
 - **Gewone HA sluit twee actieve nodes niet uit.** Zie

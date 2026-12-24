@@ -19,6 +19,7 @@ accounts, passwords, 2FA and roles are not copied to the other HA node.
 | Change the house style: name, accent colour, logo and sign-in text | No | No | Yes |
 | Download a backup of the node and restore it | No | No | Yes |
 | Set up notifications | No | No | Yes |
+| Set up sign-in with a company account | No | No | Local accounts only |
 | Create/join/retire HA nodes or revoke pairing | No | No | Yes |
 | Add/remove users or change roles | No | No | Yes |
 | Sign out all sessions | No | No | Yes |

@@ -245,3 +245,6 @@ body[data-role="monitor"] .entries-list .rule-card { grid-template-columns:minma
     white-space: nowrap !important;
     border: 0 !important;
 }
+.company-replaced { display: none !important; }
+.company-confirm-note { margin: 8px 0; overflow-wrap: anywhere; }
+.company-confirm-note[data-state="error"] { color: var(--danger, #a63f34); }

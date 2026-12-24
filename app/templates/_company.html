@@ -1,0 +1,36 @@
+{# Sign in with a company account through OpenID Connect. #}
+<section class="card settings-panel" id="company" aria-labelledby="company-title" data-csrf="{{ csrf }}">
+    <header><div><h2 id="company-title">{{ _('Company account') }}</h2>
+        <p>{{ _('Let colleagues sign in with their work account, for example from Microsoft Entra ID. Local accounts keep working.') }}</p></div>
+        <span class="settings-badge" id="companyBadge" data-enabled="true" hidden>{{ _('Aan') }}</span></header>
+    {% if company_user %}
+    <p class="settings-source-help">{{ _('Use a local administrator account to change company sign-in.') }}</p>
+    {% else %}
+    <form id="companyForm" autocomplete="off" hidden>
+        <label class="branding-check"><input type="checkbox" name="enabled" aria-controls="companyFields"> <strong>{{ _('Sign in with a company account') }}</strong></label>
+        <fieldset id="companyFields" class="notify-fields"><legend class="sr-only">{{ _('Company account') }}</legend>
+            <label class="notify-wide">{{ _('Register this redirect address with the identity provider') }}
+                <input name="redirect" type="text" readonly aria-describedby="companyRedirectHelp">
+                <small id="companyRedirectHelp">{{ _('Register it for every address that people use to open the console, including a shared HA address.') }}</small></label>
+            <label class="notify-wide">{{ _('Issuer address') }}<input name="issuer" type="url" maxlength="512" pattern="https://.+" placeholder="https://login.microsoftonline.com/…/v2.0" spellcheck="false" required></label>
+            <label>{{ _('Client ID') }}<input name="clientId" type="text" maxlength="256" spellcheck="false" autocomplete="off" required></label>
+            <label>{{ _('Client secret') }}<input name="clientSecret" type="password" maxlength="1024" autocomplete="new-password"></label>
+            <label>{{ _('Name on the button') }}<input name="label" type="text" maxlength="40" placeholder="Microsoft" required></label>
+            <label>{{ _('Claim with the role') }}<input name="claim" type="text" maxlength="128" value="roles" spellcheck="false" required aria-describedby="companyClaimHelp">
+                <small id="companyClaimHelp">{{ _('Usually roles or groups.') }}</small></label>
+            <div class="notify-wide company-roles" role="group" aria-labelledby="companyRolesTitle">
+                <p id="companyRolesTitle">{{ _('Which value gives which role? One value per line. Without a match, nobody gets access.') }}</p>
+                <label>{{ _('Systeembeheerder') }}<textarea name="admin" rows="2" spellcheck="false" placeholder="ProxyPermit.Admin"></textarea></label>
+                <label>{{ _('Proxybeheerder') }}<textarea name="manager" rows="2" spellcheck="false" placeholder="ProxyPermit.Manager"></textarea></label>
+                <label>{{ _('Monitor') }}<textarea name="monitor" rows="2" spellcheck="false" placeholder="ProxyPermit.Monitor"></textarea></label>
+            </div>
+        </fieldset>
+        <div class="notify-fields company-proof">
+            <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+            {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
+        </div>
+        <div class="settings-actions"><button type="submit" class="button button-primary" id="companySave">{{ _('Check and save') }}</button></div>
+    </form>
+    <p id="companyMessage" role="status">{{ _('Laden...') }}</p>
+    {% endif %}
+</section>

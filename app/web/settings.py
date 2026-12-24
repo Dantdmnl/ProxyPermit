@@ -20,7 +20,7 @@ from ..core.management_tls import status as management_tls_status
 from ..core.management_https import available as https_control_available
 from werkzeug.security import generate_password_hash
 
-from ..core.accounts import ROLES, account_for, account_role, admin_count, consume_totp, load_accounts, matching_totp_step
+from ..core.accounts import ROLES, account_for, account_role, admin_count, consume_totp, is_company, load_accounts, matching_totp_step
 from ..core.files import file_lock
 from ..core.access_safety import read_profile
 from ..core import cluster, cluster_setup, cluster_topology
@@ -449,7 +449,8 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
             return jsonify(error='Invalid input.'), 400
         pending = state.with_name('enroll-' + hashlib.sha256(actor.encode()).hexdigest() + '.json')
         target = data.get('username') if action in ('create', 'remove', 'role') else actor
-        if not isinstance(target, str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', target):
+        company = action == 'remove' and isinstance(target, str) and is_company(account_for(path, target))
+        if not isinstance(target, str) or not (company or re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', target)):
             return jsonify(error='Enter a valid username.'), 400
         requested_role = data.get('role', 'monitor')
         if action in ('create', 'role') and (not isinstance(requested_role, str) or requested_role not in ROLES):
@@ -468,6 +469,8 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
                 if action in ('create', 'remove', 'role') and account_role(current) != 'admin':
                     audit('permission_denied', required='admin', target_account=target)
                     return jsonify(error='Your role does not permit this action.'), 403
+                if is_company(current) and target == actor:
+                    return jsonify(error='Your organization manages this account.'), 409
                 step = None
                 if action != 'totp-confirm':
                     error, step = reauthenticate(actor, current, data.get('password'), data.get('otp'))
@@ -510,7 +513,8 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
                 elif action in ('remove', 'role'):
                     if target == actor or target not in accounts:
                         return jsonify(error='This account cannot be removed.'), 409
-                    if account_role(accounts[target]) == 'admin' and admin_count(accounts) <= 1 and (action == 'remove' or requested_role != 'admin'):
+                    if (not is_company(accounts[target]) and account_role(accounts[target]) == 'admin' and admin_count(accounts) <= 1
+                            and (action == 'remove' or requested_role != 'admin')):
                         return jsonify(error='Keep at least one system administrator.'), 409
                     if action == 'remove':
                         del accounts[target]

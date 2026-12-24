@@ -32,7 +32,7 @@ ADMIN = frozenset({'auth_force_logout', 'settings.ha_network', 'settings.preview
                    'settings.preview_cluster_plan', 'settings.queue_cluster_plan', 'settings.diagnostics',
                    'updates.status', 'updates.check', 'updates.job', 'updates.queue', 'updates.configure', 'server_settings.save', 'branding.colors', 'branding.save',
                    'backup.create', 'backup.inspect', 'backup.restore',
-                   'notifications.status', 'notifications.save', 'notifications.test',
+                   'company.status', 'company.save', 'notifications.status', 'notifications.save', 'notifications.test',
                    'policy_writer.take_over', 'policy_writer.conflict', 'policy_writer.resolve'})
 SELF = frozenset({'auth_logout', 'auth_transfer', 'settings.change'})
 

@@ -46,10 +46,12 @@
                 </div>
                 <small id="loginOtpHint">{{ _('Voer de code uit je authenticator-app in.') }}</small>
             </div>
-            <p class="signin-feedback" id="loginFeedback" role="alert">{% if request.args.get('node_changed') == '1' %}{{ _('The management node changed. Sign in using this node’s account.') }}{% endif %}</p>
+            <p class="signin-feedback" id="loginFeedback" role="alert">{% if company_error %}{{ _(company_error) }}{% elif request.args.get('node_changed') == '1' %}{{ _('The management node changed. Sign in using this node’s account.') }}{% endif %}</p>
             <button type="submit" class="button button-primary" id="loginButton" disabled>{{ _('Inloggen') }}</button>
             <noscript><p>{{ _('Schakel JavaScript in om in te loggen.') }}</p></noscript>
         </form>
+        {% if company_label %}<div class="signin-company"><span id="companyOr">{{ _('or') }}</span>
+            <a class="button button-secondary" id="companyLogin" href="{{ url_for('company.start', next=destination) }}">{{ _('Sign in with {0}'.format(company_label)) }}</a></div>{% endif %}
         {% if brand.message %}<p class="signin-message">{{ brand.message }}</p>{% endif %}
         <p class="signin-privacy">{{ _('Aanmeldingen en beheeracties worden gelogd voor beveiliging en beheer.') }}
             <a href="{{ url_for('privacy_notice') }}" target="_blank" rel="noopener">{{ _('Privacy en logging') }}</a></p>

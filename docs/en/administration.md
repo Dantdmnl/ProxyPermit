@@ -10,6 +10,7 @@ backups and install updates. For the daily work with rules, see the
 | --- | --- |
 | Check a new installation | [Before you put it into use](#before-you-put-it-into-use) |
 | Decide when someone is locked out | [Sign-in protection and privacy](#sign-in-protection-and-privacy) |
+| Let people sign in with their work account | [Company account](#sign-in-with-a-company-account) |
 | Use your own name and logo | [House style](#use-your-own-house-style) |
 | Get a message when something is wrong | [Notifications](#receive-notifications) |
 | Make or restore a backup | [Backup and restore](#backup-and-restore) |
@@ -188,6 +189,58 @@ also contain an existing account name and the IP address as recorded in the audi
 For **Other (JSON)**, each request has the headers `X-ProxyPermit-Timestamp` and
 `X-ProxyPermit-Signature`: `sha256=` followed by the HMAC-SHA256 of the timestamp, a
 period and the body. The key is the `key` value of the webhook in the settings file.
+
+## Sign in with a company account
+
+People can sign in with their work account through OpenID Connect, for example
+from Microsoft Entra ID or Keycloak. The identity provider checks the password and
+2FA; a role in the directory decides what someone may do. Local accounts keep
+working next to it. Keep at least one local system administrator, so that you can
+still get in when the identity provider does not answer.
+
+You need HTTPS for the console, and the server must reach the identity provider
+over HTTPS.
+
+1. Open **Settings → Company account** and select **Sign in with a company account**.
+   Copy the redirect address.
+2. Register ProxyPermit as a web application with the identity provider. Enter the
+   redirect address there, for every address that people use to open the console.
+3. Create a client secret and roles, and give people or groups a role.
+4. Enter the issuer address, client ID, client secret and the values per role.
+   Confirm with your password. ProxyPermit checks the identity provider first.
+5. Test the button on the sign-in page in a private window.
+
+For **Microsoft Entra ID**:
+
+- Under **App registrations**, choose platform **Web** for the redirect address.
+- The issuer address is `https://login.microsoftonline.com/TENANT_ID/v2.0`, with
+  your own tenant ID.
+- Under **App roles**, create for example `ProxyPermit.Admin`,
+  `ProxyPermit.Manager` and `ProxyPermit.Monitor`. Assign them under
+  **Enterprise applications → Users and groups**. Keep `roles` as the claim.
+- Entra ID can also send groups. Use the claim `groups` and enter the object IDs.
+  Someone in more than about 200 groups cannot sign in that way.
+- Note when the client secret expires, and replace it in time.
+
+For **Keycloak**, use `https://SERVER/realms/REALM` and the claim
+`realm_access.roles`. Add the realm roles to the ID token in the client scope.
+
+What to expect:
+
+- The role is read at every sign-in. Someone without a matching value gets no access.
+- A session ends after eight hours. Someone who is blocked in the directory can
+  therefore keep an open session until then. To end it sooner, remove the account
+  under **Users and roles**.
+- A sensitive change, such as a restore or an update, asks for a new sign-in
+  instead of a password. Entra ID reports the time of that sign-in only if you add
+  the optional claim `auth_time`; ProxyPermit then checks it.
+- Only a local system administrator can change these settings. Every change signs
+  out all company accounts.
+- The settings belong to one node. Set them up on both nodes of an HA pair.
+  They are not part of a backup.
+
+If signing in fails, the sign-in page names the reason. The system log contains the
+technical details.
 
 ## Backup and restore
 
@@ -406,8 +459,8 @@ This notice is about the console. The proxy can keep working in the meantime.
 
 ## What ProxyPermit does not do yet
 
-- **Accounts are local.** Each node has its own accounts; signing in with a company account is
-  [planned](planned-work.md#version-15-connect-to-your-organization).
+- **Accounts are local.** Each node has its own accounts. Use
+  [company accounts](#sign-in-with-a-company-account) to manage people in one place.
 - **Audit logs stay on the node.** If you must keep them elsewhere, collect them from
   `/var/log/proxypermit` with your own log software.
 - **Ordinary HA cannot rule out two active nodes.** See

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ _('Confirm with your company account') }} · {{ brand.name or 'ProxyPermit' }}</title>
+    {% include "_favicon.html" %}
+    <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/signin.css', v=app_version) }}">
+    <script defer src="{{ url_for('static', filename='js/company-confirmed.js', v=app_version) }}"></script>
+</head>
+<body class="signin-page">
+    <main class="signin-card" data-result="{{ 'failed' if error else 'confirmed' }}">
+        <h1>{{ _('Not confirmed') if error else _('Confirmed') }}</h1>
+        <p role="status">{{ _(error) if error else _('You can close this window and continue in the console.') }}</p>
+    </main>
+</body>
+</html>

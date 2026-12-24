@@ -22,5 +22,5 @@ These instructions apply to the entire repository.
 
 - Install `requirements/dev.txt` in a virtual environment and run `python scripts/check.py` from the repository root. To focus on an area, use `--only` with the relevant checks.
 - Run `bash install.sh --plan` to inspect installer changes. Use a disposable Linux or WSL environment for installer apply, rollback, or service checks.
-- For browser changes, run `tests/browser/settings.cjs` with Playwright available to Node, and `tests/browser/touch.cjs` for phones and tablets (it also needs Playwright's WebKit). Cover both languages, both themes, keyboard interaction, and small viewports when the change affects them.
+- For browser changes, run `tests/browser/settings.cjs` (and `company.cjs` for company sign-in) with Playwright available to Node, and `tests/browser/touch.cjs` for phones and tablets (it also needs Playwright's WebKit). Cover both languages, both themes, keyboard interaction, and small viewports when the change affects them.
 - `VERSION` is the version source. Use `scripts/release.py` for version synchronization and release checks. Record changes under `Unreleased` in `CHANGELOG.md`. Stable tags use `vVERSION` and require a dated changelog section.

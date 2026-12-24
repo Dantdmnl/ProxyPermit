@@ -256,3 +256,7 @@
 #notifyMessage { margin-top: 10px; }
 #notifyMessage:empty, #notifyStatus:empty { display: none; }
 #notifyMessage[data-state="error"] { color: var(--danger, #923428); }
+.company-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px 16px; }
+.company-roles p { grid-column: 1 / -1; margin: 0; }
+.company-roles label { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.company-roles textarea { width: 100%; min-width: 0; min-height: 64px; resize: vertical; white-space: pre; overflow-x: auto; }
