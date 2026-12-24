@@ -39,6 +39,11 @@ def is_company(account):
     return isinstance(account, dict) and isinstance(account.get('company'), dict)
 
 
+def is_radius(account):
+    """Whether a RADIUS server checks the password of this account."""
+    return is_company(account) and account['company'].get('radius') is True
+
+
 def admin_count(accounts):
     """Local administrators only: they still get in when the identity provider does not answer."""
     return sum(account_role(account) == 'admin' and not is_company(account) and isinstance(account.get('revision'), str)
@@ -119,12 +124,12 @@ def save_company(path, name, identity, role, now=None):
         return result.get(name)
 
 
-def remove_company(path):
-    """Remove every company account, which ends their sessions. Returns how many there were."""
+def remove_company(path, *, radius=False):
+    """Remove every account of this directory, which ends their sessions. Returns how many there were."""
     path = Path(path)
     with file_lock(str(path) + '.lock'):
         accounts = load_accounts(path)
-        local = {name: item for name, item in accounts.items() if not is_company(item)}
-        if len(local) != len(accounts):
-            atomic_write(path, json.dumps(local, indent=2))
-        return len(accounts) - len(local)
+        kept = {name: item for name, item in accounts.items() if not is_company(item) or is_radius(item) != radius}
+        if len(kept) != len(accounts):
+            atomic_write(path, json.dumps(kept, indent=2))
+        return len(accounts) - len(kept)

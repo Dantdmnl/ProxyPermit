@@ -159,6 +159,7 @@ form.addEventListener('submit', async event => {
     setPending(true);
     let nextField;
     let signedIn = false;
+    const waiting = Number(form.dataset.wait) ? setTimeout(() => showFeedback(form.dataset.waiting), 3000) : 0;
     try {
         const response = await fetch('/api/auth/login', {
             method: 'POST',
@@ -167,7 +168,7 @@ form.addEventListener('submit', async event => {
                 ...(form.dataset.node ? { 'X-ProxyPermit-Login-Node': form.dataset.node } : {})
             },
             body: JSON.stringify(credentials),
-            signal: AbortSignal.timeout(8000)
+            signal: AbortSignal.timeout(8000 + 1000 * (Number(form.dataset.wait) || 0))
         });
         const result = await response.json();
         if (response.status === 409 && result.nodeChanged) {
@@ -192,6 +193,7 @@ form.addEventListener('submit', async event => {
     } catch {
         showFeedback(form.dataset.failure);
     } finally {
+        clearTimeout(waiting);
         if (!signedIn) {
             setPending(false);
             nextField?.focus();

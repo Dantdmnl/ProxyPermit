@@ -145,7 +145,7 @@ def register_company(app, requires_auth, *, folder, accounts_path, audit, start_
         except (OSError, ValueError):
             account = None
         return dict(company_label=settings['label'] if settings and secure_access() else '',
-                    company_error=REASONS.get(request.args.get('company', '')), company_user=accounts.is_company(account))
+                    company_error=REASONS.get(request.args.get('company', '')), company_user=accounts.is_company(account) and not accounts.is_radius(account))
 
     def revision(value):
         return hashlib.sha256(json.dumps(value, sort_keys=True).encode('utf-8')).hexdigest()

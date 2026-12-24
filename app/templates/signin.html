@@ -27,7 +27,8 @@
               data-otp="{{ _('Voer de code uit je authenticator-app in.') }}"
               data-failure="{{ _('Inloggen mislukt') }}"
               data-language-failure="{{ _('Taal wijzigen mislukt. Probeer opnieuw.') }}"
-              data-pending="{{ _('Bezig...') }}">
+              data-pending="{{ _('Bezig...') }}"
+              data-wait="{{ radius_wait }}" data-waiting="{{ _('Waiting for the RADIUS server. If your phone asks for approval, approve the sign-in there.') }}">
             <label for="loginUsername">{{ _('Gebruikersnaam') }}</label>
             <input type="text" id="loginUsername" autocomplete="username" autocapitalize="none" spellcheck="false" required>
             <label for="loginPassword">{{ _('Wachtwoord') }}</label>

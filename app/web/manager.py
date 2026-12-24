@@ -1,7 +1,7 @@
 """Flask application for ProxyPermit web management and cluster synchronization."""
 
 from flask.sessions import SecureCookieSessionInterface
-from flask import Flask, render_template, request, jsonify, url_for, make_response, session, has_request_context
+from flask import Flask, g, render_template, request, jsonify, url_for, make_response, session, has_request_context
 import json
 import secrets
 import base64
@@ -37,7 +37,7 @@ PYRAD_AVAILABLE = importlib.util.find_spec('pyrad') is not None
 
 from ..core.activation import service_activation_action
 from ..core.filters import WhitelistManager
-from ..core.accounts import account_role, permits, account_for, consume_totp, is_company, load_accounts, matching_totp_step, verify_password
+from ..core.accounts import account_role, permits, account_for, consume_totp, is_company, is_radius, load_accounts, matching_totp_step, verify_password
 from ..core import oidc
 from ..core.audit import SharedAuditHandler, bounded_setting
 from ..core.files import file_lock
@@ -1200,7 +1200,30 @@ def login_locked(state):
     return response, 429
 
 
+def confirm_with_radius(password):
+    """Ask the RADIUS server before the accounts are locked: a slow server would hold up everyone."""
+    if AUTH_ACCOUNTS_FILE and _is_authenticated_request() and not _get_auth_login_state('settings:' + session['user'])['locked']:
+        app.extensions['radius_confirm'](password)
+
+
+def radius_reauth(actor):
+    key, outcome = 'settings:' + actor, g.pop('radius_confirmed', 'refused')
+    state = _get_auth_login_state(key)
+    if state['locked']:
+        return login_locked(state)
+    if outcome == 'unavailable':
+        return jsonify(error='The RADIUS server gave no usable answer. Try again later or use a local account.'), 503
+    if outcome == 'yes':
+        _clear_auth_login_failures(key)
+        return None
+    state = _register_auth_login_failure(key)
+    _auth_audit('account_reauth_failed', level='warning', username=actor)
+    return login_locked(state) if state['locked'] else (jsonify(error='The password is incorrect or your role changed.'), 401)
+
+
 def settings_reauth(actor, account, password, otp):
+    if is_radius(account):
+        return radius_reauth(actor), None
     if is_company(account):
         if 0 <= time.time() - session.get('company_confirmed', 0) <= oidc.CONFIRM_AGE:
             return None, None
@@ -1224,6 +1247,13 @@ def settings_reauth(actor, account, password, otp):
     _auth_audit('account_reauth_failed', level='warning', username=actor)
     error = login_locked(state) if state['locked'] else (jsonify(error='The password or authenticator code is incorrect.'), 401)
     return error, None
+
+
+RADIUS_PROBLEMS = {
+    'challenge': 'The RADIUS server asked for an extra code. Use approval on a phone, or add the code to the password.',
+    'busy': 'Too many sign-ins are waiting for the RADIUS server. Try again in a moment.',
+    **dict.fromkeys(('unavailable', 'unsigned', 'secret'), 'The RADIUS server gave no usable answer. Try again later or use a local account.'),
+}
 
 
 @app.route('/api/auth/login', methods=['POST'])
@@ -1272,6 +1302,14 @@ def auth_login():
 
     account = account_for(AUTH_ACCOUNTS_FILE, username) if AUTH_ACCOUNTS_FILE else None
     authenticated = verify_password(account, password) if AUTH_ACCOUNTS_FILE else check_auth(username, password)
+    directory = app.extensions['radius_sign_in'](username, password) if AUTH_ACCOUNTS_FILE and (not account or is_company(account)) else None
+    if directory and directory['reason'] is None:
+        username, account, authenticated = directory['name'], directory['account'], True
+    elif directory and directory['reason'] in RADIUS_PROBLEMS:
+        # Not the visitor's mistake, so it does not count towards a lockout.
+        _auth_audit('login_failed', level='warning', reason='radius_' + directory['reason'], auth_method='RADIUS', username=username[:64])
+        return jsonify(success=False, error=RADIUS_PROBLEMS[directory['reason']]), 503
+    refusal = 'radius_' + directory['reason'] if directory and directory['reason'] else 'invalid_credentials'
     if authenticated and account and 'totp_secret' in account:
         if not otp:
             return jsonify(success=False, otpRequired=True, error='Enter the code from your authenticator app.'), 401
@@ -1306,13 +1344,15 @@ def auth_login():
             _auth_audit(
                 'login_failed',
                 level='warning',
-                reason='invalid_credentials',
+                reason=refusal,
                 username=username[:64] or '-',
                 failures=state['failures'],
                 remaining=state['remaining']
             )
         else:
-            _auth_audit('login_failed', level='warning', reason='invalid_credentials', username=username[:64] or '-')
+            _auth_audit('login_failed', level='warning', reason=refusal, username=username[:64] or '-')
+        if refusal == 'radius_role':
+            return jsonify(success=False, error='Your account has no access to this console. Ask your administrator for a role.'), 403
         return jsonify({'success': False, 'error': 'Invalid credentials.'}), 401
 
     if AUTH_LOGIN_RATE_LIMIT_ENABLED:
@@ -1320,7 +1360,11 @@ def auth_login():
     auth_method = 'local' if account or not ENABLE_RADIUS else 'RADIUS'
     if account and 'totp_secret' in account:
         auth_method = 'local+totp'
+    if directory:
+        auth_method = 'RADIUS'
     start_session(username, account, auth_method)
+    if directory:
+        session['company_until'] = directory['until']
     return jsonify({'success': True}), 200
 
 
@@ -3721,6 +3765,7 @@ def reauthenticate_admin_change(data):
         return jsonify(error='Invalid input.'), 400
     if not ENABLE_AUTH or not AUTH_ACCOUNTS_FILE or not session.get('user'):
         return jsonify(error='Authentication required'), 403
+    confirm_with_radius(data['password'])
     with file_lock(AUTH_ACCOUNTS_FILE + '.lock'):
         account = account_for(AUTH_ACCOUNTS_FILE, session['user'])
         if not account or account_role(account) != 'admin' or not _is_authenticated_request():
@@ -3731,6 +3776,7 @@ def reauthenticate_admin_change(data):
 
 app.extensions['has_permission'] = lambda permission: permits(current_role(), permission)
 app.extensions['reauthenticate_admin_change'] = reauthenticate_admin_change
+app.extensions['confirm_with_radius'] = confirm_with_radius
 app.extensions['signed_in'] = lambda: ENABLE_AUTH and _is_authenticated_request()
 from .https_settings import register_https_settings
 register_https_settings(app, requires_auth, lambda: (Path(AUTH_ACCOUNTS_FILE) if AUTH_ACCOUNTS_FILE else None,
@@ -3780,6 +3826,9 @@ register_notifications(app, requires_auth, lambda: Path(SESSION_STATE_FILE).pare
 from .company import register_company
 register_company(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_auth_audit, start_session=start_session,
                  accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None)
+from .radius import register_radius
+register_radius(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_auth_audit, client_address=_client_ip,
+                accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None)
 from .policy_writer import register_policy_writer
 register_policy_writer(app, requires_auth, whitelist_manager,
                        lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,

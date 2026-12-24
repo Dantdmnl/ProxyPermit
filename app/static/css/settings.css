@@ -260,3 +260,21 @@
 .company-roles p { grid-column: 1 / -1; margin: 0; }
 .company-roles label { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .company-roles textarea { width: 100%; min-width: 0; min-height: 64px; resize: vertical; white-space: pre; overflow-x: auto; }
+
+/* RADIUS */
+#companyForm, #radiusForm { margin-top: 12px; }
+.radius-fields { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; }
+.radius-fields[hidden] { display: none; }
+.radius-fields p { margin: 0; }
+.radius-server:not([hidden]) { grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr) minmax(0, 2fr); }
+.radius-test { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.radius-test h3 { margin: 0 0 4px; font-size: 1rem; }
+#radiusResults { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+#radiusResults:empty, #radiusMessage:empty { display: none; }
+#radiusResults li { padding: 8px 12px; border-left: 3px solid var(--danger, #923428); overflow-wrap: anywhere; }
+#radiusResults li[data-state="success"] { border-color: var(--accent); }
+#radiusResults li[data-state="warning"] { border-color: var(--warning, #b7791f); }
+#radiusResults strong { display: block; }
+#radiusMessage { margin-top: 10px; }
+#radiusMessage[data-state="error"] { color: var(--danger, #923428); }
+@media (max-width: 640px) { .radius-server:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }

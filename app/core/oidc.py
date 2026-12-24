@@ -57,6 +57,24 @@ def _text(data, key, limit, error):
     return value
 
 
+def role_values(given):
+    """Which values give which role, highest role first."""
+    roles, seen = {}, set()
+    for role in ('admin', 'manager', 'monitor'):
+        values = given.get(role) if isinstance(given, dict) else None
+        if (not isinstance(values, list) or len(values) > 50
+                or any(not isinstance(value, str) or not 0 < len(value) <= 256 or not value.isprintable() or value != value.strip()
+                       for value in values)):
+            raise CompanyError('Enter the values per role, one per line.')
+        roles[role] = list(dict.fromkeys(values))
+        if seen & set(values):
+            raise CompanyError('Use each value for one role only.')
+        seen.update(values)
+    if not seen:
+        raise CompanyError('Enter at least one value that gives a role.')
+    return roles
+
+
 def clean(data, previous=None):
     """Validated settings, or None when company sign-in is off. An empty secret keeps the saved one."""
     if not isinstance(data, dict) or type(data.get('enabled')) is not bool:
@@ -83,20 +101,7 @@ def clean(data, previous=None):
     claim = _text(data, 'claim', 128, 'Enter the claim that contains the role.')
     if not CLAIM.fullmatch(claim):
         raise CompanyError('Enter the claim that contains the role.')
-    given, roles, seen = data.get('roles'), {}, set()
-    for role in ('admin', 'manager', 'monitor'):
-        values = given.get(role) if isinstance(given, dict) else None
-        if (not isinstance(values, list) or len(values) > 50
-                or any(not isinstance(value, str) or not 0 < len(value) <= 256 or not value.isprintable() or value != value.strip()
-                       for value in values)):
-            raise CompanyError('Enter the values per role, one per line.')
-        roles[role] = list(dict.fromkeys(values))
-        if seen & set(values):
-            raise CompanyError('Use each value for one role only.')
-        seen.update(values)
-    if not seen:
-        raise CompanyError('Enter at least one value that gives a role.')
-    return dict(issuer=issuer, clientId=client, clientSecret=secret, label=label, claim=claim, roles=roles)
+    return dict(issuer=issuer, clientId=client, clientSecret=secret, label=label, claim=claim, roles=role_values(data.get('roles')))
 
 
 def read(path):
