@@ -24,7 +24,7 @@ Accounts, wachtwoorden, 2FA en rollen worden niet naar de andere HA-node gekopie
 | Regelbeheer op node B overnemen, of regels kiezen na een conflict | Nee | Nee | Ja |
 
 Op een gekoppelde back-upnode blijft gedeeld beleid voor elke rol alleen-lezen.
-De uitzondering is [filterregels op B beheren terwijl A uit staat](hoge-beschikbaarheid.md#filterregels-op-b-beheren-terwijl-a-uit-staat).
+De uitzondering is [filterregels op B beheren terwijl A uit staat](beveiligde-ha.md#filterregels-op-b-beheren-terwijl-a-uit-staat).
 Publiceer wijzigingen op A. Een monitor kan bewaarde logs lezen; daarin kunnen
 bedrijfsgegevens en persoonsgegevens staan. Geef die rol dus alleen aan mensen
 die deze gegevens mogen inzien. Het Tinyproxy-configuratiebestand kan proxywachtwoorden

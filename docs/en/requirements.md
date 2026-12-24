@@ -8,7 +8,7 @@
 | --- | --- |
 | Standalone | One Debian or Ubuntu host with systemd, Bash, Python 3.10 or later, and root or sudo access. Provide access to the OS package repositories and to the Python package source used by the installer. |
 | Managed two-node HA | Two Linux hosts with static IPv4 addresses, a free virtual IPv4 address (VIP) outside DHCP, direct SSH and management access to both nodes, and a client subnet that can reach the VIP. Use the [HA network checklist](high-availability.md). |
-| Protected HA preview | The managed pair, synchronized time, an independent witness and a fencing path that still works when a node is unreachable. Use [the protected HA guide](high-availability.md#understand-failover-protection) to check the network and failure domains before setup. |
+| Protected HA (experimental) | The managed pair, synchronized time, an independent witness and a fencing path that still works when a node is unreachable. Use [the protected HA guide](protected-ha.md) to check the network and failure domains before setup. |
 
 ## What is installed
 

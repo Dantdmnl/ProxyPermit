@@ -2,55 +2,42 @@
 
 [English](../en/management-https.md) · [Beheerdershandleiding](beheer.md)
 
-Vanaf **v1.4.0** stelt de installatiewizard bij een nieuwe installatie HTTPS
-met een lokale CA voor. Je kunt ook HTTP kiezen of een eigen certificaat en
-sleutel opgeven. Een upgrade behoudt de bestaande instellingen voor de
-beheerverbinding.
+Met HTTPS kan niemand op het netwerk je wachtwoord lezen of wijzigen wat je ziet. De installer stelt het voor bij een nieuwe installatie. Deze
+pagina legt uit hoe je het later aanzet en hoe je certificaten vernieuwt.
 
-Gunicorn en Granian kunnen de beheerinterface rechtstreeks via HTTPS aanbieden.
-Een reverse proxy is optioneel. De beheercertificaten staan los van de interne
-HA-certificaten. Vernieuwen verandert de HA-vingerafdrukken niet en herstart
-Tinyproxy en Keepalived niet.
+| Situatie | Ga naar |
+| --- | --- |
+| De console gebruikt nog HTTP | [Via de webinterface](#via-de-webinterface) |
+| Je browser waarschuwt voor het certificaat | [De node-CA vertrouwen](#de-node-ca-vertrouwen) |
+| Je hebt een eigen certificaat | [Vervangen en vernieuwen](#je-eigen-certificaat-vervangen-en-vernieuwen) |
+| Er staat een reverse proxy vóór de console | [Achter een reverse proxy](#achter-een-reverse-proxy) |
+| Vernieuwen is mislukt | [Vernieuwen en herstellen](#vernieuwen-en-herstellen) |
+
+Dit gaat over de website waarmee je ProxyPermit beheert. De proxy zelf en de verbinding tussen twee nodes staan hier los van en blijven draaien als
+je hier iets wijzigt.
 
 ## Via de webinterface
 
-Open **Instellingen → HTTPS voor beheer** met een account met de rol
-**Systeembeheerder**. Proxybeheerders en monitors kunnen geen HTTPS-taken
-starten of de CA via de beheer-API downloaden. Een bestaande installatie heeft
-eerst één ondersteunde applicatie-update nodig om de beperkte systeemhelper
-te installeren.
+Je hebt de rol systeembeheerder nodig. Open de console de eerste keer via een [SSH-tunnel](installatie.md#beheerconsole-openen): op een gewone
+HTTP-verbinding kan iemand meelezen, dus dan weigert de console dit.
 
-- Kies op een HTTP-node **HTTPS voorbereiden** en bevestig je huidige wachtwoord
-  en, als 2FA aanstaat, een verse authenticatorcode. Voorbereiden herstart de
-  interface niet. De eerste inrichting via HTTP mag alleen door een lokale
-  SSH-tunnel; een externe HTTP-verbinding kan deze acties niet uitvoeren.
-- Download de openbare node-CA, controleer de getoonde vingerafdruk en vertrouw
-  de CA volgens het beleid van je organisatie. Vink **Ik heb deze node-CA
-  gecontroleerd en vertrouwd** aan, kies **HTTPS activeren** en bevestig opnieuw
-  je identiteit. Hetzelfde adres en dezelfde poort schakelen over naar HTTPS.
-  Tijdens de herstart toont de pagina een link naar het beveiligde beheeradres.
-  Ontvang je geen antwoord op de activering, controleer dan eerst dat beveiligde
-  adres voordat je opnieuw indient. De interface herhaalt de aanvraag niet automatisch.
-- Kies op een beheerde HTTPS-node **Certificaat vernieuwen** en bevestig je
-  identiteit. De bestaande CA blijft behouden. De dagelijkse automatische
-  vernieuwing blijft ingeschakeld.
+1. Open **Instellingen → HTTPS voor beheer** en kies **HTTPS voorbereiden**. Bevestig met je wachtwoord en, als je 2FA gebruikt, je code. Er herstart
+   nog niets.
+2. Download de CA en vergelijk de vingerafdruk met de getoonde. [Vertrouw de CA](#de-node-ca-vertrouwen) op je computer.
+3. Vink **Ik heb deze node-CA gecontroleerd en vertrouwd** aan en kies **HTTPS activeren**.
+4. Open het beveiligde adres dat de pagina toont. Adres en poort blijven gelijk, alleen `http` wordt `https`.
 
-Het paneel toont de doelnode en de door het OS goedgekeurde beheernamen. De
-browser kan geen bestandspaden kiezen, rootcommando’s uitvoeren of certificaten
-voor willekeurige domeinen laten uitgeven. Extra DNS-namen vereisen goedkeuring
-door de OS-beheerder. Een verlopen plan, gewijzigde configuratie of ingetrokken
-beheerdersrol wordt geweigerd. Wachtwoorden en authenticatorcodes komen nooit
-in de taakbestanden terecht.
+Krijg je na stap 3 geen antwoord, probeer dan het beveiligde adres voordat je opnieuw begint.
 
-Controleer via het VIP eerst de doelnode. HTTPS-beheer blijft lokaal op die
-node; certificaten worden niet naar de peer gekopieerd. Na een overname kan
-opnieuw inloggen nodig zijn. Certificaten van een externe uitgever blijven de
-vernieuwingsprocedure van die uitgever gebruiken.
+**Eerder vernieuwen dan nodig:** kies **Certificaat vernieuwen**. Je computer blijft het vertrouwen, omdat de CA gelijk blijft. Normaal gebeurt dit
+vanzelf.
+
+Doe dit bij twee servers op elke node, via het eigen adres: elke node heeft een eigen certificaat. Wil je een naam aan het certificaat toevoegen, gebruik
+dan de opdrachtregel hieronder.
 
 ## OS-herstelroute: HTTPS inschakelen
 
-Houd een SSH-sessie open voor herstel en controleer de nodeklok. Kies de echte
-DNS-naam en het beheeradres van deze node:
+Op de server doe je hetzelfde met een opdracht. Gebruik de naam en het adres van deze node:
 
 ```bash
 cd /opt/proxypermit/current
@@ -58,36 +45,30 @@ sudo .venv/bin/python -m scripts.deploy.management_tls enable \
   --dns proxy.example.internal --ip 192.0.2.11
 ```
 
-Zonder `--apply` verschijnt alleen een plan. Controleer de namen en het
-luisteradres en herhaal de opdracht met `--apply`. Gebruik bij een afwijkende
-installatiemap ook `--install-dir`. Herhaal dit op iedere node met de eigen
-adressen. Het bestaande luisteradres, de poort en de firewall blijven behouden.
-Een bestaande TLS-configuratie met een zelf aangeleverd certificaat wordt niet
-overschreven.
+Je ziet een plan. Controleer het en herhaal de opdracht met `--apply`. Voeg `--install-dir` toe als je een andere map gebruikt. Houd een SSH-sessie open en
+controleer of de klok goed staat.
 
-De opdracht maakt een unieke lokale certificaatautoriteit (CA), met een sleutel
-die alleen root kan lezen, en een servercertificaat dat 90 dagen geldig is.
-Bij activering en vernieuwing herstart de beheerinterface kort. Instellingen
-toont de vervaldatum en vingerafdruk en waarschuwt in de laatste 30 dagen.
+De opdracht maakt een CA voor deze node en een certificaat dat 90 dagen geldig is, en herstart de console kort. Het adres, de poort en de firewall blijven
+gelijk. Een eigen certificaat wordt niet vervangen.
 
 ## De node-CA vertrouwen
 
-Haal het **openbare** `/etc/proxypermit/management-tls/ca.pem` op via vertrouwde
-SSH. Vergelijk de SHA-256-vingerafdruk via dat vertrouwde kanaal met de uitvoer
-van de opdracht. Vertrouw de CA vervolgens in je browser of beheerclient volgens
-het beleid van je organisatie. Kopieer `ca-key.pem` en bestanden met de naam
-`key.pem` nooit naar clients. Iedere node heeft een eigen CA.
+Je browser kent deze CA nog niet en waarschuwt daarom. Dat is normaal totdat je haar hebt vertrouwd:
 
-Open `https://` met het bestaande adres en de poort. SSH-tunnels blijven werken;
-op de lokale tunnelpoort gebruik je nu HTTPS. `localhost`, `127.0.0.1` en `::1`
-zijn opgenomen voor lokale controles. Een browserwaarschuwing voordat je de CA
-bewust vertrouwt, is te verwachten: dit is geen publiek vertrouwde CA.
+1. Haal `/etc/proxypermit/management-tls/ca.pem` op via SSH, of download het bestand in de console.
+2. Vergelijk de SHA-256-vingerafdruk met die op de server.
+3. Voeg het bestand als vertrouwde CA toe aan je computer of browser, of laat je IT-afdeling het verspreiden.
+
+Kopieer nooit `ca-key.pem` of een ander bestand met `key` in de naam. Vertrouw bij twee servers de CA van allebei.
+
+Een SSH-tunnel blijft werken; gebruik `https://` met de lokale poort. `localhost` en `127.0.0.1` staan in het certificaat.
 
 ## Vernieuwen en herstellen
 
-De dagelijkse timer vernieuwt wanneer er nog 30 dagen of minder over zijn.
-Ook een al verlopen servercertificaat kan worden vervangen. De serversleutel
-verandert; de vertrouwde CA blijft gelijk.
+Een certificaat van de node-CA wordt automatisch vernieuwd als het nog 30 dagen of korter geldig is. De CA zelf is tien jaar geldig en blijft gelijk, dus je
+hoeft haar niet opnieuw te vertrouwen. **Instellingen** toont de vervaldatum en waarschuwt als het vernieuwen niet is gebeurd.
+
+Bekijk de status of start het vernieuwen zelf:
 
 ```bash
 sudo .venv/bin/python -m scripts.deploy.management_tls status
@@ -95,18 +76,11 @@ sudo systemctl list-timers proxypermit-management-tls-renew.timer
 sudo systemctl start proxypermit-management-tls-renew.service
 ```
 
-Gebruik `renew --force --apply` om eerder te vernieuwen voor een test. De CA is
-tien jaar geldig. Kan deze de looptijd van een nieuw servercertificaat niet meer
-dekken, dan is een bewuste vertrouwensovergang nodig. De vertrouwde CA wordt
-nooit stilzwijgend vervangen.
+Met `renew --force --apply` test je het vernieuwen. In de laatste maanden van de CA stopt het vernieuwen en vraagt het om een nieuwe CA, die je dan op elke
+computer vertrouwt.
 
-Activering controleert het certificaat met de sleutel en de echte HTTPS-interface,
-met CA-validatie en de verwachte vingerafdruk. Bij een mislukte controle wordt de
-vorige beheerconfiguratie teruggezet. Een blijvende herstelregistratie en een
-controle bij opstarten herstellen een onderbroken activering. Een al bevestigde
-activering wordt afgemaakt. Zijn ondertussen buiten deze procedure wijzigingen
-aan het omgevingsbestand gedaan, dan worden die niet overschreven en is
-controle door de OS-beheerder nodig.
+Bij het in gebruik nemen van een nieuw certificaat controleert de console of het echt werkt. Zo niet, dan komt het vorige terug. Wordt dit onderbroken, dan maakt
+de server het bij de volgende start af. Dat kun je ook zelf doen, en je kunt de meldingen bekijken:
 
 ```bash
 sudo .venv/bin/python -m scripts.deploy.management_tls recover --apply
@@ -114,9 +88,10 @@ sudo journalctl --namespace=proxypermit \
   -u proxypermit-management-tls-renew.service --since today
 ```
 
-Applicatie-updates behouden TLS. Terugdraaien behoudt de huidige certificaatkoppeling
-en weigert releases van vóór deze werkwijze. Verwijderen ruimt overeenkomende
-eigen vernieuwings- en herstelunits op en bewaart certificaten in `/etc/proxypermit`.
+Heb je `/etc/proxypermit/.env` intussen gewijzigd, dan stopt de opdracht en overschrijft ze je wijziging niet.
+
+Een upgrade of het terugdraaien daarvan behoudt het certificaat. Teruggaan naar een versie die deze inrichting niet kent, wordt geweigerd. Na het verwijderen van de
+console blijven de certificaten in `/etc/proxypermit` staan.
 
 ## TLS 1.3 en post-quantum-sleuteluitwisseling
 
@@ -276,16 +251,11 @@ zo nodig om.
 
 ## HSTS
 
-Deze werkwijze met een lokale CA zet HSTS aanvankelijk uit. Zodra clients de CA
-vertrouwen en herstel via HTTPS is gecontroleerd, kan de OS-beheerder bewust
-`ENABLE_HSTS=true` en een passende `HSTS_MAX_AGE` instellen en de beheerinterface
-herstarten. HSTS wordt alleen via HTTPS meegestuurd en kan browserherstel naar
-HTTP op dezelfde hostnaam blokkeren. Subdomein- en preloadopties worden niet aangezet.
+HSTS vertelt een browser dit adres voortaan alleen via HTTPS te openen. Met de node-CA staat het eerst uit, omdat een browser die de CA niet vertrouwt je dan niet
+meer binnenlaat.
 
-Wil je het opgeslagen beleid voor de beheerhostnaam wissen, houd dan vertrouwde
-HTTPS actief en stuur op die hostnaam `ENABLE_HSTS=true` met `HSTS_MAX_AGE=0`.
-Open die HTTPS-pagina met de getroffen browser vóór je de listener omzet.
-Voor een vooraf opgenomen hostnaam kan verwijdering uit de preloadlijst nodig
-zijn. Een ongeldige duur wordt gemeld in het beheerlog. De optionele oude
-Nginx-configuratie stuurt één HSTS-header en geldt standaard alleen voor de
-huidige hostnaam. [HSTS-specificatie](https://www.rfc-editor.org/rfc/rfc6797.html)
+**Aanzetten** doe je als iedereen de CA vertrouwt en HTTPS goed werkt: zet `ENABLE_HSTS=true` en een termijn in seconden in `HSTS_MAX_AGE` in
+`/etc/proxypermit/.env`, en herstart de console. Begin met een korte termijn. Gebruik `HSTS_INCLUDE_SUBDOMAINS=true` alleen als elk subdomein HTTPS ondersteunt.
+
+**Weer uitzetten:** zet `HSTS_MAX_AGE=0` en laat `ENABLE_HSTS=true` staan. Open de console met elke browser één keer via HTTPS voordat je teruggaat naar HTTP. Zie de
+[HSTS-specificatie](https://www.rfc-editor.org/rfc/rfc6797.html).

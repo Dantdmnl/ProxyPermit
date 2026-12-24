@@ -19,6 +19,7 @@ nav = [
       { "Requirements and tested platforms" = "en/requirements.md" },
       { "Install, upgrade or remove" = "en/installation.md" },
       { "Set up high availability" = "en/high-availability.md" },
+      { "Protected HA (experimental)" = "en/protected-ha.md" },
       { "Management HTTPS" = "en/management-https.md" },
       { "Administrator guide" = "en/administration.md" },
       { "Logs and privacy" = "en/logging.md" },
@@ -34,6 +35,8 @@ nav = [
       { "Releases and CI" = "en/releases.md" },
       { "Documentation website" = "en/documentation-site.md" },
       { "Verification" = "en/verification.md" },
+      { "Earlier verification results" = "en/verification-history.md" },
+      { "Filter lists: research and design" = "en/filter-lists.md" },
     ] },
   ] },
   { "Nederlands" = [
@@ -45,6 +48,7 @@ nav = [
       { "Vereisten en geteste platformen" = "nl/vereisten.md" },
       { "Installeren, bijwerken of verwijderen" = "nl/installatie.md" },
       { "Hoge beschikbaarheid instellen" = "nl/hoge-beschikbaarheid.md" },
+      { "Beveiligde HA (experimenteel)" = "nl/beveiligde-ha.md" },
       { "HTTPS voor beheer" = "nl/beheer-https.md" },
       { "Beheerdershandleiding" = "nl/beheer.md" },
       { "Logs en privacy" = "nl/logging.md" },
@@ -60,6 +64,8 @@ nav = [
       { "Releases en CI" = "nl/releases.md" },
       { "Documentatiewebsite" = "nl/documentatiewebsite.md" },
       { "Verificatie" = "nl/verification.md" },
+      { "Eerdere testresultaten" = "nl/verification-history.md" },
+      { "Filterlijsten: onderzoek en ontwerp" = "nl/filterlijsten.md" },
     ] },
   ] },
 ]
