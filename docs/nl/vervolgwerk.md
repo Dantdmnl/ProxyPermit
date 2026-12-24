@@ -74,7 +74,7 @@ systemen die je organisatie al gebruikt. Gepland voor versie 1.5, in deze volgor
 - [x] **Meldingen:** [berichten via e-mail en webhook](beheer.md#meldingen-ontvangen) over de proxy, HA, certificaten, geblokkeerde aanmeldingen en nieuwe versies.
 - [x] **Aanmelden met je bedrijfsaccount:** [aanmelden via OpenID Connect](beheer.md#aanmelden-met-een-bedrijfsaccount), bijvoorbeeld Microsoft Entra ID, met rollen uit de directory. Een lokaal herstelaccount blijft beschikbaar.
 - [x] **RADIUS:** [aanmelden via een RADIUS-server](beheer.md#aanmelden-via-radius) zoals Microsoft NPS of FreeRADIUS, in te stellen en te testen in de console.
-- [ ] **Monitoring:** alleen-lezen meetwaarden voor Prometheus en vergelijkbare systemen.
+- [x] **Monitoring:** [alleen-lezen meetwaarden](beheer.md#bewaken-met-prometheus) voor Prometheus en vergelijkbare systemen.
 - [ ] **Auditlog doorsturen:** auditgebeurtenissen naar een centrale logserver of SIEM sturen.
 
 ## Geabonneerde filterlijsten

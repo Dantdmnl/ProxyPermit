@@ -14,6 +14,7 @@ maken en updates installeren. Voor het dagelijkse werk met regels is er de
 | Mensen via een RADIUS-server laten inloggen | [RADIUS](#aanmelden-via-radius) |
 | Je eigen naam en logo gebruiken | [Huisstijl](#je-eigen-huisstijl-gebruiken) |
 | Een bericht krijgen als er iets mis is | [Meldingen](#meldingen-ontvangen) |
+| De node volgen in Prometheus | [Bewaken](#bewaken-met-prometheus) |
 | Een back-up maken of terugzetten | [Back-up en herstel](#back-up-en-herstel) |
 | Een nieuwe versie installeren | [Updates](#updates) |
 | Toegang tot de server en console houden | [Anti-lockoutprofiel](#anti-lockoutprofiel) |
@@ -323,6 +324,57 @@ Wat je kunt verwachten:
 
 De instellingen `ENABLE_RADIUS` en `RADIUS_*` in `.env` horen bij oudere installaties
 met één login. Ze hebben geen effect als je lokale accounts gebruikt.
+
+## Bewaken met Prometheus
+
+ProxyPermit kan meetwaarden geven aan Prometheus of een ander systeem dat dat
+tekstformaat leest. Dit staat uit totdat je een token maakt. Het token geeft alleen
+toegang tot de meetwaarden, niet tot regels, logs of instellingen.
+
+1. Open **Instellingen → Monitoring**, vul je wachtwoord in en kies **Token maken**.
+   Kopieer het token; de console toont het één keer.
+2. Bewaar het token op de monitoringserver in een bestand dat alleen Prometheus kan
+   lezen. Kopieer bij de lokale CA van de installer ook
+   `/etc/proxypermit/management-tls/ca.pem`.
+3. Voeg het voorbeeld uit de console toe aan `prometheus.yml`. De monitoringserver heeft
+   toegang tot de consolepoort nodig; controleer de firewallregels van de node.
+
+| Meetwaarde | Betekenis |
+| --- | --- |
+| `proxypermit_check_ok{check="…"}` | 1 is goed, 0 vraagt aandacht: `proxy`, `disk`, `certificate`, `signins` (0 tot 15 minuten na een blokkade), en op HA-nodes `protection`, `standby` en `sync` |
+| `proxypermit_tinyproxy_requests_total` | Verzoeken sinds de start van Tinyproxy |
+| `proxypermit_tinyproxy_denied_connections_total` | Verzoeken die het filter of de toegangslijst blokkeerde |
+| `proxypermit_tinyproxy_open_connections` | Verbindingen die nu open zijn |
+| `proxypermit_filter_rules`, `proxypermit_filter_changed_timestamp_seconds` | Aantal regels en de laatste wijziging |
+| `proxypermit_certificate_expires_timestamp_seconds` | Einde van het consolecertificaat en het interne HA-certificaat |
+| `proxypermit_disk_free_ratio` | Vrij deel van de schijf, van 0 tot 1 |
+| `proxypermit_virtual_ip_active` | 1 op de node die het virtuele IP-adres heeft |
+
+Een meetwaarde zonder bekende waarde ontbreekt. De tellers van `tinyproxy` komen van de
+eigen statistiekpagina van Tinyproxy. Bij een allowlist verschijnen ze pas als je de regel
+`tinyproxy.stats` toevoegt. Iedereen die de proxy kan gebruiken, kan die pagina dan openen
+en dezelfde vijf getallen zien. De tellers beginnen opnieuw als Tinyproxy herstart;
+Prometheus houdt daar rekening mee.
+
+Voorbeelden van waarschuwingen:
+
+```yaml
+groups:
+  - name: proxypermit
+    rules:
+      - alert: ProxyPermitUnreachable
+        expr: up{job="proxypermit"} == 0
+        for: 5m
+      - alert: ProxyPermitNeedsAttention
+        expr: proxypermit_check_ok == 0
+        for: 5m
+      - alert: ProxyPermitCertificateExpires
+        expr: proxypermit_certificate_expires_timestamp_seconds - time() < 14 * 86400
+```
+
+**Token vervangen** beëindigt het oude token meteen. Het token hoort bij één node en zit
+niet in een back-up: bewaak beide nodes van een HA-paar op hun eigen adres, niet op het
+virtuele IP-adres.
 
 ## Back-up en herstel
 

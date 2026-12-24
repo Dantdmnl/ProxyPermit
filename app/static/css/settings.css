@@ -278,3 +278,14 @@
 #radiusMessage { margin-top: 10px; }
 #radiusMessage[data-state="error"] { color: var(--danger, #923428); }
 @media (max-width: 640px) { .radius-server:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
+
+/* Monitoring */
+#metricsState { margin: 12px 0 0; overflow-wrap: anywhere; }
+.metrics-token { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.metrics-token[hidden], #metricsMessage:empty { display: none; }
+.metrics-token label { display: grid; gap: 6px; font-weight: 600; }
+.metrics-token input { width: 100%; min-width: 0; min-height: 40px; font-family: monospace; }
+.metrics-token p { margin: 12px 0 4px; }
+.metrics-token pre { margin: 0; overflow-x: auto; }
+#metricsMessage { margin-top: 10px; }
+#metricsMessage[data-state="error"] { color: var(--danger, #923428); }

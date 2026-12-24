@@ -85,6 +85,20 @@ met het toetsenbord kon verplaatsen. Deze release lost beide op. Echt slepen is 
 nagebootst: WebKit biedt daar in een test geen manier voor, dus daar stuurt de test de signalen die een
 vinger veroorzaakt.
 
+## 24 december 2026: meetwaarden met Prometheus
+
+Getest met een ontwikkelversie van 1.5, Tinyproxy 1.11.3 en Prometheus 3.17.0 via HTTPS met
+een eigen certificaat.
+
+| Controle | Resultaat |
+| --- | --- |
+| `promtool check metrics` | Geen opmerkingen |
+| Drie toegestane en drie geblokkeerde verzoeken | Drie geblokkeerde verzoeken geteld; het aantal verzoeken nam toe |
+| Tinyproxy gestopt | `proxypermit_check_ok{check="proxy"}` werd 0; de andere meetwaarden liepen door |
+| Een ander token op de monitoringserver | Geweigerd; `up` werd 0 |
+
+Nog niet getest op een HA-paar.
+
 ## 24 december 2026: bedrijfslogin met Keycloak en RADIUS met FreeRADIUS
 
 Getest met ontwikkelversies van 1.5 en echte servers in containers: Keycloak 26.8.4 en
@@ -112,23 +126,6 @@ twee FreeRADIUS 3.2.11-servers.
 Geen wachtwoord, clientgeheim of gedeeld geheim verscheen in het auditlog. Microsoft Entra
 ID, Microsoft NPS en goedkeuring op een telefoon zijn niet getest. Een automatische test
 dekt een antwoord dat pas na enkele seconden komt.
-
-## 23 december 2026: meldingen
-
-Getest met een ontwikkelversie op een losse Ubuntu 24.04-server. De geïnstalleerde
-timer voerde de controles uit en een SMTP-server op dezelfde host ontving de berichten.
-
-| Tijd | Gebeurtenis |
-| --- | --- |
-| 17:27:17 | Tinyproxy en de console gestopt |
-| 17:29:14 | Twee e-mails: de proxy en de console draaien niet |
-| 17:29:15 | Beide diensten gestart |
-| 17:31:19 | Twee e-mails: beide problemen zijn voorbij |
-
-De controles staan los van de console, dus ook uitval van de console zelf wordt gemeld.
-Webhookberichten, versleutelde SMTP, aanmelden bij een mailserver en de andere
-voorwaarden zijn gedekt door automatische tests. Aflevering in een echt kanaal van
-Microsoft Teams, Slack, Mattermost of Discord is niet getest.
 
 ## 24 december 2026: instellingen en adrescontrole op een zelfstandige server
 
@@ -173,6 +170,23 @@ Crashte alleen een onderdeel van Pacemaker, dan startte Pacemaker dat zelf opnie
 de vrijgaveservice niets. In één variant, met een attribuutdaemon die bleef falen, bleef
 Pacemaker proberen te stoppen en bleef het VIP op die node, die nog quorum had; een
 herstart van de node loste dat op.
+
+## 23 december 2026: meldingen
+
+Getest met een ontwikkelversie op een losse Ubuntu 24.04-server. De geïnstalleerde
+timer voerde de controles uit en een SMTP-server op dezelfde host ontving de berichten.
+
+| Tijd | Gebeurtenis |
+| --- | --- |
+| 17:27:17 | Tinyproxy en de console gestopt |
+| 17:29:14 | Twee e-mails: de proxy en de console draaien niet |
+| 17:29:15 | Beide diensten gestart |
+| 17:31:19 | Twee e-mails: beide problemen zijn voorbij |
+
+De controles staan los van de console, dus ook uitval van de console zelf wordt gemeld.
+Webhookberichten, versleutelde SMTP, aanmelden bij een mailserver en de andere
+voorwaarden zijn gedekt door automatische tests. Aflevering in een echt kanaal van
+Microsoft Teams, Slack, Mattermost of Discord is niet getest.
 
 ## 23 december 2026: een node back-uppen en terugzetten
 

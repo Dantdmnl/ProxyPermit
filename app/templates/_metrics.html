@@ -1,0 +1,23 @@
+{# Measurements for Prometheus and similar systems. #}
+<section class="card settings-panel" id="metrics" aria-labelledby="metrics-title" data-csrf="{{ csrf }}">
+    <header><div><h2 id="metrics-title">{{ _('Monitoring') }}</h2>
+        <p>{{ _('Let Prometheus or a similar system read measurements of this node. A token gives access to the measurements only.') }}</p></div>
+        <span class="settings-badge" id="metricsBadge" data-enabled="true" hidden>{{ _('Aan') }}</span></header>
+    <form id="metricsForm" autocomplete="off" hidden>
+        <p id="metricsState"></p>
+        <div class="notify-fields company-proof">
+            <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+            {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
+        </div>
+        <div class="settings-actions">
+            <button type="submit" class="button button-primary" name="action" value="create" id="metricsCreate">{{ _('Create token') }}</button>
+            <button type="submit" class="button button-secondary" name="action" value="remove" id="metricsRemove" hidden>{{ _('Turn off') }}</button>
+        </div>
+    </form>
+    <div id="metricsToken" class="metrics-token" hidden>
+        <label>{{ _('Copy this token now. It is not shown again.') }}<input type="text" readonly spellcheck="false"></label>
+        <p>{{ _('Example for prometheus.yml:') }}</p>
+        <pre tabindex="0"><code></code></pre>
+    </div>
+    <p id="metricsMessage" role="status">{{ _('Laden...') }}</p>
+</section>

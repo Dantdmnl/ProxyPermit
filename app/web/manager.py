@@ -3823,6 +3823,8 @@ register_backup(app, requires_auth, whitelist_manager, _audit_event,
                 alerts_path=lambda: Path(SESSION_STATE_FILE).with_name('notifications.json'), describe=app.extensions['describe_rule_changes'])
 from .notifications import register_notifications
 register_notifications(app, requires_auth, lambda: Path(SESSION_STATE_FILE).parent, _audit_event)
+from .metrics import register_metrics
+register_metrics(app, requires_auth, whitelist_manager, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_auth_audit)
 from .company import register_company
 register_company(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_auth_audit, start_session=start_session,
                  accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None)

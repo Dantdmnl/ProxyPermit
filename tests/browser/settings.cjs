@@ -942,6 +942,39 @@ async function checkNotifications(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+async function checkMonitoring(page, base) {
+    const form = page.locator('#metricsForm'), message = page.locator('#metricsMessage'), token = page.locator('#metricsToken input');
+    for (const [locale, words] of [['en', { off: /^Off\./, ready: /token is ready/, replace: 'Replace token', stopped: 'Monitoring is off.' }],
+        ['nl', { off: /^Uit\./, ready: /token is klaar/, replace: 'Token vervangen', stopped: 'Monitoring staat uit.' }]]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/settings?lang=' + locale);
+        await page.locator('#metricsState').filter({ hasText: words.off }).waitFor();
+        assert.equal((await page.request.get(base + '/metrics')).status(), 404);
+        await form.locator('[name=password]').fill(password);
+        await page.keyboard.press('Enter');
+        await message.filter({ hasText: words.ready }).waitFor();
+        const value = await token.inputValue();
+        assert.match(value, /^ppm_/);
+        assert.equal(await token.evaluate(input => input.selectionEnd - input.selectionStart), value.length);
+        assert.match(await page.locator('#metricsToken code').textContent(), new RegExp(`targets: \\['${new URL(base).host}'\\]`));
+        const answer = await page.request.get(base + '/metrics', { headers: { Authorization: 'Bearer ' + value } });
+        assert.match(await answer.text(), /^proxypermit_filter_rules \d+$/m);
+        for (const theme of ['light', 'dark']) for (const width of [320, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(name => { document.documentElement.dataset.theme = name; }, theme);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `monitoring at ${width}`);
+            if (process.env.PP_METRICS_SHOTS) await page.locator('#metrics').screenshot({ path: `${process.env.PP_METRICS_SHOTS}/${locale}-${theme}-${width}.png` });
+        }
+        await page.reload();
+        await page.locator('#metricsCreate').filter({ hasText: words.replace }).waitFor();
+        assert.equal(await page.locator('#metricsToken').isVisible(), false);
+        await form.locator('[name=password]').fill(password);
+        await page.locator('#metricsRemove').click();
+        await message.filter({ hasText: words.stopped }).waitFor();
+        assert.equal((await page.request.get(base + '/metrics', { headers: { Authorization: 'Bearer ' + value } })).status(), 404);
+    }
+}
+
 async function checkSignIns(page, base) {
     const attempt = await page.context().browser().newContext({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' });
     const failed = await attempt.request.post(base + '/api/auth/login', { data: { username: 'typed-secret', password: 'wrong' }, headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' } });
@@ -1522,6 +1555,7 @@ async function main() {
         if (part !== 'console') await checkRegexRule(page, base, filter);
         if (part !== 'console') await checkSignIns(page, base);
         if (part !== 'console') await checkNotifications(page, base);
+        if (part !== 'console') await checkMonitoring(page, base);
         if (part !== 'console') await checkNodeBackup(page, base, filter);
         if (part !== 'console') await checkHouseStyle(page, base);
         if (part === 'workspace') {
