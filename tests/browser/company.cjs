@@ -179,10 +179,12 @@ async function main() {
                 const closed = person === 'ada' ? popup.waitForEvent('close') : null;
                 await popup.locator('#continue').click();
                 if (closed) await closed;
-                else { await popup.locator('[data-result=failed]').waitFor(); await popup.close(); }
+                else await popup.locator('[data-result=failed]').waitFor();
+                return popup;
             };
-            await window(() => page.locator('#accountSubmit').click(), 'eve');
+            const refused = await window(() => page.locator('#accountSubmit').click(), 'eve');
             await page.locator('#accountDialog .company-confirm-note[data-state=error]').waitFor();
+            await refused.close(); // Only after its message arrived.
             assert.equal(readFileSync(file('accounts.json'), 'utf8').includes(name), false);
             const reloaded = page.waitForEvent('load');
             await window(() => page.locator('#accountSubmit').click(), 'ada');
