@@ -834,7 +834,6 @@
   "Service status onbekend": "Unknown service status",
   "Sessie verlopen. Herlaad de pagina.": "Session expired. Reload the page.",
   "Sla wijzigingen aan FilterType eerst op voordat je dit bestand laadt. Activeer daarna via Opslaan": "Save FilterType changes before loading this file. Then use Save",
-  "Sleep om te verplaatsen": "Drag to reorder",
   "Sluiten": "Close",
   "Snelle Gids": "Quick guide",
   "Specifiek subdomein:": "Specific subdomain:",
@@ -1969,5 +1968,12 @@
   "You can undo this under History.": "You can undo this under History.",
   "Rules removed: {0}.": "Rules removed: {0}.",
   "SIGN-IN IS OFF": "SIGN-IN IS OFF",
-  "Anyone who can reach this address manages the proxy. Set ENABLE_AUTH=true in .env and restart the service.": "Anyone who can reach this address manages the proxy. Set ENABLE_AUTH=true in .env and restart the service."
+  "Anyone who can reach this address manages the proxy. Set ENABLE_AUTH=true in .env and restart the service.": "Anyone who can reach this address manages the proxy. Set ENABLE_AUTH=true in .env and restart the service.",
+  "Drag to move, or use the arrow keys": "Drag to move, or use the arrow keys",
+  "Move {0}": "Move {0}",
+  "Position {0} of {1}": "Position {0} of {1}",
+  "Change the order": "Change the order",
+  "Drag the handle, or press the arrow keys on it.": "Drag the handle, or press the arrow keys on it.",
+  "Pagina": "Page",
+  "Waarschuwing": "Warning"
 }

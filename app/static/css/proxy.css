@@ -119,7 +119,7 @@
     .proxy-workspace .summary div { min-width: 0; padding: 9px; }
     .proxy-workspace .summary small { font-size: 9px; overflow-wrap: anywhere; }
     .proxy-workspace .summary strong { font-size: 13px; }
-    .proxy-workspace .page-heading { align-items: flex-start; }
+    .proxy-workspace .page-heading { flex-wrap: wrap; align-items: flex-start; }
     .change-bar .actions button { flex-grow: 1; }
 }
 

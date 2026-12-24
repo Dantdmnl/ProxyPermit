@@ -34,6 +34,7 @@
 @media (min-width: 651px) { .rules-heading { flex-wrap: wrap; } .rules-heading > div:first-child { flex: 1 1 240px; } .rules-heading .rules-tools { flex: 0 1 auto; justify-content: flex-start; } }
 .rules-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
 .rules-filter .search-box { flex: 1 1 260px; margin: 0; }
+.search-box input:placeholder-shown { text-overflow: ellipsis; }
 .stats { display: flex; gap: 6px; margin: 0; }
 .stat-card, [data-theme="dark"] .stat-card {
     display: inline-flex; align-items: baseline; gap: 6px; min-height: 38px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 6px;
@@ -45,6 +46,14 @@
 .stat-card:hover { border-color: var(--accent); }
 .stat-card[aria-pressed=true] { border-color: var(--accent); background: var(--success-bg, #e9f4ed); box-shadow: inset 0 0 0 1px var(--accent); }
 .entries-list .rule-card { padding-block: 11px; }
+.entry-item[draggable="true"] { cursor: grab; }
+.entry-item .entry-drag-handle { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; text-align: center; border-radius: 5px; }
+.entry-item .entry-drag-handle[aria-disabled="true"] { cursor: default; touch-action: auto; }
+.entry-item :is(.entry-drag-handle:hover, .entry-drag-handle:focus-visible) { opacity: 1; color: var(--accent); }
+.entry-item.dragging { opacity: .5; }
+.entry-item.lifted { position: relative; z-index: 2; opacity: .9; pointer-events: none; transition: none; box-shadow: 0 6px 24px #0d263340; }
+.entry-item.drop-before { box-shadow: inset 0 3px 0 var(--accent); }
+.entry-item.drop-after { box-shadow: inset 0 -3px 0 var(--accent); }
 .rules-filter > .button { min-height: 38px; padding: 7px 13px; }
 #openSelection[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .selection-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px 11px; border: 1px solid var(--accent); border-radius: 6px; background: var(--success-bg, #e9f4ed); color: var(--ink); font-size: 13px; }
@@ -98,10 +107,30 @@
 @media (max-width: 650px) {
     .shell-command { grid-column: 1; grid-row: 3; width: auto; margin: 0; justify-self: start; }
     .shell-command kbd, .shell-collapsed .shell-command, .command-help { display: none; }
-    .rules-tools { justify-content: flex-start; }
-    .stats { flex-wrap: wrap; }
-    .stat-card { min-height: 40px; }
     .command-palette { inset: 12px 0 auto; max-height: calc(100dvh - 24px); }
+
+    /* Overview on a phone: rows of equal buttons, so that the first rules are visible without scrolling. */
+    .header-top { gap: 10px !important; }
+    .header-title p:not(.eyebrow), .rules-heading p, .rules-tools .button-planned { display: none; }
+    .status-row.status-actions { align-items: stretch; }
+    .status-checked { flex: 1 0 100%; }
+    .status-actions .button { flex: 1 1 80px; }
+    .status-actions .button, .rules-tools .button { flex-direction: column; gap: 4px; min-width: 0; padding: 8px 4px; font-size: 11px; line-height: 1.25; }
+    .entries-card.card { padding: 16px; }
+    .rules-heading { display: block; margin-bottom: 12px; }
+    .rules-heading h2 { margin-bottom: 10px; }
+    .rules-tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    .rules-filter { gap: 8px; }
+    .rules-filter .search-box { flex: 1 1 0; min-width: 0; }
+    .rules-filter > .button { min-height: 42px; }
+    .stats { order: 1; flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stat-card, [data-theme="dark"] .stat-card { flex-direction: column; justify-content: center; gap: 0; padding: 5px 4px; text-align: center; }
+    .stat-card .label { font-size: 11px; }
+    .rule-card .entry-drag-handle { grid-row: 1 / span 2; }
+}
+@media (max-width: 359px) {
+    .rules-tools { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rules-tools .button { flex-direction: row; }
 }
 
 /* Change history: changes on the left, their differences on the right */

@@ -3,7 +3,7 @@
 (() => {
     const button = document.querySelector('.shell-toggle');
     const mobile = window.matchMedia('(max-width: 650px)');
-    const key = () => 'proxypermit-nav-' + (mobile.matches ? 'mobile' : 'desktop');
+    const KEY = 'proxypermit-nav-desktop';
 
     function apply(expanded) {
         document.documentElement.classList.toggle('shell-collapsed', !expanded);
@@ -15,16 +15,21 @@
 
     function restore() {
         let saved = null;
-        try { saved = localStorage.getItem(key()); } catch { /* Storage is optional. */ }
-        apply(saved === null ? !mobile.matches : saved === 'expanded');
+        try { saved = localStorage.getItem(KEY); } catch { /* Storage is optional. */ }
+        // On a phone the menu covers half the page, so it is closed until someone opens it.
+        apply(!mobile.matches && saved !== 'collapsed');
     }
 
     button.addEventListener('click', () => {
         const expanded = button.getAttribute('aria-expanded') === 'false';
         apply(expanded);
-        try { localStorage.setItem(key(), expanded ? 'expanded' : 'collapsed'); } catch { /* Storage is optional. */ }
+        if (mobile.matches) return;
+        try { localStorage.setItem(KEY, expanded ? 'expanded' : 'collapsed'); } catch { /* Storage is optional. */ }
     });
     mobile.addEventListener('change', restore);
+    document.getElementById('shellNavigation').addEventListener('click', event => {
+        if (mobile.matches && event.target.closest('a')) apply(false);
+    });
 
     // System administrators see a short notice when a newer release is available.
     const notice = document.getElementById('updateNotice');

@@ -178,8 +178,9 @@ Meerdere regels verwijderen doe je in één keer:
 Tinyproxy verwerkt dit als één wijziging. Met **Geschiedenis** zet je alle regels
 in één stap terug.
 
-Versleep de handgreep om de volgorde te wijzigen. Dat maakt de lijst leesbaarder, maar verandert niet
-welke bestemmingen passen.
+Versleep de handgreep voor een regel om de volgorde te wijzigen. Dat werkt met de muis en met je vinger.
+Op een toetsenbord ga je met **Tab** naar de handgreep en druk je op de pijltjestoetsen, **Home** of
+**End**. De volgorde maakt de lijst leesbaarder, maar verandert niet welke bestemmingen passen.
 
 Heeft iemand anders de lijst gewijzigd terwijl je bezig was? Dan wordt je actie geweigerd, zodat er niets
 wordt overschreven. Je tekst blijft in het venster staan: kopieer wat je nodig hebt, ververs de lijst en
@@ -383,8 +384,15 @@ Staat er **Nog niet ingesteld**? Vraag de beheerder om
 
 ## Op een telefoon of kleiner scherm
 
-Open het menu met de navigatieknop naast het logo. Op een kleiner scherm gebruik
-je dezelfde pagina’s en gelden dezelfde rechten. Op deze documentatiewebsite kun
+De beheerconsole werkt in de browser van een telefoon of tablet, zoals Safari op iPhone en iPad en
+Chrome op Android. Je hebt geen app nodig. Je gebruikt dezelfde pagina’s met dezelfde rechten.
+
+- Tik op de navigatieknop naast het logo om het menu te openen. Na je keuze sluit het vanzelf.
+- Tik naast een venster om het te sluiten.
+- Versleep de handgreep voor een regel om die te verplaatsen. Met de rest van de regel schuif je door de
+  pagina.
+
+Op deze documentatiewebsite kun
 je een schermafbeelding aanklikken om die te vergroten. Zoom in voor
 meer detail en sluit de afbeelding met **Escape**.
 

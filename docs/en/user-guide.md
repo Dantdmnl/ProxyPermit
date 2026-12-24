@@ -174,8 +174,9 @@ To remove several rules at once:
 
 Tinyproxy applies this as one change. **History** brings all rules back in one step.
 
-Drag the handle to change the order. This makes the list easier to read, but does not change which
-destinations match.
+Drag the handle in front of a rule to change the order. This works with a mouse and with a finger.
+On a keyboard, go to the handle with **Tab** and press the arrow keys, **Home** or **End**. The order
+makes the list easier to read, but does not change which destinations match.
 
 Did someone else change the list while you were working? Your action is then refused, so that nothing
 is overwritten. Your text stays in the window: copy what you need, refresh the list and open the rule
@@ -375,8 +376,14 @@ Does the panel say **Not configured**? Ask the administrator to
 
 ## On a phone or smaller screen
 
-Use the navigation button beside the logo to open the menu. The same pages and
-permissions apply on smaller screens. On this documentation site, select a
+The console works in the browser of a phone or tablet, such as Safari on iPhone and iPad and
+Chrome on Android. You do not need an app. The same pages and permissions apply.
+
+- Tap the navigation button beside the logo to open the menu. It closes after your choice.
+- Tap next to a window to close it.
+- Drag the handle in front of a rule to move it. The rest of the rule scrolls the page.
+
+On this documentation site, select a
 screenshot to enlarge it; zoom in for detail and press **Escape** to close it.
 
 ??? example "Show the mobile console in dark mode"

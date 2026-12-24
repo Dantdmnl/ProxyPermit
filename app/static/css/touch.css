@@ -1,0 +1,19 @@
+/* Phones and tablets: controls that a finger can hit, and text that Safari on iOS does not zoom in on. */
+@media (pointer: coarse) {
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { font-size: 16px !important; }
+    :is(.button, button) { min-height: 40px; }
+    :is(.signin-privacy a, .settings-info-link) { padding-block: 4px; }
+    summary { padding-block: 8px !important; }
+    :is(input[type="checkbox"], input[type="radio"]) { min-width: 20px; min-height: 20px; }
+    :is(label:has(> :is(input[type="checkbox"], input[type="radio"])), input[type="checkbox"] + label) { padding-block: 6px; }
+    .rule-card .rule-select { width: 26px; height: 26px; }
+    .entries-list .rule-card { grid-template-columns: 34px minmax(0, 1fr) auto; }
+    .rule-card .entry-drag-handle { min-height: 44px; line-height: 40px; }
+}
+@media (pointer: coarse) and (max-width: 650px) {
+    .log-filter-fields select { padding-inline: 8px !important; }
+    .entries-list .rule-card { grid-template-columns: 34px minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+    body[data-role="monitor"] .entries-list .rule-card { grid-template-columns: minmax(0, 1fr); }
+}
