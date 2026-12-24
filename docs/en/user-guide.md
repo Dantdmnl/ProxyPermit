@@ -106,6 +106,20 @@ already in the file, for example because it was edited by hand, the list shows a
 warning below it. On an allowlist that rule opens the proxy to every destination,
 so edit or remove it.
 
+## Check an address
+
+Someone reports that a website does not work? Choose **Check an address** on the
+Overview page and enter the host name, an IP address or the complete URL. The console
+shows whether the saved rules allow or block it, and which rules match.
+
+- If no rule matches, **New rule for this address** opens the rule window with the name
+  filled in.
+- A website often loads parts from other names. Look those up in **Live logs** and
+  check them as well.
+- The check covers the filter rules only. The proxy configuration
+  can still refuse a client address or port, and a saved change works only after
+  Tinyproxy has applied it.
+
 ## Add a destination rule
 
 1. On the standalone node or node A, choose **New rule**.

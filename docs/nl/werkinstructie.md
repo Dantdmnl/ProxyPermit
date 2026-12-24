@@ -108,6 +108,20 @@ het bestand, bijvoorbeeld na een handmatige wijziging, dan toont de lijst er een
 waarschuwing bij. Op een allowlist geeft die regel toegang tot elke bestemming:
 bewerk of verwijder hem.
 
+## Een adres controleren
+
+Meldt iemand dat een website niet werkt? Kies **Adres controleren** op de pagina
+Overzicht en vul de hostnaam, een IP-adres of de volledige URL in. De console toont of
+de opgeslagen regels het adres toestaan of blokkeren, en welke regels passen.
+
+- Past er geen regel, dan opent **Nieuwe regel voor dit adres** het regelvenster met de
+  naam ingevuld.
+- Een website laadt vaak onderdelen van andere namen. Zoek die op in **Live logs** en
+  controleer ze ook.
+- De controle kijkt alleen naar de filterregels. De proxyconfiguratie
+  kan een clientadres of poort nog steeds weigeren, en een opgeslagen wijziging werkt
+  pas nadat Tinyproxy die heeft toegepast.
+
 ## Een bestemmingsregel toevoegen
 
 1. Kies op de zelfstandige node of op A **Nieuwe regel**.
