@@ -19,7 +19,7 @@ accounts, passwords, 2FA and roles are not copied to the other HA node.
 | Change the house style: name, accent colour, logo and sign-in text | No | No | Yes |
 | Download a backup of the node and restore it | No | No | Yes |
 | Set up notifications | No | No | Yes |
-| Set up sign-in with a company account | No | No | Local accounts only |
+| Set up sign-in with a company account or through RADIUS | No | No | Local accounts only |
 | Create/join/retire HA nodes or revoke pairing | No | No | Yes |
 | Add/remove users or change roles | No | No | Yes |
 | Sign out all sessions | No | No | Yes |
@@ -68,5 +68,7 @@ password; `role USER ROLE` changes only the role and session revision. Role
 values are `admin`, `manager` and `monitor`. New CLI accounts default to monitor;
 the installation's initial account remains a system administrator.
 
-Roles apply to local accounts. Legacy single-login or RADIUS deployments keep
-their existing administrator access until migrated to local accounts.
+Roles apply to local accounts, [company accounts](administration.md#sign-in-with-a-company-account)
+and [RADIUS users](administration.md#sign-in-through-radius). Older deployments with a single
+login, or with RADIUS in `.env`, keep their existing administrator access until migrated to
+local accounts.

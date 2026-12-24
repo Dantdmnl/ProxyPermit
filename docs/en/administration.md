@@ -11,6 +11,7 @@ backups and install updates. For the daily work with rules, see the
 | Check a new installation | [Before you put it into use](#before-you-put-it-into-use) |
 | Decide when someone is locked out | [Sign-in protection and privacy](#sign-in-protection-and-privacy) |
 | Let people sign in with their work account | [Company account](#sign-in-with-a-company-account) |
+| Let people sign in through a RADIUS server | [RADIUS](#sign-in-through-radius) |
 | Use your own name and logo | [House style](#use-your-own-house-style) |
 | Get a message when something is wrong | [Notifications](#receive-notifications) |
 | Make or restore a backup | [Backup and restore](#backup-and-restore) |
@@ -241,6 +242,79 @@ What to expect:
 
 If signing in fails, the sign-in page names the reason. The system log contains the
 technical details.
+
+## Sign in through RADIUS
+
+People can sign in with the name and password of a RADIUS server, for example
+Microsoft Network Policy Server (NPS) or FreeRADIUS. An attribute in the answer
+decides what someone may do. Local accounts keep working, also when the server is
+down. Keep at least one local system administrator.
+
+If your directory supports OpenID Connect, prefer
+[a company account](#sign-in-with-a-company-account): ProxyPermit then never sees
+the password. RADIUS protects the password only with the shared secret, so use it on
+a trusted management network or through a VPN.
+
+1. On the RADIUS server, add this node as a client with its own address and a long
+   random shared secret of at least 16 characters.
+2. Let the server return the role in `Filter-Id` or `Class`, for example
+   `ProxyPermit-Admin` for the members of a group.
+3. Open **Settings → RADIUS** and select **Sign in through RADIUS**. Enter the server,
+   the shared secret, the attribute and the values per role. Add a backup server if
+   you have one.
+4. Test with the name and password of a user. The result shows per server whether the
+   sign-in was accepted, and which values and role came back. Nothing is saved.
+5. Confirm with your password and save. Then sign in with a RADIUS user in a private window.
+
+For **Microsoft NPS** (not tested by us; use the test in step 4):
+
+- Install the current Windows updates. ProxyPermit refuses answers without a
+  `Message-Authenticator`, the protection against
+  [CVE-2024-3596](https://support.microsoft.com/help/5040268).
+- Under **RADIUS Clients**, add the node and select **Access-Request messages must
+  contain the Message-Authenticator attribute**.
+- Create a network policy per role with the Windows group as a condition. You can add
+  the condition **NAS Identifier** with the value `proxypermit`.
+- Allow **Unencrypted authentication (PAP, SPAP)** as the authentication method for
+  these policies only. RADIUS then encrypts the password with the shared secret.
+- Under **Settings → Standard**, add `Filter-Id` with the value for the role.
+
+For **FreeRADIUS**, use a version with the fix for CVE-2024-3596 and set
+`require_message_authenticator = yes` for the client. Return the role from your
+policy, for example:
+
+```text
+if (&LDAP-Group == "proxypermit-admins") {
+    update reply { &Filter-Id := "ProxyPermit-Admin" }
+}
+```
+
+What to expect:
+
+- A name that exists as a local account always signs in locally. Its password is never
+  sent to the RADIUS server, whatever capitals are used.
+- A refusal is final. The backup server is asked only when the first server gives no
+  usable answer. For a minute after that, the backup server is asked first.
+- The server decides about 2FA. Approval on a phone works: set the waiting time to 60
+  seconds. A server that asks for a code in a second step is not supported; some
+  servers accept the code behind the password.
+- The role is read at every sign-in, and a session ends after eight hours. To end it
+  sooner, remove the account under **Users and roles**.
+- A sensitive change, such as a restore or an update, asks for the RADIUS password again.
+- The server receives the address of the browser as `Calling-Station-Id`, for its own log.
+- Only a local system administrator can change these settings. Every change signs out
+  all RADIUS users.
+- The settings belong to one node. Set them up on both nodes of an HA pair, and register
+  both nodes as a client. They are not part of a backup.
+
+| Message | What to check |
+| --- | --- |
+| The server did not answer | Address, port, UDP traffic, client registration and shared secret. A server gives no answer to a request with another secret. |
+| Answered without a Message-Authenticator | Install the security updates of the RADIUS server. |
+| Accepted, but no value gives a role | The attribute on the server and the values per role. |
+
+The settings `ENABLE_RADIUS` and `RADIUS_*` in `.env` belong to older installations
+with a single login. They have no effect when you use local accounts.
 
 ## Backup and restore
 

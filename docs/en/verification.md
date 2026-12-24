@@ -83,6 +83,34 @@ The first run found that **Close** fell outside the log window in Safari, and th
 moved with the keyboard. This release fixes both. A real drag was simulated on Android only: WebKit
 offers no way to do that in a test, so there the test sends the events that a finger causes.
 
+## 24 December 2026: company sign-in with Keycloak and RADIUS with FreeRADIUS
+
+Tested with development builds of 1.5 and real servers in containers: Keycloak 26.8.4
+and two FreeRADIUS 3.2.11 servers.
+
+| Check with Keycloak | Result |
+| --- | --- |
+| Unknown realm or wrong client secret | Refused with an explanation |
+| Users with the administrator role, the monitor role and no role | Right role; no access without a role |
+| Confirming a sensitive change | Keycloak asked for a new sign-in, then the change was saved |
+| Provider changes to another signing key (ES256) | Sign-in kept working |
+| Role removed in Keycloak | No access at the next sign-in |
+
+| Check with FreeRADIUS | Result |
+| --- | --- |
+| Test in the console with a right and a wrong password | Accepted with the role; refused |
+| Shared secret of the other server | No answer, with an explanation; the backup server accepted |
+| Role in `Filter-Id` and in `Class` | Right role for both |
+| User without a matching value or without the attribute | No access |
+| Password with accents and spaces, and a name with a domain | Accepted |
+| First server stopped | The backup server took over within the same sign-in |
+| Both servers stopped | RADIUS users got an explanation; the local administrator signed in |
+| Confirming a change with a wrong and a right RADIUS password | Refused; saved |
+
+No password, client secret or shared secret appeared in the audit log. Microsoft Entra
+ID, Microsoft NPS and approval on a phone have not been tested. An automated test covers
+an answer that arrives after several seconds.
+
 ## 23 December 2026: notifications
 
 Tested with a development build on a standalone Ubuntu 24.04 server. The installed

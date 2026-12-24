@@ -73,6 +73,7 @@ your organization already uses. Planned for version 1.5, in this order.
 
 - [x] **Notifications:** [e-mail and webhook messages](administration.md#receive-notifications) about the proxy, HA, certificates, blocked sign-ins and new versions.
 - [x] **Company sign-in:** [sign in through OpenID Connect](administration.md#sign-in-with-a-company-account), for example Microsoft Entra ID, with roles from the directory. A local recovery account stays available.
+- [x] **RADIUS:** [sign in through a RADIUS server](administration.md#sign-in-through-radius) such as Microsoft NPS or FreeRADIUS, set up and tested in the console.
 - [ ] **Monitoring:** read-only metrics for Prometheus and similar systems.
 - [ ] **Audit forwarding:** send audit events to a central log server or SIEM.
 

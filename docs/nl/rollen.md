@@ -19,7 +19,7 @@ Accounts, wachtwoorden, 2FA en rollen worden niet naar de andere HA-node gekopie
 | De huisstijl wijzigen: naam, accentkleur, logo en tekst op de aanmeldpagina | Nee | Nee | Ja |
 | Een back-up van de node downloaden en terugzetten | Nee | Nee | Ja |
 | Meldingen instellen | Nee | Nee | Ja |
-| Aanmelden met een bedrijfsaccount instellen | Nee | Nee | Alleen lokale accounts |
+| Aanmelden met een bedrijfsaccount of via RADIUS instellen | Nee | Nee | Alleen lokale accounts |
 | HA aanmaken, een node koppelen of uit bedrijf nemen, of de koppeling intrekken | Nee | Nee | Ja |
 | Gebruikers toevoegen, verwijderen of een andere rol geven | Nee | Nee | Ja |
 | Alle sessies afmelden | Nee | Nee | Ja |
@@ -70,5 +70,6 @@ sessies ongeldig. De rolwaarden zijn `admin`, `manager` en `monitor`. Nieuwe
 CLI-accounts krijgen standaard de monitorrol. Het eerste installatieaccount
 blijft een systeembeheerder.
 
-Rollen gelden voor lokale accounts. Bestaande installaties met één login of
-RADIUS behouden hun beheertoegang totdat ze naar lokale accounts zijn gemigreerd.
+Rollen gelden voor lokale accounts, [bedrijfsaccounts](beheer.md#aanmelden-met-een-bedrijfsaccount)
+en [RADIUS-gebruikers](beheer.md#aanmelden-via-radius). Oudere installaties met één login, of met
+RADIUS in `.env`, behouden hun beheertoegang totdat ze naar lokale accounts zijn gemigreerd.
