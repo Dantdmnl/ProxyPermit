@@ -150,6 +150,15 @@ Use the search box to find a domain, pattern or description. **Edit** updates
 the selected rule. **Remove** asks for confirmation; confirm the actual rule
 you intend to remove. Changes can immediately affect client access.
 
+To remove several rules at once:
+
+1. Choose **Select** above the list and mark the rules. Hold Shift to mark everything
+   between two rules. Search first and choose **Select all shown** to take every rule
+   that was found; earlier choices stay when you search again.
+2. Choose **Remove** and check the number in the question.
+
+Tinyproxy applies this as one change. **History** brings all rules back in one step.
+
 Drag the handle to change the order on the standalone node or A. Ordering is
 published to B automatically. If someone changed the list in the meantime,
 refresh it before trying again; a stale reorder must not overwrite newer work.

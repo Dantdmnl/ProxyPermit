@@ -1570,6 +1570,7 @@ function renderEntries() {
  const narrowed = Boolean(searchQuery || ruleKind);
  const items = narrowed ? filteredEntries : entries;
  container.innerHTML = items.length ? items.map(entry => RuleView.render(entry, !rulesWritable())).join('') : '<p class="help-text">' + escapeHtml(I18n.t(narrowed ? 'Geen entries gevonden voor deze zoekopdracht' : 'Geen entries gevonden')) + '</p>';
+ window.dispatchEvent(new Event('proxypermit:rules-shown'));
 }
 
 // The counters above the list double as filters on the kind of rule.

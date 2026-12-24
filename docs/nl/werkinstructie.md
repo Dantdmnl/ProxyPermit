@@ -154,6 +154,16 @@ Zoek op domein, patroon of omschrijving. Met **Bewerk** wijzig je de gekozen reg
 **Verwijder** vraagt om bevestiging: controleer welke regel je verwijdert.
 Wijzigingen kunnen de toegang van clients direct veranderen.
 
+Meerdere regels verwijderen doe je in één keer:
+
+1. Kies **Kiezen** boven de lijst en vink de regels aan. Met Shift vink je alles
+   tussen twee regels aan. Zoek eerst en kies **Alles in beeld selecteren** om alle
+   gevonden regels te nemen; eerdere keuzes blijven staan als je opnieuw zoekt.
+2. Kies **Verwijderen** en controleer het aantal in de vraag.
+
+Tinyproxy verwerkt dit als één wijziging. Met **Geschiedenis** zet je alle regels
+in één stap terug.
+
 Versleep de handgreep op de zelfstandige node of A om regels te ordenen. De
 volgorde wordt automatisch naar B gepubliceerd. Heeft iemand de lijst intussen
 gewijzigd? Ververs de lijst voordat je opnieuw sleept; een oude volgorde mag nieuw

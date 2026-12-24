@@ -55,6 +55,12 @@
                 <span class="demo-pill">{{ _('DEMO MODE') }}</span>
                 <span>{{ _('Lokale UI demo zonder echte tinyproxy/systemd runtime.') }}</span>
             </div>
+            {% if not app_config.authEnabled %}
+            <div id="openConsoleNotice" class="demo-banner" style="display: flex" role="alert">
+                <span class="demo-pill">{{ _('SIGN-IN IS OFF') }}</span>
+                <span>{{ _('Anyone who can reach this address manages the proxy. Set ENABLE_AUTH=true in .env and restart the service.') }}</span>
+            </div>
+            {% endif %}
             <div class="status-bar">
                 <div class="status-row status-info auth-required">
                     <div class="status-indicator">
@@ -167,8 +173,15 @@
                         <button type="button" class="stat-card" data-rule-kind="regex" aria-pressed="false"><span class="value" id="regexEntries">0</span><span class="label">{{ _('Regex Patterns') }}</span></button>
                         <button type="button" class="stat-card" data-rule-kind="comment" aria-pressed="false"><span class="value" id="commentEntries">0</span><span class="label">{{ _('Comment(s)') }}</span></button>
                     </div>
+                    <button type="button" class="button button-secondary" id="openSelection" aria-pressed="false" aria-controls="selectionBar" {% if not permissions.proxy %}hidden{% endif %}>{{ _('Select') }}</button>
                 </div>
 
+                <div class="selection-bar" id="selectionBar" role="group" aria-label="{{ _('Selected rules') }}" hidden>
+                    <span id="selectionCount" role="status"></span>
+                    <button type="button" class="button button-secondary" id="selectionAll">{{ _('Select all shown') }}</button>
+                    <button type="button" class="button button-secondary" id="selectionNone">{{ _('Clear selection') }}</button>
+                    <button type="button" class="button button-danger" id="selectionRemove" disabled>{{ _('Remove') }}</button>
+                </div>
                 <div class="search-results-info" id="searchInfo" style="display: none;"></div>
 
                 <div id="alertContainer"></div>
@@ -357,6 +370,7 @@
     <script defer src="{{ url_for('static', filename='js/rule-difference.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/history.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-check.js', v=app_version) }}"></script>
+    <script defer src="{{ url_for('static', filename='js/rule-selection.js', v=app_version) }}"></script>
     {% if management_node_role %}<script defer src="{{ url_for('static', filename='js/policy-writer.js', v=app_version) }}"></script>{% endif %}
     <script defer src="{{ url_for('static', filename='js/rule-dialog.js', v=app_version) }}"></script>
 

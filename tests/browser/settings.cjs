@@ -910,6 +910,75 @@ async function checkAddress(page, base, filterPath) {
     await page.goto(base + '/?lang=en');
 }
 
+// Select rules, also through a search and with Shift, remove them in one change and look at the layout.
+async function checkRuleSelection(page, base, filterPath) {
+    const original = readFileSync(filterPath, 'utf8');
+    const rule = name => `^${name}\\.example\\.org(:[0-9]+)?$`;
+    for (const [locale, words] of [['en', { two: '2 selected', hidden: 'Not shown in the current search: 1.', history: /under History/, none: /No filter rules remain/ }],
+        ['nl', { two: '2 geselecteerd', hidden: 'Niet zichtbaar in de huidige zoekopdracht: 1.', history: /via Geschiedenis/, none: /geen filterregels over/ }]]) {
+        writeFileSync(filterPath, ['ads-1', 'ads-2', 'ads-3', 'mail', 'files'].map(rule).join('\n') + '\n');
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/?lang=' + locale);
+        await page.locator('.rule-card').nth(4).waitFor();
+        const bar = page.locator('#selectionBar'), boxes = page.locator('.rule-select'), remove = page.locator('#selectionRemove');
+        assert.equal(await bar.isVisible(), false);
+        await page.locator('#openSelection').click();
+        assert.equal(await boxes.count(), 5);
+        assert.equal(await remove.isDisabled(), true);
+        await boxes.nth(0).click();
+        await boxes.nth(2).click({ modifiers: ['Shift'] });
+        assert.deepEqual(await boxes.evaluateAll(items => items.map(item => item.checked)), [true, true, true, false, false]);
+        await page.locator('#selectionNone').click();
+        assert.equal(await page.locator('.rule-select:checked').count(), 0);
+        // A choice stays when the list is searched again.
+        await boxes.nth(3).focus();
+        await page.keyboard.press('Space');
+        await page.locator('#searchInput').fill('ads-2');
+        await page.locator('#selectionAll').click();
+        assert.equal(await page.locator('#selectionCount').textContent(), words.two);
+        for (const [theme, width] of [['light', 1440], ['dark', 1920], ['light', 1300], ['light', 1000], ['light', 700], ['light', 320], ['dark', 390]]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `rule selection at ${width}`);
+            const outside = await page.locator('#filter-rules').evaluate(card => {
+                const { left, right } = card.getBoundingClientRect();
+                return [...card.querySelectorAll('button, input')].filter(item => item.offsetParent)
+                    .filter(item => item.getBoundingClientRect().left < left || item.getBoundingClientRect().right > right).map(item => item.id || item.className);
+            });
+            assert.deepEqual(outside, [], `controls outside the card at ${width}`);
+            if (process.env.PP_SELECT_SHOT) {
+                await page.locator('#filter-rules').scrollIntoViewIfNeeded();
+                await page.waitForTimeout(400);
+                await page.locator('#filter-rules').screenshot({ path: `${process.env.PP_SELECT_SHOT}-${locale}-${theme}-${width}.png` });
+            }
+        }
+        await remove.click();
+        const question = page.locator('#confirmMessage');
+        assert.match(await question.textContent(), words.history);
+        assert.ok((await question.textContent()).includes(words.hidden));
+        assert.doesNotMatch(await question.textContent(), words.none);
+        const sent = page.waitForResponse('**/api/entries/remove');
+        await page.locator('#confirmOk').click();
+        assert.equal((await sent).status(), 200);
+        assert.deepEqual(readFileSync(filterPath, 'utf8').trim().split(/\r?\n/), ['ads-1', 'ads-3', 'files'].map(rule));
+        await bar.waitFor({ state: 'hidden' });
+        await page.locator('#searchInput').fill('');
+        await page.waitForFunction(() => document.querySelectorAll('.rule-card').length === 3 && !document.querySelector('.rule-select'));
+        // Removing the last rules asks for extra attention.
+        await page.locator('#openSelection').click();
+        await page.locator('#selectionAll').click();
+        await remove.click();
+        assert.match(await question.textContent(), words.none);
+        await page.locator('#confirmCancel').click();
+        assert.equal(await page.locator('.rule-select:checked').count(), 3);
+        await page.locator('#openSelection').click();
+        assert.equal(await page.locator('.entry-drag-handle').count(), 3);
+    }
+    writeFileSync(filterPath, original);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(base + '/?lang=en');
+}
+
 // Sign-in protection and privacy: dependent fields, a refusal, a change that works at once and the layout.
 async function checkServerSettings(page, base) {
     const card = page.locator('#server-settings'), dialog = page.locator('#serverSettingsDialog'), form = page.locator('#serverSettingsForm');
@@ -1284,6 +1353,7 @@ async function main() {
         if (part !== 'console') await checkConsoleUpdate(page, base);
         if (part !== 'console') await checkUpdateServer(page, base);
         if (part !== 'console') await checkServerSettings(page, base);
+        if (part !== 'console') await checkRuleSelection(page, base, filter);
         if (part !== 'console') await checkAddress(page, base, filter);
         if (part !== 'console') await checkFilterHistory(page, base);
         if (part !== 'console') await checkRegexRule(page, base, filter);

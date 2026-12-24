@@ -9,6 +9,7 @@
         ['whitelist_add', I18n.t('Filterregel toegevoegd')],
         ['whitelist_update', I18n.t('Filterregel gewijzigd')],
         ['whitelist_delete', I18n.t('Filterregel verwijderd')],
+        ['whitelist_delete_many', I18n.t('Several filter rules removed')],
         ['whitelist_reorder', I18n.t('Filterregels opnieuw geordend')],
         ['whitelist_import', I18n.t('Filter rules imported')],
         ['whitelist_restore', I18n.t('Earlier filter rules restored')],
