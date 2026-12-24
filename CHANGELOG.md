@@ -5,6 +5,8 @@ Historical deployments are not assigned retrospective release tags.
 ## [Unreleased]
 
 - Release the VIP when Pacemaker stops for good after a failure on a protected cluster. Keepalived kept running without quorum or fencing, and the other node could not take over while Corosync still ran. ProxyPermit now stops Keepalived and starts Pacemaker again after 30 seconds, so the cluster decides who serves the VIP. A planned stop, for example during key rotation, still keeps the VIP, and so does a crash from which Pacemaker recovers.
+- Check an address against the filter rules. **Check an address** on the Overview page shows whether a host name, IP address or pasted URL is allowed or blocked, and by which rules. It compares with the same POSIX tools as Tinyproxy, and can start a new rule for an address without one.
+- Translate nine notifications that were still Dutch in the English console, such as those for an export or a failed restart.
 - Choose the update server in the console. Under **Settings → Updates → Update server**, a system administrator turns the daily check on or off and pastes the address of a repository on GitHub, Gitea or Forgejo. The address is tested before it is saved, and updates from the console use it as well. `.env` keeps working as the starting value.
 - Choose what goes in a backup, for example everything except the filter rules. The file name shows when parts are missing, and a restore names them. Restoring a backup now also restores the update server.
 - Return every part to its previous state when a restore fails, even when one of them cannot be put back.
