@@ -2122,7 +2122,8 @@ async function main() {
         await page.setViewportSize({ width: 1440, height: 900 });
         await openSettings();
         await checkBrand();
-        assert.equal(await theme.inputValue(), 'dark');
+        // The choice is filled in when the page has finished loading.
+        await page.waitForFunction(() => document.getElementById('themePreference').value === 'dark');
         assert.equal((await page.request.post(base + '/api/settings/accounts', { data: {} })).status(), 403);
         await page.setViewportSize({ width: 390, height: 700 });
         await page.getByRole('button', { name: 'Add account' }).click();
