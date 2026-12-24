@@ -843,7 +843,7 @@ async function checkSignIns(page, base) {
         await rows.first().waitFor();
         assert.match(await rows.first().textContent(), /127\.0\.0\.0\/24Firefox · Linux/);
         assert.equal(await page.locator('#sign-ins').getByText('typed-secret').count(), 0);
-        assert.match(await page.locator('#signInNote').textContent(), /SIGNIN_IP_MODE=full/);
+        assert.match(await page.locator('#signInNote').textContent(), language === 'nl' ? /Inlogbeveiliging en privacy/ : /Sign-in protection and privacy/);
         const item = { time: '2026-12-05T22:03:57Z', success: true, event: 'login_success', user: 'former', removed: true, address: '10.0.0.0/24', name: '', client: '', method: 'local', newAddress: false };
         await page.route('**/api/sign-ins', route => route.fulfill({ json: { items: [item], everyone: true, days: 30, addressMode: 'full', partial: false } }));
         await page.reload();
@@ -908,6 +908,62 @@ async function checkAddress(page, base, filterPath) {
     }
     writeFileSync(filterPath, original);
     await page.goto(base + '/?lang=en');
+}
+
+// Sign-in protection and privacy: dependent fields, a refusal, a change that works at once and the layout.
+async function checkServerSettings(page, base) {
+    const card = page.locator('#server-settings'), dialog = page.locator('#serverSettingsDialog'), form = page.locator('#serverSettingsForm');
+    const field = name => form.locator(`[name=${name}]`);
+    for (const [locale, words] of [['en', { attempts: 'After 7 failed attempts in 5 minutes', wrong: /incorrect/, saved: /were saved/, short: /longest lockout/, full: 'Full address' }],
+        ['nl', { attempts: 'Na 7 mislukte pogingen in 5 minuten', wrong: /klopt niet/, saved: /zijn opgeslagen/, short: /langste blokkering/, full: 'Volledig adres' }]]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/settings?lang=' + locale);
+        await page.locator('#serverSettingsOpen').click();
+        assert.equal(await field('AUTH_LOGIN_MAX_LOCKOUT_SECONDS').isDisabled(), true);
+        await field('AUTH_LOGIN_RATE_LIMIT_ENABLED').uncheck();
+        assert.equal(await field('AUTH_LOGIN_MAX_ATTEMPTS').isDisabled(), true);
+        await field('AUTH_LOGIN_RATE_LIMIT_ENABLED').check();
+        await field('AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED').check();
+        assert.equal(await field('AUTH_LOGIN_MAX_LOCKOUT_SECONDS').isDisabled(), false);
+        for (const [theme, width] of [['light', 1440], ['dark', 1440], ['light', 320], ['dark', 390]]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            const area = await dialog.boundingBox();
+            assert.ok(area.x >= 0 && area.x + area.width <= width, JSON.stringify(area));
+            assert.equal(await form.locator('.workspace-dialog-body').evaluate(node => node.scrollWidth <= node.clientWidth), true, `server settings at ${width}`);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+            if (process.env.PP_SERVER_SHOT) {
+                await page.waitForTimeout(400);
+                await page.screenshot({ path: `${process.env.PP_SERVER_SHOT}-${locale}-${theme}-${width}.png` });
+            }
+        }
+        await field('AUTH_LOGIN_MAX_ATTEMPTS').fill('7');
+        await field('AUTH_LOGIN_MAX_LOCKOUT_SECONDS').fill('1');
+        await field('LOG_IP_MODE').selectOption('full');
+        await field('password').fill(password);
+        await page.keyboard.press('Enter');
+        await page.locator('#serverSettingsError').filter({ hasText: words.short }).waitFor();
+        await field('AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED').uncheck();
+        await field('AUTH_LOGIN_MAX_LOCKOUT_SECONDS').evaluate(input => { input.value = '15'; });
+        await field('password').fill('not the password');
+        await page.keyboard.press('Enter');
+        await page.locator('#serverSettingsError').filter({ hasText: words.wrong }).waitFor();
+        await field('password').fill(password);
+        await page.keyboard.press('Enter');
+        await page.locator('#serverSettingsMessage').filter({ hasText: words.saved }).waitFor();
+        assert.deepEqual((await card.locator('dd').allTextContents()).slice(0, 2), [words.attempts, words.full]);
+        if (process.env.PP_SERVER_SHOT) await card.screenshot({ path: `${process.env.PP_SERVER_SHOT}-card-${locale}.png` });
+        // Back to the starting values; an untouched form then closes without a question.
+        await page.locator('#serverSettingsOpen').click();
+        await field('AUTH_LOGIN_MAX_ATTEMPTS').fill('5');
+        await field('LOG_IP_MODE').selectOption('masked');
+        await field('password').fill(password);
+        await page.keyboard.press('Enter');
+        await card.locator('dd').first().filter({ hasText: words.attempts.replace('7', '5') }).waitFor();
+        await page.locator('#serverSettingsOpen').click();
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+    }
 }
 
 // The update server: the choices, a refusal, a saved change and the layout of the dialog.
@@ -1227,6 +1283,7 @@ async function main() {
         if (part !== 'console') await checkWorkspaceTools(page, base);
         if (part !== 'console') await checkConsoleUpdate(page, base);
         if (part !== 'console') await checkUpdateServer(page, base);
+        if (part !== 'console') await checkServerSettings(page, base);
         if (part !== 'console') await checkAddress(page, base, filter);
         if (part !== 'console') await checkFilterHistory(page, base);
         if (part !== 'console') await checkRegexRule(page, base, filter);

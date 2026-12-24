@@ -1,10 +1,10 @@
 """Recent sign-ins for administrators, and for each user their own."""
 import ipaddress
-import os
 import time
 
 from flask import Blueprint, jsonify, session
 
+from ..core import console_settings
 from .logs import audit_records, policy
 
 SUCCESS = frozenset({'login_success', 'token_consume_success'})
@@ -23,7 +23,7 @@ SYSTEMS = (('Windows', 'Windows'), ('Android', 'Android'), ('iPhone', 'iOS'), ('
 def address_mode():
     """How sign-in addresses are recorded; follows LOG_IP_MODE until chosen explicitly."""
     for key in ('SIGNIN_IP_MODE', 'LOG_IP_MODE'):
-        value = os.getenv(key, '').lower().strip()
+        value = console_settings.live.get(key).lower().strip()
         if value:
             return value if value in MODES else 'masked'
     return 'masked'

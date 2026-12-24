@@ -117,7 +117,7 @@ sudo journalctl --namespace=proxypermit -u keepalived.service -n 100 --no-pager
 
 | Symptom | Check |
 | --- | --- |
-| Sign-in is temporarily blocked | Wait for the lockout to expire. Changing the language or opening a new tab leaves the server's expiry time in place. |
+| Sign-in is temporarily blocked | Wait for the lockout to expire. The limits are under **Settings → Sign-in protection and privacy**. Changing the language or opening a new tab leaves the server's expiry time in place. |
 | Console is unreachable | Check the management unit, listening port, and SSH tunnel or TLS reverse proxy. |
 | Unexpected HTTP 403 from the proxy | Check client access rules, filter mode, destination rule, and whether the draft was activated. |
 | Failover fails | Check which node holds the virtual IP, Keepalived logs, and VRRP traffic. Retest client traffic through the virtual IP. |
@@ -152,6 +152,35 @@ the audit log as `branding_changed`. The house style is stored on this node in
 `/var/lib/proxypermit/branding.json`; on an HA pair, set it on both nodes.
 `MANAGER_LOGO_URL` keeps working and shows a separate logo in the page header.
 
+## Sign-in protection and privacy
+
+Under **Settings → Sign-in protection and privacy**, a system administrator changes
+these settings without access to the server:
+
+| Setting | Name in `.env` | Default |
+| --- | --- | --- |
+| Lock out after failed sign-ins | `AUTH_LOGIN_RATE_LIMIT_ENABLED` | On |
+| Failed attempts | `AUTH_LOGIN_MAX_ATTEMPTS` | 5 |
+| Within (minutes) | `AUTH_LOGIN_WINDOW_SECONDS` | 5 minutes |
+| Lockout (minutes) | `AUTH_LOGIN_LOCKOUT_SECONDS` | 2 minutes |
+| Double the lockout each time | `AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED` | Off |
+| Longest lockout (minutes) | `AUTH_LOGIN_MAX_LOCKOUT_SECONDS` | 15 minutes |
+| IP addresses in logs and of sign-ins | `LOG_IP_MODE`, `SIGNIN_IP_MODE` | See [logging](logging.md#sign-ins-and-ip-addresses) |
+| Filter rules in the audit log | `AUDIT_ENTRY_MODE` | A code instead of the rule |
+| Privacy contact and policy address | `PRIVACY_CONTACT`, `PRIVACY_POLICY_URL` | Empty |
+
+A change works at once, needs your password and optional 2FA, and is recorded in the
+audit log. Existing log records stay as they are.
+
+A setting changed here goes before the same name in `/etc/proxypermit/.env`; the
+others keep following that file. The choices are in `console-settings.json`, next to
+the session state in the ProxyPermit data folder. To return to `.env`, an operating
+system administrator removes that file. This also resets the
+[update server](#update-notice). On HA nodes, each node has its own settings.
+
+Retention periods are not on this card: they also change timers and journal limits,
+which needs an [installer upgrade](logging.md#configure-and-verify).
+
 ## Backup, upgrade, and recovery
 
 ### Back up and restore from the console
@@ -165,7 +194,7 @@ with the configuration of this node:
 | Proxy configuration | Limits, access rules, filter mode, upstreams and logging. Proxy passwords only in an encrypted backup | Yes |
 | House style | Name, logo, colour and sign-in text | Yes |
 | Users and roles | Encrypted backup only, with password hashes and 2FA secrets | Yes |
-| Server settings | Portable choices from `.env`, such as retention periods and sign-in limits | The update server; for the others the console shows the lines to set |
+| Server settings | Portable choices from `.env`, such as retention periods and sign-in limits | The update server, sign-in protection and privacy; for the others the console shows the lines to set |
 
 **Encrypted with a passphrase** protects the whole file with a passphrase of at least 12
 characters (scrypt and AES-256-GCM). Store the passphrase separately: without it,

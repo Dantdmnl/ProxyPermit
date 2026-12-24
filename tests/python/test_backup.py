@@ -120,7 +120,9 @@ class BackupApiTests(unittest.TestCase):
             self.activations.append((self.config.read_text(), self.rules.read_text()))
             return self.outcome, None
         self.outcome = True
-        for patcher in (patch.object(main, 'ENABLE_AUTH', True), patch.object(main, 'AUTH_ACCOUNTS_FILE', str(self.accounts)),
+        self.addCleanup(main.load_live_settings)
+        for patcher in (patch.object(console_settings, 'live', console_settings.Live()),
+                        patch.object(main, 'ENABLE_AUTH', True), patch.object(main, 'AUTH_ACCOUNTS_FILE', str(self.accounts)),
                         patch.object(main, 'SESSION_STATE_FILE', str(root / 'session.json')), patch.object(main, 'WHITELIST_PATH', str(self.rules)),
                         patch.object(manager, 'whitelist_path', self.rules), patch.object(manager, 'last_version', None),
                         patch.object(manager, 'history', FilterHistory(root / '.backups')), patch.object(manager, 'restart_tinyproxy', restart),
@@ -164,7 +166,7 @@ class BackupApiTests(unittest.TestCase):
         self.assertNotIn(HASH, review.get_data(as_text=True))
         listed = review.json['parts']['accounts']
         self.assertEqual((listed['added'], listed['removed'], listed['kept']), (['admin', 'old'], ['left'], 'me'))
-        self.assertEqual(review.json['parts']['settings']['lines'], ['AUTH_LOGIN_MAX_ATTEMPTS=3'])
+        self.assertEqual(review.json['parts']['settings']['own'], ['AUTH_LOGIN_MAX_ATTEMPTS=3'])
         self.restore(content, ['rules', 'proxy', 'branding', 'accounts'])
         text = self.config.read_text()
         self.assertIn('Listen 192.0.2.1', text)
@@ -197,17 +199,20 @@ class BackupApiTests(unittest.TestCase):
 
     def test_the_console_restores_the_settings_it_can_change(self):
         fork = 'https://git.example.org/api/v1/repos/team/proxypermit/releases/latest'
-        values = dict(UPDATE_SOURCE=fork, UPDATE_CHECK='true', AUTH_LOGIN_MAX_ATTEMPTS='3')
+        values = dict(UPDATE_SOURCE=fork, UPDATE_CHECK='true', AUTH_LOGIN_MAX_ATTEMPTS='3', AUDIT_LOG_RETENTION_DAYS='14')
+        own = {name: value for name, value in values.items() if name != 'AUDIT_LOG_RETENTION_DAYS'}
         content = backup.seal(document(settings=values))
         self.settings.write_text(json.dumps(dict(UPDATE_CHECK='false')))
         shown = self.post('/inspect', content=content).json['parts']['settings']
         self.assertEqual((shown['own'], shown['lines'], shown['manual']),
-                         (['UPDATE_CHECK=true', f'UPDATE_SOURCE={fork}'], ['AUTH_LOGIN_MAX_ATTEMPTS=3'], False))
+                         (['AUTH_LOGIN_MAX_ATTEMPTS=3', 'UPDATE_CHECK=true', f'UPDATE_SOURCE={fork}'], ['AUDIT_LOG_RETENTION_DAYS=14'], False))
         with patch.object(branding, 'write', side_effect=OSError('disk full')):
             self.restore(content, ['settings', 'branding'], 500)
         self.assertEqual(console_settings.read(self.settings), dict(UPDATE_CHECK='false'))
         self.restore(content, ['settings'])
-        self.assertEqual(console_settings.read(self.settings), dict(UPDATE_SOURCE=fork, UPDATE_CHECK='true'))
+        self.assertEqual(console_settings.read(self.settings), own)
+        self.client.get('/settings')
+        self.assertEqual(main.AUTH_LOGIN_MAX_ATTEMPTS, 3)
         self.assertIn(fork, self.post(encrypted=False, parts=['settings']).get_data(as_text=True))
         self.assertTrue(self.post('/inspect', content=content).json['parts']['settings']['manual'])
 
@@ -226,7 +231,7 @@ class BackupApiTests(unittest.TestCase):
         content = backup.seal(document(), PASSPHRASE)
         self.restore(content, ['rules'], 401, password='wrong')
         self.restore(content, ['rules'], 400, confirmed=False)
-        self.restore(content, ['settings'], 400)
+        self.restore(backup.seal(document(settings=dict(AUDIT_LOG_RETENTION_DAYS='14'))), ['settings'], 400)
         self.restore(content, ['rules'], 409, review='0' * 64)
         self.post('/inspect', 403, headers={}, content=content)
         self.assertEqual(self.rules.read_text(), '^two\\.example(:[0-9]+)?$\n')

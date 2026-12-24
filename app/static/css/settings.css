@@ -233,3 +233,11 @@
 .restore-detail p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .restore-detail summary { cursor: pointer; }
 .restore-detail pre { margin: 6px 0 0; overflow-x: auto; }
+.setting-group { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.setting-group legend { margin-bottom: 10px; padding: 0; font-weight: 600; }
+.setting-group label { display: grid; gap: 6px; min-width: 0; }
+.setting-group label.setting-check { display: flex; align-items: baseline; gap: 10px; }
+.setting-group :is(input:not([type="checkbox"]), select) { width: 100%; min-width: 0; min-height: 40px; }
+.setting-group p { margin: 0; }
+.setting-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; align-items: end; }
+#serverSettingsMessage:empty { display: none; }

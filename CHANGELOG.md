@@ -8,7 +8,8 @@ Historical deployments are not assigned retrospective release tags.
 - Check an address against the filter rules. **Check an address** on the Overview page shows whether a host name, IP address or pasted URL is allowed or blocked, and by which rules. It compares with the same POSIX tools as Tinyproxy, and can start a new rule for an address without one.
 - Translate nine notifications that were still Dutch in the English console, such as those for an export or a failed restart.
 - Choose the update server in the console. Under **Settings → Updates → Update server**, a system administrator turns the daily check on or off and pastes the address of a repository on GitHub, Gitea or Forgejo. The address is tested before it is saved, and updates from the console use it as well. `.env` keeps working as the starting value.
-- Choose what goes in a backup, for example everything except the filter rules. The file name shows when parts are missing, and a restore names them. Restoring a backup now also restores the update server.
+- Change sign-in protection and privacy in the console. Under **Settings → Sign-in protection and privacy**, a system administrator sets when someone is locked out, how IP addresses and filter rules appear in the logs, and the contact and policy address of the privacy notice. Changes work at once, without a restart or an edit of `.env`.
+- Choose what goes in a backup, for example everything except the filter rules. The file name shows when parts are missing, and a restore names them. Restoring a backup now also restores the update server, sign-in protection and privacy settings.
 - Return every part to its previous state when a restore fails, even when one of them cannot be put back.
 - Follow redirects of the update server only over HTTPS.
 - Offer prereleases to development builds, as documented. The default release source leaves them out, so a development build was only told about stable releases.

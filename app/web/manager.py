@@ -442,24 +442,9 @@ RATE_LIMIT_MAX_REQUESTS = 20  # Max requests per minuut per IP
 RATE_LIMIT_WINDOW = 60  # Window in seconden
 
 # Login rate limiting / lockout (per client IP)
-AUTH_LOGIN_RATE_LIMIT_ENABLED = os.getenv('AUTH_LOGIN_RATE_LIMIT_ENABLED', 'true').lower() == 'true'
-try:
-    AUTH_LOGIN_MAX_ATTEMPTS = max(1, int(os.getenv('AUTH_LOGIN_MAX_ATTEMPTS', '5')))
-except ValueError:
-    AUTH_LOGIN_MAX_ATTEMPTS = 5
-try:
-    AUTH_LOGIN_WINDOW_SECONDS = max(10, int(os.getenv('AUTH_LOGIN_WINDOW_SECONDS', '300')))
-except ValueError:
-    AUTH_LOGIN_WINDOW_SECONDS = 300
-try:
-    AUTH_LOGIN_LOCKOUT_SECONDS = max(10, int(os.getenv('AUTH_LOGIN_LOCKOUT_SECONDS', '120')))
-except ValueError:
-    AUTH_LOGIN_LOCKOUT_SECONDS = 120
-AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED = os.getenv('AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED', 'false').lower() == 'true'
-try:
-    AUTH_LOGIN_MAX_LOCKOUT_SECONDS = max(10, int(os.getenv('AUTH_LOGIN_MAX_LOCKOUT_SECONDS', '900')))
-except ValueError:
-    AUTH_LOGIN_MAX_LOCKOUT_SECONDS = 900
+AUTH_LOGIN_RATE_LIMIT_ENABLED = AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED = False
+AUTH_LOGIN_MAX_ATTEMPTS = AUTH_LOGIN_WINDOW_SECONDS = AUTH_LOGIN_LOCKOUT_SECONDS = AUTH_LOGIN_MAX_LOCKOUT_SECONDS = 0
+LOG_IP_MODE = AUDIT_ENTRY_MODE = ''
 try:
     AUTH_LOGIN_STRIKE_RESET_SECONDS = max(60, int(os.getenv('AUTH_LOGIN_STRIKE_RESET_SECONDS', '3600')))
 except ValueError:
@@ -479,18 +464,37 @@ def login_attempts(now):
         atomic_write(path, json.dumps(attempts))
 
 
-# Log/output privacy tuning
-LOG_IP_MODE = os.getenv('LOG_IP_MODE', 'masked').lower().strip()
-if LOG_IP_MODE not in ('full', 'masked', 'hash'):
-    LOG_IP_MODE = 'masked'
+def load_live_settings():
+    """Take over the settings that system administrators can change while the console runs."""
+    global AUTH_LOGIN_RATE_LIMIT_ENABLED, AUTH_LOGIN_MAX_ATTEMPTS, AUTH_LOGIN_WINDOW_SECONDS, AUTH_LOGIN_LOCKOUT_SECONDS  # pylint: disable=global-statement
+    global AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED, AUTH_LOGIN_MAX_LOCKOUT_SECONDS, LOG_IP_MODE, AUDIT_ENTRY_MODE  # pylint: disable=global-statement
+    shown = console_settings.live.shown
+    AUTH_LOGIN_RATE_LIMIT_ENABLED = shown('AUTH_LOGIN_RATE_LIMIT_ENABLED') == 'true'
+    AUTH_LOGIN_MAX_ATTEMPTS = int(shown('AUTH_LOGIN_MAX_ATTEMPTS'))
+    AUTH_LOGIN_WINDOW_SECONDS = int(shown('AUTH_LOGIN_WINDOW_SECONDS'))
+    AUTH_LOGIN_LOCKOUT_SECONDS = int(shown('AUTH_LOGIN_LOCKOUT_SECONDS'))
+    AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED = shown('AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED') == 'true'
+    AUTH_LOGIN_MAX_LOCKOUT_SECONDS = int(shown('AUTH_LOGIN_MAX_LOCKOUT_SECONDS'))
+    LOG_IP_MODE = shown('LOG_IP_MODE')
+    AUDIT_ENTRY_MODE = shown('AUDIT_ENTRY_MODE')
+
+
+load_live_settings()
+
+
+@app.before_request
+def refresh_live_settings():
+    try:
+        if console_settings.live.refresh(console_settings.location(SESSION_STATE_FILE)):
+            load_live_settings()
+    except (OSError, ValueError):
+        logger.warning('The saved console settings could not be read; the previous settings stay in use.')
+
 
 CLIENT_IP_MAP_PATH = os.getenv('CLIENT_IP_MAP_PATH', '').strip()
 CLIENT_IP_MAP_JSON = os.getenv('CLIENT_IP_MAP_JSON', '').strip()
 
 # Audit entry payload control
-AUDIT_ENTRY_MODE = os.getenv('AUDIT_ENTRY_MODE', 'hash').lower().strip()
-if AUDIT_ENTRY_MODE not in ('preview', 'full', 'hash'):
-    AUDIT_ENTRY_MODE = 'hash'
 try:
     AUDIT_ENTRY_MAX_LEN = max(40, int(os.getenv('AUDIT_ENTRY_MAX_LEN', '160')))
 except ValueError:
@@ -2400,14 +2404,14 @@ def run_sync_status():
 @app.context_processor
 def logging_privacy_context():
     from .logs import policy
-    external = os.getenv('PRIVACY_POLICY_URL', '').strip()
+    external = console_settings.live.get('PRIVACY_POLICY_URL').strip()
     try:
         parsed = urlsplit(external)
         if external and (parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password):
             external = ''
     except ValueError:
         external = ''
-    return dict(log_privacy=policy(), full_sign_in_addresses=signins.address_mode() == 'full', privacy_contact=os.getenv('PRIVACY_CONTACT', '').strip()[:300],
+    return dict(log_privacy=policy(), full_sign_in_addresses=signins.address_mode() == 'full', privacy_contact=console_settings.live.get('PRIVACY_CONTACT').strip()[:300],
                 privacy_policy_url=external)
 
 
@@ -3720,6 +3724,8 @@ register_branding(app, requires_auth, lambda: SESSION_STATE_FILE, _audit_event)
 from .history import register_filter_history
 register_filter_history(app, requires_auth, whitelist_manager, mutation=filter_mutation,
                         activate=lambda action: restart_tinyproxy_async(action), audit=_audit_event, audit_path=lambda: audit_log_path())
+from .server_settings import register_server_settings
+register_server_settings(app, requires_auth, _audit_event, settings_path=lambda: console_settings.location(SESSION_STATE_FILE))
 from .filter_check import register_filter_check
 register_filter_check(app, requires_auth)
 from .backup import register_backup
