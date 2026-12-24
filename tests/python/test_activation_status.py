@@ -20,6 +20,7 @@ class ActivationStatusTests(unittest.TestCase):
             patch.object(main, 'has_pending_changes', return_value=False),
             patch.object(main.threading, 'Thread', side_effect=lambda target, daemon: SimpleNamespace(start=target)),
             patch.object(main, '_audit_event'),
+            patch.object(main, 'ACTIVATION_PAUSE', 0),
         ]
         for item in self.patches:
             item.start()
@@ -58,3 +59,54 @@ class ActivationStatusTests(unittest.TestCase):
             main.restart_tinyproxy_async()
         self.assertEqual(main.activation_status()['state'], 'failed')
         restart.assert_not_called()
+
+    def waiting(self, *actions):
+        """Queue activations without running them; returns what each background thread would do."""
+        work = []
+        with patch.object(main.threading, 'Thread', side_effect=lambda target, daemon: SimpleNamespace(start=lambda: work.append(target))):
+            for action in actions:
+                main.restart_tinyproxy_async(action)
+        return work
+
+    def test_quick_changes_share_one_restart(self):
+        work = self.waiting(*['restart'] * 6)
+        with patch.object(main.whitelist_manager, 'restart_tinyproxy', return_value=(True, None)) as restart, \
+                patch.object(main, 'record_published_policy'):
+            for run in work:
+                run()
+        restart.assert_called_once()
+        self.assertEqual(main.activation_status()['state'], 'succeeded')
+
+    def test_a_shared_activation_keeps_the_restart_that_an_earlier_change_needs(self):
+        work = self.waiting('restart', 'reload')
+        with patch.object(main.whitelist_manager, 'restart_tinyproxy', return_value=(True, None)) as restart, \
+                patch.object(main.whitelist_manager, 'reload_tinyproxy') as reload, patch.object(main, 'record_published_policy'):
+            for run in work:
+                run()
+        restart.assert_called_once()
+        reload.assert_not_called()
+
+    def test_steady_changes_do_not_postpone_an_activation_forever(self):
+        with patch.object(main, 'ACTIVATION_LIMIT', 0):
+            work = self.waiting('restart', 'restart')
+        with patch.object(main.whitelist_manager, 'restart_tinyproxy', return_value=(True, None)) as restart, \
+                patch.object(main, 'record_published_policy'):
+            for run in work:
+                run()
+        self.assertEqual(restart.call_count, 2)
+
+    def test_a_change_during_a_running_activation_gets_its_own(self):
+        first, = self.waiting('restart')
+        later = []
+
+        def restart():
+            if not later:
+                later.extend(self.waiting('restart'))
+            return True, None
+        with patch.object(main.whitelist_manager, 'restart_tinyproxy', side_effect=restart) as restarted, \
+                patch.object(main, 'record_published_policy'):
+            first()
+            self.assertEqual(main.activation_status()['state'], 'queued')
+            later[0]()
+        self.assertEqual(restarted.call_count, 2)
+        self.assertEqual(main.activation_status()['state'], 'succeeded')

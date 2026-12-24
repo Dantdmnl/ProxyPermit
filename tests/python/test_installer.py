@@ -614,6 +614,13 @@ class InstallerTests(unittest.TestCase):
             plan = installer.build_uninstall_plan(root, '/opt/proxypermit')
             self.assertEqual(plan['paths'], list(map(str, (unit, current, marker))))
             self.assertTrue(current.is_symlink())
+            hook = root / installer.policy_recovery.DROP_IN.as_posix().lstrip('/')
+            hook.parent.mkdir(parents=True)
+            for content, removed in ((installer.policy_recovery.drop_in('/opt/proxypermit'), True),
+                                     (installer.policy_recovery.MARKER + '[Service]\n# An earlier version\n', True), ('# Administrator\n', False)):
+                hook.write_text(content, encoding='utf-8')
+                self.assertEqual(str(hook) in installer.build_uninstall_plan(root, '/opt/proxypermit')['paths'], removed)
+            hook.unlink()
             purge = installer.build_uninstall_plan(root, '/opt/proxypermit', purge=True)
             self.assertIn(str(base / 'backups'), purge['purgePaths'])
             self.assertIn(str(root / 'var/log/proxypermit'), purge['purgePaths'])

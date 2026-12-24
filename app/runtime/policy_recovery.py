@@ -15,7 +15,10 @@ MARKER = '# Managed by ProxyPermit policy recovery\n'
 
 
 def drop_in(base):
+    # systemd stops a service for good after five starts in ten seconds. Several rule
+    # changes in a row reach that, so allow more; a crash loop still ends.
     return MARKER + (
+        '[Unit]\nStartLimitIntervalSec=10\nStartLimitBurst=30\n'
         '[Service]\n'
         f'ExecStartPre=+/usr/sbin/runuser -u proxypermit -- /usr/bin/env -C {base}/current '
         f'{base}/current/.venv/bin/python -B -m app.runtime.policy_recovery\n'

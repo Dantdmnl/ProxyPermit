@@ -279,6 +279,9 @@ def activation_status():
         return dict(state='unknown')
 
 
+ACTIVATION_PAUSE, ACTIVATION_LIMIT = 0.5, 2  # Seconds; quick changes in a row share one restart.
+
+
 def restart_tinyproxy_async(action='restart'):
     """Apply service changes in the background, recording confirmed completion."""
     if DEMO_MODE:
@@ -292,9 +295,20 @@ def restart_tinyproxy_async(action='restart'):
     identifier = secrets.token_hex(16)
     state_path = Path(SESSION_STATE_FILE).with_name('tinyproxy-activation.json')
     actor = session.get('user', 'system') if has_request_context() else 'system'
-    queued = dict(id=identifier, action=action, state='queued', created=int(time.time()))
+    queued = dict(id=identifier, action=action, state='queued', created=int(time.time()), since=time.time())
     with file_lock(str(state_path) + '.lock'):
+        waiting = activation_status() or {}
+        if waiting.get('state') == 'queued' and 0 <= queued['since'] - waiting.get('since', 0) < ACTIVATION_LIMIT:
+            # This activation also applies the change that is still waiting.
+            queued['since'] = waiting['since']
+            if waiting.get('action') == 'restart':
+                queued['action'] = action = 'restart'
         atomic_write(state_path, json.dumps(queued))
+
+    def replaced():
+        """Whether a later change takes this one along. Under steady changes, apply at least every few seconds."""
+        current = activation_status() or {}
+        return current.get('id') != identifier and current.get('state') == 'queued' and current.get('since') == queued['since']
 
     def update(state, error=None):
         with file_lock(str(state_path) + '.lock'):
@@ -304,8 +318,11 @@ def restart_tinyproxy_async(action='restart'):
 
     def _run():
         filter_path = whitelist_manager.whitelist_path
+        time.sleep(ACTIVATION_PAUSE)
         try:
             with file_lock(str(filter_path) + '.lock'):
+                if replaced():
+                    return
                 if has_pending_changes(filter_path):
                     update('failed', PENDING_CHANGES)
                     return

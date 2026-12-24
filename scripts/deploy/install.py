@@ -1452,7 +1452,7 @@ def build_uninstall_plan(root, install_dir, *, purge=False):
     installed, unit, current, marker = installed_deployment(root, install_dir)
     paths = [unit, current, marker]
     recovery = Path(root).resolve() / policy_recovery.DROP_IN.as_posix().lstrip('/')
-    if not recovery.is_symlink() and recovery.is_file() and recovery.read_text(encoding='utf-8') == policy_recovery.drop_in(Path(install_dir)):
+    if not recovery.is_symlink() and recovery.is_file() and recovery.read_text(encoding='utf-8').startswith(policy_recovery.MARKER):
         paths.append(recovery)
     sudoers = Path(root).resolve() / 'etc/sudoers.d/proxypermit'
     if not sudoers.is_symlink() and sudoers.is_file() and sudoers.read_text(encoding='utf-8') == (
