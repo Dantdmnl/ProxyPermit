@@ -161,16 +161,20 @@ with the configuration of this node:
 
 | Part | In the file | Restored from the console |
 | --- | --- | --- |
-| Filter rules | Always | Yes |
-| Proxy configuration | Limits, access rules, filter mode, upstreams and logging. Proxy passwords only in a complete backup | Yes |
-| House style | Always | Yes |
-| Users and roles | Complete backup only, with password hashes and 2FA secrets | Yes |
-| Server settings | Portable choices from `.env`, such as retention periods and sign-in limits | No; the console shows the lines to set |
+| Filter rules | The complete list with descriptions | Yes |
+| Proxy configuration | Limits, access rules, filter mode, upstreams and logging. Proxy passwords only in an encrypted backup | Yes |
+| House style | Name, logo, colour and sign-in text | Yes |
+| Users and roles | Encrypted backup only, with password hashes and 2FA secrets | Yes |
+| Server settings | Portable choices from `.env`, such as retention periods and sign-in limits | The update server; for the others the console shows the lines to set |
 
-**Complete, encrypted** protects the whole file with a passphrase of at least 12
+**Encrypted with a passphrase** protects the whole file with a passphrase of at least 12
 characters (scrypt and AES-256-GCM). Store the passphrase separately: without it,
-nobody can open the file. **Without accounts and passwords** is readable text and still
-shows your filter rules and network ranges.
+nobody can open the file. **Readable text** never holds accounts or passwords, but
+anyone with the file can read the rest, such as your filter rules and network ranges.
+
+Clear a part under **Contents** to leave it out, for example **Filter rules** when you
+only want to copy the settings to another server. The name of such a file ends in
+`-partial`. Keep an encrypted backup with every part to replace a server.
 
 To restore, choose **Restore backup** and select the file. The console shows what
 would change per part; nothing changes until you choose the parts and confirm with
@@ -178,7 +182,7 @@ your password and optional 2FA. If Tinyproxy does not accept the result, every p
 returns to its previous state. The previous rules also remain under **History**.
 
 - Your own account stays as it is. Accounts that are not in the backup are removed, and accounts that change have to sign in again.
-- Rules for another filter mode are restored only together with the proxy configuration. Otherwise an allowlist could become a blocklist.
+- Rules for another filter mode are restored only together with the proxy configuration. Otherwise an allowlist could become a blocklist. If the backup has no proxy configuration, set the same mode first.
 - Listener addresses, ports, file paths, certificates, encryption keys, the anti-lockout profile, the HA pairing, logs and change history are not in the file. A new server gets those from the installer.
 - On a paired cluster, restore filter rules and proxy configuration on the node that manages the rules; the other node receives them. Restore accounts and house style on each node.
 
@@ -213,8 +217,23 @@ builds are also offered prereleases; stable installations only stable releases.
 
 The check sends only the installed version in its User-Agent and stores the
 result in `/var/lib/proxypermit/update-check.json`. A failed check is retried
-after an hour. Configure it in `/etc/proxypermit/.env` and restart
-`proxypermit`:
+after an hour.
+
+Choose **Update server** on the Updates card to turn the check off, for example on an
+offline network, or to get releases from another server:
+
+1. Choose **Another server** and paste the address of the repository, such as
+   `https://git.example.org/team/proxypermit`. GitHub, Gitea and Forgejo work.
+2. Confirm with your password and, if enabled, your authenticator code. The console
+   reads the releases first and saves nothing when that fails.
+
+[Update from the console](#update-from-the-console) uses the same server, but installs
+only releases that are signed with a key the installed version trusts. A copy of the
+official releases keeps its signatures; a fork signs with its own key. The choice
+applies to one node and is in the audit log as `update_source_changed`.
+
+The starting values are in `/etc/proxypermit/.env`; restart `proxypermit` after a
+change. A choice in the console goes before them:
 
 - `UPDATE_CHECK=false` turns the check off, for example on an offline network.
 - `UPDATE_SOURCE` points a fork or a successor maintainer at its own releases. It

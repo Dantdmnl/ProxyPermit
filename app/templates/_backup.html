@@ -18,11 +18,22 @@
         <form id="backupForm" class="workspace-panel">
             <header class="workspace-dialog-header"><h3 id="backupDialogTitle">{{ _('Download backup') }}</h3></header>
             <div class="workspace-dialog-body">
-                <fieldset class="backup-kinds"><legend class="sr-only">{{ _('Contents') }}</legend>
-                    <label><input type="radio" name="kind" value="complete" checked> <span><strong>{{ _('Complete, encrypted') }}</strong>
-                        <small>{{ _('With accounts, 2FA and proxy passwords. Needed to replace a server.') }}</small></span></label>
-                    <label><input type="radio" name="kind" value="plain"> <span><strong>{{ _('Without accounts and passwords') }}</strong>
-                        <small>{{ _('Readable text. Your filter rules and network ranges are visible in it.') }}</small></span></label>
+                <fieldset class="choice-cards"><legend>{{ _('Protection') }}</legend>
+                    <label><input type="radio" name="kind" value="encrypted" checked> <span><strong>{{ _('Encrypted with a passphrase') }}</strong>
+                        <small>{{ _('Can hold accounts, 2FA and proxy passwords. Needed to replace a server.') }}</small></span></label>
+                    <label><input type="radio" name="kind" value="plain"> <span><strong>{{ _('Readable text') }}</strong>
+                        <small>{{ _('Never holds accounts or passwords. Anyone with the file can read the rest.') }}</small></span></label>
+                </fieldset>
+                <fieldset id="backupContents" class="choice-list"><legend>{{ _('Contents') }}</legend>
+                    {% for value, label, note in (
+                        ('rules', _('Filterregels'), _('The complete list with descriptions')),
+                        ('proxy', _('Proxyconfiguratie'), _('Filter mode, allowed networks and other shared settings')),
+                        ('branding', _('House style'), _('Name, logo and colour')),
+                        ('settings', _('Server settings'), _('Update server, sign-in protection, retention and privacy')),
+                        ('accounts', _('Gebruikers en rollen'), _('With passwords and 2FA; encrypted only'))) %}
+                    <label><input type="checkbox" name="part" value="{{ value }}" checked> <span>{{ label }} <small>{{ note }}</small></span></label>
+                    {% endfor %}
+                    <p id="backupPartial" class="help-text" hidden>{{ _('Without every part, this file cannot replace a complete backup.') }}</p>
                 </fieldset>
                 <fieldset id="backupSecret" class="backup-secret"><legend class="sr-only">{{ _('Passphrase') }}</legend>
                     <label>{{ _('Passphrase for this file') }}<input name="passphrase" type="password" autocomplete="new-password" minlength="12" maxlength="256" required aria-describedby="backupPassphraseHelp"></label>

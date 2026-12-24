@@ -3,6 +3,7 @@
 UPDATE_SOURCE names a "latest release" JSON endpoint compatible with GitHub, Gitea
 or Forgejo, so a fork or a successor maintainer can point installations at its own
 releases. UPDATE_CHECK=false disables the check, for example on offline networks.
+Both can be changed in the console; see console_settings.
 """
 import json
 import os
@@ -27,8 +28,18 @@ LATEST = '/releases/latest'
 VERSION = re.compile(r'v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})(?:-dev\.(\d{1,4}))?')
 
 
+REPOSITORY = re.compile(r'/([^/]+)/([^/]+?)(?:\.git)?(?:/releases(?:/latest)?)?/?')
+
+
 class SourceError(ValueError):
     pass
+
+
+class HttpsOnly(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urlsplit(newurl).scheme != 'https':
+            raise SourceError('The release source redirected to an unsafe address.')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def settings(values=None):
@@ -44,6 +55,20 @@ def settings(values=None):
         valid = False
     return dict(enabled=enabled and bool(valid), source=source if valid else None,
                 host=parts.hostname if valid else None, invalid=enabled and not valid)
+
+
+def release_address(text):
+    """The release endpoint of a repository page, so that people can paste what is in their browser."""
+    text = text.strip()
+    try:
+        parts = urlsplit(text if '://' in text else 'https://' + text)
+        match = REPOSITORY.fullmatch(parts.path)
+    except ValueError:
+        return text
+    if not text or not match or parts.query or parts.fragment or match[1] == 'api':
+        return parts.geturl() if text else ''
+    api = 'api.github.com/repos' if parts.netloc.lower() in ('github.com', 'www.github.com') else f'{parts.netloc}/api/v1/repos'
+    return f'{parts.scheme}://{api}/{match[1]}/{match[2]}{LATEST}'
 
 
 def parse_version(text):
@@ -99,7 +124,7 @@ def read_release(source, current, timeout=5):
 def read_json(address, current, timeout, limit):
     request = urllib.request.Request(address, headers={'Accept': 'application/json',
                                                        'User-Agent': f'ProxyPermit/{current} update-check'})
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - source is validated HTTPS
+    with urllib.request.build_opener(HttpsOnly).open(request, timeout=timeout) as response:
         body = response.read(limit + 1)
     if len(body) > limit:
         raise SourceError('The release source returned too much data.')
@@ -127,7 +152,8 @@ def status(current, values=None, *, cache=None, now=None, refresh=False, reader=
     now = time.time() if now is None else now
     reader = reader or fetch
     cache = Path(cache or CACHE)
-    result = dict(enabled=config['enabled'], current=current, host=config['host'], invalidSource=config['invalid'],
+    result = dict(enabled=config['enabled'], current=current, host=config['host'], source=config['source'],
+                  official=config['source'] == DEFAULT_SOURCE, invalidSource=config['invalid'],
                   latest=None, newer=False, signed=False, url=None, checked=None, error=None)
     if not config['enabled']:
         return result
@@ -153,6 +179,19 @@ def status(current, values=None, *, cache=None, now=None, refresh=False, reader=
     return result
 
 
+def try_source(source, current, *, cache=None, now=None, reader=None):
+    """Read a source before it is used; the answer is kept for the next status. Returns the problem, if any."""
+    result = check(source, current, time.time() if now is None else now, reader or fetch)
+    if not result['error']:
+        cache = Path(cache or CACHE)
+        try:
+            with file_lock(str(cache) + '.lock', timeout=5):
+                write_cache(cache, result)
+        except (OSError, TimeoutError):
+            pass  # The next status reads the source again.
+    return result['error']
+
+
 def due(saved, now, refresh):
     """Check daily, retry an hour after a failure, and allow a manual check once a minute."""
     if saved is None:
@@ -170,6 +209,9 @@ def check(source, current, now, reader):
         return dict(source=source, checked=int(now), latest=reader(source, current), error=None)
     except SourceError:
         return dict(source=source, checked=int(now), latest=None, error='invalid-response')
+    except urllib.error.HTTPError as error:
+        # The server answered; it only has nothing at this address.
+        return dict(source=source, checked=int(now), latest=None, error='invalid-response' if error.code == 404 else 'unreachable')
     except (OSError, urllib.error.URLError, TimeoutError, ValueError):
         return dict(source=source, checked=int(now), latest=None, error='unreachable')
 

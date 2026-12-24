@@ -10,6 +10,7 @@
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const field = id => document.getElementById(id);
     const installer = createInstaller();
+    const source = createSource();
 
     function render(data) {
         field('updateLatest').textContent = data.latest || '—';
@@ -29,6 +30,7 @@
         if (link) notes.href = link; else notes.removeAttribute('href');
         panel.dataset.enabled = String(Boolean(data.enabled));
         button.disabled = !data.enabled;
+        source.show(data);
         installer?.offer(data);
     }
 
@@ -47,6 +49,61 @@
             headers: { Accept: 'application/json', 'X-CSRF-Token': csrf },
         })).finally(() => { button.disabled = panel.dataset.enabled === 'false'; });
     });
+
+    // Where releases come from. The server tests a new address before it saves it.
+    function createSource() {
+        const open = field('updateSourceButton');
+        const dialog = field('updateSourceDialog');
+        const form = field('updateSourceForm');
+        const error = field('updateSourceError');
+        const { enabled, kind, source: address, password, otp } = form.elements;
+        let state = null;
+        let busy = false;
+
+        function choose() {
+            const other = kind.value === 'other';
+            field('updateSourceAddress').hidden = !other;
+            address.disabled = !other;
+        }
+        open.addEventListener('click', () => {
+            form.reset();
+            error.textContent = '';
+            enabled.checked = state.enabled || state.invalidSource;
+            kind.value = state.official ? 'official' : 'other';
+            address.value = state.official ? '' : state.source || '';
+            choose();
+            dialog.showModal();
+        });
+        form.addEventListener('change', choose);
+        protectDialogDismiss(dialog, [field('updateSourceCancel')], () => Boolean(password.value), () => busy);
+        dialog.addEventListener('close', () => form.reset());
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (busy) return;
+            const submit = form.querySelector('[type="submit"]');
+            busy = submit.disabled = true;
+            form.setAttribute('aria-busy', 'true');
+            error.textContent = '';
+            try {
+                const response = await fetch('/api/updates/source', {
+                    method: 'POST', credentials: 'same-origin', signal: AbortSignal.timeout(30000),
+                    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ enabled: enabled.checked, source: kind.value === 'other' ? address.value : '',
+                        password: password.value, otp: otp?.value || '' }),
+                }).catch(() => { throw new Error(I18n.t('No answer from the server. Check the connection and try again.')); });
+                const data = await response.json().catch(() => null);
+                if (!response.ok || !data) throw new Error(I18n.t(data?.error || 'The request failed. Review the system log.'));
+                dialog.close();
+                render(data);
+            } catch (issue) {
+                error.textContent = issue.message;
+            } finally {
+                busy = submit.disabled = false;
+                form.removeAttribute('aria-busy');
+            }
+        });
+        return { show(data) { state = data; open.disabled = false; } };
+    }
 
     // Verifying and installing run as a fixed system job; this page only starts it and follows its status.
     function createInstaller() {

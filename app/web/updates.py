@@ -8,20 +8,34 @@ import time
 from flask import Blueprint, jsonify, request, session
 
 from .._version import __version__
-from ..core import console_update as control, update_check
+from ..core import console_settings, console_update as control, update_check
 from ..core.accounts import account_for, account_role
 from ..core.files import file_lock
 from ..core.tinyproxy import atomic_write
 from .settings import secure_access
 
 BUSY = 'An update is already being verified or installed.'
+PROBLEMS = {
+    'unreachable': 'This server did not answer. Nothing was saved. Check the address and the connection of this node.',
+    'invalid-response': 'This address has no ProxyPermit releases. Nothing was saved.',
+}
 
 
-def register_updates(app, requires_auth, accounts_path, audit):
+def register_updates(app, requires_auth, accounts_path, audit, *, settings_path):
     routes = Blueprint('updates', __name__)
 
     def cache():
         return os.getenv('UPDATE_CHECK_CACHE') or update_check.CACHE
+
+    def values():
+        try:
+            return console_settings.effective(os.environ, settings_path())
+        except (OSError, ValueError):
+            app.logger.warning('The saved console settings could not be read; using the settings of the server.')
+            return dict(os.environ)
+
+    def current(**options):
+        return update_check.status(__version__, values(), cache=cache(), **options)
 
     def obstacle():
         return control.obstacle() or (None if session.get('user') and secure_access() else 'insecure')
@@ -38,17 +52,51 @@ def register_updates(app, requires_auth, accounts_path, audit):
     @routes.get('/api/updates')
     @requires_auth
     def status():
-        return jsonify(update_check.status(__version__, cache=cache()))
+        return jsonify(current())
 
     @routes.post('/api/updates/check')
     @requires_auth
     def check():
         if not valid_token():
             return jsonify(error='The form expired. Reload the page and try again.'), 403
-        result = update_check.status(__version__, cache=cache(), refresh=True)
+        result = current(refresh=True)
         audit('update_check_requested', 'info' if not result['error'] else 'warning',
               source=result['host'] or '-', newer=result['newer'], outcome=result['error'] or 'checked')
         return jsonify(result)
+
+    @routes.post('/api/updates/source')
+    @requires_auth
+    def configure():
+        if not valid_token():
+            return jsonify(error='The form expired. Reload the page and try again.'), 403
+        data = request.get_json(silent=True)
+        if (not isinstance(data, dict) or not isinstance(data.get('enabled'), bool) or not isinstance(data.get('source'), str)
+                or len(data['source']) > 512):
+            return jsonify(error='Invalid input.'), 400
+        source = update_check.release_address(data['source'])
+        config = update_check.settings({'UPDATE_SOURCE': source})
+        if config['invalid']:
+            return jsonify(error='Enter an address that starts with https:// and has no user name or password.'), 400
+        error = app.extensions['reauthenticate_admin_change'](data)
+        if error is not None:
+            return error
+        if data['enabled']:
+            # An address that does not work would silently stop the update notices.
+            problem = update_check.try_source(config['source'], __version__, cache=cache())
+            if problem:
+                return jsonify(error=PROBLEMS[problem]), 409
+        try:
+            path = settings_path()
+            with file_lock(str(path) + '.lock'):
+                saved = console_settings.read(path)
+                # The official source is saved as an empty value, so that it can move with a new version.
+                console_settings.write(path, dict(saved, UPDATE_CHECK='true' if data['enabled'] else 'false',
+                                                  UPDATE_SOURCE='' if config['source'] == update_check.DEFAULT_SOURCE else source))
+        except (OSError, ValueError, TimeoutError):
+            app.logger.exception('The update settings could not be saved.')
+            return jsonify(error='The settings could not be saved. Review the system log.'), 500
+        audit('update_source_changed', source=config['host'], enabled=data['enabled'])
+        return jsonify(current())
 
     @routes.get('/api/updates/job')
     @requires_auth
@@ -90,7 +138,7 @@ def register_updates(app, requires_auth, accounts_path, audit):
                     return jsonify(error=BUSY), 409
                 plan = ''
                 if data['action'] == 'prepare':
-                    known = update_check.status(__version__, cache=cache())
+                    known = current()
                     if not known['newer'] or known['latest'] != data['version'] or not known['signed']:
                         return jsonify(error='This release is not available as a signed update.'), 409
                 else:

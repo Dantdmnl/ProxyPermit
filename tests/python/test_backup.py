@@ -7,10 +7,11 @@ from unittest.mock import patch
 
 from werkzeug.security import generate_password_hash
 
-from app.core import backup, branding
+from app.core import backup, branding, console_settings
 from app.core.filter_history import FilterHistory
 from app.web import manager as main
 
+EVERYTHING = list(backup.PARTS)
 PASSWORD, PASSPHRASE = 'correct-horse-battery', 'a long backup passphrase'
 HASH = generate_password_hash(PASSWORD)
 RULES = '# Office\n^one\\.example(:[0-9]+)?$  # Portal\n'
@@ -74,6 +75,17 @@ class BackupFileTests(unittest.TestCase):
         extra['parts']['settings'].update(FLASK_SECRET_KEY='x', LOG_IP_MODE='full\nADMIN=1')
         self.assertEqual(list(backup.unseal(json.dumps(extra))['parts']['settings']), ['AUTH_LOGIN_MAX_ATTEMPTS'])
 
+    def test_a_backup_holds_only_the_chosen_parts(self):
+        kept = [part for part in EVERYTHING if part != 'rules']
+        self.assertEqual(sorted(backup.unseal(backup.seal(document(parts=kept)))['parts']), sorted(kept))
+        plain = backup.seal(document(secret=False, extra='BasicAuth client hunter2\n', parts=['settings']))
+        for hidden in ('hunter2', 'one', '10.1.0.0', 'Voorbeeld'):
+            self.assertNotIn(hidden, plain)
+        self.assertEqual(backup.unseal(plain)['omitted'], [])
+        for parts in ({}, dict(unknown='x'), []):
+            with self.subTest(parts=parts), self.assertRaisesRegex(backup.BackupError, 'damaged'):
+                backup.unseal(json.dumps(dict(document(), parts=parts)))
+
     def test_large_content_is_limited_after_decompression(self):
         with patch.object(backup, 'MAX_TEXT', 200), self.assertRaisesRegex(backup.BackupError, 'too large'):
             backup.unseal(backup.seal(document(), PASSPHRASE), PASSPHRASE)
@@ -96,6 +108,7 @@ class BackupApiTests(unittest.TestCase):
         root = Path(temporary.name)
         self.accounts, self.rules, self.config = root / 'accounts.json', root / 'filter.txt', root / 'tinyproxy.conf'
         self.style = root / 'branding.json'
+        self.settings = root / console_settings.NAME
         self.accounts.write_text(json.dumps(dict(me=dict(password_hash=HASH, revision='mine', role='admin'),
                                                  left=dict(password_hash=HASH, revision='l', role='monitor'))))
         self.rules.write_text('^two\\.example(:[0-9]+)?$\n', newline='')
@@ -135,9 +148,9 @@ class BackupApiTests(unittest.TestCase):
         return [path.read_bytes() if path.exists() else None for path in (self.accounts, self.rules, self.config, self.style)]
 
     def test_a_complete_backup_restores_itself_without_changes(self):
-        self.post(status=400, complete=True, passphrase='short', password=PASSWORD)
-        self.post(status=401, complete=True, passphrase=PASSPHRASE, password='wrong')
-        response = self.post(complete=True, passphrase=PASSPHRASE, password=PASSWORD)
+        self.post(status=400, encrypted=True, parts=EVERYTHING, passphrase='short', password=PASSWORD)
+        self.post(status=401, encrypted=True, parts=EVERYTHING, passphrase=PASSPHRASE, password='wrong')
+        response = self.post(encrypted=True, parts=EVERYTHING, passphrase=PASSPHRASE, password=PASSWORD)
         self.assertRegex(response.headers['Content-Disposition'], r'^attachment; filename="proxypermit-[A-Za-z0-9-]+-\d{4}-\d\d-\d\d-\d{4}\.json"$')
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
         parts = self.post('/inspect', content=response.get_data(as_text=True), passphrase=PASSPHRASE).json['parts']
@@ -164,6 +177,40 @@ class BackupApiTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/entries/history').json['changes'][0]['added'], 2)
         self.assertEqual([event['event'] for event in self.events][-2:], ['backup_policy_activated', 'backup_restored'])
 
+    def test_download_with_a_choice_of_parts(self):
+        for body in (dict(), dict(encrypted=False), dict(encrypted=False, parts=[]), dict(encrypted=False, parts=['keys']), dict(encrypted=False, parts=[[]]),
+                     dict(encrypted='yes', parts=['rules']), dict(encrypted=False, parts=['rules', 'accounts'])):
+            with self.subTest(body=body):
+                self.post(status=400, **body)
+        without = [part for part in EVERYTHING if part not in ('rules', 'accounts')]
+        for parts, suffix in ((without, '-partial'), ([*without, 'rules'], '-without-accounts')):
+            response = self.post(encrypted=False, parts=parts)
+            self.assertIn(suffix + '.json', response.headers['Content-Disposition'])
+            self.assertEqual(sorted(json.loads(response.get_data())['parts']), sorted(parts))
+        self.assertEqual(self.events[-2]['parts'], 'proxy settings branding')
+        before = self.state()
+        content = backup.seal(document(parts=['branding']))
+        self.assertEqual(list(self.post('/inspect', content=content).json['parts']), ['branding'])
+        self.restore(content, ['rules'], 409)
+        self.restore(content, ['branding'])
+        self.assertEqual(self.state()[:3], before[:3])
+
+    def test_the_console_restores_the_settings_it_can_change(self):
+        fork = 'https://git.example.org/api/v1/repos/team/proxypermit/releases/latest'
+        values = dict(UPDATE_SOURCE=fork, UPDATE_CHECK='true', AUTH_LOGIN_MAX_ATTEMPTS='3')
+        content = backup.seal(document(settings=values))
+        self.settings.write_text(json.dumps(dict(UPDATE_CHECK='false')))
+        shown = self.post('/inspect', content=content).json['parts']['settings']
+        self.assertEqual((shown['own'], shown['lines'], shown['manual']),
+                         (['UPDATE_CHECK=true', f'UPDATE_SOURCE={fork}'], ['AUTH_LOGIN_MAX_ATTEMPTS=3'], False))
+        with patch.object(branding, 'write', side_effect=OSError('disk full')):
+            self.restore(content, ['settings', 'branding'], 500)
+        self.assertEqual(console_settings.read(self.settings), dict(UPDATE_CHECK='false'))
+        self.restore(content, ['settings'])
+        self.assertEqual(console_settings.read(self.settings), dict(UPDATE_SOURCE=fork, UPDATE_CHECK='true'))
+        self.assertIn(fork, self.post(encrypted=False, parts=['settings']).get_data(as_text=True))
+        self.assertTrue(self.post('/inspect', content=content).json['parts']['settings']['manual'])
+
     def test_a_failed_activation_returns_every_part(self):
         before, self.outcome = self.state(), False
         self.assertIn('previous configuration was restored', self.restore(backup.seal(document(), PASSPHRASE), ['rules', 'proxy', 'branding', 'accounts'], 409)['error'])
@@ -187,6 +234,8 @@ class BackupApiTests(unittest.TestCase):
     def test_rules_for_the_other_mode_need_the_proxy_settings(self):
         content = backup.seal(document(config=config('/x', mode='No')), PASSPHRASE)
         self.assertIn('another filter mode', self.restore(content, ['rules'], 409)['error'])
+        alone = backup.seal(document(config=config('/x', mode='No'), parts=['rules']), PASSPHRASE)
+        self.assertIn('Set the same mode', self.restore(alone, ['rules'], 409)['error'])
         self.restore(content, ['rules', 'proxy'])
         self.assertIn('FilterDefaultDeny No', self.config.read_text())
 

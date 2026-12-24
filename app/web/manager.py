@@ -40,7 +40,7 @@ from ..core.filters import WhitelistManager
 from ..core.accounts import account_role, permits, account_for, consume_totp, load_accounts, matching_totp_step, verify_password
 from ..core.audit import SharedAuditHandler, bounded_setting
 from ..core.files import file_lock
-from ..core import cluster
+from ..core import cluster, console_settings
 from ..core.tinyproxy import atomic_write
 from ..core.validators import WhitelistValidator
 from .proxy import config_store, domain_editor_error, PENDING_CHANGES, ha_enabled, has_pending_changes, managed_ha, record_published_policy, rules_obstacle, register_proxy_api, validate_filter
@@ -3695,7 +3695,8 @@ register_https_settings(app, requires_auth, lambda: (Path(AUTH_ACCOUNTS_FILE) if
                                                    Path(SESSION_STATE_FILE)), _audit_event)
 register_i18n(app)
 from .updates import register_updates
-register_updates(app, requires_auth, lambda: Path(AUTH_ACCOUNTS_FILE) if AUTH_ACCOUNTS_FILE else None, _audit_event)
+register_updates(app, requires_auth, lambda: Path(AUTH_ACCOUNTS_FILE) if AUTH_ACCOUNTS_FILE else None, _audit_event,
+                 settings_path=lambda: console_settings.location(SESSION_STATE_FILE))
 from .operations import register_operations
 register_operations(app, lambda: Path(SESSION_STATE_FILE).with_name('operations.json'), _audit_event, current_role)
 
@@ -3722,7 +3723,8 @@ register_filter_history(app, requires_auth, whitelist_manager, mutation=filter_m
 from .backup import register_backup
 register_backup(app, requires_auth, whitelist_manager, _audit_event,
                 accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,
-                branding_path=lambda: Path(SESSION_STATE_FILE).with_name('branding.json'), describe=app.extensions['describe_rule_changes'])
+                branding_path=lambda: Path(SESSION_STATE_FILE).with_name('branding.json'),
+                settings_path=lambda: console_settings.location(SESSION_STATE_FILE), describe=app.extensions['describe_rule_changes'])
 from .policy_writer import register_policy_writer
 register_policy_writer(app, requires_auth, whitelist_manager,
                        lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,

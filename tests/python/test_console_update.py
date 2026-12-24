@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 from werkzeug.security import generate_password_hash
 
-from app.core import console_update as control, update_check
+from app.core import console_settings, console_update as control, update_check
 from app.web import manager
 from scripts import release
 from scripts.deploy import console_update as job, release_package as package
@@ -158,11 +158,14 @@ class RootJobTests(unittest.TestCase):
             (self.base / 'current/VERSION').write_text(self.installs + '\n')
         return SimpleNamespace(stdout=json.dumps(dict(steps=['step'], notes=['note'])))
 
+    def prepare(self, **changes):
+        return job.prepare({**self.request, **changes}, self.base, 1000)
+
     def install(self, **changes):
         return job.install({**self.request, 'id': 'b' * 32, 'action': 'install', 'plan': 'a' * 32, **changes}, self.base)
 
     def test_verified_release_is_planned_and_installed_once(self):
-        prepared = job.prepare(self.request, self.base)
+        prepared = self.prepare()
         self.assertEqual((prepared['phase'], prepared['current'], prepared['signer']), ('prepared', '8.0.0', 'SHA256:key'))
         self.assertIn('--plan', self.commands[0])
         self.assertEqual(self.install(), dict(phase='complete', previous='8.0.0'))
@@ -174,20 +177,42 @@ class RootJobTests(unittest.TestCase):
     def test_nothing_is_unpacked_or_run_without_a_valid_signature(self):
         self.verify.side_effect = package.PackageError('no')
         with patch.object(package, 'contents') as contents, self.assertRaises(package.PackageError):
-            job.prepare(self.request, self.base)
+            self.prepare()
         contents.assert_not_called()
         self.assertEqual(self.commands, [])
         self.assertFalse(job.STAGE.exists() or job.PLAN.exists())
+
+    @unittest.skipUnless(os.name == 'posix', 'The root job checks the owner and mode of the file.')
+    def test_the_source_chosen_in_the_console_is_used(self):
+        fork = 'https://git.example.org/api/v1/repos/team/proxypermit/releases/latest'
+        state = self.root / 'state/session.json'
+        state.parent.mkdir()
+        settings = console_settings.location(state)
+        environment = dict(SESSION_STATE_FILE=str(state), UPDATE_SOURCE='https://old.example.org/latest')
+        owner = settings.parent.stat().st_uid
+        with patch.object(job.tls.deploy, 'env_values', return_value=environment):
+            self.assertEqual(job.source_settings(owner)['host'], 'old.example.org')
+            console_settings.write(settings, dict(UPDATE_SOURCE=fork, FLASK_SECRET_KEY='x'))
+            self.assertNotIn('FLASK', settings.read_text())
+            self.assertEqual(job.source_settings(owner)['source'], fork)
+            with self.assertRaises(ValueError):
+                job.source_settings(owner + 1)
+            console_settings.write(settings, dict(UPDATE_CHECK='false'))
+            with self.assertRaises(ValueError):
+                job.prepare(self.request, self.base, owner)
+            settings.write_text(json.dumps(dict(UPDATE_SOURCE='http://git.example.org/x', UPDATE_CHECK='maybe')))
+            self.assertEqual(job.source_settings(owner)['host'], 'old.example.org')
+        self.assertEqual(self.commands, [])
 
     def test_downgrades_other_versions_and_unsigned_releases_are_refused(self):
         for changes, assets in ((dict(version='8.0.0'), True), (dict(version='7.9.9'), True), (dict(version='9.0.1'), True), ({}, None)):
             self.release['assets'] = self.release['assets'] if assets else None
             with self.subTest(changes=changes), self.assertRaises(package.PackageError):
-                job.prepare({**self.request, **changes}, self.base)
+                self.prepare(**changes)
         self.assertEqual(self.commands, [])
 
     def test_installation_requires_the_same_administrator_plan_and_version(self):
-        job.prepare(self.request, self.base)
+        self.prepare()
         for changes in (dict(plan='c' * 32), dict(username='other'), dict(version='9.0.1')):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 self.install(**changes)
@@ -199,7 +224,7 @@ class RootJobTests(unittest.TestCase):
         self.assertEqual(len(self.commands), 1)
 
     def test_an_installer_that_activates_nothing_is_a_failure(self):
-        job.prepare(self.request, self.base)
+        self.prepare()
         self.installs = None
         with self.assertRaises(ValueError):
             self.install()

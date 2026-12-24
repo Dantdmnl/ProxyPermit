@@ -171,16 +171,21 @@ bestand met de configuratie van deze node:
 
 | Onderdeel | In het bestand | Terug te zetten vanuit de console |
 | --- | --- | --- |
-| Filterregels | Altijd | Ja |
-| Proxyconfiguratie | Limieten, toegangsregels, filtermodus, upstreams en logging. Proxywachtwoorden alleen in een volledige back-up | Ja |
-| Huisstijl | Altijd | Ja |
-| Gebruikers en rollen | Alleen in een volledige back-up, met wachtwoordhashes en 2FA-sleutels | Ja |
-| Serverinstellingen | Overdraagbare keuzes uit `.env`, zoals bewaartermijnen en aanmeldlimieten | Nee; de console toont de regels die je instelt |
+| Filterregels | De volledige lijst met omschrijvingen | Ja |
+| Proxyconfiguratie | Limieten, toegangsregels, filtermodus, upstreams en logging. Proxywachtwoorden alleen in een versleutelde back-up | Ja |
+| Huisstijl | Naam, logo, kleur en inlogtekst | Ja |
+| Gebruikers en rollen | Alleen in een versleutelde back-up, met wachtwoordhashes en 2FA-sleutels | Ja |
+| Serverinstellingen | Overdraagbare keuzes uit `.env`, zoals bewaartermijnen en aanmeldlimieten | De updateserver; voor de rest toont de console de regels die je instelt |
 
-**Volledig, versleuteld** beveiligt het hele bestand met een wachtwoordzin van minstens
-12 tekens (scrypt en AES-256-GCM). Bewaar de wachtwoordzin apart: zonder kan niemand
-het bestand openen. **Zonder accounts en wachtwoorden** is leesbare tekst en toont nog
-steeds je filterregels en netwerkbereiken.
+**Versleuteld met een wachtwoordzin** beveiligt het hele bestand met een wachtwoordzin van
+minstens 12 tekens (scrypt en AES-256-GCM). Bewaar de wachtwoordzin apart: zonder kan
+niemand het bestand openen. **Leesbare tekst** bevat nooit accounts of wachtwoorden, maar
+iedereen met het bestand kan de rest lezen, zoals je filterregels en netwerkbereiken.
+
+Zet bij **Inhoud** een onderdeel uit om het weg te laten, bijvoorbeeld **Filterregels** als
+je alleen de instellingen naar een andere server wilt kopiëren. De naam van zo'n bestand
+eindigt op `-partial`. Bewaar een versleutelde back-up met alle onderdelen om een server
+te kunnen vervangen.
 
 Kies voor herstel **Back-up terugzetten** en selecteer het bestand. De console toont per
 onderdeel wat er verandert. Er wijzigt niets totdat je de onderdelen kiest en bevestigt
@@ -189,7 +194,7 @@ elk onderdeel terug naar de vorige toestand. De vorige regels blijven ook staan 
 **Geschiedenis**.
 
 - Je eigen account blijft zoals het is. Accounts die niet in de back-up staan worden verwijderd, en gewijzigde accounts moeten opnieuw inloggen.
-- Regels voor een andere filtermodus zet je alleen samen met de proxyconfiguratie terug. Anders kan een allowlist een blocklist worden.
+- Regels voor een andere filtermodus zet je alleen samen met de proxyconfiguratie terug. Anders kan een allowlist een blocklist worden. Staat er geen proxyconfiguratie in de back-up, stel dan eerst dezelfde modus in.
 - Luisteradressen, poorten, bestandspaden, certificaten, encryptiesleutels, het anti-lockoutprofiel, de HA-koppeling, logs en de wijzigingsgeschiedenis staan niet in het bestand. Op een nieuwe server regelt de installer die.
 - Zet op een gekoppeld cluster filterregels en proxyconfiguratie terug op de node die de regels beheert; de andere node ontvangt ze. Accounts en huisstijl zet je op elke node terug.
 
@@ -226,8 +231,24 @@ aangeboden; stabiele installaties alleen stabiele releases.
 
 De controle stuurt alleen de geïnstalleerde versie mee in de User-Agent en bewaart
 het resultaat in `/var/lib/proxypermit/update-check.json`. Een mislukte controle
-wordt na een uur opnieuw geprobeerd. Stel dit in via `/etc/proxypermit/.env` en
-herstart `proxypermit`:
+wordt na een uur opnieuw geprobeerd.
+
+Kies **Updateserver** op de kaart Updates om de controle uit te zetten, bijvoorbeeld op
+een offline netwerk, of om releases bij een andere server op te halen:
+
+1. Kies **Een andere server** en plak het adres van de repository, zoals
+   `https://git.example.org/team/proxypermit`. GitHub, Gitea en Forgejo werken.
+2. Bevestig met je wachtwoord en, als 2FA aan staat, je authenticatorcode. De console
+   leest eerst de releases en slaat niets op als dat mislukt.
+
+[Bijwerken vanuit de console](#bijwerken-vanuit-de-console) gebruikt dezelfde server, maar
+installeert alleen releases die zijn ondertekend met een sleutel die de geïnstalleerde
+versie vertrouwt. Een kopie van de officiële releases houdt haar handtekeningen; een fork
+ondertekent met een eigen sleutel. De keuze geldt voor één node en staat in het auditlog
+als `update_source_changed`.
+
+De beginwaarden staan in `/etc/proxypermit/.env`; herstart `proxypermit` na een wijziging.
+Een keuze in de console gaat voor:
 
 - `UPDATE_CHECK=false` zet de controle uit, bijvoorbeeld op een offline netwerk.
 - `UPDATE_SOURCE` laat een fork of opvolgende beheerder naar de eigen releases
