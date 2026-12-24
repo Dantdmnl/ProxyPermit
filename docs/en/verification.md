@@ -2,6 +2,35 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 24 December 2026: release archive of 1.4.4 on a standalone server
+
+A disposable Ubuntu 24.04 server ran the published archive of 1.4.3 and a locally built
+archive of 1.4.4 with HTTPS and an allowlist. Every step ended with a sign-in through the
+console and an allowed and a blocked request through Tinyproxy.
+
+| Step | Result |
+| --- | --- |
+| Clean installation of 1.4.3 with three rules | Passed |
+| Upgrade to 1.4.4 | Rules and Tinyproxy configuration unchanged; address check, removing two rules at once and undoing it worked |
+| Rollback to 1.4.3 | Passed; the same configuration and rules |
+| Removal with `--purge` | No failed or remaining services; SSH and its firewall rule kept |
+| Clean installation of 1.4.4 | Passed, including the new functions |
+| Removal and a new installation right after it | Passed |
+| Eight rule changes within a second | Two restarts; the proxy kept running |
+| Eight rule changes, one every 0.8 seconds | Eight restarts; the proxy kept running |
+
+The first run found two faults that this release fixes. After quick rule changes, systemd
+refused to start Tinyproxy again (`start-limit-hit`), so the proxy stayed stopped; 1.4.3
+has this fault too. A new installation right after a removal reported that the console port
+was in use.
+
+The tested archive has this SHA-256 digest. The published archive differs from it only in
+this report:
+
+```text
+8f86e9e3c9a2a7587acdacf78e184ba66a5546ad10cf8c914bf503041f9d7eff
+```
+
 ## 24 December 2026: settings and address check on a standalone server
 
 Tested through the console of a standalone Ubuntu server with two web workers and a

@@ -2,6 +2,35 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 24 december 2026: het releasearchief van 1.4.4 op een zelfstandige server
+
+Een wegwerpserver met Ubuntu 24.04 draaide het gepubliceerde archief van 1.4.3 en een lokaal
+gebouwd archief van 1.4.4, met HTTPS en een allowlist. Elke stap eindigde met een aanmelding
+in de console en een toegestaan en een geblokkeerd verzoek via Tinyproxy.
+
+| Stap | Resultaat |
+| --- | --- |
+| Schone installatie van 1.4.3 met drie regels | Geslaagd |
+| Bijwerken naar 1.4.4 | Regels en Tinyproxy-configuratie ongewijzigd; adrescontrole, twee regels tegelijk verwijderen en dat ongedaan maken werkten |
+| Terugdraaien naar 1.4.3 | Geslaagd; dezelfde configuratie en regels |
+| Verwijderen met `--purge` | Geen mislukte of achtergebleven diensten; SSH en de firewallregel daarvoor bleven |
+| Schone installatie van 1.4.4 | Geslaagd, met de nieuwe functies |
+| Verwijderen en direct opnieuw installeren | Geslaagd |
+| Acht regelwijzigingen binnen een seconde | Twee herstarts; de proxy bleef draaien |
+| Acht regelwijzigingen, elke 0,8 seconde één | Acht herstarts; de proxy bleef draaien |
+
+De eerste ronde vond twee fouten die deze release oplost. Na snelle regelwijzigingen
+weigerde systemd om Tinyproxy opnieuw te starten (`start-limit-hit`), waardoor de proxy
+gestopt bleef; 1.4.3 heeft deze fout ook. Een nieuwe installatie direct na het verwijderen
+meldde dat de consolepoort in gebruik was.
+
+Het geteste archief heeft deze SHA-256-controlesom. Het gepubliceerde archief verschilt
+daarvan alleen in dit verslag:
+
+```text
+8f86e9e3c9a2a7587acdacf78e184ba66a5546ad10cf8c914bf503041f9d7eff
+```
+
 ## 24 december 2026: instellingen en adrescontrole op een zelfstandige server
 
 Getest via de console van een zelfstandige Ubuntu-server met twee webworkers en een
