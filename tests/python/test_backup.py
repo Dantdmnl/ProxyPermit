@@ -33,8 +33,9 @@ def document(secret=True, extra='', **changes):
 class BackupFileTests(unittest.TestCase):
     def test_encrypted_file_reveals_nothing_and_returns_everything(self):
         text = backup.seal(document(extra='BasicAuth client hunter2\n'), PASSPHRASE)
-        for secret in ('hunter2', HASH, 'one', 'proxy-01', 'admin'):
-            self.assertNotIn(secret, text.replace('proxypermit', ''))
+        # Characters that base64 does not have, so that the random text can never match by accident.
+        for secret in ('client hunter2', HASH, '.example', 'proxy-01', '"admin"'):
+            self.assertNotIn(secret, text)
         with self.assertRaises(backup.PassphraseRequired):
             backup.unseal(text)
         with self.assertRaisesRegex(backup.BackupError, 'passphrase is incorrect'):
