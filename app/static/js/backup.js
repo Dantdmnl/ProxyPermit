@@ -105,7 +105,7 @@
         });
     });
 
-    const names = { rules: t('Filterregels'), proxy: t('Proxyconfiguratie'), branding: t('House style'), accounts: t('Gebruikers en rollen'), notifications: t('Notifications'), settings: t('Server settings') };
+    const names = { rules: t('Filterregels'), proxy: t('Proxyconfiguratie'), branding: t('House style'), notifications: t('Notifications'), accounts: t('Gebruikers en rollen'), settings: t('Server settings') };
     const boxes = () => [...parts.querySelectorAll('input[type=checkbox]')];
     const chosen = () => boxes().filter(box => box.checked).map(box => box.value);
 

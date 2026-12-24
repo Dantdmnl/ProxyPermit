@@ -76,8 +76,10 @@ class ExposedRoutesTests(unittest.TestCase):
     def test_nothing_for_development_is_exposed(self):
         self.assertFalse(main.app.debug)
         self.assertFalse(main.app.testing)
-        names = ' '.join(str(rule) for rule in main.app.url_map.iter_rules())
-        self.assertNotRegex(names, r'debug|/dev|/test|demo|console')
+        for rule in main.app.url_map.iter_rules():
+            # An administrator can send a test message; that route requires a session.
+            if rule.endpoint != 'notifications.test':
+                self.assertNotRegex(str(rule), r'debug|/dev|/test|demo|console')
 
     def test_a_console_without_sign_in_says_so(self):
         for enabled in (False, True):
