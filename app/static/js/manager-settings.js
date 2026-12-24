@@ -32,7 +32,7 @@ async function exportWhitelistWithFormat() {
     try {
         if (btn) { btn.disabled = true; btn.textContent = '⏳ Exporteren...'; }
         const fmt = document.getElementById('exportFormat')?.value || 'domain';
-        showToast('info', 'Exporteren...', I18n.t('Whitelist wordt geëxporteerd'));
+        showToast('info', I18n.t('Exporting…'), I18n.t('Whitelist wordt geëxporteerd'));
 
         if (!navigator.onLine) {
             showToast('error', I18n.t('Geen verbinding'), I18n.t('Je bent offline. Exporteren vereist een actieve verbinding.'));
@@ -56,7 +56,7 @@ async function exportWhitelistWithFormat() {
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
         closeExportModal();
-        showToast('success', 'Geëxporteerd', I18n.t('Whitelist succesvol gedownload'));
+        showToast('success', I18n.t('Exported'), I18n.t('Whitelist succesvol gedownload'));
     } catch (error) {
         handleApiError(error, 'export');
     } finally {

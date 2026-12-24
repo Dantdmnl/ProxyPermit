@@ -1,0 +1,22 @@
+<dialog id="ruleCheckDialog" class="workspace-dialog rule-check-dialog" aria-labelledby="ruleCheckTitle">
+    <form id="ruleCheckForm" class="workspace-panel">
+        <header class="workspace-dialog-header">
+            <div><h3 id="ruleCheckTitle">{{ _('Check an address') }}</h3>
+                <p>{{ _('See whether the saved rules let an address through, and which rule decides that.') }}</p></div>
+            <button type="button" class="modal-close-btn" data-close-check aria-label="{{ _('Sluiten') }}">×</button>
+        </header>
+        <div class="workspace-dialog-body">
+            <label for="ruleCheckAddress">{{ _('Host name, IP address or URL') }}</label>
+            <div class="rule-check-row">
+                <input type="text" id="ruleCheckAddress" name="address" maxlength="2048" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="www.example.com" required>
+                <button type="submit" class="button button-primary">{{ _('Check') }}</button>
+            </div>
+            <div id="ruleCheckResult" role="status">
+                <p class="rule-check-outcome" id="ruleCheckOutcome"></p>
+                <p id="ruleCheckReason"></p>
+                <ul id="ruleCheckRules" class="rule-check-rules"></ul>
+            </div>
+            {% if permissions.proxy %}<button type="button" class="button button-secondary" id="ruleCheckAdd" hidden>{{ _('New rule for this address') }}</button>{% endif %}
+        </div>
+    </form>
+</dialog>

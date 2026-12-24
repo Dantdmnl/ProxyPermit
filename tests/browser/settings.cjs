@@ -865,6 +865,51 @@ async function checkSignIns(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+// Check an address against the saved rules, and start a rule for an address without one. This node has a blocklist.
+async function checkAddress(page, base, filterPath) {
+    const original = readFileSync(filterPath, 'utf8');
+    writeFileSync(filterPath, '^(.+\\.)?one\\.example(:[0-9]+)?$  # Portal\n^two\\.example$\n');
+    const dialog = page.locator('#ruleCheckDialog'), outcome = page.locator('#ruleCheckOutcome');
+    for (const [locale, words] of [['en', { match: 'www.one.example is blocked.', none: 'three.example is allowed.', bad: /Enter a host name/ }],
+        ['nl', { match: 'www.one.example wordt geblokkeerd.', none: 'three.example is toegestaan.', bad: /Vul een hostnaam/ }]]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/?lang=' + locale);
+        await page.locator('.rule-card').first().waitFor();
+        await page.locator('#searchInput').fill('two.example');
+        await page.locator('#openRuleCheck').click();
+        const input = page.locator('#ruleCheckAddress');
+        assert.equal(await input.inputValue(), 'two.example');
+        await input.fill('https://www.one.example/page');
+        await page.keyboard.press('Enter');
+        await outcome.filter({ hasText: /\S/ }).waitFor();
+        assert.equal(await outcome.textContent(), words.match);
+        assert.match(await page.locator('#ruleCheckRules li').textContent(), /\*\.one\.example Portal/);
+        assert.equal(await page.locator('#ruleCheckAdd').isVisible(), false);
+        await input.fill('not an address');
+        assert.equal(await outcome.textContent(), '');
+        await page.keyboard.press('Enter');
+        await outcome.filter({ hasText: words.bad }).waitFor();
+        await input.fill('three.example');
+        await page.keyboard.press('Enter');
+        await outcome.filter({ hasText: words.none }).waitFor();
+        for (const [theme, width] of [['light', 1440], ['dark', 1440], ['light', 390], ['dark', 320]]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            const area = await dialog.boundingBox();
+            assert.ok(area.x >= 0 && area.x + area.width <= width, JSON.stringify(area));
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+            if (process.env.PP_CHECK_SHOTS) await page.waitForTimeout(400), await page.screenshot({ path: `${process.env.PP_CHECK_SHOTS}/check-${locale}-${theme}-${width}.png` });
+        }
+        await page.locator('#ruleCheckAdd').click();
+        assert.equal(await page.locator('#domainInput').inputValue(), 'three.example');
+        await page.locator('#submitButton:not([disabled])').waitFor();
+        page.once('dialog', question => question.accept());
+        await page.keyboard.press('Escape');
+    }
+    writeFileSync(filterPath, original);
+    await page.goto(base + '/?lang=en');
+}
+
 // The update server: the choices, a refusal, a saved change and the layout of the dialog.
 async function checkUpdateServer(page, base) {
     const dialog = page.locator('#updateSourceDialog'), form = page.locator('#updateSourceForm');
@@ -1182,6 +1227,7 @@ async function main() {
         if (part !== 'console') await checkWorkspaceTools(page, base);
         if (part !== 'console') await checkConsoleUpdate(page, base);
         if (part !== 'console') await checkUpdateServer(page, base);
+        if (part !== 'console') await checkAddress(page, base, filter);
         if (part !== 'console') await checkFilterHistory(page, base);
         if (part !== 'console') await checkRegexRule(page, base, filter);
         if (part !== 'console') await checkSignIns(page, base);

@@ -96,6 +96,18 @@
 
 /* Change history: changes on the left, their differences on the right */
 .activity-list button { grid-column: 1 / -1; padding: 0; border: 0; background: none; color: var(--accent-strong, var(--accent)); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.rule-check-dialog { width: min(560px, calc(100% - 24px)); }
+.rule-check-dialog .workspace-dialog-body { display: grid; gap: 8px; align-content: start; padding-block: 16px; }
+.rule-check-dialog p { margin: 0; }
+.rule-check-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.rule-check-row input { flex: 1 1 200px; min-width: 0; min-height: 40px; }
+#ruleCheckResult { display: grid; gap: 6px; margin-top: 8px; overflow-wrap: anywhere; }
+.rule-check-outcome { font-weight: 600; }
+.rule-check-outcome[data-state="allowed"] { color: var(--success, #1f6b4f); }
+.rule-check-outcome:is([data-state="blocked"], [data-state="error"]) { color: var(--danger, #923428); }
+.rule-check-rules { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
+.rule-check-rules:empty { display: none; }
+#ruleCheckAdd { justify-self: start; }
 .history-dialog { width: min(980px, calc(100% - 24px)); height: min(700px, calc(100dvh - 24px)); }
 .history-dialog > .workspace-panel { height: 100%; }
 .history-body { flex: 1; display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; }

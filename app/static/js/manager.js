@@ -329,7 +329,7 @@ async function triggerManualSync() {
             method: 'POST'
         }, { timeoutSeconds: 8, retries: 0 });
 
-        showToast('info', 'Sync gestart', 'Handmatige synchronisatie gestart');
+        showToast('info', I18n.t('Synchronization started'), I18n.t('Manual synchronization started.'));
         startManualSyncPolling();
     } catch (error) {
         const message = (error && error.message) ? error.message : I18n.t('Synchronisatie mislukt');
@@ -1261,7 +1261,7 @@ async function applyMerge() {
         // If the request was suppressed due to auth hardening (caller requested suppression),
         // avoid showing the standard 401 error toast and show a less alarming notification.
         if (result && result.status === 401 && result.authSuppressed) {
-            showToast('warning', 'Merge informatie', 'Peer update geweigerd (401) — push overgeslagen vanwege authenticatie/hardening');
+            showToast('warning', I18n.t('Merge'), I18n.t('The other node refused the update (401), so it did not receive the merged rules.'));
             const conflictWarning = document.getElementById('syncConflictWarning');
             if (conflictWarning) conflictWarning.remove();
             closeMergeModal();
@@ -1803,7 +1803,7 @@ async function saveEdit() {
                 showToast('info', I18n.t('Apply changes'), I18n.t('Herstart is gestart op de achtergrond'));
                 pollTinyproxyStatus(10, I18n.t('Config herladen'), I18n.t('Tinyproxy config is herladen'));
             } else if (data.restart_attempted && data.restart_success === false) {
-                showToast('warning', 'Service restart gefaald', data.restart_error);
+                showToast('warning', I18n.t('Restart failed'), data.restart_error);
             }
             closeEditModal(true);
             loadEntriesDebounced(500);
@@ -2306,11 +2306,11 @@ async function deleteEntry(id) {
                 showToast('info', I18n.t('Apply changes'), I18n.t('Herstart is gestart op de achtergrond'));
                 pollTinyproxyStatus(10, I18n.t('Config herladen'), I18n.t('Tinyproxy config is herladen'));
             } else if (result.data.restart_attempted && result.data.restart_success === false) {
-                showToast('warning', 'Service restart gefaald', result.data.restart_error);
+                showToast('warning', I18n.t('Restart failed'), result.data.restart_error);
             }
             loadEntriesDebounced(500);
         } else if (result.ok && !result.data) {
-            showToast('warning', 'Onvolledige response', I18n.t('Entry is mogelijk verwijderd, lijst wordt ververst'));
+            showToast('warning', I18n.t('Incomplete answer'), I18n.t('Entry is mogelijk verwijderd, lijst wordt ververst'));
             loadEntriesDebounced(1000);
         } else {
             showToast('error', I18n.t('Fout bij verwijderen'), I18n.t(result.error || 'Onbekende fout'));
@@ -2335,14 +2335,14 @@ async function restartService() {
 
         if (result.ok && result.data) {
             if (result.data.success) {
-                showToast('info', 'Service restart', result.data.message || I18n.t('Herstart is gestart'));
+                showToast('info', I18n.t('Restart'), result.data.message || I18n.t('Herstart is gestart'));
                 pollTinyproxyStatus();
                 setTimeout(refreshStatus, 2000);
             } else {
                 showToast('error', I18n.t('Fout bij herstarten'), result.data.error || I18n.t('Service restart mislukt'));
             }
         } else {
-            showToast('info', 'Service restart', I18n.t('Herstart is gestart, status wordt gecontroleerd'));
+            showToast('info', I18n.t('Restart'), I18n.t('Herstart is gestart, status wordt gecontroleerd'));
             pollTinyproxyStatus();
             setTimeout(refreshStatus, 2000);
         }
@@ -3083,7 +3083,7 @@ async function transferAuthAndRedirect(targetUrl) {
             }
         }
     } catch (error) {
-        showToast('warning', 'Overstap zonder sessie', I18n.t('Kon sessie niet meenemen, log opnieuw in'));
+        showToast('warning', I18n.t('Continue without session'), I18n.t('Kon sessie niet meenemen, log opnieuw in'));
     }
 
     window.location.href = targetUrl;
