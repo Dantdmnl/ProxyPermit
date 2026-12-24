@@ -2147,7 +2147,7 @@
   "Register this node as a client on the server first. Use a trusted management network: RADIUS protects the password only with the shared secret.": "Registreer deze node eerst als client op de server. Gebruik een vertrouwd beheernetwerk: RADIUS beschermt het wachtwoord alleen met het gedeelde geheim.",
   "Server": "Server",
   "Backup server (optional)": "Reserveserver (optioneel)",
-  "Port": "Poort",
+  "Port number": "Poortnummer",
   "Shared secret": "Gedeeld geheim",
   "Attribute with the role": "Attribuut met de rol",
   "Waiting time per server": "Wachttijd per server",

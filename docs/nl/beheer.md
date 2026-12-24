@@ -11,6 +11,7 @@ maken en updates installeren. Voor het dagelijkse werk met regels is er de
 | Een nieuwe installatie controleren | [Voordat je begint](#voordat-je-begint) |
 | Bepalen wanneer iemand wordt geblokkeerd | [Inlogbeveiliging en privacy](#inlogbeveiliging-en-privacy) |
 | Mensen met hun werkaccount laten inloggen | [Bedrijfsaccount](#aanmelden-met-een-bedrijfsaccount) |
+| Mensen via een RADIUS-server laten inloggen | [RADIUS](#aanmelden-via-radius) |
 | Je eigen naam en logo gebruiken | [Huisstijl](#je-eigen-huisstijl-gebruiken) |
 | Een bericht krijgen als er iets mis is | [Meldingen](#meldingen-ontvangen) |
 | Een back-up maken of terugzetten | [Back-up en herstel](#back-up-en-herstel) |
@@ -245,6 +246,83 @@ Wat je kunt verwachten:
 
 Lukt aanmelden niet, dan noemt de aanmeldpagina de reden. In het systeemlog staan de
 technische details.
+
+## Aanmelden via RADIUS
+
+Mensen kunnen inloggen met de naam en het wachtwoord van een RADIUS-server,
+bijvoorbeeld Microsoft Network Policy Server (NPS) of FreeRADIUS. Een attribuut in
+het antwoord bepaalt wat iemand mag. Lokale accounts blijven werken, ook als de
+server uitvalt. Houd minstens één lokale systeembeheerder.
+
+Ondersteunt je directory OpenID Connect? Kies dan liever
+[een bedrijfsaccount](#aanmelden-met-een-bedrijfsaccount): ProxyPermit ziet het
+wachtwoord dan nooit. RADIUS beschermt het wachtwoord alleen met het gedeelde geheim.
+Gebruik het daarom op een vertrouwd beheernetwerk of via een VPN.
+
+1. Voeg deze node op de RADIUS-server toe als client, met het eigen adres en een lang
+   willekeurig gedeeld geheim van minstens 16 tekens.
+2. Laat de server de rol teruggeven in `Filter-Id` of `Class`, bijvoorbeeld
+   `ProxyPermit-Admin` voor de leden van een groep.
+3. Open **Instellingen → RADIUS** en kies **Inloggen via RADIUS**. Vul de server, het
+   gedeelde geheim, het attribuut en de waarden per rol in. Voeg een reserveserver toe
+   als je die hebt.
+4. Test met de naam en het wachtwoord van een gebruiker. Het resultaat toont per server
+   of het inloggen is geaccepteerd, en welke waarden en rol terugkwamen. Er wordt niets
+   opgeslagen.
+5. Bevestig met je wachtwoord en sla op. Log daarna in een privévenster in met een
+   RADIUS-gebruiker.
+
+Voor **Microsoft NPS** (niet door ons getest; gebruik de test uit stap 4):
+
+- Installeer de actuele Windows-updates. ProxyPermit weigert antwoorden zonder
+  `Message-Authenticator`, de bescherming tegen
+  [CVE-2024-3596](https://support.microsoft.com/help/5040268).
+- Voeg de node toe onder **RADIUS Clients** en kies **Access-Request messages must
+  contain the Message-Authenticator attribute**.
+- Maak per rol een netwerkbeleid met de Windows-groep als voorwaarde. Je kunt de
+  voorwaarde **NAS Identifier** met de waarde `proxypermit` toevoegen.
+- Sta alleen voor dit beleid **Unencrypted authentication (PAP, SPAP)** toe als
+  authenticatiemethode. RADIUS versleutelt het wachtwoord dan met het gedeelde geheim.
+- Voeg onder **Settings → Standard** `Filter-Id` toe met de waarde voor de rol.
+
+Gebruik voor **FreeRADIUS** een versie met de oplossing voor CVE-2024-3596 en stel
+`require_message_authenticator = yes` in voor de client. Geef de rol terug vanuit je
+beleid, bijvoorbeeld:
+
+```text
+if (&LDAP-Group == "proxypermit-admins") {
+    update reply { &Filter-Id := "ProxyPermit-Admin" }
+}
+```
+
+Wat je kunt verwachten:
+
+- Een naam die als lokaal account bestaat, logt altijd lokaal in. Dat wachtwoord gaat
+  nooit naar de RADIUS-server, ook niet met andere hoofdletters.
+- Een weigering is definitief. De reserveserver krijgt de vraag alleen als de eerste
+  server geen bruikbaar antwoord geeft. Daarna is de reserveserver een minuut lang eerst
+  aan de beurt.
+- De server beslist over 2FA. Goedkeuring op een telefoon werkt: zet de wachttijd op 60
+  seconden. Een server die in een tweede stap om een code vraagt, wordt niet ondersteund.
+  Sommige servers accepteren de code achter het wachtwoord.
+- De rol wordt bij elke aanmelding gelezen en een sessie eindigt na acht uur. Verwijder
+  het account onder **Gebruikers en rollen** om een sessie eerder te beëindigen.
+- Een gevoelige wijziging, zoals een herstel of een update, vraagt opnieuw om het
+  RADIUS-wachtwoord.
+- De server ontvangt het adres van de browser als `Calling-Station-Id`, voor het eigen log.
+- Alleen een lokale systeembeheerder kan deze instellingen wijzigen. Elke wijziging
+  meldt alle RADIUS-gebruikers af.
+- De instellingen horen bij één node. Stel ze op beide nodes van een HA-paar in en
+  registreer beide nodes als client. Ze zitten niet in een back-up.
+
+| Melding | Wat je controleert |
+| --- | --- |
+| De server antwoordde niet | Adres, poort, UDP-verkeer, registratie als client en gedeeld geheim. Een server antwoordt niet op een verzoek met een ander geheim. |
+| Antwoord zonder Message-Authenticator | Installeer de beveiligingsupdates van de RADIUS-server. |
+| Geaccepteerd, maar geen waarde geeft een rol | Het attribuut op de server en de waarden per rol. |
+
+De instellingen `ENABLE_RADIUS` en `RADIUS_*` in `.env` horen bij oudere installaties
+met één login. Ze hebben geen effect als je lokale accounts gebruikt.
 
 ## Back-up en herstel
 

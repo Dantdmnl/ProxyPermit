@@ -85,6 +85,34 @@ met het toetsenbord kon verplaatsen. Deze release lost beide op. Echt slepen is 
 nagebootst: WebKit biedt daar in een test geen manier voor, dus daar stuurt de test de signalen die een
 vinger veroorzaakt.
 
+## 24 december 2026: bedrijfslogin met Keycloak en RADIUS met FreeRADIUS
+
+Getest met ontwikkelversies van 1.5 en echte servers in containers: Keycloak 26.8.4 en
+twee FreeRADIUS 3.2.11-servers.
+
+| Controle met Keycloak | Resultaat |
+| --- | --- |
+| Onbekende realm of verkeerd clientgeheim | Geweigerd met uitleg |
+| Gebruikers met de beheerdersrol, de monitorrol en zonder rol | Juiste rol; geen toegang zonder rol |
+| Een gevoelige wijziging bevestigen | Keycloak vroeg om opnieuw in te loggen, daarna is de wijziging opgeslagen |
+| Provider stapt over op een andere sleutel (ES256) | Aanmelden bleef werken |
+| Rol verwijderd in Keycloak | Geen toegang bij de volgende aanmelding |
+
+| Controle met FreeRADIUS | Resultaat |
+| --- | --- |
+| Test in de console met een goed en een fout wachtwoord | Geaccepteerd met de rol; geweigerd |
+| Gedeeld geheim van de andere server | Geen antwoord, met uitleg; de reserveserver accepteerde |
+| Rol in `Filter-Id` en in `Class` | Bij beide de juiste rol |
+| Gebruiker zonder passende waarde of zonder het attribuut | Geen toegang |
+| Wachtwoord met accenten en spaties, en een naam met een domein | Geaccepteerd |
+| Eerste server gestopt | De reserveserver nam het binnen dezelfde aanmelding over |
+| Beide servers gestopt | RADIUS-gebruikers kregen uitleg; de lokale beheerder logde in |
+| Een wijziging bevestigen met een fout en een goed RADIUS-wachtwoord | Geweigerd; opgeslagen |
+
+Geen wachtwoord, clientgeheim of gedeeld geheim verscheen in het auditlog. Microsoft Entra
+ID, Microsoft NPS en goedkeuring op een telefoon zijn niet getest. Een automatische test
+dekt een antwoord dat pas na enkele seconden komt.
+
 ## 23 december 2026: meldingen
 
 Getest met een ontwikkelversie op een losse Ubuntu 24.04-server. De geïnstalleerde
