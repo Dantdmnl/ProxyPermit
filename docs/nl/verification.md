@@ -2,6 +2,32 @@
 
 [English](../en/verification.md) · [Documentatie](README.md)
 
+## 24 december 2026: Pacemaker stopt terwijl een node het VIP heeft
+
+Op 23 december pauzeerde de hypervisor van het lab node B (8107) bijna een minuut.
+Pacemaker stopte met een fatale fout en bleef uit, terwijl Keepalived het VIP vasthield op
+een node zonder quorum. Toen A startte, nam die niet over. Het VIP stond dus nooit op twee
+nodes, maar het cluster moest met de hand worden hersteld.
+
+Na de [correctie](hoge-beschikbaarheid.md#pacemaker-is-gestopt-na-een-storing) is dezelfde
+fout expres veroorzaakt: A stond uit, B had het VIP, en de Pacemaker-controller op B
+stopte met dezelfde fatale foutcode.
+
+| Moment | Waarneming op B |
+| --- | --- |
+| 1 seconde | Pacemaker is gestopt; de vrijgaveservice start |
+| 2 seconden | Keepalived is gestopt en het VIP is weg |
+| 32 seconden | Pacemaker is weer actief. Zonder quorum start het VIP niet |
+| A weer aangezet | Beide nodes online, VIP op A, zonder handmatige stappen |
+
+Dezelfde fout op A terwijl B draaide: B kreeg na 4 seconden van de hypervisor bevestigd dat
+A uit stond en had na 6 seconden het VIP.
+
+Crashte alleen een onderdeel van Pacemaker, dan startte Pacemaker dat zelf opnieuw en deed
+de vrijgaveservice niets. In één variant, met een attribuutdaemon die bleef falen, bleef
+Pacemaker proberen te stoppen en bleef het VIP op die node, die nog quorum had; een
+herstart van de node loste dat op.
+
 ## 23 december 2026: een node back-uppen en terugzetten
 
 Getest met een ontwikkelversie van 1.4.4-dev.1 op een losse Ubuntu-server en op een
@@ -129,7 +155,12 @@ De console reageerde ongeveer 15 seconden niet. Het auditlogboek legde de
 pogingen en de afloop vast. Daarna herstelden twee rollbacks van de installer de
 oorspronkelijke release; instellingen, accounts, proxyconfiguratie en regels
 waren gelijk aan het begin. Een mislukkende installer is in deze ronde niet
-uitgelokt, en er bestaat nog geen ondertekende GitHub-release.
+uitgelokt, en er bestond nog geen ondertekende GitHub-release.
+
+Op 23 december installeerde dezelfde VM de eerste ondertekende GitHub-release. Die ging in
+3 minuten en 19 seconden van een niet-uitgebrachte bouw van 1.4.4 naar 1.4.4-dev.1. Daarna
+waren alle diensten actief, stond het filter dezelfde namen toe en weigerde het dezelfde
+namen, en stonden de stappen met de gebruikersnaam in het auditlogboek.
 
 Ook is het gepubliceerde archief van 1.4.3 vergeleken met de lokale tag: alle 282
 bestanden en rechten kwamen overeen.

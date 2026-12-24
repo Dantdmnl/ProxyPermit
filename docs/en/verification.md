@@ -2,6 +2,32 @@
 
 [Nederlands](../nl/verification.md) · [Documentation](README.md)
 
+## 24 December 2026: Pacemaker stops while a node has the VIP
+
+On 23 December the hypervisor of the lab paused node B (8107) for almost a minute.
+Pacemaker ended with a fatal error and stayed down, while Keepalived kept the VIP on a
+node without quorum. When A started, it did not take over, so the VIP was never on two
+nodes, but the cluster needed manual repair.
+
+After the [correction](high-availability.md#pacemaker-stopped-after-a-failure), the same
+error was caused on purpose: A was powered off, B had the VIP, and the Pacemaker
+controller on B was made to end with the same fatal exit code.
+
+| Moment | Observation on B |
+| --- | --- |
+| 1 second | Pacemaker is down; the release service starts |
+| 2 seconds | Keepalived is stopped and the VIP is gone |
+| 32 seconds | Pacemaker is active again. Without quorum it does not start the VIP |
+| A powered on again | Both nodes online, VIP on A, without manual steps |
+
+The same error on A while B was running: B confirmed through the hypervisor that A was
+off 4 seconds later and had the VIP after 6 seconds.
+
+When only one part of Pacemaker crashed, Pacemaker restarted it by itself and the
+release service did nothing. In one variant with a permanently failing attribute
+daemon, Pacemaker kept trying to stop and the VIP stayed on that node, which still had
+quorum; restarting the node solved it.
+
 ## 23 December 2026: backup and restore of a node
 
 Tested with a development build of 1.4.4-dev.1 on a standalone Ubuntu server and on
@@ -125,7 +151,12 @@ The console did not respond for about 15 seconds. The audit log recorded the
 attempts and their outcome. Afterwards two installer rollbacks restored the
 original release; settings, accounts, proxy configuration and rules were
 identical to the start. A failing installer was not provoked in this run, and no
-signed GitHub release exists yet.
+signed GitHub release existed yet.
+
+On 23 December the same VM installed the first signed GitHub release. It went from an
+unreleased build of 1.4.4 to 1.4.4-dev.1 in 3 minutes and 19 seconds. All services were
+active afterwards, the filter still allowed and refused the same names, and the audit log
+held the steps with the user name.
 
 The published archive of 1.4.3 was also compared with the local tag: all 282 files
 and permissions matched.
