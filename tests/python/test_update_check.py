@@ -3,12 +3,15 @@ import json
 import os
 import tempfile
 import unittest
+import urllib.error
+import urllib.request
+from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
 from werkzeug.security import generate_password_hash
 
-from app.core import update_check
+from app.core import console_settings, update_check
 from app.web import manager
 
 
@@ -49,6 +52,34 @@ class UpdateCheckTests(unittest.TestCase):
                        'https:///latest', 'https://example.test/a b', 'https://example.test/#x', 'https://' + 'a' * 600):
             config = update_check.settings({'UPDATE_SOURCE': source})
             self.assertEqual((config['enabled'], config['invalid'], config['source']), (False, True, None), source)
+
+    def test_a_repository_page_becomes_its_release_address(self):
+        official = update_check.DEFAULT_SOURCE
+        fork = 'https://git.example.org:3000/api/v1/repos/team/proxypermit/releases/latest'
+        for text, expected in (('https://github.com/Dantdmnl/ProxyPermit', official), (' github.com/Dantdmnl/ProxyPermit.git ', official),
+                               ('https://www.github.com/Dantdmnl/ProxyPermit/releases/latest/', official), (official, official),
+                               ('https://git.example.org:3000/team/proxypermit/releases', fork), (fork, fork), ('', ''),
+                               ('https://updates.example.org/proxypermit.json', 'https://updates.example.org/proxypermit.json')):
+            self.assertEqual(update_check.release_address(text), expected, text)
+        for text in ('http://github.com/a/b', 'https://user:pw@git.example.org/a/b', 'https://[broken/a/b', 'file:///etc/passwd', 'https://x/a b/c'):
+            self.assertTrue(update_check.settings({'UPDATE_SOURCE': update_check.release_address(text)})['invalid'], text)
+
+    def test_a_source_is_read_before_it_is_used(self):
+        self.assertIsNone(update_check.try_source('https://example.test/latest', '1.4.2', cache=self.cache, now=1_000_000, reader=self.reader))
+        self.assertTrue(self.status(values={'UPDATE_SOURCE': 'https://example.test/latest'})['newer'])
+        self.assertEqual(len(self.calls), 1)
+        for problem, name in ((OSError('offline'), 'unreachable'), (update_check.SourceError('no'), 'invalid-response'),
+                              (urllib.error.HTTPError('https://x', 404, 'no', Message(), None), 'invalid-response'),
+                              (urllib.error.HTTPError('https://x', 503, 'no', Message(), None), 'unreachable')):
+            self.release = problem
+            self.assertEqual(update_check.try_source('https://other.test/latest', '1.4.2', cache=self.cache, reader=self.reader), name)
+        self.assertEqual(json.loads(self.cache.read_text())['source'], 'https://example.test/latest')
+
+    def test_a_redirect_never_leaves_https(self):
+        request = urllib.request.Request('https://example.test/latest')
+        with self.assertRaises(update_check.SourceError):
+            update_check.HttpsOnly().redirect_request(request, None, 302, '', Message(), 'http://example.test/latest')
+        self.assertEqual(update_check.HttpsOnly().redirect_request(request, None, 302, '', Message(), 'https://new.test/').full_url, 'https://new.test/')
 
     def test_versions_order_development_builds_before_their_release(self):
         order = ['1.4.0-dev.5', '1.4.0', '1.4.2-dev.1', 'v1.4.2', '1.4.10', '2.0.0']
@@ -108,7 +139,7 @@ class UpdateCheckTests(unittest.TestCase):
 
     def test_source_response_is_validated_before_use(self):
         def fetch(body):
-            with patch.object(update_check.urllib.request, 'urlopen', return_value=Response(body)) as opened:
+            with patch.object(update_check.urllib.request.OpenerDirector, 'open', return_value=Response(body)) as opened:
                 result = update_check.fetch('https://example.test/latest', '1.4.2')
             request = opened.call_args.args[0]
             self.assertEqual(request.get_header('User-agent'), 'ProxyPermit/1.4.2 update-check')
@@ -126,7 +157,7 @@ class UpdateCheckTests(unittest.TestCase):
         latest = 'https://git.example.org/api/v1/repos/team/proxypermit/releases/latest'
 
         def read(body, current='1.5.0-dev.1', source=latest):
-            with patch.object(update_check.urllib.request, 'urlopen', return_value=Response(json.dumps(body).encode())) as opened:
+            with patch.object(update_check.urllib.request.OpenerDirector, 'open', return_value=Response(json.dumps(body).encode())) as opened:
                 return update_check.read_release(source, current)['version'], opened.call_args.args[0].full_url
 
         def release(tag, **fields):
@@ -186,6 +217,42 @@ class UpdateRouteTests(unittest.TestCase):
         page = admin.get('/settings').get_data(as_text=True)
         self.assertIn('id="updates"', page)
         self.assertIn('id="updateNotice"', page)
+
+    def configure(self, client, status=200, **body):
+        values = dict(dict(enabled=True, source='https://git.example.org/team/proxypermit', password='update test passphrase'), **body)
+        response = client.post('/api/updates/source', json=values, headers={'X-CSRF-Token': 'isolated-csrf', 'Accept-Language': 'en'})
+        self.assertEqual(response.status_code, status, response.get_data(as_text=True))
+        return response.get_json()
+
+    def test_administrators_change_the_update_server(self):
+        fork = 'https://git.example.org/api/v1/repos/team/proxypermit/releases/latest'
+        admin, saved = self.login('admin'), lambda: console_settings.read(console_settings.location(manager.SESSION_STATE_FILE))
+        with patch.object(manager, '_audit_event') as _, patch.dict(os.environ, UPDATE_SOURCE='https://old.example.org/latest'):
+            self.assertEqual(admin.get('/api/updates').get_json()['host'], 'old.example.org')
+            self.assertEqual(admin.post('/api/updates/source', json={}).status_code, 403)
+            for body in (dict(enabled=1), dict(source=None), dict(source='x' * 600), dict(source='http://git.example.org/a/b')):
+                self.configure(admin, 400, **body)
+            self.fetch.reset_mock()
+            self.configure(admin, 401, password='wrong')
+            self.fetch.assert_not_called()
+            self.fetch.side_effect = OSError('offline')
+            self.assertIn('did not answer', self.configure(admin, 409)['error'])
+            self.assertEqual(saved(), {})
+            self.fetch.side_effect = None
+            result = self.configure(admin)
+            self.assertEqual((result['host'], result['source'], result['official'], result['latest']), ('git.example.org', fork, False, '9.0.0'))
+            self.assertEqual(saved(), dict(UPDATE_CHECK='true', UPDATE_SOURCE=fork))
+            self.assertTrue(self.configure(admin, source='github.com/Dantdmnl/ProxyPermit')['official'])
+            self.assertEqual(saved()['UPDATE_SOURCE'], '')
+            self.fetch.reset_mock()
+            self.assertFalse(self.configure(admin, enabled=False, source='')['enabled'])
+            self.fetch.assert_not_called()
+        for role in ('manager', 'monitor'):
+            self.configure(self.login(role), 403)
+
+    def test_unreadable_console_settings_fall_back_to_the_server(self):
+        console_settings.location(manager.SESSION_STATE_FILE).write_text('{"UPDATE_CHECK"')
+        self.assertTrue(self.login('admin').get('/api/updates').get_json()['official'])
 
     def test_manual_check_requires_the_settings_token(self):
         admin = self.login('admin')

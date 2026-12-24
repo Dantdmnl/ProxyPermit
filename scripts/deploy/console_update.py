@@ -1,4 +1,4 @@
-"""Root job for updates requested in the console; the web worker selects no command, URL or path.
+"""Root job for updates requested in the console; the web worker selects no command or path.
 
 prepare downloads the release, verifies the maintainer's signature and unpacks it
 in a root-only folder in /run. install runs the regular installer from exactly that
@@ -15,7 +15,7 @@ import stat
 import subprocess
 import time
 
-from app.core import cluster, console_update as control, update_check
+from app.core import cluster, console_settings, console_update as control, update_check
 from app.core.tinyproxy import ConfigError
 from scripts.deploy import management_tls as tls, release_package
 from scripts.deploy.management_tls_web import verify_actor
@@ -88,20 +88,26 @@ def installer(source, base, *arguments, capture=False):
                           stdout=subprocess.PIPE if capture else None, timeout=120 if capture else None)
 
 
-def prepare(request, base):
+def prepare(request, base, uid):
     clear()
     try:
-        return verified_plan(request, base)
+        return verified_plan(request, base, uid)
     except BaseException:
         clear()
         raise
 
 
-def verified_plan(request, base):
+def source_settings(uid):
+    """The source chosen in the console, or the one in .env. The signature decides what may be installed."""
+    values = tls.deploy.env_values(tls.ENVIRONMENT)
+    state = values.get('SESSION_STATE_FILE') or '/var/lib/proxypermit/session-state.json'
+    return update_check.settings(console_settings.effective(values, console_settings.location(state), uid))
+
+
+def verified_plan(request, base, uid):
     current = installed_version(base)
     require_newer(request['version'], current)
-    values = tls.deploy.env_values(tls.ENVIRONMENT)
-    config = update_check.settings(values)
+    config = source_settings(uid)
     if not config['enabled']:
         raise ConfigError('The update check is turned off.')
     release = update_check.read_release(config['source'], current)
@@ -147,7 +153,7 @@ def install(request, base):
 def execute(request, base, uid):
     verify_actor(request, uid)
     cluster.require_independent_control('updating this node from the console')
-    return prepare(request, base) if request['action'] == 'prepare' else install(request, base)
+    return prepare(request, base, uid) if request['action'] == 'prepare' else install(request, base)
 
 
 def failure(error, action):

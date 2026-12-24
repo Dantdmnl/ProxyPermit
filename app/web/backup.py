@@ -9,7 +9,7 @@ import socket
 from flask import Blueprint, Response, jsonify, request, session
 
 from .. import __version__
-from ..core import backup, branding
+from ..core import backup, branding, console_settings
 from ..core.access_safety import ensure_access
 from ..core.accounts import load_accounts
 from ..core.files import file_lock
@@ -21,7 +21,7 @@ from . import proxy
 STALE = 'Something changed on this node since the review. Review the backup again.'
 
 
-def register_backup(app, requires_auth, manager, audit, *, accounts_path, branding_path, describe):
+def register_backup(app, requires_auth, manager, audit, *, accounts_path, branding_path, settings_path, describe):
     routes = Blueprint('backup', __name__)
 
     @routes.before_request
@@ -50,15 +50,27 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
             raise backup.BackupError('Invalid input.')
         return data
 
+    def saved_settings():
+        try:
+            return console_settings.read(settings_path())
+        except ValueError:
+            app.logger.warning('The saved console settings could not be read; using the settings of the server.')
+            return {}
+
     def live():
         config = proxy.config_store().path.read_text(encoding='utf-8-sig')
-        return config, manager.current_content(), branding.read(branding_path()), load_accounts(accounts_path())
+        return config, manager.current_content(), branding.read(branding_path()), load_accounts(accounts_path()), saved_settings()
 
     @routes.post('/api/settings/backup')
     @requires_auth
     def create():
         data = body()
-        secret = data.get('complete') is True
+        secret, chosen = data.get('encrypted'), data.get('parts')
+        if (not isinstance(secret, bool) or not isinstance(chosen, list) or not chosen
+                or any(part not in backup.PARTS for part in chosen)):
+            raise backup.BackupError('Choose what goes in the backup first.')
+        if 'accounts' in chosen and not secret:
+            raise backup.BackupError('Accounts can only be saved in an encrypted backup.')
         if secret:
             if len(data.get('passphrase', '')) < backup.MIN_PASSPHRASE:
                 raise backup.BackupError('Use a passphrase of at least 12 characters.')
@@ -67,10 +79,10 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                 return error
         try:
             with file_lock(str(manager.whitelist_path) + '.lock'):
-                config, rules, style, accounts = live()
-            document = backup.create(config=config, rules=rules, settings=os.environ, style=style, node=socket.gethostname(),
-                                     version=__version__, secret=secret,
-                                     accounts={name: backup.account(name, value) for name, value in accounts.items()} if secret else {})
+                config, rules, style, accounts, saved = live()
+            document = backup.create(config=config, rules=rules, settings={**os.environ, **saved}, style=style,
+                                     node=socket.gethostname(), version=__version__, secret=secret, parts=chosen,
+                                     accounts={name: backup.account(name, value) for name, value in accounts.items()} if 'accounts' in chosen else {})
             # Prove that the file can be read back before anyone relies on it.
             text = backup.seal(document, data['passphrase'] if secret else None)
             backup.unseal(text, data['passphrase'] if secret else None)
@@ -80,11 +92,13 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         except ValueError:
             app.logger.exception('The backup could not be made.')
             return jsonify(error='This node has content that a backup cannot hold. Review the system log.'), 409
-        audit('backup_created', encrypted=secret)
+        audit('backup_created', encrypted=secret, parts=' '.join(part for part in backup.PARTS if part in chosen))
         name = re.sub(r'[^A-Za-z0-9-]+', '-', document['node']).strip('-')[:40] or 'node'
         stamp = document['created'][:16].replace(':', '').replace('T', '-')
+        missing = set(backup.PARTS) - set(chosen)
+        suffix = '' if not missing else '-without-accounts' if missing == {'accounts'} else '-partial'
         return Response(text, mimetype='application/json', headers={
-            'Content-Disposition': f'attachment; filename="proxypermit-{name}-{stamp}{"" if secret else "-without-accounts"}.json"'})
+            'Content-Disposition': f'attachment; filename="proxypermit-{name}-{stamp}{suffix}.json"'})
 
     def masked(result):
         """Proxy passwords stay hidden in the comparison."""
@@ -97,15 +111,11 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
     def differs(result):
         return bool(result['removed'] or result['added'] or result['reordered'])
 
-    def plan(document, state):
-        """What restoring each part would do now, and why a part cannot be restored."""
-        config, rules, style, accounts = state
-        parts, omitted = document['parts'], set(document['omitted'])
-        obstacle = proxy.policy_obstacle() or (proxy.PENDING_CHANGES if proxy.has_pending_changes(manager.whitelist_path) else None)
-        result, names = {}, POLICY - omitted
-        shared = '\n'.join(line for line in parts['proxy'].splitlines() if line.strip() and not line.lstrip().startswith('#'))
-        present = portable_config(config, names)
-        merged, blocked = config, obstacle
+    def plan_proxy(config, restored, omitted, blocked):
+        """The change of the shared proxy settings, and the configuration after it."""
+        names = POLICY - omitted
+        shared = '\n'.join(line for line in restored.splitlines() if line.strip() and not line.lstrip().startswith('#'))
+        merged = config
         if not blocked and any(not portable_config(config, {name}) for name in omitted):
             blocked = 'This backup was made without the proxy passwords. Add them on this node first, or use a complete backup.'
         if not blocked:
@@ -114,33 +124,46 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                 ensure_access(merged)
             except ConfigError as error:
                 merged, blocked = config, str(error)
-        change = differences(present, shared)
-        result['proxy'] = dict(changed=differs(change), blocked=blocked, change=masked(change), omitted=sorted(omitted))
+        change = differences(portable_config(config, names), shared)
+        return dict(changed=differs(change), blocked=blocked, change=masked(change), omitted=sorted(omitted)), merged
 
-        now, then = summary(config), summary(merged)
-        # The same rule permits on an allowlist and blocks on a blocklist.
-        meaning = (now['filterType'].lower(), now['filterMode']) == (document['filterType'], document['filterMode'])
-        change = differences(rules, parts['rules'])
-        blocked = obstacle or (None if now['filterMode'] != 'disabled' else 'Configure Filter in the proxy settings first.')
-        if not blocked:
-            checks = proxy.validate_filter(parts['rules'], document['filterType'])
-            blocked = None if checks['valid'] else checks['errors'][0]
-        result['rules'] = dict(changed=differs(change), blocked=blocked, change=describe(change), needsProxy=not meaning,
-                               total=sum(not line.startswith('#') for line in parts['rules'].splitlines() if line.strip()))
-        settings = backup.setting_changes(os.environ, parts['settings'])
-        result['settings'] = dict(changed=bool(settings), manual=True, lines=settings)
-        result['branding'] = dict(changed=parts['branding'] != style, name=parts['branding']['name'], logo=bool(parts['branding']['logo']))
-        merged_accounts = None
+    def plan(document, state):
+        """What restoring each part would do now, and why a part cannot be restored."""
+        config, rules, style, accounts, saved = state
+        parts, omitted = document['parts'], set(document['omitted'])
+        obstacle = proxy.policy_obstacle() or (proxy.PENDING_CHANGES if proxy.has_pending_changes(manager.whitelist_path) else None)
+        result, merged, merged_accounts, own = {}, config, None, {}
+        if 'proxy' in parts:
+            result['proxy'], merged = plan_proxy(config, parts['proxy'], omitted, obstacle)
+
+        now = summary(config)
+        if 'rules' in parts:
+            # The same rule permits on an allowlist and blocks on a blocklist.
+            meaning = (now['filterType'].lower(), now['filterMode']) == (document['filterType'], document['filterMode'])
+            change = differences(rules, parts['rules'])
+            blocked = obstacle or (None if now['filterMode'] != 'disabled' else 'Configure Filter in the proxy settings first.')
+            if not blocked and not meaning and 'proxy' not in parts:
+                blocked = 'These rules were made for another filter mode. Set the same mode under Proxy configuration first.'
+            if not blocked:
+                checks = proxy.validate_filter(parts['rules'], document['filterType'])
+                blocked = None if checks['valid'] else checks['errors'][0]
+            result['rules'] = dict(changed=differs(change), blocked=blocked, change=describe(change), needsProxy=not meaning,
+                                   total=sum(not line.startswith('#') for line in parts['rules'].splitlines() if line.strip()))
+        if 'settings' in parts:
+            own, lines = backup.setting_changes({**os.environ, **saved}, parts['settings'])
+            result['settings'] = dict(changed=bool(own), manual=not own, own=[f'{key}={value}' for key, value in own.items()], lines=lines)
+        if 'branding' in parts:
+            result['branding'] = dict(changed=parts['branding'] != style, name=parts['branding']['name'], logo=bool(parts['branding']['logo']))
         if 'accounts' in parts:
             merged_accounts = backup.merge_accounts(accounts, parts['accounts'], session['user'])
             listed = backup.account_changes(accounts, merged_accounts)
             result['accounts'] = dict(listed, changed=any(listed.values()), kept=session['user'])
-        targets = dict(proxy=merged, rules=parts['rules'], branding=parts['branding'], accounts=merged_accounts, meaning=then)
+        targets = dict(proxy=merged, rules=parts.get('rules'), branding=parts.get('branding'), accounts=merged_accounts,
+                       settings={**saved, **own})
         return result, targets
 
     def fingerprint(document, state):
-        config, rules, style, accounts = state
-        return hashlib.sha256(json.dumps([document, config, rules, style, accounts], sort_keys=True).encode('utf-8')).hexdigest()
+        return hashlib.sha256(json.dumps([document, *state], sort_keys=True).encode('utf-8')).hexdigest()
 
     @routes.post('/api/settings/backup/inspect')
     @requires_auth
@@ -162,7 +185,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         data = body('content', 'review', 'password', 'otp')
         wanted = data.get('parts')
         if (data.get('confirmed') is not True or not isinstance(wanted, list) or not wanted
-                or any(part not in ('rules', 'proxy', 'branding', 'accounts') for part in wanted)):
+                or any(part not in backup.PARTS for part in wanted)):
             raise backup.BackupError('Choose what to restore first.')
         document = backup.unseal(data.get('content', ''), data.get('passphrase') or None)
         error = app.extensions['reauthenticate_admin_change'](data)
@@ -171,7 +194,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         undo, version = [], None
         try:
             with file_lock(str(manager.whitelist_path) + '.lock'), file_lock(str(accounts_path()) + '.lock'), \
-                    file_lock(str(branding_path()) + '.lock'):
+                    file_lock(str(branding_path()) + '.lock'), file_lock(str(settings_path()) + '.lock'):
                 state = live()
                 if not secrets.compare_digest(data.get('review', ''), fingerprint(document, state)):
                     return jsonify(error=STALE), 409
@@ -181,8 +204,13 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                     return jsonify(error=reason or STALE), 409
                 if 'rules' in wanted and parts['rules']['needsProxy'] and 'proxy' not in wanted:
                     return jsonify(error='These rules were made for another filter mode. Restore the proxy settings as well.'), 409
-                config, rules, style, accounts = state
+                if 'settings' in wanted and parts['settings']['manual']:
+                    raise backup.BackupError('Choose what to restore first.')
+                config, rules, style, accounts, saved = state
                 try:
+                    if 'settings' in wanted and parts['settings']['changed']:
+                        undo.append(lambda: console_settings.write(settings_path(), saved))
+                        console_settings.write(settings_path(), targets['settings'])
                     if 'branding' in wanted and parts['branding']['changed']:
                         undo.append(lambda: branding.write(branding_path(), style))
                         branding.write(branding_path(), targets['branding'])
@@ -199,7 +227,10 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                     raise  # The new policy is active; undoing the other parts would make it worse.
                 except Exception:
                     for step in reversed(undo):
-                        step()
+                        try:
+                            step()
+                        except OSError:  # One part that cannot return must not keep the others from returning.
+                            app.logger.exception('A part of the previous state could not be put back.')
                     raise
                 if (updated, replaced) != (config, rules):
                     version = manager.record_publication(rules)

@@ -732,8 +732,8 @@ async function checkNodeBackup(page, base, filterPath) {
     const original = readFileSync(filterPath, 'utf8');
     const passphrase = 'browser backup passphrase';
     writeFileSync(filterPath, '^one\\.example$  # Portal\n^two\\.example$\n');
-    for (const [locale, words] of [['en', { wrong: /incorrect/, same: /same as on this node/, done: /was restored/, plain: /no accounts/ }],
-        ['nl', { wrong: /onjuist/, same: /Gelijk aan deze node/, done: /is teruggezet/, plain: /geen accounts/ }]]) {
+    for (const [locale, words] of [['en', { wrong: /incorrect/, same: /same as on this node/, done: /was restored/, plain: /Not in this backup: Filter rules, Users and roles\./ }],
+        ['nl', { wrong: /onjuist/, same: /Gelijk aan deze node/, done: /is teruggezet/, plain: /Niet in deze back-up: Filterregels, Gebruikers en rollen\./ }]]) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(base + '/settings?lang=' + locale);
         await page.locator('#backupOpen').click();
@@ -750,11 +750,28 @@ async function checkNodeBackup(page, base, filterPath) {
         assert.equal(/one|admin|scrypt:/.test(encrypted.replace('proxypermit', '')), false);
         await form.waitFor({ state: 'hidden' });
         await page.locator('#backupOpen').click();
+        const part = name => form.locator(`[name=part][value=${name}]`);
+        assert.equal(await form.locator('#backupPartial').isVisible(), false);
+        for (const [theme, width] of [['light', 1440], ['dark', 360]]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            assert.equal(await form.locator('.workspace-dialog-body').evaluate(node => node.scrollWidth <= node.clientWidth), true, `backup dialog at ${width}`);
+            if (process.env.PP_BACKUP_SHOTS) await page.waitForTimeout(400), await page.screenshot({ path: `${process.env.PP_BACKUP_SHOTS}/create-${locale}-${theme}-${width}.png` });
+        }
         await form.locator('[value=plain]').check();
         assert.equal(await form.locator('[name=passphrase]').isVisible(), false);
+        assert.deepEqual([await part('accounts').isChecked(), await part('accounts').isDisabled()], [false, true]);
+        await form.locator('[value=encrypted]').check();
+        assert.equal(await part('accounts').isChecked(), true);
+        await form.locator('[value=plain]').check();
+        for (const name of ['rules', 'proxy', 'branding', 'settings']) await part(name).uncheck();
+        assert.equal(await part('rules').evaluate(input => input.validity.customError), true);
+        for (const name of ['proxy', 'branding', 'settings']) await part(name).check();
+        assert.equal(await form.locator('#backupPartial').isVisible(), true);
         const [readable] = await Promise.all([page.waitForEvent('download'), form.locator('[type=submit]').click()]);
         const plain = readFileSync(await readable.path(), 'utf8');
-        assert.equal(JSON.parse(plain).parts.accounts, undefined);
+        assert.deepEqual(Object.keys(JSON.parse(plain).parts).sort(), ['branding', 'proxy', 'settings']);
+        assert.match(readable.suggestedFilename(), /-partial\.json$/);
 
         writeFileSync(filterPath, '^two\\.example$\n^three\\.example$\n');
         const branded = await page.evaluate(async () => {
@@ -846,6 +863,57 @@ async function checkSignIns(page, base) {
         }
     }
     await page.goto(base + '/?lang=en');
+}
+
+// The update server: the choices, a refusal, a saved change and the layout of the dialog.
+async function checkUpdateServer(page, base) {
+    const dialog = page.locator('#updateSourceDialog'), form = page.locator('#updateSourceForm');
+    const address = form.locator('[name=source]');
+    for (const [locale, words] of [['en', { off: /check is off/, wrong: /incorrect/ }], ['nl', { off: /staat uit/, wrong: /klopt niet/ }]]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/settings?lang=' + locale);
+        await page.locator('#updateSourceButton').click();
+        assert.equal(await form.locator('[value=official]').isChecked(), true);
+        assert.equal(await address.isVisible(), false);
+        await form.locator('[value=other]').check();
+        assert.equal(await address.isVisible(), true);
+        for (const [theme, width] of [['light', 1440], ['dark', 1440], ['light', 320], ['dark', 390]]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            const area = await dialog.boundingBox();
+            assert.ok(area.x >= 0 && area.x + area.width <= width, JSON.stringify(area));
+            assert.equal(await form.locator('.workspace-dialog-body').evaluate(node => node.scrollWidth <= node.clientWidth), true, `update server at ${width}`);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+            if (process.env.PP_UPDATE_SHOT) await page.waitForTimeout(400), await page.screenshot({ path: `${process.env.PP_UPDATE_SHOT}-source-${locale}-${theme}-${width}.png` });
+        }
+        // Without the daily check nothing is contacted, so this really saves.
+        await form.locator('[name=enabled]').uncheck();
+        await form.locator('[value=official]').check();
+        await form.locator('[name=password]').fill('not the password');
+        await page.keyboard.press('Enter');
+        await page.locator('#updateSourceError').filter({ hasText: words.wrong }).waitFor();
+        await form.locator('[name=password]').fill(password);
+        await page.keyboard.press('Enter');
+        await dialog.waitFor({ state: 'hidden' });
+        await page.locator('#updateMessage').filter({ hasText: words.off }).waitFor();
+    }
+    let sent;
+    const answer = { enabled: true, current: '1.4.2', host: 'git.example.com', source: 'https://git.example.com/api/v1/repos/team/proxypermit/releases/latest',
+        official: false, latest: '1.4.2', newer: false, signed: true, checked: 1, error: null };
+    await page.route('**/api/updates/source', route => { sent = route.request().postDataJSON(); return route.fulfill({ json: answer }); });
+    await page.locator('#updateSourceButton').click();
+    await form.locator('[name=enabled]').check();
+    await form.locator('[value=other]').check();
+    await address.fill('git.example.com/team/proxypermit');
+    await form.locator('[name=password]').fill(password);
+    await page.keyboard.press('Enter');
+    await dialog.waitFor({ state: 'hidden' });
+    assert.deepEqual([sent.enabled, sent.source], [true, 'git.example.com/team/proxypermit']);
+    assert.equal(await page.locator('#updateSource').textContent(), 'git.example.com');
+    await page.locator('#updateSourceButton').click();
+    assert.equal(await address.inputValue(), answer.source);
+    await page.keyboard.press('Escape');
+    await page.unroute('**/api/updates/source');
 }
 
 async function checkConsoleUpdate(page, base) {
@@ -1113,6 +1181,7 @@ async function main() {
         const part = process.env.PP_BROWSER_PART || 'all';
         if (part !== 'console') await checkWorkspaceTools(page, base);
         if (part !== 'console') await checkConsoleUpdate(page, base);
+        if (part !== 'console') await checkUpdateServer(page, base);
         if (part !== 'console') await checkFilterHistory(page, base);
         if (part !== 'console') await checkRegexRule(page, base, filter);
         if (part !== 'console') await checkSignIns(page, base);
@@ -1296,7 +1365,7 @@ async function main() {
         await page.unroute('**/api/updates**');
         await page.reload();
         await page.waitForFunction(() => document.getElementById('updateCheckButton').disabled);
-        assert.match(await page.locator('#updateMessage').textContent(), /turned off/);
+        assert.match(await page.locator('#updateMessage').textContent(), /check is off/);
         assert.equal(await page.locator('#updateNotice').isHidden(), true);
         assert.equal(await page.locator('.shell-nav a[data-update]').count(), 0);
         await page.locator('.shell-toggle').click();
@@ -1840,11 +1909,11 @@ async function main() {
         const mobileNavToggle = mobileNav.locator('.shell-toggle');
         assert.equal(await mobileNavToggle.getAttribute('aria-expanded'), 'false');
         const collapsedHeight = (await mobileNav.boundingBox()).height;
-        assert.equal(await mobileNav.evaluate(sidebar => {
-            const navigation = sidebar.querySelector('.shell-toggle').getBoundingClientRect();
-            const theme = sidebar.querySelector('.theme-toggle').getBoundingClientRect();
+        // The header moves its buttons after the resize, so wait for the layout.
+        await page.waitForFunction(() => {
+            const [navigation, theme] = ['.shell-toggle', '.theme-toggle'].map(name => document.querySelector('.sidebar ' + name).getBoundingClientRect());
             return Math.abs(navigation.top - theme.top) < 1 && navigation.right < theme.left;
-        }), true);
+        });
         await mobileNavToggle.click();
         assert.equal(await mobileNav.locator('.locale-switch').isVisible(), true);
         await mobileNavToggle.click();

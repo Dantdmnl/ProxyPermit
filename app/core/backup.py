@@ -8,7 +8,7 @@ import secrets
 import zlib
 from datetime import datetime, timezone
 
-from . import branding
+from . import branding, console_settings
 from .accounts import ROLES, account_role
 from .ha_policy import POLICY, portable_config
 from .tinyproxy import ConfigError, parse, summary, validate
@@ -51,16 +51,16 @@ def policy_lines(config, secret):
     return '\n'.join(kept), sorted(found)
 
 
-def create(*, config, rules, settings, style, accounts, node, version, secret):
-    """Accounts and proxy passwords are present only when the file will be encrypted."""
+def create(*, config, rules, settings, style, accounts, node, version, secret, parts=PARTS):
+    """The chosen parts. Accounts and proxy passwords are present only when the file will be encrypted."""
     proxy, omitted = policy_lines(config, secret)
     mode = summary(config)
-    parts = dict(rules=rules, proxy=proxy, settings={key: settings[key] for key in SETTINGS if settings.get(key)}, branding=style)
-    if secret:
-        parts['accounts'] = accounts
-    return dict(format=FORMAT, schema=SCHEMA, version=version, node=node, omitted=omitted,
+    content = dict(rules=rules, proxy=proxy, settings={key: settings[key] for key in SETTINGS if settings.get(key)}, branding=style,
+                   accounts=accounts if secret else None)
+    return dict(format=FORMAT, schema=SCHEMA, version=version, node=node, omitted=omitted if 'proxy' in parts else [],
                 created=datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                filterType=mode['filterType'].lower(), filterMode=mode['filterMode'], parts=parts)
+                filterType=mode['filterType'].lower(), filterMode=mode['filterMode'],
+                parts={name: value for name, value in content.items() if name in parts and value is not None})
 
 
 def _key(passphrase, salt):
@@ -129,27 +129,33 @@ def unseal(text, passphrase=None):
 
 
 def checked(document):
-    """The same document with only known, valid content."""
+    """The same document with only known, valid content. A part that was not chosen is absent."""
     try:
         parts, result = document['parts'], {}
         facts = {key: document[key] for key in ('version', 'node', 'created', 'filterType', 'filterMode')}
         omitted = document['omitted']
         if (any(not isinstance(value, str) or len(value) > 255 for value in facts.values())
                 or not isinstance(omitted, list) or not set(omitted) <= {'basicauth', 'upstream'}
-                or not isinstance(parts['rules'], str) or not isinstance(parts['proxy'], str)):
+                or not set(parts) & set(PARTS)
+                or any(not isinstance(parts[name], str) for name in ('rules', 'proxy') if name in parts)):
             raise ValueError
         datetime.fromisoformat(facts['created'])
-        result.update(rules=parts['rules'], proxy=parts['proxy'])
-        if any(row['name'].lower() not in POLICY for row in parse(parts['proxy'])):
-            raise ValueError
-        checks = validate('Port 3128\nAllow 127.0.0.1\n' + parts['proxy'])
-        if not checks['valid']:
-            raise ConfigError(checks['errors'][0])
-        result['settings'] = {key: value for key, value in parts['settings'].items()
-                              if key in SETTINGS and isinstance(value, str) and len(value) <= 4096 and value.isprintable()}
-        style = parts['branding']
-        result['branding'] = dict(branding.clean(style['name'], style['accent'], style['plate'], style['size'], style['showName'],
-                                                 style['message']), logo=branding.logo(style['logo']['data']) if style['logo'] else None)
+        if 'rules' in parts:
+            result['rules'] = parts['rules']
+        if 'proxy' in parts:
+            if any(row['name'].lower() not in POLICY for row in parse(parts['proxy'])):
+                raise ValueError
+            checks = validate('Port 3128\nAllow 127.0.0.1\n' + parts['proxy'])
+            if not checks['valid']:
+                raise ConfigError(checks['errors'][0])
+            result['proxy'] = parts['proxy']
+        if 'settings' in parts:
+            result['settings'] = {key: value for key, value in parts['settings'].items()
+                                  if key in SETTINGS and isinstance(value, str) and len(value) <= 4096 and value.isprintable()}
+        if 'branding' in parts:
+            style = parts['branding']
+            result['branding'] = dict(branding.clean(style['name'], style['accent'], style['plate'], style['size'], style['showName'],
+                                                     style['message']), logo=branding.logo(style['logo']['data']) if style['logo'] else None)
         if 'accounts' in parts:
             result['accounts'] = {name: account(name, value) for name, value in parts['accounts'].items()}
             if not result['accounts']:
@@ -190,4 +196,7 @@ def account_changes(current, merged):
 
 
 def setting_changes(current, restored):
-    return [f'{key}={value}' for key, value in restored.items() if (current.get(key) or '') != value]
+    """What the console can restore, and the lines that only the server's administrator can put in .env."""
+    changed = {key: value for key, value in restored.items() if (current.get(key) or '') != value}
+    own = console_settings.clean(changed)
+    return own, [f'{key}={value}' for key, value in changed.items() if key not in own]

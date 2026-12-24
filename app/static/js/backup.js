@@ -62,15 +62,28 @@
         fieldset.disabled = !visible;
     }
 
-    const complete = () => backup.elements.kind.value === 'complete';
+    const encrypted = () => backup.elements.kind.value === 'encrypted';
+    const contents = [...backup.querySelectorAll('[name=part]')];
+    const accounts = contents.find(box => box.value === 'accounts');
+    const saved = () => contents.filter(box => box.checked).map(box => box.value);
+    let withAccounts = true; // The choice returns when the file is encrypted again.
+    function choose(event) {
+        if (event?.target === accounts) withAccounts = accounts.checked;
+        accounts.disabled = !encrypted();
+        accounts.checked = encrypted() && withAccounts;
+        part(find('backupSecret'), encrypted());
+        contents[0].setCustomValidity(saved().length ? '' : t('Choose at least one part.'));
+        find('backupPartial').hidden = saved().length === contents.length;
+    }
     const compare = () => backup.elements.repeat.setCustomValidity(
         backup.elements.repeat.value === backup.elements.passphrase.value ? '' : t('The passphrases are not the same.'));
-    backup.addEventListener('change', () => part(find('backupSecret'), complete()));
+    backup.addEventListener('change', choose);
     backup.addEventListener('input', compare);
     find('backupOpen').addEventListener('click', () => {
         backup.reset();
         compare();
-        part(find('backupSecret'), true);
+        withAccounts = true;
+        choose();
         find('backupError').textContent = '';
         say();
         backup.parentElement.showModal();
@@ -78,8 +91,8 @@
     backup.addEventListener('submit', event => {
         event.preventDefault();
         run(backup, find('backupError'), async () => {
-            const fields = Object.fromEntries(complete() ? new FormData(backup) : []);
-            const response = await post('', { complete: complete(), passphrase: fields.passphrase || '', password: fields.password || '', otp: fields.otp || '' });
+            const fields = Object.fromEntries(encrypted() ? new FormData(backup) : []);
+            const response = await post('', { encrypted: encrypted(), parts: saved(), passphrase: fields.passphrase || '', password: fields.password || '', otp: fields.otp || '' });
             const link = element('a');
             link.href = URL.createObjectURL(await response.blob());
             link.download = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || 'proxypermit-backup.json';
@@ -97,7 +110,7 @@
     function details(name, value) {
         const box = element('div', 'restore-detail');
         if (value.blocked) box.append(element('p', 'restore-blocked', t(value.blocked)));
-        else if (!value.changed) box.append(element('p', '', t('The same as on this node.')));
+        else if (!value.changed && !value.lines?.length) box.append(element('p', '', t('The same as on this node.')));
         else if (value.change) {
             const more = element('details');
             const count = [value.change.addedCount && '+' + value.change.addedCount, value.change.removedCount && '−' + value.change.removedCount];
@@ -109,12 +122,14 @@
                 if (value[key].length) box.append(element('p', '', label + ': ' + value[key].join(', ')));
             }
         } else if (name === 'settings') {
-            box.append(element('p', '', t('The console cannot change these. Set them in the .env file of this server and restart ProxyPermit:')));
-            box.append(element('pre', '', value.lines.join('\n')));
+            for (const [lines, text] of [[value.own, t('The console restores these settings:')],
+                [value.lines, t('The console cannot change these. Set them in the .env file of this server and restart ProxyPermit:')]]) {
+                if (lines.length) box.append(element('p', '', text), element('pre', '', lines.join('\n')));
+            }
         }
         if (name === 'accounts') box.append(element('p', '', I18n.msg`Your own account ${value.kept} stays as it is.`));
         if (name === 'proxy' && value.omitted.length && !value.blocked) box.append(element('p', '', t('Proxy passwords are not in this backup; those of this node stay.')));
-        if (name === 'rules' && value.needsProxy && !value.blocked) {
+        if (name === 'rules' && value.needsProxy && !value.blocked && review.parts.proxy) {
             box.append(element('p', 'restore-blocked', t('These rules were made for another filter mode. Restore the proxy settings as well.')));
         }
         return box;
@@ -123,7 +138,7 @@
     // Rules for another filter mode would allow what they were meant to block, so they never go without the mode.
     function update(event) {
         const [rules, proxy] = ['rules', 'proxy'].map(name => boxes().find(box => box.value === name));
-        if (review?.parts.rules.needsProxy && rules.checked && !proxy.checked) {
+        if (review?.parts.rules?.needsProxy && proxy && rules.checked && !proxy.checked) {
             if (event?.target === rules && !proxy.disabled) proxy.checked = true;
             else rules.checked = false;
         }
@@ -152,7 +167,8 @@
             row.append(label, details(name, value));
             return row;
         }));
-        if (!data.parts.accounts) parts.append(element('p', 'help-text', t('This backup has no accounts.')));
+        const absent = Object.keys(names).filter(name => !data.parts[name]).map(name => names[name]);
+        if (absent.length) parts.append(element('p', 'help-text', I18n.msg`Not in this backup: ${absent.join(', ')}.`));
         parts.hidden = false;
         part(find('restoreUnlock'), false);
         const possible = boxes().some(box => !box.disabled);
