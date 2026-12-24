@@ -351,6 +351,7 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
         password, otp = data.get('password'), data.get('otp', '')
         if not isinstance(password, str) or len(password) > 256 or not isinstance(otp, str) or len(otp) > 6:
             return jsonify(error='Invalid input.'), 400
+        app.extensions['confirm_with_radius'](password)
         with file_lock(str(path) + '.lock'):
             account = load_accounts(path).get(session['user'])
             if not account or not authenticated():
@@ -415,6 +416,7 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
         password, otp = data.get('password'), data.get('otp', '')
         if not isinstance(password, str) or len(password) > 256 or not isinstance(otp, str) or len(otp) > 6:
             return jsonify(error='Invalid input.'), 400
+        app.extensions['confirm_with_radius'](password)
         with file_lock(str(path) + '.lock'):
             account = load_accounts(path).get(actor)
             if not account or not authenticated():
@@ -460,6 +462,8 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
             not isinstance(new_password, str) or not 12 <= len(new_password) <= 256
         ):
             return jsonify(error='Use a password of 12–256 characters.'), 400
+        if action in ('create', 'remove', 'role'):
+            app.extensions['confirm_with_radius'](data.get('password'))
         try:
             with file_lock(str(path) + '.lock'):
                 accounts = load_accounts(path)

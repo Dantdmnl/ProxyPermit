@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% if radius_user %}<meta name="radius-wait" content="{{ radius_wait }}"><script src="{{ url_for('static', filename='js/radius-wait.js', v=app_version) }}"></script>{% endif %}
     {% if company_user %}<meta name="company-user" content="1">{% endif %}
     <title>{{ brand.name or 'ProxyPermit' }}</title>
     {% include "_favicon.html" %}

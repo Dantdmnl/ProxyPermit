@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf | default('') }}">
     {% if company_user %}<meta name="company-user" content="1">{% endif %}
+    {% if radius_user %}<meta name="radius-wait" content="{{ radius_wait }}"><script src="{{ url_for('static', filename='js/radius-wait.js', v=app_version) }}"></script>{% endif %}
     <title>{{ _('Instellingen') }} · {{ brand.name or 'ProxyPermit' }}</title>
     {% include "_favicon.html" %}
     <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
@@ -20,6 +21,7 @@
     <script src="{{ url_for('static', filename='js/dialog-drag.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/company-confirm.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/company.js', v=app_version) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/radius.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/settings.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/ha-settings.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/ha-policy.js', v=app_version) }}" defer></script>
@@ -569,9 +571,9 @@
     {% endif %}
     <section class="card settings-panel" aria-labelledby="profile-title">
         <header><div><h2 id="profile-title">{{ _('Mijn account') }}</h2><p>{{ actor }} · {{ _(role_labels.get(current_role, 'Monitor')) }}</p></div>
-            {% if company_user %}<span class="settings-badge">{{ _('Company account') }}</span>{% elif own %}<span class="settings-badge" data-enabled="{{ 'true' if mfa else 'false' }}">{{ _('2FA aan') if mfa else _('2FA uit') }}</span>{% endif %}
+            {% if company_user or radius_user %}<span class="settings-badge">{{ 'RADIUS' if radius_user else _('Company account') }}</span>{% elif own %}<span class="settings-badge" data-enabled="{{ 'true' if mfa else 'false' }}">{{ _('2FA aan') if mfa else _('2FA uit') }}</span>{% endif %}
         </header>
-        {% if company_user %}
+        {% if company_user or radius_user %}
         <p class="settings-source-help">{{ _('Your organization manages your password, 2FA and role. You sign in again after eight hours.') }}</p>
         {% elif editable %}
         <div class="settings-actions">
@@ -600,6 +602,7 @@
         </header>
     </section>
     {% if editable %}{% include "_company.html" %}{% endif %}
+    {% if editable %}{% include "_radius.html" %}{% endif %}
     {% if editable %}{% include "_notifications.html" %}{% endif %}
     {% if editable %}{% include "_backup.html" %}{% endif %}
     <section class="card settings-panel" aria-labelledby="accounts-title">
@@ -612,7 +615,7 @@
             {% for username, account in accounts | dictsort %}
             <li><strong>{{ username }}{% if username == actor %}<small>{{ _('Jij') }}</small>{% endif %}</strong>
                 <span class="settings-badge">{{ _(role_labels.get(account_roles.get(username), 'Monitor')) }}</span>
-                {% if account.company %}<span class="settings-badge">{{ _('Company account') }}</span>{% else %}
+                {% if account.company %}<span class="settings-badge">{{ 'RADIUS' if account.company.radius else _('Company account') }}</span>{% else %}
                 <span class="settings-badge" data-enabled="{{ 'true' if 'totp_secret' in account else 'false' }}">
                     {{ _('2FA aan') if 'totp_secret' in account else _('2FA uit') }}
                 </span>{% endif %}

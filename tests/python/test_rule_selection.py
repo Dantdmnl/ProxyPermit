@@ -79,8 +79,8 @@ class ExposedRoutesTests(unittest.TestCase):
         self.assertFalse(main.app.debug)
         self.assertFalse(main.app.testing)
         for rule in main.app.url_map.iter_rules():
-            # An administrator can send a test message; that route requires a session.
-            if rule.endpoint != 'notifications.test':
+            # An administrator can test messages and a RADIUS server; those routes require a session.
+            if rule.endpoint not in ('notifications.test', 'radius.test'):
                 self.assertNotRegex(str(rule), r'debug|/dev|/test|demo|console')
 
     def test_a_console_without_sign_in_says_so(self):
