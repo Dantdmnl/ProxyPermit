@@ -1033,7 +1033,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
         if not cluster_upgrade:
             auxiliary_units.append('keepalived.service')
     if managed:
-        auxiliary_units.extend(('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-notify.timer',
+        auxiliary_units.extend(('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-notify.timer', 'proxypermit-filter-lists.timer',
                                 'systemd-journald@proxypermit.service', 'systemd-journald@proxypermit-traffic.service',
                                 'proxypermit-cluster-status.timer', 'proxypermit-cluster-status.service',
                                 'proxypermit-vip-return.timer', 'proxypermit-vip-return.service',
@@ -1371,9 +1371,9 @@ def _apply_locked(plan, args, frozen=False, source=None):
         if tls_profile or tls_services:
             run_captured('systemctl', 'enable', '--now', 'proxypermit-management-tls-renew.timer')
         if managed:
-            for timer in ('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-notify.timer', 'proxypermit-cluster-status.timer',
+            for timer in ('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-notify.timer', 'proxypermit-filter-lists.timer', 'proxypermit-cluster-status.timer',
                           'proxypermit-vip-return.timer', 'proxypermit-survivor.timer', 'proxypermit-policy-handback.path'):
-                if timer.endswith(('.path', 'notify.timer')) and not (Path('/etc/systemd/system') / timer).is_file():
+                if timer.endswith(('.path', 'notify.timer', 'filter-lists.timer')) and not (Path('/etc/systemd/system') / timer).is_file():
                     continue  # An older release returned by a rollback has no such unit.
                 run_captured('systemctl', 'enable', '--now', timer)
             run('systemctl', 'start', 'proxypermit-audit-retention.service', 'proxypermit-journal-retention.service')

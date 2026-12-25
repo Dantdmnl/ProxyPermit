@@ -25,13 +25,14 @@ PROXY = frozenset({'merge_remote_preview', 'sync_merge_data', 'sync_merge_apply'
                    'add_entry', 'update_entry', 'delete_entry', 'reorder_entries', 'validate_entry',
                    'restart_service', 'domain_to_regex', 'import_whitelist', 'export_whitelist',
                    'proxy.read_config', 'proxy.validate_config', 'proxy.save_config',
-                   'proxy.discard_draft', 'proxy.native_filter', 'filter_history.restore', 'rule_selection.remove'})
+                   'proxy.discard_draft', 'proxy.native_filter', 'filter_history.restore', 'rule_selection.remove',
+                   'filter_lists.status', 'filter_lists.changes', 'filter_lists.refresh_now', 'filter_lists.decide', 'filter_lists.edit_exclusions'})
 ADMIN = frozenset({'auth_force_logout', 'settings.ha_network', 'settings.preview_ha',
                    'settings.apply_ha_setup', 'settings.retire_ha', 'proxy.ha_policy',
                    'https_settings.state', 'https_settings.ca', 'https_settings.queue', 'settings.cluster_readiness',
                    'settings.preview_cluster_plan', 'settings.queue_cluster_plan', 'settings.diagnostics',
                    'updates.status', 'updates.check', 'updates.job', 'updates.queue', 'updates.configure', 'server_settings.save', 'branding.colors', 'branding.save',
-                   'backup.create', 'backup.inspect', 'backup.restore',
+                   'filter_lists.edit_sources', 'backup.create', 'backup.inspect', 'backup.restore',
                    'company.status', 'company.save', 'radius.status', 'radius.save', 'radius.test', 'metrics.status', 'metrics.save', 'notifications.status', 'notifications.save', 'notifications.test',
                    'policy_writer.take_over', 'policy_writer.conflict', 'policy_writer.resolve'})
 SELF = frozenset({'auth_logout', 'auth_transfer', 'settings.change'})

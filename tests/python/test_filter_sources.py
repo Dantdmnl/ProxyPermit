@@ -1,5 +1,6 @@
 """Refreshes of subscribed lists and the guards between a download and the proxy."""
 import io
+from datetime import datetime
 import json
 import tempfile
 import unittest
@@ -31,8 +32,8 @@ class SourceTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.store = FilterSources(directory.name, '1.5.0')
 
-    def save(self, *items, exclusions=(), limit=20000):
-        return self.store.write(dict(limit=limit, sources=list(items), exclusions=[dict(name=name, parents=parents) for name, parents in exclusions]))
+    def save(self, *items, exclusions=(), limit=20000, night=False):
+        return self.store.write(dict(limit=limit, night=night, sources=list(items), exclusions=[dict(name=name, parents=parents) for name, parents in exclusions]))
 
     def accept(self, item, text):
         entry = self.store.refresh(item, fetch=answer(text))
@@ -64,7 +65,7 @@ class SourceTests(unittest.TestCase):
         self.store.settings_path.write_text('{', encoding='utf-8')
         with self.assertRaises(ListError):
             self.store.settings()
-        self.store.settings_path.write_text(json.dumps(dict(limit=1, sources=[], exclusions=[])), encoding='utf-8')
+        self.store.settings_path.write_text(json.dumps(dict(limit=1, night=True, sources=[], exclusions=[])), encoding='utf-8')
         with self.assertRaises(ListError):
             self.store.combine('block')
 
@@ -191,6 +192,11 @@ class SourceTests(unittest.TestCase):
         self.store.refresh(item, now=2000000, fetch=answer(''))
         self.assertEqual(self.store.due(2000000 + 1800), [])
         self.assertEqual(len(self.store.due(2000000 + 3600)), 1)
+
+    def test_automatic_refreshes_stay_in_the_night(self):
+        self.save(source(hours=1), night=True)
+        day = datetime(2026, 6, 1).timestamp()
+        self.assertEqual([hour for hour in range(24) if self.store.due(day + hour * 3600)], [1, 2, 3, 4])
 
     def test_validators_are_only_sent_for_the_same_list(self):
         item, sent = source(), []

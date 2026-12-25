@@ -96,6 +96,18 @@ def assets(release, values):
         '[Unit]\nDescription=Check this ProxyPermit node every minute\n'
         '[Timer]\nOnBootSec=2min\nOnUnitActiveSec=1min\nAccuracySec=5s\n'
         '[Install]\nWantedBy=timers.target\n')
+    # Only runs after an administrator has added a filter list. Each list has its own refresh time.
+    result[Path('/etc/systemd/system/proxypermit-filter-lists.service')] = MARKER + (
+        '[Unit]\nDescription=Refresh subscribed ProxyPermit filter lists\n'
+        'After=network-online.target tinyproxy.service\nConditionPathExists=/var/lib/proxypermit/filter-lists.json\n'
+        '[Service]\nType=oneshot\nUser=proxypermit\nGroup=proxypermit\n'
+        'EnvironmentFile=/etc/proxypermit/.env\n'
+        f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m app.runtime.filter_lists\n'
+        'LogNamespace=proxypermit\nUMask=0027\nPrivateTmp=true\nProtectHome=true\nTimeoutStartSec=900\n')
+    result[Path('/etc/systemd/system/proxypermit-filter-lists.timer')] = MARKER + (
+        '[Unit]\nDescription=Look for ProxyPermit filter lists to refresh\n'
+        '[Timer]\nOnBootSec=3min\nOnUnitInactiveSec=10min\nAccuracySec=1min\nRandomizedDelaySec=2min\n'
+        '[Install]\nWantedBy=timers.target\n')
     for name in ('audit', 'journal'):
         result[Path(f'/etc/systemd/system/proxypermit-{name}-retention.timer')] = MARKER + (
             f'[Unit]\nDescription=Hourly ProxyPermit {name} retention\n'

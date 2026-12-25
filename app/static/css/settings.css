@@ -289,3 +289,42 @@
 .metrics-token pre { margin: 0; overflow-x: auto; }
 #metricsMessage { margin-top: 10px; }
 #metricsMessage[data-state="error"] { color: var(--danger, #923428); }
+
+/* Filter lists */
+.lists-message { max-width: 850px; margin: 0 0 12px; }
+.lists-message:empty { display: none; }
+.lists-message[data-state="error"] { color: var(--danger, #923428); }
+.settings-badge[data-state="success"] { color: #195341; background: #e7f5ee; }
+.settings-badge[data-state="warning"] { color: #745116; background: #fff3da; }
+.settings-badge[data-state="error"] { color: #923428; background: #fdecea; }
+[data-theme="dark"] .settings-badge[data-state="success"] { color: #a5e0c8; background: #17392e; }
+[data-theme="dark"] .settings-badge[data-state="warning"] { color: #f2cf8d; background: #3d3017; }
+[data-theme="dark"] .settings-badge[data-state="error"] { color: #f5b5ac; background: #45211d; }
+#listsProblem { margin-top: 12px; }
+#listsProblem[hidden] { display: none; }
+.list-items { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.list-items:empty { display: none; }
+.list-items > li { min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.list-items .list-facts { margin-top: 6px; font-size: 12px; line-height: 1.6; }
+.list-items .list-warning { margin-top: 6px; color: var(--warning, #745116); }
+.list-items .settings-actions { gap: 8px; margin-top: 10px; }
+.list-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.list-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.list-head > :last-child { flex-shrink: 0; }
+.list-head small { display: block; margin-top: 2px; color: var(--muted); overflow-wrap: anywhere; }
+.list-limit { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.list-limit summary { cursor: pointer; font-weight: 600; }
+.list-limit form, .exclusion-form:not([hidden]) { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 12px; }
+.list-limit label, .exclusion-form label { display: grid; gap: 6px; flex: 1 1 220px; min-width: 0; }
+.list-limit label { flex-grow: 0; flex-basis: 280px; }
+.list-limit :is(input, select, button), .exclusion-form :is(input, button), .exclusion-choice select { min-width: 0; min-height: 40px; }
+.list-limit p { flex-basis: 100%; }
+.exclusion-items .list-head { align-items: center; }
+.exclusion-choice { display: grid; gap: 6px; margin-top: 8px; }
+.exclusion-choice select { width: 100%; }
+#listForm :is(input:not([type="checkbox"], [type="radio"]), select) { width: 100%; min-width: 0; min-height: 40px; }
+.list-review.workspace-dialog { width: min(44rem, calc(100% - 24px)); }
+.list-changes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; min-width: 0; }
+.list-changes h4 { margin: 0 0 6px; }
+.list-changes ul { max-height: 240px; margin: 0; padding: 8px 12px; overflow: auto; list-style: none; border: 1px solid var(--line); border-radius: 8px; font-family: monospace; font-size: 13px; overflow-wrap: anywhere; }
+.list-changes section[hidden] { display: none; }

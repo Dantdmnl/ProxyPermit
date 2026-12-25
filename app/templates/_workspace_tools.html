@@ -42,6 +42,7 @@
         {{ option(_('Live logs'), _('Action'), 'logs', 'data-target="[data-open-live-logs]"', 'journal audit') }}
         {{ option(_('Overzicht'), _('Page'), 'page', 'data-href="/"', 'home status') }}
         {{ option(_('Filterregels'), _('Page'), 'page', 'data-href="/#filter-rules"', 'whitelist blocklist allowlist') }}
+        {% if permissions.proxy %}{{ option(_('Filter lists'), _('Page'), 'page', 'data-href="/lists"', 'subscribe url adblock hosts blocklist allowlist lijst abonnement uitsluiten') }}{% endif %}
         {% if permissions.proxy %}{{ option(_('Proxyconfiguratie'), _('Page'), 'page', 'data-href="/proxy"', 'tinyproxy port poort allow') }}{% endif %}
         {{ option(_('Instellingen'), _('Page'), 'page', 'data-href="/settings"', 'settings') }}
         {% if permissions.admin %}

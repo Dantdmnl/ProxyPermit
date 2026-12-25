@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="{{ locale }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{{ _('Filter lists') }} · {{ brand.name or 'ProxyPermit' }}</title>
+    {% include "_favicon.html" %}
+    <script src="{{ url_for('static', filename='js/theme.js', v=app_version) }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v=app_version) }}">
+    {% if brand.styles %}<link rel="stylesheet" href="{{ brand.styles }}">{% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace-dialogs.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v=app_version) }}">
+    <script id="locale-data" type="application/json">{{ {'locale': locale, 'messages': locale_catalog} | tojson }}</script>
+    <script src="{{ url_for('static', filename='js/i18n.js', v=app_version) }}"></script>
+    <script src="{{ url_for('static', filename='js/dialog-dismiss.js', v=app_version) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/dialog-drag.js', v=app_version) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/filter-lists.js', v=app_version) }}" defer></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/connectivity.css', v=app_version) }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/touch.css', v=app_version) }}">
+    <script src="{{ url_for('static', filename='js/connectivity.js', v=app_version) }}"></script>
+</head>
+<body>
+{% include "_shell.html" %}
+<main id="workspace" class="settings-workspace">
+    <header class="page-heading">
+        <p class="eyebrow">{{ _('BEHEER') }}</p>
+        <h1>{{ _('Filter lists') }}</h1>
+        <p>{{ _('Subscribe to lists of domains that others keep up to date. Your own filter rules stay separate and never change because of a list.') }}</p>
+    </header>
+    <p id="listsMessage" class="lists-message" role="status">{{ _('Laden...') }}</p>
+    <section class="card settings-panel" id="lists" aria-labelledby="lists-title" hidden>
+        <header><div><h2 id="lists-title">{{ _('Lists') }}</h2>
+            <p>{{ _('A new list waits until you have looked at it. When a refresh fails, the last good version stays active.') }}</p></div>
+            <span class="settings-badge" id="listsActive"></span></header>
+        <p id="listsProblem" class="settings-notice" hidden></p>
+        <ul id="listItems" class="list-items"></ul>
+        <p id="listsEmpty" class="settings-source-help" hidden>{{ _('No lists yet. Use lists from a source you trust, because they decide what people can reach.') }}</p>
+        {% if admin %}
+        <div class="settings-actions"><button type="button" class="button button-primary" id="listAdd" aria-haspopup="dialog">{{ _('Add list') }}</button></div>
+        <details class="list-limit"><summary>{{ _('Options') }}</summary>
+            <form id="listLimitForm">
+                <label>{{ _('Refresh automatically') }}
+                    <select name="night" aria-describedby="listNightHelp"><option value="true">{{ _('At night, between 1:00 and 5:00') }}</option><option value="false">{{ _('At any time') }}</option></select></label>
+                <p id="listNightHelp">{{ _('New rules can restart Tinyproxy, which ends open connections. The time zone of the server applies. A version that you accept yourself is used immediately.') }}</p>
+                <label>{{ _('Most domains from all lists together') }}
+                    <input name="limit" type="number" min="1000" max="50000" step="1000" required aria-describedby="listLimitHelp"></label>
+                <p id="listLimitHelp">{{ _('Above the limit, nothing changes and the current rules stay active. Every domain makes each request a little slower and uses memory in Tinyproxy.') }}</p>
+                <button type="submit" class="button button-secondary">{{ _('Opslaan') }}</button>
+            </form></details>
+        {% endif %}
+    </section>
+    <section class="card settings-panel" id="exclusions" aria-labelledby="exclusions-title" hidden>
+        <header><div><h2 id="exclusions-title">{{ _('Exclusions') }}</h2>
+            <p id="exclusionsHelp">{{ _('Domains that no list may block or allow, including their subdomains. Your own rules still apply to them.') }}</p></div></header>
+        <form id="exclusionForm" class="exclusion-form" autocomplete="off">
+            <label>{{ _('Domain') }}
+                <input name="name" type="text" maxlength="253" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="example.com" required></label>
+            <button type="submit" class="button button-primary">{{ _('Exclude') }}</button>
+        </form>
+        <ul id="exclusionItems" class="list-items exclusion-items"></ul>
+    </section>
+
+    {% if admin %}
+    <dialog id="listDialog" class="workspace-dialog credential-dialog" aria-labelledby="listDialogTitle">
+        <form id="listForm" class="workspace-panel" autocomplete="off">
+            <header class="workspace-dialog-header"><h3 id="listDialogTitle">{{ _('Add list') }}</h3></header>
+            <div class="workspace-dialog-body">
+                <label>{{ _('Name') }}<input name="name" type="text" maxlength="60" required></label>
+                <label>{{ _('Address of the list') }}
+                    <input name="url" type="text" inputmode="url" maxlength="1024" autocapitalize="none" spellcheck="false" placeholder="https://example.com/list.txt" aria-describedby="listUrlHelp" required></label>
+                <p id="listUrlHelp" class="help-text">{{ _('A text file with one domain per line, a hosts file or an Adblock list. Only domain names are used; other lines are skipped.') }}</p>
+                <fieldset class="choice-cards"><legend>{{ _('What the list does') }}</legend>
+                    <label><input type="radio" name="kind" value="block" required> <span><strong>{{ _('Block') }}</strong>
+                        <small>{{ _('Works while the proxy uses a blocklist.') }}</small></span></label>
+                    <label><input type="radio" name="kind" value="allow"> <span><strong>{{ _('Allow') }}</strong>
+                        <small>{{ _('Works while the proxy uses an allowlist.') }}</small></span></label>
+                </fieldset>
+                <label>{{ _('Refresh') }}<select name="hours">
+                    <option value="1">{{ _('Every hour') }}</option><option value="6">{{ _('Every 6 hours') }}</option>
+                    <option value="12">{{ _('Every 12 hours') }}</option><option value="24" selected>{{ _('Every day') }}</option>
+                    <option value="72">{{ _('Every 3 days') }}</option><option value="168">{{ _('Every week') }}</option></select></label>
+                <label class="choice-line"><input type="checkbox" name="subdomains" checked> <span>{{ _('Include the subdomains of every domain') }}</span></label>
+                <label class="choice-line"><input type="checkbox" name="automatic" aria-describedby="listAutomaticHelp"> <span>{{ _('Use small changes without asking') }}</span></label>
+                <p id="listAutomaticHelp" class="help-text">{{ _('The first version and a change of more than 25 percent always wait for you.') }}
+                    <span id="listAllowWarning" hidden>{{ _('For an allow list, this means that the maintainer of the list can open access to new domains.') }}</span></p>
+                <label class="choice-line"><input type="checkbox" name="enabled" checked> <span>{{ _('Use this list') }}</span></label>
+                <p id="listError" role="alert"></p>
+            </div>
+            <footer class="workspace-dialog-footer">
+                <button type="button" class="button button-secondary" data-close>{{ _('Annuleren') }}</button>
+                <button type="submit" class="button button-primary" id="listSave">{{ _('Opslaan') }}</button>
+            </footer>
+        </form>
+    </dialog>
+    {% endif %}
+
+    <dialog id="reviewDialog" class="workspace-dialog credential-dialog list-review" aria-labelledby="reviewTitle">
+        <div class="workspace-panel">
+            <header class="workspace-dialog-header"><h3 id="reviewTitle"></h3></header>
+            <div class="workspace-dialog-body">
+                <p id="reviewReason"></p>
+                <p id="reviewEffect"></p>
+                <div class="list-changes">
+                    <section aria-labelledby="reviewAddedTitle"><h4 id="reviewAddedTitle"></h4><ul id="reviewAdded" tabindex="0" aria-labelledby="reviewAddedTitle"></ul></section>
+                    <section aria-labelledby="reviewRemovedTitle"><h4 id="reviewRemovedTitle"></h4><ul id="reviewRemoved" tabindex="0" aria-labelledby="reviewRemovedTitle"></ul></section>
+                </div>
+                <p id="reviewError" role="alert"></p>
+            </div>
+            <footer class="workspace-dialog-footer">
+                <button type="button" class="button button-secondary" data-close>{{ _('Decide later') }}</button>
+                <button type="button" class="button button-secondary" id="reviewReject">{{ _('Reject') }}</button>
+                <button type="button" class="button button-primary" id="reviewAccept">{{ _('Use this version') }}</button>
+            </footer>
+        </div>
+    </dialog>
+</main>
+</body>
+</html>

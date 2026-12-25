@@ -15,7 +15,7 @@ from .settings import secure_access
 SESSION_HOURS = 8  # The directory is asked again after this time.
 FLOW_AGE = 600
 DISCOVERY_AGE = 600
-DESTINATIONS = ('/', '/proxy', '/settings')
+DESTINATIONS = ('/', '/lists', '/proxy', '/settings')
 REASONS = {
     'expired': 'The sign-in took too long or was started in another tab. Try again.',
     'denied': 'The identity provider did not sign you in.',

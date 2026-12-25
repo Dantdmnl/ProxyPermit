@@ -342,8 +342,9 @@ class RunTests(unittest.TestCase):
 
     def test_one_failing_check_does_not_stop_the_others(self):
         with patch.object(notify, 'proxy', side_effect=OSError), patch.object(notify, 'console', return_value=''), \
-                patch.object(notify, 'disk', return_value=''), patch.object(notify.logger, 'warning') as warned:
-            self.assertEqual(notify.observe(self.now, ['service']), dict(proxy=None, console='', disk=''))
+                patch.object(notify, 'disk', return_value=''), patch.object(notify, 'filter_lists', return_value=''), \
+                patch.object(notify.logger, 'warning') as warned:
+            self.assertEqual(notify.observe(self.now, ['service']), dict(proxy=None, console='', disk='', lists=''))
             warned.assert_called_once()
 
 

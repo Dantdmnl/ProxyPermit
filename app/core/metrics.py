@@ -18,6 +18,7 @@ FAMILIES = {
     'check_ok': ('gauge', 'Whether a health check passes: 1 is good, 0 needs attention. A check without a result is left out.'),
     'filter_rules': ('gauge', 'Number of active rules in the filter list.'),
     'filter_changed_timestamp_seconds': ('gauge', 'When the filter list last changed.'),
+    'filter_list_domains': ('gauge', 'Domains from subscribed filter lists that are active.'),
     'certificate_expires_timestamp_seconds': ('gauge', 'When a certificate expires.'),
     'disk_free_ratio': ('gauge', 'Free part of the fullest disk that ProxyPermit writes to.'),
     'virtual_ip_active': ('gauge', 'Whether this node has the virtual IP address.'),

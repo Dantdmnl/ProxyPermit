@@ -12,6 +12,7 @@ from functools import wraps
 from .validators import WhitelistValidator
 from .tinyproxy import atomic_write
 from .files import DurabilityError, file_lock
+from . import filter_lists
 from .filter_history import FilterHistory
 from .native_filter import validate_filter
 
@@ -60,7 +61,12 @@ class WhitelistManager:
         logger.debug(f"WhitelistManager initialized: {self.whitelist_path}")
     
     def record_version(self, before: str, after: str) -> Optional[Dict[str, Any]]:
-        """Keep the rules from before a change; the caller holds the filter lock."""
+        """Keep the rules from before a change; the caller holds the filter lock.
+
+        Only the administrator's own rules have a history here. Subscribed lists keep
+        their earlier versions themselves, so a refresh does not push these out.
+        """
+        before, after = filter_lists.own_part(before), filter_lists.own_part(after)
         mode = stat.S_IMODE(self.whitelist_path.stat().st_mode) if self.whitelist_path.exists() else 0o640
         version = self.history.record(before, after, mode)
         self.last_version = version['id'] if version else None
@@ -89,12 +95,18 @@ class WhitelistManager:
         with self.whitelist_path.open(encoding='utf-8', newline='') as handle:
             return handle.read()
 
+    def own_content(self) -> str:
+        """The administrator's own rules, without those of subscribed lists."""
+        return filter_lists.own_part(self.current_content())
+
     @serialized_change
     def write_content(self, content: str) -> Tuple[bool, Optional[str]]:
-        """Replace the filter file atomically and keep the previous version."""
+        """Replace the own rules atomically and keep the previous version; subscribed lists stay as they are."""
         exists = self.whitelist_path.exists()
         try:
-            version = self.record_version(self.current_content(), content) if exists else None
+            current = self.current_content()
+            content = filter_lists.join(content, filter_lists.generated_part(current))
+            version = self.record_version(current, content) if exists else None
         except (OSError, UnicodeError) as error:
             logger.error('Could not keep the previous filter version: %s', error)
             return False, 'Could not keep the previous version. Check free disk space and file permissions.'
@@ -138,7 +150,7 @@ class WhitelistManager:
         
         try:
             with open(self.whitelist_path, 'r', encoding='utf-8-sig') as f:
-                lines = f.readlines()
+                lines = filter_lists.own_part(f.read()).split('\n')
             
             # Log counts without recording user data.
             logger.info(f'Read {len(lines)} lines from the filter file')
@@ -241,7 +253,7 @@ class WhitelistManager:
 
         export_lines = []
         with open(self.whitelist_path, 'r', encoding='utf-8') as handle:
-            for raw_line in handle:
+            for raw_line in filter_lists.own_part(handle.read()).splitlines():
                 line = raw_line.rstrip('\n\r')
                 stripped = line.strip()
 

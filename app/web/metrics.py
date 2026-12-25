@@ -14,6 +14,7 @@ from flask import Blueprint, jsonify, request, session
 from .._version import __version__
 from ..core import ha_certificates, management_tls, metrics
 from ..core.files import file_lock
+from ..core.filter_sources import FilterSources
 from ..runtime import notify
 from .settings import secure_access
 
@@ -60,8 +61,10 @@ def gather(filters, now):
     samples += [('certificate_expires_timestamp_seconds', dict(certificate=name), end) for name, end in safely(lambda: list(certificates(now))) or []]
     samples += [(name, {}, value) for name, value in metrics.statistics(os.getenv('TINYPROXY_CONFIG_PATH', '/etc/tinyproxy/tinyproxy.conf')).items()]
     folders = {notify.folder(), Path(os.getenv('AUDIT_LOG_PATH', '/var/log/proxypermit/audit.log')).parent}
+    folder = notify.folder()
     return samples + [
         ('filter_rules', {}, safely(lambda: sum(entry['type'] != 'comment' for entry in filters.read_whitelist()))),
+        ('filter_list_domains', {}, safely(lambda: FilterSources(folder).state()['applied'].get('count'))),
         ('filter_changed_timestamp_seconds', {}, safely(lambda: int(Path(filters.whitelist_path).stat().st_mtime))),
         ('disk_free_ratio', {}, safely(lambda: round(min(usage.free / usage.total for usage in map(shutil.disk_usage, folders)), 4))),
         ('virtual_ip_active', {}, owns_virtual_ip()),
