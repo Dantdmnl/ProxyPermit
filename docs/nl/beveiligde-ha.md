@@ -657,7 +657,8 @@ proxy, en is normaal binnen een seconde klaar. Een gezondheidscontrole die
 2 seconden blijft hangen, krijgt nog één poging, zodat een kort gepauzeerde
 gast het VIP niet meer verplaatst. Een proxy die weigert, krijgt 3 seconden om
 terug te komen, omdat die na een gepubliceerde regelwijziging herstart; pas daarna
-faalt de monitor. Nieuwe clusters geven de monitor 20 seconden; eerder
+faalt de monitor. De eigen controle van Keepalived, elke 2 seconden, probeert het
+ook opnieuw voordat een weigering telt. Nieuwe clusters geven de monitor 20 seconden; eerder
 ingerichte clusters houden 10 seconden en krijgen de herhaalde controle bij de
 volgende upgrade. Geef beveiligde nodes minstens 2 vCPU's: op het Proxmox-labpaar
 met 1 vCPU pauzeerde drukte op de host de gasten 15 tot 38 seconden.
