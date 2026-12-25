@@ -19,6 +19,7 @@ PROFILE = Path('/etc/proxypermit/cluster-protection.json')
 AGENT_PATH = Path('/usr/lib/ocf/resource.d/proxypermit/vip')
 HEALTH = '/etc/keepalived/proxypermit-health'
 SUCCESS, ERROR, INVALID, NOT_RUNNING = 0, 1, 6, 7
+RESTART_SECONDS = 3  # Tinyproxy restarts after a rule change; that takes less than a second.
 
 
 def command(*args, timeout=2):
@@ -46,15 +47,25 @@ def command(*args, timeout=2):
 
 
 def proxy_healthy():
-    """A probe that stalls gets one more attempt; a probe that answers is final.
+    """Only a proxy that stays away counts as failed; a restart or one stalled probe does not.
 
-    A single vCPU guest can pause for a few seconds under host contention. One
-    stalled probe then moved the VIP and excluded the node.
+    A published rule change restarts Tinyproxy. A probe in that moment is refused,
+    which moved the VIP and excluded the node. A single vCPU guest can also pause
+    for a few seconds under host contention, so one probe may stall.
     """
-    try:
-        return command('runuser', '-u', 'proxypermit', '--', HEALTH).returncode == 0
-    except subprocess.TimeoutExpired:
-        return command('runuser', '-u', 'proxypermit', '--', HEALTH).returncode == 0
+    deadline, stalled = time.monotonic() + RESTART_SECONDS, False
+    while True:
+        try:
+            if command('runuser', '-u', 'proxypermit', '--', HEALTH).returncode == 0:
+                return True
+        except subprocess.TimeoutExpired:
+            if stalled:
+                raise
+            stalled = True
+            continue
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(.5)
 
 
 def report_failure(reason):
