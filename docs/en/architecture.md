@@ -49,6 +49,8 @@ console.
 Two tasks are kept apart: **who changes the rules** and **who handles the traffic**.
 
 - Node A is the only one that changes shared rules. B fetches them over an encrypted connection and applies them itself.
+  It accepts only the certificate it was paired with, and never an older version of the rules. An extra signature would come
+  from the same server A, so it would not add protection.
 - Keepalived decides which node has the shared address. That can be B, without B being allowed to change rules.
 
 With only two nodes, neither can tell whether the other has failed or only the connection between them. That is why there

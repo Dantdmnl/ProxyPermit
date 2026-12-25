@@ -99,8 +99,6 @@ These are ideas. It is not certain whether or how they will be built.
 - **Post-quantum protection:** the console already uses
   [hybrid key exchange](management-https.md#tls-13-and-post-quantum-key-exchange) with
   OpenSSL 3.5. Granian and certificates follow when their software supports it widely.
-- **Extra signature on synchronized rules:** find out whether this adds protection to the
-  existing secure connection.
 
 ## Discuss or contribute
 

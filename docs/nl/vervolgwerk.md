@@ -100,8 +100,6 @@ Dit zijn ideeën. Het staat nog niet vast of en hoe ze er komen.
 - **Bescherming tegen quantumcomputers:** de console gebruikt met OpenSSL 3.5 al
   [hybride sleuteluitwisseling](beheer-https.md#tls-13-en-post-quantum-sleuteluitwisseling).
   Granian en certificaten volgen als hun software dit breed ondersteunt.
-- **Extra handtekening op gesynchroniseerde regels:** uitzoeken of dit iets toevoegt aan de
-  bestaande beveiligde verbinding.
 
 ## Meedenken of bijdragen
 
