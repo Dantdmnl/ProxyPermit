@@ -4,20 +4,41 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
-- Do not report the synchronization of node B as failed while that node is being upgraded. The upgrade keeps the filter rules unchanged on purpose, and `proxypermit-ha-policy.service` showed as failed every half minute. Real failures now name the kind of error in the log.
-- Keep the disk from filling up with old versions. Every upgrade left a complete copy of the previous version behind, about 80 MB each. An upgrade now keeps the running version and the four versions you can return to, and removes older copies and remains of failed upgrades. Backups of settings, rules and accounts always stay.
-- Set up protected HA with one command, `scripts.deploy.cluster_guide`, that you run on A, B and the witness. It does the next step on each server, exchanges certificates and keys as text blocks, asks for the Proxmox token, tests fencing and activates the cluster. It continues after an interruption. The console shows the command and cannot start these steps itself. When the cluster packages cannot be installed, the log now shows the reason that apt gives.
-- Use the same accounts on both nodes of an HA pair. After you turn on **Settings → Synchronize accounts between nodes** on both nodes, node B receives the accounts of node A with their password, 2FA and role, and looks for changes every minute. Accounts of node B itself are never overwritten, and the received ones keep working while A is off. It is off by default.
-- Choose how long logs stay in the console. Under **Settings → Sign-in protection and privacy**, a system administrator sets the number of days for the audit log, the management logs and the proxy traffic. The hourly cleanup applies it; an installer upgrade is no longer needed.
+## [1.5.0-dev.1] - 2026-12-25
+
+This first test version of 1.5 connects ProxyPermit to the systems your organization already
+uses. Every new function is off until you turn it on.
+
+**To try it:** use the installer on a test server. A console with 1.4.4 does not offer test
+versions. The installer makes a backup, and you can return to 1.4.4 with it. On an HA pair,
+upgrade both nodes, one at a time.
+
+**Known limitations:**
+
+- Company sign-in was tested with Keycloak, and RADIUS with FreeRADIUS. Microsoft Entra ID and Microsoft NPS have not been tested yet.
+- Messages to Microsoft Teams, Slack and Discord, and audit records to Splunk, Graylog or Microsoft Sentinel, have not been tested with those products.
+- Tinyproxy handles about 20,000 domains from filter lists well. Larger lists make it slower.
+- Protected HA remains experimental. Fencing was tested on Proxmox only, not on VMware or physical servers.
+
+**New:**
+
+- Subscribe to lists of domains that others keep up to date, such as blocklists for advertising or malware. Under **Filter lists**, a system administrator adds the address of a list; ProxyPermit refreshes it and keeps your own rules separate. A new list waits for your review, and so does a change of more than 25 percent. After a failed download the last good version stays active, and when Tinyproxy refuses the new rules, the previous ones return. Exclude domains from every list, and see under **Check an address** which list decides.
+- Sign in with a company account through OpenID Connect, for example from Microsoft Entra ID or Keycloak. A role in the directory decides what someone may do, and a sensitive change asks for a new sign-in instead of a password. Local accounts keep working. Set it up under **Settings → Company account**.
+- Sign in through a RADIUS server, such as Microsoft NPS or FreeRADIUS. Under **Settings → RADIUS**, a local system administrator sets one or two servers, which attribute value gives which role, and tests this before saving. Answers without a valid Message-Authenticator are refused (CVE-2024-3596). Local accounts keep working when the server is down.
+- Receive a message by e-mail, Microsoft Teams, Slack, Mattermost, Discord or another webhook when the proxy, console, disk, cluster or a certificate needs attention, when sign-ins are blocked or when a new version is available, and again when a problem is over. Set it up under **Settings → Notifications**. A complete backup includes these settings.
 - Make encrypted backups automatically and keep a copy on another system. Under **Settings → Automatic backup**, a system administrator chooses the day and time, how many files stay on the server, and an SFTP server or a WebDAV folder such as Nextcloud. When a copy cannot be sent, ProxyPermit tries again every hour and can send a notification.
 - Include the settings of the company account, RADIUS, monitoring and the central log server in an encrypted backup.
-- Send visitors who type `http://` to the secure address of the console. Turn this on under **Settings → From http:// to https://**; it is off by default and opens port 80.
+- Choose how long logs stay in the console. Under **Settings → Sign-in protection and privacy**, a system administrator sets the number of days for the audit log, the management logs and the proxy traffic. The hourly cleanup applies it; an installer upgrade is no longer needed.
 - Send the audit log to a central log server or SIEM as syslog over TLS, TCP or UDP. Under **Settings → Central log server**, a system administrator enters the server and sends a test message first. Records wait on the node while the server is down.
-- Subscribe to lists of domains that others keep up to date, such as blocklists for advertising or malware. Under **Filter lists**, a system administrator adds the address of a list; ProxyPermit refreshes it and keeps your own rules separate. A new list waits for your review, and so does a change of more than 25 percent. After a failed download the last good version stays active, and when Tinyproxy refuses the new rules, the previous ones return. Exclude domains from every list, and see under **Check an address** which list decides.
 - Read measurements with Prometheus. Under **Settings → Monitoring**, a system administrator creates a token for `/metrics`: health checks, requests and blocked requests, certificate dates, disk space and, on HA nodes, who has the virtual IP address. Without a token, the address does not exist.
-- Sign in through a RADIUS server, such as Microsoft NPS or FreeRADIUS. Under **Settings → RADIUS**, a local system administrator sets one or two servers, which attribute value gives which role, and tests this before saving. Answers without a valid Message-Authenticator are refused (CVE-2024-3596). Local accounts keep working when the server is down.
-- Sign in with a company account through OpenID Connect, for example from Microsoft Entra ID or Keycloak. A role in the directory decides what someone may do, and a sensitive change asks for a new sign-in instead of a password. Local accounts keep working. Set it up under **Settings → Company account**.
-- Receive a message by e-mail, Microsoft Teams, Slack, Mattermost, Discord or another webhook when the proxy, console, disk, cluster or a certificate needs attention, when sign-ins are blocked or when a new version is available, and again when a problem is over. Set it up under **Settings → Notifications**. A complete backup includes these settings.
+- Send visitors who type `http://` to the secure address of the console. Turn this on under **Settings → From http:// to https://**; it is off by default and opens port 80.
+- Use the same accounts on both nodes of an HA pair. After you turn on **Settings → Synchronize accounts between nodes** on both nodes, node B receives the accounts of node A with their password, 2FA and role, and looks for changes every minute. Accounts of node B itself are never overwritten, and the received ones keep working while A is off. It is off by default.
+- Set up protected HA with one command, `scripts.deploy.cluster_guide`, that you run on A, B and the witness. It does the next step on each server, exchanges certificates and keys as text blocks, asks for the Proxmox token, tests fencing and activates the cluster. It continues after an interruption. The console shows the command and cannot start these steps itself. When the cluster packages cannot be installed, the log now shows the reason that apt gives.
+
+**Improved:**
+
+- Keep the disk from filling up with old versions. Every upgrade left a complete copy of the previous version behind, about 80 MB each. An upgrade now keeps the running version and the four versions you can return to, and removes older copies and remains of failed upgrades. Backups of settings, rules and accounts always stay.
+- Do not report the synchronization of node B as failed while that node is being upgraded. The upgrade keeps the filter rules unchanged on purpose, and `proxypermit-ha-policy.service` showed as failed every half minute. Real failures now name the kind of error in the log.
 
 ## [1.4.4] - 2026-12-25
 
