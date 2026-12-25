@@ -8,6 +8,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Part | Tested on | Result |
 | --- | --- | --- |
 | Install, upgrade, go back and remove | A clean Ubuntu 24.04 server | [Passed](#25-december-2026-release-archive-of-144-on-a-standalone-server) |
+| Update from the console to the published 1.4.4, and removal of old versions | Ubuntu server | [Passed](#25-december-2026-the-published-144-and-old-versions) |
 | Settings, update server and address check | Ubuntu server with two web workers | [Passed](#24-december-2026-settings-and-address-check-on-a-standalone-server) |
 | Backup and restore | Ubuntu server | [Passed](#23-december-2026-backup-and-restore-of-a-node) |
 | Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
@@ -20,6 +21,19 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 
 **Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 25 December 2026: the published 1.4.4 and old versions
+
+Tested on an Ubuntu 24.04 server with HTTPS that had been upgraded 24 times before.
+
+| Check | Result |
+| --- | --- |
+| Compare the archive on GitHub with the tag `v1.4.4` | All 367 files are identical |
+| Update from the published 1.4.4-dev.1 to 1.4.4 in the console | Found on GitHub, signature verified, and installed in 3 minutes; the console was away for a few seconds |
+| Confirm that update with a wrong password | Refused; nothing changed |
+| Upgrade to a development build of 1.5 that removes old versions | 5 of 26 versions left, from 1.9 GB to 441 MB; all backups are still there |
+| Go back to a version that was removed | Refused with an explanation; nothing changed |
+| Settings, rules and accounts after each step | Unchanged |
 
 ## 25 December 2026: filter lists, backups and other functions of 1.5 on a server
 
