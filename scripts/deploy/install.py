@@ -32,6 +32,7 @@ from app.core.files import file_lock, access_acl, restore_access_acl, sync_direc
 from app.core import cluster, cluster_setup
 from app.core.ha import ha_firewall_rules, ha_topology
 from app.web.ha_network import discover_network
+from scripts.deploy import old_releases
 from scripts.deploy.install_terminal import InstallTerminal, Phases, ReleaseCheckProgress
 from scripts.deploy.logging_policy import FEATURES, FEATURE_UNITS, MARKER as LOGGING_MARKER, assets as logging_assets, choices as logging_choices, write_asset as write_logging_asset
 from app.runtime import policy_recovery
@@ -239,6 +240,8 @@ def build_plan(root, install_dir, requested_mode=None, requested_server=None, ha
         'Install a service account and grant limited service control',
         'Switch to the new release and check the web service',
     ]
+    if existing_env:
+        steps.append(f'Remove application copies older than the last {old_releases.KEEP} versions; keep every backup of settings and rules')
     notes = [
         'Upgrades preserve the existing HA services and configuration.',
         'Rollback leaves installed packages in place.',
@@ -1428,6 +1431,10 @@ def _apply_locked(plan, args, frozen=False, source=None):
         restore_failed_install(transaction, auxiliary, previous, touched_service, touched_ufw,
                                starting_ufw, remote_listener and manager_restart_attempted)
         raise
+    # The new version runs. Removing old copies must never undo that.
+    removed = old_releases.remove(base)
+    if removed:
+        print(f"Removed {removed} older {'version' if removed == 1 else 'versions'}. Every backup of settings and rules is still there.")
 
 
 def restore_failed_install(transaction, auxiliary, previous, touched_service, touched_ufw,
@@ -1857,6 +1864,7 @@ def rollback_install(base, stamp, execute=False):
         raise ValueError('Use the timestamped backup name shown after installation.')
     directory = Path(base) / 'backups' / stamp
     entries = json.loads((directory / 'manifest.json').read_text(encoding='utf-8'))
+    old_releases.require_available(entries, base)
     state = json.loads((directory / 'service-state.json').read_text(encoding='utf-8'))
     print(json.dumps(dict(action='rollback', backup=str(directory), paths=[item['path'] for item in entries]), indent=2))
     if not execute:

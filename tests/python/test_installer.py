@@ -627,6 +627,7 @@ class InstallerTests(unittest.TestCase):
             marker.write_text(json.dumps({'release': release, 'mode': 'ha'}))
             current = base / 'current'
             current.symlink_to(release)
+            (base / 'releases' / Path(release).name).mkdir(parents=True)
             unit = root / 'etc/systemd/system/proxypermit.service'
             unit.parent.mkdir(parents=True)
             unit.write_text('WorkingDirectory=/opt/proxypermit/current\n')

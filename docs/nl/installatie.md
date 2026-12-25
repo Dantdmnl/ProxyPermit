@@ -248,6 +248,9 @@ Je kunt ook [bijwerken vanuit de console](beheer.md#bijwerken-vanuit-de-console)
 Accounts, wachtwoorden, 2FA, regels, instellingen en het adres van de console blijven gelijk. Werkt de
 nieuwe versie niet, dan gaat de installer terug naar de oude.
 
+Een upgrade bewaart de laatste vijf versies, inclusief de versie die draait, en verwijdert oudere kopieën
+van het programma (ongeveer 80 MB per stuk). Alle back-ups van instellingen, regels en accounts blijven staan.
+
 - **Twee servers:** werk één node tegelijk bij en test de proxy ertussen. Werk ze allebei bij voordat je
   de peersleutel of het interne certificaat vernieuwt.
 - **Beveiligde HA:** gebruik [de onderhoudsstappen daarvoor](beveiligde-ha.md#onderhoud).
@@ -281,6 +284,9 @@ De back-ups staan in `/opt/proxypermit/backups/`, elk met een lijst van de inhou
 zijn alleen leesbaar voor root. Heb je sindsdien regels gewijzigd? Exporteer die eerst, want de back-up
 vervangt ze. Zijn de firewallregels sinds de back-up gewijzigd, dan stopt de installer, zodat je die eerst
 kunt bekijken.
+
+Je kunt terug naar de laatste vijf versies. Bij een oudere back-up meldt de installer dat die versie niet
+meer op de server staat en verandert hij niets. De bestanden blijven in de back-upmap staan.
 
 Geïnstalleerde pakketten en systeemaccounts blijven staan. Is de stroom tijdens een installatie
 uitgevallen, gebruik dan de lijst in de back-up om de bestanden zelf terug te zetten.
