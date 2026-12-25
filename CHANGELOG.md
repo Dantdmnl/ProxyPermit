@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Keep the disk from filling up with old versions. Every upgrade left a complete copy of the previous version behind, about 80 MB each. An upgrade now keeps the running version and the four versions you can return to, and removes older copies and remains of failed upgrades. Backups of settings, rules and accounts always stay.
 - Set up protected HA with one command, `scripts.deploy.cluster_guide`, that you run on A, B and the witness. It does the next step on each server, exchanges certificates and keys as text blocks, asks for the Proxmox token, tests fencing and activates the cluster. It continues after an interruption. The console shows the command and cannot start these steps itself. When the cluster packages cannot be installed, the log now shows the reason that apt gives.
 - Use the same accounts on both nodes of an HA pair. After you turn on **Settings → Synchronize accounts between nodes** on both nodes, node B receives the accounts of node A with their password, 2FA and role, and looks for changes every minute. Accounts of node B itself are never overwritten, and the received ones keep working while A is off. It is off by default.
 - Choose how long logs stay in the console. Under **Settings → Sign-in protection and privacy**, a system administrator sets the number of days for the audit log, the management logs and the proxy traffic. The hourly cleanup applies it; an installer upgrade is no longer needed.

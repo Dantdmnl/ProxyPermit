@@ -245,6 +245,9 @@ You can also [update from the console](administration.md#update-from-the-console
 Accounts, passwords, 2FA, rules, settings and the address of the console stay the same. If the new
 version does not work, the installer returns to the old one.
 
+An upgrade keeps the last five versions, including the running one, and removes older copies of the
+program (about 80 MB each). All backups of settings, rules and accounts stay.
+
 - **Two servers:** upgrade one node at a time and test the proxy in between. Upgrade both before you
   renew the peer key or the internal certificate.
 - **Protected HA:** use [the maintenance steps for that](protected-ha.md#maintenance) instead.
@@ -278,6 +281,9 @@ The backups are in `/opt/proxypermit/backups/`, each with a list of its contents
 and are readable by root only. Have you changed rules since then? Export them first, because the
 backup replaces them. If the firewall rules have changed since the backup, the installer stops so that
 you can look at them first.
+
+You can return to the last five versions. For an older backup, the installer explains that its version
+is no longer on the server and changes nothing. Its files remain in the backup folder.
 
 Installed packages and system accounts stay. After a power failure during an installation, use the
 list in the backup to restore the files yourself.
