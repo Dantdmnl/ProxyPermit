@@ -4,6 +4,8 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Never offer or install a test version from the console on a stable installation. The console relied on the **Pre-release** mark of the release source; it now also looks at `-dev` in the version, and the update job with root rights checks both again.
+
 ## [1.5.0-dev.1] - 2026-12-25
 
 This first test version of 1.5 connects ProxyPermit to the systems your organization already

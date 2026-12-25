@@ -76,10 +76,11 @@ def clear():
         shutil.rmtree(STAGE)
 
 
-def require_newer(version, current):
-    mine, theirs = update_check.parse_version(current), update_check.parse_version(version)
-    if mine is None or theirs is None or theirs <= mine:
-        raise release_package.PackageError('The release is not newer than the installed version.')
+def require_suitable(version, current, prerelease=False):
+    """Decide this again with root rights, whatever the console asked for."""
+    if not update_check.suits(current, version, prerelease):
+        raise release_package.PackageError('The release is not newer than the installed version, or it is a test version '
+                                           'and this installation is stable.')
 
 
 def installer(source, base, *arguments, capture=False):
@@ -106,7 +107,7 @@ def source_settings(uid):
 
 def verified_plan(request, base, uid):
     current = installed_version(base)
-    require_newer(request['version'], current)
+    require_suitable(request['version'], current)
     config = source_settings(uid)
     if not config['enabled']:
         raise ConfigError('The update check is turned off.')
@@ -114,6 +115,7 @@ def verified_plan(request, base, uid):
     sources = release['assets'] or {}
     if release['version'] != request['version'] or not sources:
         raise release_package.PackageError('The release source no longer offers this signed release.')
+    require_suitable(release['version'], current, release['prerelease'])
     trusted = release_package.signers((base / 'current' / release_package.SIGNERS).read_text(encoding='utf-8'))
     signature = release_package.download(sources.get('signature', ''), release_package.MAX_SIGNATURE, current)
     archive = release_package.download(sources.get('archive', ''), release_package.MAX_ARCHIVE, current)

@@ -205,6 +205,19 @@ class RootJobTests(unittest.TestCase):
             self.assertEqual(job.source_settings(owner)['host'], 'old.example.org')
         self.assertEqual(self.commands, [])
 
+    def test_a_stable_installation_never_prepares_a_test_version(self):
+        # The console asks for it, and the source did not mark it as a prerelease.
+        self.release = {**self.release, 'version': '9.1.0-dev.1'}
+        with self.assertRaisesRegex(package.PackageError, 'test version'):
+            self.prepare(version='9.1.0-dev.1')
+        self.release = {**self.release, 'version': VERSION, 'prerelease': True}
+        with self.assertRaisesRegex(package.PackageError, 'test version'):
+            self.prepare()
+        self.assertEqual(self.commands, [])
+        self.assertFalse(job.STAGE.exists() or job.PLAN.exists())
+        (self.base / 'current/VERSION').write_text('8.0.0-dev.1\n')
+        self.assertEqual(self.prepare()['phase'], 'prepared')
+
     def test_downgrades_other_versions_and_unsigned_releases_are_refused(self):
         for changes, assets in ((dict(version='8.0.0'), True), (dict(version='7.9.9'), True), (dict(version='9.0.1'), True), ({}, None)):
             self.release['assets'] = self.release['assets'] if assets else None

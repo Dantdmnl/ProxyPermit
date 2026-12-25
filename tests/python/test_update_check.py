@@ -137,6 +137,18 @@ class UpdateCheckTests(unittest.TestCase):
         self.assertFalse(self.status(current='1.4.2')['newer'])
         self.assertTrue(self.status(current='1.5.0-dev.1')['newer'])
 
+    def test_a_test_version_that_the_source_did_not_mark_is_still_refused(self):
+        self.release = dict(version='1.5.0-dev.2', url=None, prerelease=False, signed=True)
+        self.assertFalse(self.status(current='1.4.2')['newer'])
+        self.assertTrue(self.status(current='1.5.0-dev.1')['newer'])
+        for current, version, prerelease, expected in (
+                ('1.4.4', '1.5.0', False, True), ('1.4.4', '1.5.0', True, False), ('1.4.4', '1.5.0-dev.1', False, False),
+                ('1.5.0-dev.1', '1.5.0', False, True), ('1.5.0-dev.1', '1.5.0-dev.2', True, True),
+                ('1.5.0', '1.5.0-dev.2', False, False), ('1.5.0', '1.5.1-dev.1', True, False),
+                ('1.5.0', '1.5.0', False, False), ('unknown', '1.5.0', False, False), ('1.5.0', 'unknown', False, False)):
+            with self.subTest(current=current, version=version, prerelease=prerelease):
+                self.assertIs(update_check.suits(current, version, prerelease), expected)
+
     def test_source_response_is_validated_before_use(self):
         def fetch(body):
             with patch.object(update_check.urllib.request.OpenerDirector, 'open', return_value=Response(body)) as opened:

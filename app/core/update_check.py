@@ -80,6 +80,17 @@ def parse_version(text):
     return (int(major), int(minor), int(patch), 1 if dev is None else 0, int(dev or 0))
 
 
+def suits(current, version, prerelease=False):
+    """Whether this installation may move to that release: newer, and no test version for a stable installation.
+
+    A name with -dev counts as a test version, also when the release source forgot to mark it.
+    """
+    mine, theirs = parse_version(current), parse_version(version)
+    if mine is None or theirs is None or theirs <= mine:
+        return False
+    return mine[3] == 0 or (theirs[3] == 1 and not prerelease)
+
+
 def fetch(source, current, timeout=5):
     """The release as shown in the console; signed means it can be verified and installed there."""
     release = read_release(source, current, timeout)
@@ -172,10 +183,7 @@ def status(current, values=None, *, cache=None, now=None, refresh=False, reader=
     latest = saved.get('latest')
     if latest:
         result.update(latest=latest['version'], url=latest.get('url'), signed=latest['signed'])
-        mine, theirs = parse_version(current), parse_version(latest['version'])
-        # A pre-release is offered only to installations that already run one.
-        offer = not latest.get('prerelease') or (mine is not None and mine[3] == 0)
-        result['newer'] = bool(mine and theirs and theirs > mine and offer)
+        result['newer'] = suits(current, latest['version'], bool(latest.get('prerelease')))
     return result
 
 
