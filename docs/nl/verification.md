@@ -41,11 +41,11 @@ meldde dat de consolepoort in gebruik was. Verwijderen na het terugdraaien liet 
 dienstbestanden achter. De dagelijkse certificaatcontrole mislukte als die tijdens een
 installatie startte.
 
-Het geteste archief heeft de SHA-256-controlesom hieronder. Eén latere wijziging zit er niet in: de
-dagelijkse certificaatcontrole wacht nu tot de volgende dag als er een installatie bezig is. Automatische tests dekken dit.
+Het geteste archief heeft de SHA-256-controlesom hieronder. Daarna zijn
+alleen dit verslag en drie afbeeldingen in de documentatie gewijzigd.
 
 ```text
-7beaae5fe042f827eed6c35c3b32777229df1dd287980e6da5cf6efe76284b01
+edbb05a2af176d0d044ce00a651d28faa5508e1198fc89c669ddcd7cd7b52608
 ```
 
 ## 24 december 2026: de console op telefoons en tablets
