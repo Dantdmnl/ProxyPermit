@@ -107,9 +107,9 @@
             ? 'Import the plan downloaded on A and save it on this node.' : 'Enter the Proxmox and witness details, then check the plan.');
         else if (readiness.packagesPrepared !== true && checks.time !== 'pass') next = 'Check time synchronization on this host before preparing packages.';
         else if (readiness.packagesPrepared !== true) next = 'Choose Prepare cluster packages on this node.';
-        else if (checks.enrollment !== 'pass') next = 'Use the SSH guide below to set up the witness and enroll both nodes.';
-        else if (checks.powerTest !== 'pass' || checks.authentication !== 'pass' || checks.agent !== 'pass') next = 'Use the SSH guide below to verify fencing and test recovery for each node.';
-        else next = 'Local checks passed. Compare both nodes before starting the protected migration over SSH.';
+        else if (checks.enrollment !== 'pass') next = 'Exchange the certificates and keys with the command in step 3.';
+        else if (checks.powerTest !== 'pass' || checks.authentication !== 'pass' || checks.agent !== 'pass') next = 'Test fencing with the command in step 3.';
+        else next = 'This node is ready. Activate the cluster with the command in step 3 when the other node is ready too.';
         const text = I18n.t(next);
         if (message.textContent !== text) message.textContent = text;
     }

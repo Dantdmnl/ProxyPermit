@@ -314,7 +314,8 @@ async function main() {
                         }
                         const enrollment = page.locator('#cluster-enrollment-guide');
                         await enrollment.locator('summary').press('Enter');
-                        await enrollment.locator('code').filter({ hasText: '--role witness' }).waitFor();
+                        assert.equal(await page.locator('.cluster-step code').filter({ hasText: 'scripts.deploy.cluster_guide' }).count(), 2);
+                        assert.equal(await enrollment.locator('li').count(), 3);
                         assert.match(await enrollment.getByRole('link').getAttribute('href'), new RegExp(`/${language}/`));
                         assert.ok(await enrollment.evaluate(element => element.scrollWidth <= element.clientWidth));
                         const form = page.locator('#cluster-plan-form');
@@ -811,7 +812,7 @@ async function main() {
             await clusterDialog.locator('[type=submit]').click();
             await page.locator('#cluster-plan-job-status').filter({ hasText: result }).waitFor();
         }
-        await nextStep.filter({ hasText: 'Gebruik de SSH-handleiding hieronder om de witness' }).waitFor();
+        await nextStep.filter({ hasText: 'Wissel de certificaten en sleutels uit' }).waitFor();
         assert.equal(await page.locator('#cluster-local-saved code').textContent(), planRevision);
         assert.equal(await page.locator('#cluster-plan-prepare').isDisabled(), true);
         await clusterForm.locator('[name=witness]').fill('192.0.2.55');
@@ -831,7 +832,7 @@ async function main() {
             await page.keyboard.press('Enter');
             await migration.getByText(language === 'en' ? 'Reservation interrupted or in progress.' :
                 'De reservering loopt nog of is onderbroken.', { exact: false }).waitFor();
-            await migration.locator('code').filter({ hasText: '--phase status' }).waitFor();
+            await migration.locator('code').filter({ hasText: 'scripts.deploy.cluster_guide' }).waitFor();
             await migration.locator('#cluster-migration-fingerprint').filter({ hasText: 'b'.repeat(64) }).waitFor();
             assert.equal(await migration.locator('#cluster-migration-operation').textContent(), 'a'.repeat(32));
             assert.ok(await migration.evaluate(element => element.scrollWidth <= element.clientWidth));

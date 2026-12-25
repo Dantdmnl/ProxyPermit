@@ -17,7 +17,7 @@ takes over.
 | What do you want to do? | Go to |
 | --- | --- |
 | Set up protection for an existing pair | [Prepare the cluster](#prepare-the-cluster) |
-| Continue after an interruption | [Interrupted setup](#reserve-the-nodes) |
+| Continue after an interruption | [Finish with one command](#finish-with-one-command) |
 | Move the VIP back to A | [Return the VIP to A](#return-the-vip-to-a) |
 | Change rules while A is off | [Manage filter rules on B](#manage-filter-rules-on-b-while-a-is-off) |
 | Update or roll back a node | [Maintenance](#maintenance) |
@@ -47,7 +47,7 @@ now. Plan a maintenance window for the last part, the activation.
 3. Read **Firewall rules at activation** if it is shown. Choose **Save plan on this node** and
    download the plan.
 4. On B, choose **Proxmox VE** and **Import the plan from node A**. Compare the fingerprints
-   and save the plan there too. Copy the same file to the witness.
+   and save the plan there too.
 5. Choose **Prepare cluster packages** on each node and wait until it is finished. The new
    services stay off. The plan can no longer be changed on that node.
 
@@ -58,17 +58,63 @@ the plan again. If the preparation fails, look in the log and start it again wit
 sudo journalctl --namespace=proxypermit -u proxypermit-cluster-web.service
 ```
 
-**On the servers**, continue over SSH. **Next on this node** and **Witness enrollment and
-protected migration** in the console show which host is next:
+### Finish with one command
 
-1. [Prepare the witness and the nodes](#prepare-the-os-and-witness).
-2. [Enroll the witness and test fencing](#enroll-the-witness-and-verify-peer-fencing).
-3. [Reserve both nodes](#reserve-the-nodes), the standby first.
-4. [Activate the cluster](#activate-the-cluster) in the order that
-   each node reports.
+The rest happens on the servers, over SSH. You run the same command on A, B and the witness. Each
+time it does the next step on that server and tells you where to continue. The console cannot start
+these steps, so someone who gets into the console cannot switch off a server.
+
+On A and B:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.cluster_guide
+```
+
+On the witness, extract the same [release](installation.md) and run this in that folder. The witness needs an
+active UFW firewall that lets your SSH connection in:
+
+```bash
+sudo python3 -m scripts.deploy.cluster_guide
+```
+
+**1. Certificates and keys.** The servers do not need access to each other over SSH. Each one shows a
+block of text that you paste on the next one, including the `BEGIN` and `END` lines.
+
+| Run it on | It does | Paste |
+| --- | --- | --- |
+| A | Makes the certificate request | Nothing yet |
+| Witness | Installs the witness service and signs the request | The block of A |
+| B | Makes its own key for this exchange | Nothing yet |
+| A | Stores the certificate and makes the cluster key | The blocks of the witness and B |
+| B | Stores the certificate and the cluster key | The second block of A |
+
+The last block contains the keys of the cluster. It is encrypted, and only B can read it. Did you
+close the window? Run the command on A with `--keys` to see it again.
+
+**2. Fencing.** Plan a maintenance window. B continues with this step at once; run the command on A
+when B is done. Each node:
+
+1. asks for the [API token of Proxmox](#fencing-credentials-on-proxmox) that can switch off the
+   other VM, and keeps it only when Proxmox confirms it;
+2. asks you to type the name of the other node, and then switches that node off as if the power failed;
+3. waits until you have started that VM again in Proxmox.
+
+**3. Activation.** Begin on the node that does **not** have the shared address. It shows a block that
+is valid for five minutes. Paste it on the other node, and then run the command on the first node
+once more. Both nodes wait for each other and finish the setup. The proxy is unreachable for one or two minutes.
+
+**Interrupted?** Run the command again: it continues where it stopped. When the setup is finished, it
+shows the state of the cluster. If it refuses to continue, it names the reason; solve that first and
+do not start Keepalived yourself.
 
 The checks in the console look at one node only and expire after 90 seconds. They show what is
 ready, but do not replace the test in which you really switch off a node.
+
+## The separate steps
+
+The command above does all of this for you. Use these steps to review what happens, or to repair a
+setup that the command refuses to continue.
 
 ### Check the plan from the command line
 

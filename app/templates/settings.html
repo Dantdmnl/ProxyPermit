@@ -319,8 +319,7 @@
                 </section>
                 {% endif %}
                 <section class="cluster-step" aria-labelledby="cluster-handoff-title">
-                    <h3 id="cluster-handoff-title">{{ _('3. Set up the witness and test fencing') }}</h3>
-                    <p>{{ _('Continue over SSH in a maintenance window. Set up the witness, give each node power controls for only the other VM, and test that both VMs can be recovered.') }}</p>
+                    <h3 id="cluster-handoff-title">{{ _('3. Finish the setup on the servers') }}</h3>
                     {% include '_cluster_enrollment.html' %}
                 </section>
                 <details id="cluster-network-details" class="cluster-plan-guide">
@@ -351,11 +350,10 @@
                 <div><dt>{{ _('Operation ID') }}</dt><dd><code id="cluster-migration-operation"></code></dd></div>
                 <div><dt>{{ _('Plan fingerprint') }}</dt><dd><code id="cluster-migration-fingerprint"></code></dd></div>
             </dl>
-            <p>{{ _('Open Settings using the direct address of each node. Compare the operation ID and plan fingerprint. The phases can differ while you work through both hosts.') }}</p>
-            <p>{{ _('Stop if an identifier differs or is missing. Confirm the state on both hosts before taking any action.') }}</p>
-            <p>{{ _('Run this command from the installed ProxyPermit directory on each node:') }}</p>
-            <pre><code>sudo .venv/bin/python -m scripts.deploy.cluster_native --phase status</code></pre>
-            <p class="hint">{{ _('Follow the next step reported by each host. Keep Keepalived under cluster control and retain the recovery checkpoint.') }}</p>
+            <p>{{ _('Run this command over SSH on each node. It continues an interrupted setup, and shows the state when the setup is finished.') }}</p>
+            <pre><code>cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.cluster_guide</code></pre>
+            <p class="hint">{{ _('The operation ID and the plan fingerprint must be the same on both nodes. Stop if one differs, and do not start Keepalived yourself.') }}</p>
         </details>
         {% endif %}
         <div class="ha-settings" id="ha-policy" data-csrf="{{ ha_policy_csrf }}" data-role="{{ ha_policy_role }}">

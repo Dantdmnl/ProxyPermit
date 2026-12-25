@@ -17,7 +17,7 @@ begin dan met [hoge beschikbaarheid instellen](hoge-beschikbaarheid.md).
 | Wat wil je doen? | Ga naar |
 | --- | --- |
 | Een bestaand paar beveiligen | [Het cluster voorbereiden](#het-cluster-voorbereiden) |
-| Verdergaan na een onderbreking | [Onderbroken installatie](#de-nodes-reserveren) |
+| Verdergaan na een onderbreking | [De installatie afronden](#de-installatie-afronden) |
 | Het VIP terugzetten naar A | [Het VIP terugzetten](#het-vip-terugzetten-naar-a) |
 | Regels wijzigen terwijl A uit staat | [Filterregels op B beheren](#filterregels-op-b-beheren-terwijl-a-uit-staat) |
 | Een node bijwerken of terugdraaien | [Onderhoud](#onderhoud) |
@@ -47,7 +47,7 @@ een onderhoudsvenster voor het laatste deel, de activering.
 3. Lees **Firewallregels bij activering** als dat wordt getoond. Kies **Plan op deze node
    opslaan** en download het plan.
 4. Kies op B **Proxmox VE** en **Importeer het plan van node A**. Vergelijk de vingerafdrukken en
-   sla het plan ook daar op. Kopieer hetzelfde bestand naar de witness.
+   sla het plan ook daar op.
 5. Kies op elke node **Clusterpakketten voorbereiden** en wacht tot dat klaar is. De nieuwe
    diensten blijven uit. Het plan op die node kan daarna niet meer worden gewijzigd.
 
@@ -59,17 +59,63 @@ met hetzelfde plan:
 sudo journalctl --namespace=proxypermit -u proxypermit-cluster-web.service
 ```
 
-**Op de servers** ga je verder via SSH. **Volgende stap op deze node** en **Witness inschrijven en
-overstappen op beschermde HA** tonen in de console welke host aan de beurt is:
+### De installatie afronden
 
-1. [Bereid de witness en de nodes voor](#het-os-en-de-witness-voorbereiden).
-2. [Schrijf de witness in en test fencing](#de-witness-inschrijven-en-fencing-van-beide-nodes-testen).
-3. [Reserveer beide nodes](#de-nodes-reserveren), eerst de stand-bynode.
-4. [Activeer het cluster](#het-cluster-activeren) in de volgorde die elke node
-   meldt.
+De rest gebeurt op de servers, via SSH. Je voert hetzelfde commando uit op A, B en de witness. Het
+doet telkens de volgende stap op die server en vertelt je waar je verdergaat. De console kan deze
+stappen niet starten, dus iemand die in de console komt kan daarmee geen server uitschakelen.
+
+Op A en B:
+
+```bash
+cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.cluster_guide
+```
+
+Pak op de witness dezelfde [release](installatie.md) uit en voer dit uit in die map. De witness heeft een
+actieve UFW-firewall nodig die je SSH-verbinding toelaat:
+
+```bash
+sudo python3 -m scripts.deploy.cluster_guide
+```
+
+**1. Certificaten en sleutels.** De servers hoeven elkaar niet via SSH te bereiken. Elke server toont
+een tekstblok dat je op de volgende plakt, met de regels `BEGIN` en `END` erbij.
+
+| Voer het uit op | Dit gebeurt er | Plakken |
+| --- | --- | --- |
+| A | Maakt de certificaataanvraag | Nog niets |
+| Witness | Installeert de witnessdienst en ondertekent de aanvraag | Het blok van A |
+| B | Maakt een eigen sleutel voor deze uitwisseling | Nog niets |
+| A | Bewaart het certificaat en maakt de clustersleutel | De blokken van de witness en B |
+| B | Bewaart het certificaat en de clustersleutel | Het tweede blok van A |
+
+Het laatste blok bevat de sleutels van het cluster. Het is versleuteld en alleen B kan het lezen. Heb
+je het venster gesloten? Voer het commando op A uit met `--keys` om het blok opnieuw te zien.
+
+**2. Fencing.** Plan een onderhoudsvenster. B gaat meteen door met deze stap; voer het commando op A
+uit als B klaar is. Elke node:
+
+1. vraagt om het [API-token van Proxmox](#fencingtoegang-op-proxmox) waarmee de andere VM kan worden
+   uitgeschakeld, en bewaart het alleen als Proxmox het bevestigt;
+2. vraagt je de naam van de andere node te typen en schakelt die node dan uit, alsof de stroom uitvalt;
+3. wacht tot je die VM weer hebt gestart in Proxmox.
+
+**3. Activeren.** Begin op de node die het gedeelde adres **niet** heeft. Die toont een blok dat vijf
+minuten geldig is. Plak het op de andere node en voer het commando daarna nog eens uit op de eerste
+node. Beide nodes wachten op elkaar en ronden de installatie af. De proxy is een of twee minuten onbereikbaar.
+
+**Onderbroken?** Voer het commando opnieuw uit: het gaat verder waar het stopte. Als de installatie
+klaar is, toont het de status van het cluster. Weigert het verder te gaan, dan noemt het de reden; los
+die eerst op en start Keepalived niet zelf.
 
 De controles in de console gaan over één node en verlopen na 90 seconden. Ze tonen wat klaar is,
 maar vervangen de test niet waarin je echt een node uitschakelt.
+
+## De losse stappen
+
+Het commando hierboven doet dit allemaal voor je. Gebruik deze stappen om te bekijken wat er gebeurt,
+of om een installatie te herstellen waarmee het commando niet verder wil.
 
 ### Het plan controleren vanaf de opdrachtregel
 
