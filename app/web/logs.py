@@ -253,9 +253,8 @@ def identify_health_checks(records):
 
 
 def policy():
-    return dict(auditDays=bounded_setting('AUDIT_LOG_RETENTION_DAYS', 30),
-                managementDays=bounded_setting('LOG_RETENTION_DAYS', 30),
-                trafficDays=bounded_setting('PROXY_TRAFFIC_RETENTION_DAYS', 7),
+    audit, management, traffic = (int(console_settings.live.shown(name)) for name in console_settings.RETENTION)
+    return dict(auditDays=audit, managementDays=management, trafficDays=traffic,
                 auditMaxBytes=bounded_setting('AUDIT_LOG_MAX_BYTES', 2097152, 65536, 104857600),
                 auditBackups=bounded_setting('AUDIT_LOG_BACKUP_COUNT', 5, 1, 50),
                 managed=os.getenv('PROXYPERMIT_MANAGED_LOGGING') == 'true')

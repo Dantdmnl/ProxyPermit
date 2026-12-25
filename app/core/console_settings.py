@@ -49,7 +49,11 @@ RANGES = {
     'AUTH_LOGIN_WINDOW_SECONDS': (10, 86400),
     'AUTH_LOGIN_LOCKOUT_SECONDS': (10, 86400),
     'AUTH_LOGIN_MAX_LOCKOUT_SECONDS': (10, 604800),
+    'AUDIT_LOG_RETENTION_DAYS': (1, 3650),
+    'LOG_RETENTION_DAYS': (1, 3650),
+    'PROXY_TRAFFIC_RETENTION_DAYS': (1, 3650),
 }
+RETENTION = ('AUDIT_LOG_RETENTION_DAYS', 'LOG_RETENTION_DAYS', 'PROXY_TRAFFIC_RETENTION_DAYS')
 SWITCH = _one_of('true', 'false')
 # Settings that a running console applies at once, with their default value.
 LIVE = {
@@ -64,6 +68,10 @@ LIVE = {
     'AUDIT_ENTRY_MODE': (_one_of('hash', 'preview', 'full'), 'hash'),
     'PRIVACY_CONTACT': (_contact, ''),
     'PRIVACY_POLICY_URL': (_link, ''),
+    # Applied by the hourly retention services, not by the console itself.
+    'AUDIT_LOG_RETENTION_DAYS': (_number('AUDIT_LOG_RETENTION_DAYS'), '30'),
+    'LOG_RETENTION_DAYS': (_number('LOG_RETENTION_DAYS'), '30'),
+    'PROXY_TRAFFIC_RETENTION_DAYS': (_number('PROXY_TRAFFIC_RETENTION_DAYS'), '7'),
 }
 VALID = {'UPDATE_CHECK': SWITCH, 'UPDATE_SOURCE': _source, **{name: valid for name, (valid, _) in LIVE.items()}}
 
@@ -133,7 +141,7 @@ class Live:
         """The value in use, as the console shows it; an unusable value in .env means the default."""
         valid, default = LIVE[name]
         value = self.get(name, default).strip()
-        if name in RANGES:
+        if name in RANGES and name not in RETENTION:
             try:
                 return str(min(max(int(value), RANGES[name][0]), RANGES[name][1]))
             except ValueError:

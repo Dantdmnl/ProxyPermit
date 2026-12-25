@@ -116,6 +116,7 @@ instellingen zonder toegang tot de server:
 | IP-adressen in logs en van aanmeldingen | `LOG_IP_MODE`, `SIGNIN_IP_MODE` | Zie [logging](logging.md#aanmeldingen-en-ip-adressen) |
 | Filterregels in het auditlogboek | `AUDIT_ENTRY_MODE` | Een code in plaats van de regel |
 | Privacycontact en adres van het beleid | `PRIVACY_CONTACT`, `PRIVACY_POLICY_URL` | Leeg |
+| Auditlog, beheerlogs, proxyverkeer (dagen) | `AUDIT_LOG_RETENTION_DAYS`, `LOG_RETENTION_DAYS`, `PROXY_TRAFFIC_RETENTION_DAYS` | 30, 30 en 7 dagen |
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
 ![Inlogbeveiliging en privacy wijzigen](../assets/nl/server-settings.png){ loading=lazy width="496" height="936" }
@@ -123,16 +124,14 @@ instellingen zonder toegang tot de server:
 </figure>
 
 Een wijziging werkt direct, vraagt om je wachtwoord en eventueel 2FA, en komt in het
-auditlogboek. Bestaande logregels blijven zoals ze zijn.
+auditlogboek. Bestaande logregels blijven zoals ze zijn, behalve als je de
+bewaartermijn verkort: de opschoning verwijdert de oudere dan binnen een uur definitief.
 
 Een instelling die je hier wijzigt, gaat vóór dezelfde naam in `/etc/proxypermit/.env`; de
 andere blijven dat bestand volgen. De keuzes staan in `console-settings.json`, naast de
 sessiestatus in de datamap van ProxyPermit. Terug naar `.env`? Dan verwijdert een
 OS-beheerder dat bestand. Dat zet ook de [updateserver](#updatemelding) terug. Bij HA heeft
 elke node zijn eigen instellingen.
-
-Bewaartermijnen staan hier niet bij: die veranderen ook timers en journallimieten, en
-daarvoor is een [installerupgrade](logging.md#instellen-en-controleren) nodig.
 
 ## Je eigen huisstijl gebruiken
 
@@ -400,7 +399,7 @@ bestand met de configuratie van deze node:
 | Meldingen | Alleen in een versleutelde back-up, met het mailwachtwoord en webhookadres | Ja |
 | Koppelingen | Alleen in een versleutelde back-up: bedrijfsaccount, RADIUS, toegang voor Prometheus en de centrale logserver, met hun geheimen | Ja |
 | Gebruikers en rollen | Alleen in een versleutelde back-up, met wachtwoordhashes en 2FA-sleutels | Ja |
-| Serverinstellingen | Overdraagbare keuzes uit `.env`, zoals bewaartermijnen en aanmeldlimieten | De updateserver, inlogbeveiliging en privacy; voor de rest toont de console de regels die je instelt |
+| Serverinstellingen | Overdraagbare keuzes uit `.env`, zoals bewaartermijnen en aanmeldlimieten | De updateserver, inlogbeveiliging, bewaartermijnen en privacy; voor de rest toont de console de regels die je instelt |
 
 **Versleuteld met een wachtwoordzin** beveiligt het hele bestand met een wachtwoordzin van
 minstens 12 tekens (scrypt en AES-256-GCM). Bewaar de wachtwoordzin apart: zonder kan

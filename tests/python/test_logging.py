@@ -9,10 +9,13 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from app.core.audit import SharedAuditHandler, audit_lock, audit_paths, open_audit, prune_audit
+from app.runtime import log_retention
 from app.web import logs
+from scripts.deploy import journal_retention, logging_policy
 from scripts.deploy.logging_policy import assets
 
 
@@ -575,6 +578,69 @@ class LoggingTests(unittest.TestCase):
         with patch.dict(os.environ, TINYPROXY_CONFIG_PATH=str(config)):
             with self.assertRaisesRegex(ValueError, 'custom Tinyproxy logfile'):
                 logs.proxy_file_records(self.now - 100, self.now, 100)
+
+    def test_the_audit_cleanup_follows_the_console_and_stops_at_a_damaged_file(self):
+        saved = self.path.with_name('console-settings.json')
+        with patch.dict(os.environ, SESSION_STATE_FILE=str(self.path.with_name('session.json')), AUDIT_LOG_PATH=str(self.path)):
+            self.assertEqual(log_retention.retention_days(), 30)
+            saved.write_text('{"AUDIT_LOG_RETENTION_DAYS": "90"}')
+            self.write(self.path, [self.entry('old', 100), self.entry('kept', 60)])
+            with patch('builtins.print'):
+                log_retention.main()
+            self.assertEqual([json.loads(line)['id'] for line in self.path.read_text().splitlines()], ['kept'])
+            # The console cleans up as well, when it writes a record.
+            def write(text):
+                handler = SharedAuditHandler(self.path, encoding='utf-8', delay=True)
+                handler.emit(logging.makeLogRecord(dict(msg=json.dumps(self.entry(text)), levelno=logging.INFO, levelname='INFO')))
+                return [json.loads(line)['id'] for line in self.path.read_text().splitlines()]
+            self.assertEqual(write('new'), ['kept', 'new'])
+            saved.write_text('{')
+            before = self.path.read_text()
+            with self.assertRaises(ValueError):
+                log_retention.main()
+            self.assertEqual(self.path.read_text(), before)
+            with patch.object(logging.getLogger('proxypermit.audit'), 'error') as reported:
+                self.assertEqual(write('newer'), ['kept', 'new', 'newer'])
+            reported.assert_called_once()
+
+    def test_journal_periods_from_the_console(self):
+        policy = self.path.with_name('policy.conf')
+        values = dict(LOG_RETENTION_DAYS='90', PROXY_TRAFFIC_RETENTION_DAYS='7')
+        with patch.object(logging_policy, 'choices', side_effect=lambda _: dict(values)), patch.object(journal_retention.subprocess, 'run') as run, \
+                patch.object(logging_policy, 'journal_policy', side_effect=lambda name, age, budget: (policy if name == 'proxypermit' else policy.with_name('absent'), logging_policy.MARKER + str(age))), \
+                patch.object(logging_policy, 'write_asset', side_effect=lambda path, content: path.write_text(content)), patch('sys.stderr'):
+            def commands():
+                run.reset_mock()
+                self.assertEqual(journal_retention.main(), 0)
+                return [call.args[0] for call in run.call_args_list]
+            clean = [['journalctl', '--namespace=proxypermit', '--rotate', '--vacuum-time=90d', '--vacuum-size=100M'],
+                     ['journalctl', '--namespace=proxypermit-traffic', '--rotate', '--vacuum-time=7d', '--vacuum-size=32M']]
+            policy.write_text(logging_policy.MARKER + '30')
+            self.assertEqual(commands(), [['systemctl', 'restart', 'systemd-journald@proxypermit.service'], *clean])
+            self.assertEqual(policy.read_text(), logging_policy.MARKER + '90')
+            self.assertEqual(commands(), clean)
+            policy.write_text('# Written by an administrator')
+            self.assertEqual(commands(), clean)
+            values['LOG_RETENTION_DAYS'] = '0'
+            run.reset_mock()
+            self.assertEqual(journal_retention.main(), 1)
+            run.assert_not_called()
+
+    @unittest.skipIf(os.name == 'nt', 'The service account is a POSIX account.')
+    def test_the_installer_keeps_the_periods_from_the_console(self):
+        import pwd  # pylint: disable=import-error
+        saved, state = self.path.with_name('console-settings.json'), dict(SESSION_STATE_FILE=str(self.path.with_name('session.json')), LOG_RETENTION_DAYS='30')
+        account = SimpleNamespace(pw_uid=os.getuid())  # pylint: disable=no-member
+        with patch.object(pwd, 'getpwnam', return_value=account):
+            self.assertEqual(logging_policy.choices(state), state)
+            saved.write_text('{"LOG_RETENTION_DAYS": "365", "LOG_IP_MODE": "full"}')
+            saved.chmod(0o600)
+            self.assertEqual(logging_policy.choices(state), dict(state, LOG_RETENTION_DAYS='365'))
+            account.pw_uid += 1
+            with self.assertRaisesRegex(ValueError, 'nothing was removed'):
+                logging_policy.choices(state)
+        with patch.object(pwd, 'getpwnam', side_effect=KeyError):
+            self.assertEqual(logging_policy.choices(state), state)
 
     def test_managed_policies_scope_journals_and_do_not_modify_global_retention(self):
         generated = assets('/opt/proxypermit/releases/fixture', {})

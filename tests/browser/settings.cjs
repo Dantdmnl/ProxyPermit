@@ -1357,6 +1357,7 @@ async function checkServerSettings(page, base) {
         await field('AUTH_LOGIN_MAX_ATTEMPTS').fill('7');
         await field('AUTH_LOGIN_MAX_LOCKOUT_SECONDS').fill('1');
         await field('LOG_IP_MODE').selectOption('full');
+        await field('LOG_RETENTION_DAYS').fill('60');
         await field('password').fill(password);
         await page.keyboard.press('Enter');
         await page.locator('#serverSettingsError').filter({ hasText: words.short }).waitFor();
@@ -1372,7 +1373,9 @@ async function checkServerSettings(page, base) {
         if (process.env.PP_SERVER_SHOT) await card.screenshot({ path: `${process.env.PP_SERVER_SHOT}-card-${locale}.png` });
         // Back to the starting values; an untouched form then closes without a question.
         await page.locator('#serverSettingsOpen').click();
+        assert.equal(await field('LOG_RETENTION_DAYS').inputValue(), '60');
         await field('AUTH_LOGIN_MAX_ATTEMPTS').fill('5');
+        await field('LOG_RETENTION_DAYS').fill('30');
         await field('LOG_IP_MODE').selectOption('masked');
         await field('password').fill(password);
         await page.keyboard.press('Enter');
@@ -1556,7 +1559,7 @@ async function main() {
         writeFileSync(config, `Port 3128\nAllow 127.0.0.1\nFilter "${filter.replaceAll('\\', '/')}"\nFilterType ere\n`);
         processHandle = spawn(python, ['-m', 'flask', '--app', 'wsgi:app', 'run', '--port', String(port)], {
             cwd: root, stdio: 'ignore', env: {
-                ...process.env, FLASK_SECRET_KEY: 'playwright-isolated-fixture', ENABLE_AUTH: 'true',
+                ...process.env, FLASK_SECRET_KEY: 'playwright-isolated-fixture', ENABLE_AUTH: 'true', PROXYPERMIT_MANAGED_LOGGING: 'true',
                 UPDATE_CHECK: 'false', UPDATE_CHECK_CACHE: file('update-check.json'),
                 AUTH_ACCOUNTS_FILE: accounts, ENABLE_RADIUS: 'false', SESSION_COOKIE_SECURE: 'false',
                 MANAGER_SCHEME: 'http', DEPLOYMENT_MODE: 'standalone', DEMO_MODE: 'true',

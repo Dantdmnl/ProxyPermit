@@ -33,7 +33,7 @@ from app.core import cluster, cluster_setup
 from app.core.ha import ha_firewall_rules, ha_topology
 from app.web.ha_network import discover_network
 from scripts.deploy.install_terminal import InstallTerminal, Phases, ReleaseCheckProgress
-from scripts.deploy.logging_policy import FEATURES, FEATURE_UNITS, MARKER as LOGGING_MARKER, assets as logging_assets, write_asset as write_logging_asset
+from scripts.deploy.logging_policy import FEATURES, FEATURE_UNITS, MARKER as LOGGING_MARKER, assets as logging_assets, choices as logging_choices, write_asset as write_logging_asset
 from app.runtime import policy_recovery
 from scripts.deploy.cluster_status import MARKER as CLUSTER_STATUS_MARKER, VIP_RELEASE, assets as cluster_status_assets
 
@@ -1007,7 +1007,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             path = Path(legacy_values[key]) if legacy_values.get(key) else None
             if path and path.is_file():
                 transaction.track(path)
-    log_assets = logging_assets(release, {**legacy_values, 'DEPLOYMENT_MODE': plan['mode']}) if managed else {}
+    log_assets = logging_assets(release, {**logging_choices(legacy_values), 'DEPLOYMENT_MODE': plan['mode']}) if managed else {}
     if cluster_upgrade:
         # The cluster owns all Keepalived configuration, including drop-ins.
         log_assets = {path: content for path, content in log_assets.items() if 'keepalived.service.d' not in path.parts}

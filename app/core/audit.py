@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from . import console_settings
 from .files import file_lock
 from .tinyproxy import atomic_write
 
@@ -20,6 +21,13 @@ def bounded_setting(name, default, minimum=1, maximum=3650):
         return value if minimum <= value <= maximum else default
     except ValueError:
         return default
+
+
+def retention_days():
+    """The period chosen in the console goes before .env. A damaged file stops the cleanup: deleted records do not return."""
+    state = os.getenv('SESSION_STATE_FILE', '/var/lib/proxypermit/session-state.json')
+    saved = console_settings.read(console_settings.location(state)).get('AUDIT_LOG_RETENTION_DAYS')
+    return int(saved) if saved else bounded_setting('AUDIT_LOG_RETENTION_DAYS', 30)
 
 
 def record_time(value):
@@ -84,7 +92,7 @@ def open_audit(path):
 
 def prune_audit(path, days=None, now=None):
     """Remove expired records even from quiet active files, under the writer lock."""
-    days = days or bounded_setting('AUDIT_LOG_RETENTION_DAYS', 30)
+    days = days or retention_days()
     cutoff = (time.time() if now is None else now) - days * 86400
     removed = 0
     max_bytes = bounded_setting('AUDIT_LOG_MAX_BYTES', 2097152, 65536, 104857600)
@@ -155,8 +163,12 @@ class SharedAuditHandler(RotatingFileHandler):
     def emit(self, record):
         try:
             if time.time() - self.last_cleanup >= 3600:
-                prune_audit(self.baseFilename)
                 self.last_cleanup = time.time()
+                try:
+                    prune_audit(self.baseFilename)
+                except (OSError, TimeoutError, ValueError):
+                    # The new record matters more than the cleanup, which the retention service reports as well.
+                    logging.getLogger('proxypermit.audit').error('Audit cleanup failed. Check audit storage and the saved console settings.')
             with audit_lock(self.baseFilename):
                 try:
                     super().emit(record)

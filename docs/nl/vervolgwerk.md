@@ -19,7 +19,7 @@ datums en de volgorde kan veranderen.
 | [Auditregels naar een ander systeem sturen](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Beveiligde HA](#beveiligde-ha) | Experimenteel |
 | [Geplande back-ups](#back-ups-en-instellingen) | Gebouwd, gepland voor 1.5 |
-| [Meer instellingen in de console](#back-ups-en-instellingen) | Gepland |
+| [Bewaartermijnen in de console](#back-ups-en-instellingen) | Gebouwd, gepland voor 1.5 |
 | [Abonneren op filterlijsten](#geabonneerde-filterlijsten) | Gebouwd, gepland voor 1.5 |
 | [Van http:// naar https://](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Accounts tussen nodes synchroniseren](#later-te-onderzoeken) | In onderzoek |
@@ -64,8 +64,8 @@ als het netwerk ertussen uitvalt.
 
 - [x] **Geplande back-ups:** [maak regelmatig een versleutelde back-up](beheer.md#automatisch-back-ups-maken) en
   bewaar die op een ander systeem. Gebouwd, gepland voor 1.5.
-- [ ] **Bewaartermijnen en andere instellingen:** wijzig ze in de console in plaats van in
-  `.env`.
+- [x] **Bewaartermijnen:** [kies in de console](beheer.md#inlogbeveiliging-en-privacy) hoelang logs blijven
+  staan. Gebouwd, gepland voor 1.5.
 
 Je kunt nu al zelf [een node back-uppen en terugzetten](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
 

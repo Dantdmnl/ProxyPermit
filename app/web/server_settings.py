@@ -50,7 +50,8 @@ def register_server_settings(app, requires_auth, audit, *, settings_path):
             app.logger.exception('The server settings could not be saved.')
             return jsonify(error='The settings could not be saved. Review the system log.'), 500
         if changed:
-            audit('server_settings_changed', 'warning' if values['AUTH_LOGIN_RATE_LIMIT_ENABLED'] == 'false' else 'info',
+            shorter = any(int(changed[name]) < int(before[name]) for name in console_settings.RETENTION if name in changed)
+            audit('server_settings_changed', 'warning' if shorter or values['AUTH_LOGIN_RATE_LIMIT_ENABLED'] == 'false' else 'info',
                   settings=' '.join(f'{name}={value}' for name, value in changed.items() if not name.startswith('PRIVACY_'))
                   or 'privacy notice')
         return jsonify(success=True)
