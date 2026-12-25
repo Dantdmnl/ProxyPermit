@@ -13,6 +13,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
 | Protected HA: rule changes while the proxy is in use | Two nodes and a witness on Proxmox | [Passed after a correction](#25-december-2026-rule-changes-on-a-protected-ha-pair) |
 | Filter lists, automatic backups and other functions of 1.5 | Ubuntu server, OpenSSH and Nextcloud | [Passed after corrections](#25-december-2026-filter-lists-backups-and-other-functions-of-15-on-a-server) |
+| Shared accounts, filter lists and failover with 1.5 | Two nodes and a witness on Proxmox | [Passed](#25-december-2026-15-on-a-protected-ha-pair) |
 | Protected HA: failure of Pacemaker | Two nodes and a witness on Proxmox | [Passed after a correction](#24-december-2026-pacemaker-stops-while-a-node-has-the-vip) |
 | Protected HA: failover, power loss, expired certificate | The same Proxmox lab | [Passed](#23-december-2026) |
 
@@ -42,6 +43,22 @@ Tinyproxy 1.11.3. The timers of the installation did the work.
 
 These runs found faults that the builds after them fix: the audit log ignored a longer
 period, and a failed SFTP connection did not show the real reason.
+
+## 25 December 2026: 1.5 on a protected HA pair
+
+Tested with development builds of 1.5 on the Proxmox lab: two nodes with fencing and a
+witness. Both nodes ran 1.4.4 at the start.
+
+| Check | Result |
+| --- | --- |
+| Upgrade A, then B | Each node took about 5 minutes; rules kept synchronizing while A had 1.5 and B still 1.4.4 |
+| Synchronize accounts, turned on for B only | B reported that A does not share its accounts yet |
+| Synchronize accounts, turned on for both nodes | Accounts of A were on B within a minute; an account of B with the same name stayed as it was |
+| Change a role or remove an account on A | B followed; the removed account could no longer sign in there |
+| Sign in on B with an account of A while A was switched off | Passed |
+| Accept a filter list with 4,265 rules on A | The same filter file on B; lists can be managed on A only |
+| Measurements and the audit log to a log server, on both nodes | Passed; without the token, `/metrics` answers with 404 |
+| Switch off A while it has the VIP | A was fenced, and B served clients after 11.6 seconds |
 
 ## 25 December 2026: the audit log on a central log server
 
@@ -135,7 +152,7 @@ with a private certificate.
 | Tinyproxy stopped | `proxypermit_check_ok{check="proxy"}` became 0; the other measurements continued |
 | Another token on the monitoring server | Refused; `up` became 0 |
 
-Not tested on an HA pair yet.
+The [trial on an HA pair](#25-december-2026-15-on-a-protected-ha-pair) also covered these measurements.
 
 ## 24 December 2026: company sign-in with Keycloak and RADIUS with FreeRADIUS
 

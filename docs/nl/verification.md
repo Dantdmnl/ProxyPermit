@@ -13,6 +13,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
 | Beveiligde HA: regelwijzigingen terwijl de proxy in gebruik is | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-regelwijzigingen-op-een-beveiligd-ha-paar) |
 | Filterlijsten, automatische back-ups en andere functies van 1.5 | Ubuntu-server, OpenSSH en Nextcloud | [Geslaagd na correcties](#25-december-2026-filterlijsten-back-ups-en-andere-functies-van-15-op-een-server) |
+| Gedeelde accounts, filterlijsten en overname met 1.5 | Twee nodes en een witness op Proxmox | [Geslaagd](#25-december-2026-15-op-een-beveiligd-ha-paar) |
 | Beveiligde HA: uitval van Pacemaker | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#24-december-2026-pacemaker-stopt-terwijl-een-node-het-vip-heeft) |
 | Beveiligde HA: overname, stroomuitval, verlopen certificaat | Hetzelfde Proxmox-lab | [Geslaagd](#23-december-2026) |
 
@@ -42,6 +43,22 @@ Tinyproxy 1.11.3. De timers van de installatie deden het werk.
 
 Deze rondes vonden fouten die in de versies erna zijn opgelost: het auditlog negeerde een
 langere bewaartermijn, en een mislukte SFTP-verbinding toonde niet de echte reden.
+
+## 25 december 2026: 1.5 op een beveiligd HA-paar
+
+Getest met ontwikkelversies van 1.5 op het Proxmox-lab: twee nodes met fencing en een
+witness. Beide nodes draaiden aan het begin 1.4.4.
+
+| Controle | Resultaat |
+| --- | --- |
+| A bijwerken, daarna B | Ongeveer 5 minuten per node; regels bleven synchroniseren terwijl A 1.5 had en B nog 1.4.4 |
+| Accounts synchroniseren, alleen op B aangezet | B meldde dat A zijn accounts nog niet deelt |
+| Accounts synchroniseren, op beide nodes aangezet | Accounts van A stonden binnen een minuut op B; een account van B met dezelfde naam bleef zoals het was |
+| Een rol wijzigen of een account verwijderen op A | B volgde; het verwijderde account kon daar niet meer inloggen |
+| Op B inloggen met een account van A terwijl A uit stond | Geslaagd |
+| Een filterlijst met 4.265 regels accepteren op A | Hetzelfde filterbestand op B; lijsten beheer je alleen op A |
+| Meetwaarden en het auditlog naar een logserver, op beide nodes | Geslaagd; zonder het token antwoordt `/metrics` met 404 |
+| A uitschakelen terwijl die het VIP heeft | A werd afgesloten met fencing, en B bediende clients na 11,6 seconden |
 
 ## 25 december 2026: het auditlog op een centrale logserver
 
@@ -137,7 +154,7 @@ een eigen certificaat.
 | Tinyproxy gestopt | `proxypermit_check_ok{check="proxy"}` werd 0; de andere meetwaarden liepen door |
 | Een ander token op de monitoringserver | Geweigerd; `up` werd 0 |
 
-Nog niet getest op een HA-paar.
+De [proef op een HA-paar](#25-december-2026-15-op-een-beveiligd-ha-paar) omvatte ook deze meetwaarden.
 
 ## 24 december 2026: bedrijfslogin met Keycloak en RADIUS met FreeRADIUS
 
