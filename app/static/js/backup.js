@@ -105,7 +105,7 @@
         });
     });
 
-    const names = { rules: t('Filterregels'), proxy: t('Proxyconfiguratie'), branding: t('House style'), notifications: t('Notifications'), accounts: t('Gebruikers en rollen'), settings: t('Server settings') };
+    const names = { rules: t('Filterregels'), lists: t('Filter lists'), proxy: t('Proxyconfiguratie'), branding: t('House style'), notifications: t('Notifications'), accounts: t('Gebruikers en rollen'), settings: t('Server settings') };
     const boxes = () => [...parts.querySelectorAll('input[type=checkbox]')];
     const chosen = () => boxes().filter(box => box.checked).map(box => box.value);
 
@@ -124,6 +124,11 @@
             for (const [key, label] of [['added', t('Added')], ['removed', t('Removed')], ['changed', t('Changed')]]) {
                 if (value[key].length) box.append(element('p', '', label + ': ' + value[key].join(', ')));
             }
+        } else if (name === 'lists') {
+            for (const [key, label] of [['added', t('Added')], ['removed', t('Removed')], ['edited', t('Changed')]]) {
+                if (value[key].length) box.append(element('p', '', label + ': ' + value[key].join(', ')));
+            }
+            box.append(element('p', '', I18n.msg`Exclusions in the backup: ${value.exclusions}`), element('p', '', t('New lists wait for your review after the first download.')));
         } else if (name === 'settings') {
             for (const [lines, text] of [[value.own, t('The console restores these settings:')],
                 [value.lines, t('The console cannot change these. Set them in the .env file of this server and restart ProxyPermit:')]]) {
@@ -154,7 +159,7 @@
         review = data;
         const made = new Intl.DateTimeFormat(I18n.tag, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(data.created));
         find('restoreOrigin').textContent = I18n.msg`Made on ${made} on ${data.node} with version ${data.version}.`;
-        parts.replaceChildren(...['rules', 'proxy', 'branding', 'notifications', 'accounts', 'settings'].filter(name => data.parts[name]).map(name => {
+        parts.replaceChildren(...['rules', 'lists', 'proxy', 'branding', 'notifications', 'accounts', 'settings'].filter(name => data.parts[name]).map(name => {
             const value = data.parts[name];
             const row = element('div', 'restore-part');
             const label = element('label');

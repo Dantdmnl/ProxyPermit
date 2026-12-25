@@ -33,12 +33,14 @@ class SourceTests(unittest.TestCase):
         self.store = FilterSources(directory.name, '1.5.0')
 
     def save(self, *items, exclusions=(), limit=20000, night=False):
-        return self.store.write(dict(limit=limit, night=night, sources=list(items), exclusions=[dict(name=name, parents=parents) for name, parents in exclusions]))
+        saved = self.store.write(dict(limit=limit, night=night, sources=list(items), exclusions=[dict(name=name, parents=parents) for name, parents in exclusions]))
+        self.store.tidy()
+        return saved
 
     def accept(self, item, text):
         entry = self.store.refresh(item, fetch=answer(text))
         if entry.get('waiting'):
-            self.store.decide(item['id'], 'accept', entry['waiting']['digest'])
+            self.store.decide(item, 'accept', entry['waiting']['digest'])
 
     def names(self, kind='block'):
         return sorted(self.store.combine(kind)[0])
@@ -76,8 +78,8 @@ class SourceTests(unittest.TestCase):
         self.assertEqual((entry['waiting']['reason'], entry['waiting']['count'], entry['skipped']), ('first', 1, 1))
         self.assertEqual(self.names(), [])
         with self.assertRaises(ListError):
-            self.store.decide(item['id'], 'accept', 'another')
-        self.store.decide(item['id'], 'accept', entry['waiting']['digest'])
+            self.store.decide(item, 'accept', 'another')
+        self.store.decide(item, 'accept', entry['waiting']['digest'])
         self.assertEqual(self.names(), ['ads.example'])
 
     def test_small_changes_of_a_blocklist_apply_and_large_ones_wait(self):
@@ -90,7 +92,7 @@ class SourceTests(unittest.TestCase):
         self.assertEqual((entry['waiting']['reason'], entry['waiting']['removed']), ('large', 510))
         self.assertEqual(len(self.names()), 1010)
         # A rejected version does not come back until the list changes again.
-        self.store.decide(item['id'], 'reject', entry['waiting']['digest'])
+        self.store.decide(item, 'reject', entry['waiting']['digest'])
         self.assertNotIn('waiting', self.store.refresh(item, fetch=answer(many(500))))
         self.assertIn('waiting', self.store.refresh(item, fetch=answer(many(501))))
         self.assertEqual(len(self.names()), 1010)
@@ -124,16 +126,16 @@ class SourceTests(unittest.TestCase):
         self.accept(item, 'a.example')
         self.store.refresh(item, fetch=answer('a.example\nwrong.example'))
         self.assertEqual(self.names(), ['a.example', 'wrong.example'])
-        self.store.decide(item['id'], 'previous')
+        self.store.decide(item, 'previous')
         self.assertEqual(self.names(), ['a.example'])
         self.assertNotIn('waiting', self.store.refresh(item, fetch=answer('a.example\nwrong.example')))
         entry = self.store.refresh(item, fetch=answer('a.example\nwrong.example\nb.example'))
         self.assertEqual(entry['waiting']['reason'], 'hold')
-        self.store.decide(item['id'], 'accept', entry['waiting']['digest'])
+        self.store.decide(item, 'accept', entry['waiting']['digest'])
         self.store.refresh(item, fetch=answer('a.example\nb.example'))
         self.assertEqual(self.names(), ['a.example', 'b.example'])
         with self.assertRaises(ListError):
-            self.store.decide('ffffffffffff', 'previous')
+            self.store.decide(source(id='ffffffffffff'), 'previous')
 
     def test_exclusions_win_and_an_unsolved_conflict_gives_the_least_access(self):
         block, allow = source(), source(id='ba9876543210', url='https://lists.example/allow.txt', kind='allow', automatic=False)
@@ -194,8 +196,10 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(len(self.store.due(2000000 + 3600)), 1)
 
     def test_automatic_refreshes_stay_in_the_night(self):
-        self.save(source(hours=1), night=True)
-        day = datetime(2026, 6, 1).timestamp()
+        item, day = source(hours=1), datetime(2026, 6, 1).timestamp()
+        self.save(item, night=True)
+        self.assertTrue(self.store.due(day + 12 * 3600))  # A new list comes in by day; its first version waits anyway.
+        self.store.refresh(item, now=day - 86400, fetch=answer('ads.example'))
         self.assertEqual([hour for hour in range(24) if self.store.due(day + hour * 3600)], [1, 2, 3, 4])
 
     def test_validators_are_only_sent_for_the_same_list(self):

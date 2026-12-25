@@ -27,6 +27,7 @@
                 <fieldset id="backupContents" class="choice-list"><legend>{{ _('Contents') }}</legend>
                     {% for value, label, note in (
                         ('rules', _('Filterregels'), _('The complete list with descriptions')),
+                        ('lists', _('Filter lists'), _('Their addresses, options and exclusions; not the domains')),
                         ('proxy', _('Proxyconfiguratie'), _('Filter mode, allowed networks and other shared settings')),
                         ('branding', _('House style'), _('Name, logo and colour')),
                         ('settings', _('Server settings'), _('Update server, sign-in protection, retention and privacy')),

@@ -184,6 +184,7 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/proxypermit-browser/node_modules" PP_TEST_PYTHON="$(command -v python)" node tests/browser/settings.cjs
           NODE_PATH="$RUNNER_TEMP/proxypermit-browser/node_modules" PP_TEST_PYTHON="$(command -v python)" node tests/browser/company.cjs
           NODE_PATH="$RUNNER_TEMP/proxypermit-browser/node_modules" PP_TEST_PYTHON="$(command -v python)" node tests/browser/radius.cjs
+          NODE_PATH="$RUNNER_TEMP/proxypermit-browser/node_modules" PP_TEST_PYTHON="$(command -v python)" node tests/browser/filter-lists.cjs
           NODE_PATH="$RUNNER_TEMP/proxypermit-browser/node_modules" PP_TEST_PYTHON="$(command -v python)" node tests/browser/ha-security.cjs
 
       - name: Verify documentation screenshots and gallery

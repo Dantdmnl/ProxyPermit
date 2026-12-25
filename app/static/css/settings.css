@@ -291,7 +291,7 @@
 #metricsMessage[data-state="error"] { color: var(--danger, #923428); }
 
 /* Filter lists */
-.lists-message { max-width: 850px; margin: 0 0 12px; }
+.lists-message { position: sticky; z-index: 5; top: 12px; max-width: 850px; margin: 0 0 12px; padding: 10px 14px; background: var(--field, #f6f8f9); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 2px 8px rgb(0 0 0 / 8%); }
 .lists-message:empty { display: none; }
 .lists-message[data-state="error"] { color: var(--danger, #923428); }
 .settings-badge[data-state="success"] { color: #195341; background: #e7f5ee; }

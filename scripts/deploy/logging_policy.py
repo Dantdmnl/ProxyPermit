@@ -106,7 +106,7 @@ def assets(release, values):
         'LogNamespace=proxypermit\nUMask=0027\nPrivateTmp=true\nProtectHome=true\nTimeoutStartSec=900\n')
     result[Path('/etc/systemd/system/proxypermit-filter-lists.timer')] = MARKER + (
         '[Unit]\nDescription=Look for ProxyPermit filter lists to refresh\n'
-        '[Timer]\nOnBootSec=3min\nOnUnitInactiveSec=10min\nAccuracySec=1min\nRandomizedDelaySec=2min\n'
+        '[Timer]\nOnCalendar=*:0/10\nRandomizedDelaySec=2min\n'
         '[Install]\nWantedBy=timers.target\n')
     for name in ('audit', 'journal'):
         result[Path(f'/etc/systemd/system/proxypermit-{name}-retention.timer')] = MARKER + (

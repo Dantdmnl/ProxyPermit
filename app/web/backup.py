@@ -15,15 +15,17 @@ from ..core.accounts import load_accounts
 from ..core.files import file_lock
 from ..core.filter_history import MAX_LINES, differences
 from ..core.filter_lists import generated_part, join, own_part
+from ..core.filter_sources import ListError
 from ..core.ha_policy import POLICY, merge_policy, portable_config
 from ..core.tinyproxy import ConfigError, PolicyCompletionError, atomic_write, summary
 from . import proxy
 from .filter_lists import MODE_CHANGE, mode_conflict
+from .filter_lists import obstacle as lists_obstacle
 
 STALE = 'Something changed on this node since the review. Review the backup again.'
 
 
-def register_backup(app, requires_auth, manager, audit, *, accounts_path, branding_path, settings_path, alerts_path, describe):
+def register_backup(app, requires_auth, manager, audit, *, accounts_path, branding_path, settings_path, alerts_path, lists, describe):
     routes = Blueprint('backup', __name__)
 
     @routes.before_request
@@ -46,6 +48,10 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
     def unusable(error):
         return jsonify(error=str(error), passphrase=isinstance(error, backup.PassphraseRequired)), 400
 
+    @routes.errorhandler(ListError)
+    def damaged_lists(error):
+        return jsonify(error=str(error)), 409
+
     def body(*texts):
         data = request.get_json(silent=True)
         if not isinstance(data, dict) or any(not isinstance(data.get(key, ''), str) for key in ('passphrase', *texts)):
@@ -62,7 +68,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
     def live():
         config = proxy.config_store().path.read_text(encoding='utf-8-sig')
         return config, manager.current_content(), branding.read(branding_path()), load_accounts(accounts_path()), saved_settings(), \
-            notifications.read(alerts_path())
+            notifications.read(alerts_path()), lists().settings()
 
     @routes.post('/api/settings/backup')
     @requires_auth
@@ -82,14 +88,16 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                 return error
         try:
             with file_lock(str(manager.whitelist_path) + '.lock'):
-                config, rules, style, accounts, saved, alerts = live()
+                config, rules, style, accounts, saved, alerts, subscribed = live()
                 rules = own_part(rules)
-            document = backup.create(config=config, rules=rules, alerts=alerts, settings={**os.environ, **saved}, style=style,
+            document = backup.create(config=config, rules=rules, lists=subscribed, alerts=alerts, settings={**os.environ, **saved}, style=style,
                                      node=socket.gethostname(), version=__version__, secret=secret, parts=chosen,
                                      accounts={name: backup.account(name, value) for name, value in accounts.items()} if 'accounts' in chosen else {})
             # Prove that the file can be read back before anyone relies on it.
             text = backup.seal(document, data['passphrase'] if secret else None)
             backup.unseal(text, data['passphrase'] if secret else None)
+        except (ListError, backup.BackupError):
+            raise
         except (OSError, TimeoutError, UnicodeError, ConfigError):
             app.logger.exception('The backup could not be made.')
             return jsonify(error='The backup could not be made. Review the system log.'), 500
@@ -133,7 +141,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
 
     def plan(document, state):
         """What restoring each part would do now, and why a part cannot be restored."""
-        config, rules, style, accounts, saved, alerts = state
+        config, rules, style, accounts, saved, alerts, subscribed = state
         parts, omitted = document['parts'], set(document['omitted'])
         obstacle = proxy.policy_obstacle() or (proxy.PENDING_CHANGES if proxy.has_pending_changes(manager.whitelist_path) else None)
         result, merged, merged_accounts, own = {}, config, None, {}
@@ -155,6 +163,11 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                 blocked = None if checks['valid'] else checks['errors'][0]
             result['rules'] = dict(changed=differs(change), blocked=blocked, change=describe(change), needsProxy=not meaning,
                                    total=sum(not line.startswith('#') for line in parts['rules'].splitlines() if line.strip()))
+        if 'lists' in parts:
+            before, after = ({source['id']: source for source in value['sources']} for value in (subscribed, parts['lists']))
+            result['lists'] = dict(changed=parts['lists'] != subscribed, blocked=lists_obstacle(), exclusions=len(parts['lists']['exclusions']),
+                                   added=[after[key]['name'] for key in after if key not in before], removed=[before[key]['name'] for key in before if key not in after],
+                                   edited=[after[key]['name'] for key in after if key in before and after[key] != before[key]])
         if 'settings' in parts:
             own, lines = backup.setting_changes({**os.environ, **saved}, parts['settings'])
             result['settings'] = dict(changed=bool(own), manual=not own, own=[f'{key}={value}' for key, value in own.items()], lines=lines)
@@ -204,7 +217,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         try:
             with file_lock(str(manager.whitelist_path) + '.lock'), file_lock(str(accounts_path()) + '.lock'), \
                     file_lock(str(branding_path()) + '.lock'), file_lock(str(settings_path()) + '.lock'), \
-                    file_lock(str(alerts_path()) + '.lock'):
+                    file_lock(str(alerts_path()) + '.lock'), lists().lock():
                 state = live()
                 if not secrets.compare_digest(data.get('review', ''), fingerprint(document, state)):
                     return jsonify(error=STALE), 409
@@ -216,7 +229,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                     return jsonify(error='These rules were made for another filter mode. Restore the proxy settings as well.'), 409
                 if 'settings' in wanted and parts['settings']['manual']:
                     raise backup.BackupError('Choose what to restore first.')
-                config, rules, style, accounts, saved, alerts = state
+                config, rules, style, accounts, saved, alerts, subscribed = state
                 try:
                     if 'settings' in wanted and parts['settings']['changed']:
                         undo.append(lambda: console_settings.write(settings_path(), saved))
@@ -227,6 +240,9 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                     if 'notifications' in wanted and parts['notifications']['changed']:
                         undo.append(lambda: notifications.write(alerts_path(), alerts))
                         notifications.write(alerts_path(), document['parts']['notifications'])
+                    if 'lists' in wanted and parts['lists']['changed']:
+                        undo.append(lambda: lists().write(subscribed))
+                        lists().write(document['parts']['lists'])
                     if 'accounts' in wanted and parts['accounts']['changed']:
                         undo.append(lambda: atomic_write(accounts_path(), json.dumps(accounts, indent=2)))
                         atomic_write(accounts_path(), json.dumps(targets['accounts'], indent=2))
@@ -251,6 +267,8 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                 if (updated, replaced) != (config, rules):
                     version = manager.record_publication(rules)
                     proxy.record_published_policy(manager.whitelist_path, app.logger)
+                if 'lists' in wanted:
+                    lists().tidy()
         except PolicyCompletionError as failure:
             return jsonify(error=str(failure)), 500
         except ConfigError as failure:
@@ -260,6 +278,9 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
             return jsonify(error='The backup could not be restored. The previous state was kept. Review the system log.'), 500
         audit('backup_restored', parts=' '.join(wanted), origin=document['node'], made=document['created'],
               **({'filter_version': version} if version else {}))
+        if 'lists' in wanted:
+            # A restored list keeps the version this node already accepted; a new one waits for a review.
+            app.extensions['apply_filter_lists']()
         return jsonify(success=True, parts=wanted)
 
     app.register_blueprint(routes)

@@ -7,8 +7,9 @@ from unittest.mock import patch
 
 from werkzeug.security import generate_password_hash
 
-from app.core import backup, branding, console_settings, notifications
+from app.core import backup, branding, console_settings, filter_lists, notifications
 from app.core.filter_history import FilterHistory
+from app.core.filter_sources import FilterSources
 from app.web import manager as main
 
 EVERYTHING = list(backup.PARTS)
@@ -16,6 +17,8 @@ PASSWORD, PASSPHRASE = 'correct-horse-battery', 'a long backup passphrase'
 HASH = generate_password_hash(PASSWORD)
 RULES = '# Office\n^one\\.example(:[0-9]+)?$  # Portal\n'
 ALERTS = dict(notifications.DEFAULT, webhook=dict(url='https://hooks.example.com/hidden-part', format='slack', key='k'))
+LISTS = dict(limit=20000, night=True, exclusions=[dict(name='good.example', parents=None)], sources=[
+    dict(id='0123456789ab', name='Ads', url='https://lists.example/ads.txt', kind='block', hours=24, enabled=True, subdomains=True, automatic=True)])
 STYLE = dict(branding.DEFAULT, name='Voorbeeld')
 
 
@@ -25,7 +28,7 @@ def config(path, extra='', listen='127.0.0.1', mode='Yes'):
 
 
 def document(secret=True, extra='', **changes):
-    values = dict(config=config('/etc/tinyproxy/whitelist.txt', extra), rules=RULES, style=STYLE, alerts=ALERTS, node='proxy-01', version='1.4.4',
+    values = dict(config=config('/etc/tinyproxy/whitelist.txt', extra), rules=RULES, lists=LISTS, style=STYLE, alerts=ALERTS, node='proxy-01', version='1.4.4',
                   settings=dict(AUTH_LOGIN_MAX_ATTEMPTS='3', FLASK_SECRET_KEY='never-export'), secret=secret,
                   accounts=dict(admin=dict(password_hash=HASH, role='admin'), old=dict(password_hash=HASH, role='monitor')))
     return backup.create(**{**values, **changes})
@@ -65,7 +68,7 @@ class BackupFileTests(unittest.TestCase):
                 backup.unseal(foreign)
 
     def test_every_part_of_a_file_is_checked(self):
-        for part, value in (('proxy', 'Listen 0.0.0.0'), ('proxy', 'User root'), ('proxy', 'Allow nonsense!'), ('proxy', None), ('rules', 5),
+        for part, value in (('proxy', 'Listen 0.0.0.0'), ('proxy', 'User root'), ('proxy', 'Allow nonsense!'), ('proxy', None), ('rules', 5), ('lists', []), ('lists', dict(LISTS, limit=1)), ('lists', dict(LISTS, sources=[dict(LISTS['sources'][0], id='../../x')])),
                             ('branding', dict(STYLE, accent='red')), ('settings', []), ('notifications', {}), ('notifications', dict(ALERTS, webhook=dict(url='http://x', format='json'))), ('accounts', {}), ('accounts', {'../x': dict(password_hash=HASH, role='admin')}),
                             ('accounts', dict(admin=dict(password_hash='plain', role='admin'))), ('accounts', dict(admin=dict(password_hash=HASH, role='root'))),
                             ('accounts', dict(admin=dict(password_hash=HASH, role='admin', totp_secret='x')))):
@@ -194,13 +197,40 @@ class BackupApiTests(unittest.TestCase):
             response = self.post(encrypted=False, parts=parts)
             self.assertIn(suffix + '.json', response.headers['Content-Disposition'])
             self.assertEqual(sorted(json.loads(response.get_data())['parts']), sorted(parts))
-        self.assertEqual(self.events[-2]['parts'], 'proxy settings branding')
+        self.assertEqual(self.events[-2]['parts'], 'lists proxy settings branding')
         before = self.state()
         content = backup.seal(document(parts=['branding']))
         self.assertEqual(list(self.post('/inspect', content=content).json['parts']), ['branding'])
         self.restore(content, ['rules'], 409)
         self.restore(content, ['branding'])
         self.assertEqual(self.state()[:3], before[:3])
+
+    def test_filter_lists_return_with_their_exclusions_but_not_their_domains(self):
+        store = FilterSources(self.accounts.parent)
+        content = backup.seal(document())
+        shown = self.post('/inspect', content=content).json['parts']['lists']
+        self.assertEqual((shown['changed'], shown['blocked'], shown['added'], shown['exclusions']), (True, None, ['Ads'], 1))
+        self.restore(content, ['lists'])
+        self.assertEqual((store.settings(), self.rules.read_text()), (LISTS, '^two\\.example(:[0-9]+)?$\n'))
+        # A version this node accepted stays in use after a restore, and its rules never go into a backup.
+        store.write_versions(LISTS['sources'][0], dict(accepted={'ads.example': 'tree'}, previous=None, candidate=None))
+        self.config.write_text(config(self.rules, listen='192.0.2.1', mode='No'), newline='')
+        store.write(dict(LISTS, exclusions=[]))
+        with patch('app.web.proxy.activation_supported', return_value=True):
+            self.restore(content, ['lists'])
+        self.assertIn('ads', filter_lists.generated_part(self.rules.read_text()))
+        saved = json.loads(self.post(encrypted=False, parts=['rules', 'lists']).get_data(as_text=True))['parts']
+        self.assertEqual((saved['lists'], saved['rules']), (LISTS, '^two\\.example(:[0-9]+)?$\n'))
+        # Restoring own rules leaves the rules of the lists where they are.
+        self.restore(backup.seal(document(rules='^new\\.example$\n', config=config('/x', mode='No'))), ['rules'])
+        self.assertEqual(filter_lists.own_part(self.rules.read_text()), '^new\\.example$\n')
+        self.assertIn('ads', filter_lists.generated_part(self.rules.read_text()))
+        # Another mode would give the rules of the lists the opposite meaning.
+        self.assertIn('opposite meaning', self.restore(backup.seal(document()), ['rules', 'proxy'], 409)['error'])
+        # An address with a key stays out of a readable file.
+        store.write(dict(LISTS, sources=[dict(LISTS['sources'][0], url='https://lists.example/ads.txt?key=1')]))
+        self.assertIn('may hold a key', self.post(status=400, encrypted=False, parts=['lists']).json['error'])
+        self.assertEqual(self.post(encrypted=False, parts=['rules']).status_code, 200)
 
     def test_the_console_restores_the_settings_it_can_change(self):
         fork = 'https://git.example.org/api/v1/repos/team/proxypermit/releases/latest'

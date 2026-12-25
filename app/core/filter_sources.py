@@ -190,13 +190,13 @@ class FilterSources:
 
     def write(self, value):
         value = clean(value)
-        kinds = {source['id']: source['kind'] for source in self.settings()['sources']} if self.settings_path.exists() else {}
-        # The names of a block list must never open access after someone turns it into an allow list.
-        kept = {source['id'] for source in value['sources'] if kinds.get(source['id'], source['kind']) == source['kind']}
-        turned = {source['id'] for source in value['sources']} - kept
-        for identifier in turned:
-            (self.folder / FOLDER / f'{identifier}.json').unlink(missing_ok=True)
         atomic_write(self.settings_path, json.dumps(value, indent=2, ensure_ascii=False), 0o600)
+        return value
+
+    def tidy(self):
+        """Forget the results and versions of lists that no longer exist. The caller holds lock()."""
+        value = self.settings()
+        kept = {source['id'] for source in value['sources']}
         state = self.state()
         if any(key not in kept for key in state['sources']):
             state['sources'] = {key: item for key, item in state['sources'].items() if key in kept}
@@ -204,7 +204,6 @@ class FilterSources:
         for path in (self.folder / FOLDER).glob('*.json'):
             if IDENTIFIER.fullmatch(path.stem) and path.stem not in kept:
                 path.unlink(missing_ok=True)
-        return value
 
     def state(self):
         try:
@@ -218,31 +217,39 @@ class FilterSources:
     def write_state(self, value):
         atomic_write(self.folder / STATE, json.dumps(value), 0o600)
 
-    def versions(self, identifier):
-        """The accepted, previous and waiting names of one list."""
+    def versions(self, source):
+        """The accepted, previous and waiting names of one list.
+
+        Names that were stored to block never count after the list was changed to allow,
+        because that would open access to exactly those domains.
+        """
         try:
-            value = _json(self.folder / FOLDER / f'{identifier}.json', {})
+            value = _json(self.folder / FOLDER / f"{source['id']}.json", {})
         except ListError:
+            value = {}
+        if value.get('kind') != source['kind']:
             value = {}
         return {key: value[key] if isinstance(value.get(key), dict) and all(
             shape in lists.SHAPES and lists.NAME.fullmatch(name) for name, shape in value[key].items()) else None for key in EMPTY}
 
-    def write_versions(self, identifier, value):
+    def write_versions(self, source, value):
         folder = self.folder / FOLDER
         folder.mkdir(mode=0o700, exist_ok=True)
-        atomic_write(folder / f'{identifier}.json', json.dumps(value), 0o600)
+        atomic_write(folder / f"{source['id']}.json", json.dumps(dict(value, kind=source['kind'])), 0o600)
 
     def due(self, now=None):
         """Lists whose refresh time has come, at night unless chosen otherwise; a failed one is tried again within the hour."""
         now, state = time.time() if now is None else now, self.state()['sources']
         settings, result = self.settings(), []
-        if settings['night'] and time.localtime(now).tm_hour not in NIGHT:
-            return []
+        night = not settings['night'] or time.localtime(now).tm_hour in NIGHT
         for source in settings['sources']:
             entry = state.get(source['id'], {})
             checked = entry.get('checked') or 0
             wait = min(source['hours'] * 3600, FAILED_RETRY) if entry.get('error') else source['hours'] * 3600
             # A margin, because the timer does not start at the exact second. A clock that went back is not in the future for ever.
+            # A new list may come in by day: its first version waits for a person anyway.
+            if not night and checked:
+                continue
             if source['enabled'] and not 0 <= now - checked < wait - 60:
                 result.append(source)
         return result
@@ -254,7 +261,7 @@ class FilterSources:
         """
         now = int(time.time() if now is None else now)
         identifier = source['id']
-        entry, versions = self.state()['sources'].get(identifier, {}), self.versions(identifier)
+        entry, versions = self.state()['sources'].get(identifier, {}), self.versions(source)
         # Validators only count for the same address and meaning, and while a version is stored.
         origin = [source['url'], source['subdomains'], source['kind']]
         known = entry.get('origin') == origin and (versions['accepted'] is not None or versions['candidate'] is not None)
@@ -274,9 +281,9 @@ class FilterSources:
             entry['error'] = str(error)
             entry.setdefault('failing', now)
         with self.lock():
-            if not any(item['id'] == identifier for item in self.settings()['sources']):
-                return None  # Removed while the download ran.
-            self.write_versions(identifier, versions)
+            if not any((item['id'], item['kind']) == (identifier, source['kind']) for item in self.settings()['sources']):
+                return None  # Removed or changed while the download ran.
+            self.write_versions(source, versions)
             state = self.state()
             state['sources'][identifier] = entry
             self.write_state(state)
@@ -306,9 +313,9 @@ class FilterSources:
         versions['candidate'] = names
         entry['waiting'] = dict(reason=reason, since=now, count=len(names), added=len(added), removed=len(removed), digest=digest)
 
-    def decide(self, identifier, action, digest=None):
+    def decide(self, source, action, digest=None):
         """Accept or reject the waiting version, or return to the previous one. The caller holds lock()."""
-        state, versions = self.state(), self.versions(identifier)
+        identifier, state, versions = source['id'], self.state(), self.versions(source)
         entry = state['sources'].get(identifier, {})
         if action == 'previous':
             if versions['previous'] is None:
@@ -330,7 +337,7 @@ class FilterSources:
                 entry['rejected'] = digest
             versions['candidate'] = None
         entry.pop('waiting', None)
-        self.write_versions(identifier, versions)
+        self.write_versions(source, versions)
         state['sources'][identifier] = entry
         self.write_state(state)
 
@@ -340,7 +347,7 @@ class FilterSources:
         names: dict[str, str] = {}
         for source in settings['sources']:
             if source['enabled'] and source['kind'] == kind:
-                for name, shape in (self.versions(source['id'])['accepted'] or {}).items():
+                for name, shape in (self.versions(source)['accepted'] or {}).items():
                     names[name] = shape if names.get(name, shape) == shape else lists.TREE
         excluded = [item['name'] for item in settings['exclusions']]
         choice = {item['name']: item['parents'] for item in settings['exclusions']}
@@ -358,4 +365,4 @@ class FilterSources:
     def origins(self, kind, host):
         """The names of the lists that contain this host."""
         return [source['name'] for source in self.settings()['sources'] if source['enabled'] and source['kind'] == kind
-                and lists.covering(self.versions(source['id'])['accepted'] or {}, host)]
+                and lists.covering(self.versions(source)['accepted'] or {}, host)]
