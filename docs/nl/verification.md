@@ -31,21 +31,25 @@ in de console en een toegestaan en een geblokkeerd verzoek via Tinyproxy.
 | Verwijderen met `--purge` na het terugdraaien | Geen mislukte of achtergebleven diensten; SSH en de firewallregel daarvoor bleven |
 | Schone installatie van 1.4.4 | Geslaagd, met de nieuwe functies |
 | Verwijderen en direct opnieuw installeren | Geslaagd |
-| Acht regelwijzigingen binnen een seconde | Twee herstarts; de proxy bleef draaien |
+| Een instelling in de console wijzigen en daarna dezelfde versie opnieuw installeren | Geslaagd; de instelling blijft in gebruik |
+| Verwijderen zonder `--purge` en daarna installeren over de bewaarde gegevens | Dezelfde accounts, regels, instellingen en hetzelfde certificaat; het certificaat wordt weer vernieuwd |
+| Acht regelwijzigingen binnen een seconde | Eén herstart; de proxy bleef draaien |
 | Acht regelwijzigingen, elke 0,8 seconde één | Acht herstarts; de proxy bleef draaien |
 
-Deze rondes vonden vier fouten die deze release oplost. Na snelle regelwijzigingen
+Deze rondes vonden zes fouten die deze release oplost. Na snelle regelwijzigingen
 weigerde systemd om Tinyproxy opnieuw te starten (`start-limit-hit`), waardoor de proxy
 gestopt bleef; 1.4.3 heeft deze fout ook. Een nieuwe installatie direct na het verwijderen
 meldde dat de consolepoort in gebruik was. Verwijderen na het terugdraaien liet twee
 dienstbestanden achter. De dagelijkse certificaatcontrole mislukte als die tijdens een
-installatie startte.
+installatie startte. Installeren over bewaarde gegevens stopte en zette de vernieuwing van
+het certificaat niet terug. De controles tijdens het bijwerken lazen de instellingen van de
+server, zodat ze na een wijziging in de console het bijwerken tegenhielden.
 
-Het geteste archief heeft de SHA-256-controlesom hieronder. Daarna zijn
-alleen dit verslag en drie afbeeldingen in de documentatie gewijzigd.
+Het geteste archief heeft de SHA-256-controlesom hieronder. Daarna is
+alleen dit verslag gewijzigd.
 
 ```text
-edbb05a2af176d0d044ce00a651d28faa5508e1198fc89c669ddcd7cd7b52608
+5b4b7ab3ae1482a2e92e2d773f1fe3b8d35610d3ee73ae02f9c4ea10086497c0
 ```
 
 ## 24 december 2026: de console op telefoons en tablets

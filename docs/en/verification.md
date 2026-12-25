@@ -31,20 +31,24 @@ console and an allowed and a blocked request through Tinyproxy.
 | Removal with `--purge` after the rollback | No failed or remaining services; SSH and its firewall rule kept |
 | Clean installation of 1.4.4 | Passed, including the new functions |
 | Removal and a new installation right after it | Passed |
-| Eight rule changes within a second | Two restarts; the proxy kept running |
+| Change a setting in the console, then install the same version again | Passed; the setting stays in use |
+| Removal without `--purge`, then an installation over the kept data | Same accounts, rules, settings and certificate; certificate renewal is active again |
+| Eight rule changes within a second | One restart; the proxy kept running |
 | Eight rule changes, one every 0.8 seconds | Eight restarts; the proxy kept running |
 
-These runs found four faults that this release fixes. After quick rule changes, systemd
+These runs found six faults that this release fixes. After quick rule changes, systemd
 refused to start Tinyproxy again (`start-limit-hit`), so the proxy stayed stopped; 1.4.3
 has this fault too. A new installation right after a removal reported that the console port
 was in use. A removal after a rollback left two service files behind. The daily certificate
-check failed when it started during an installation.
+check failed when it started during an installation. An installation over kept data stopped
+and did not bring back certificate renewal. The checks during an upgrade read the settings
+of the server, so after a change in the console they stopped the upgrade.
 
-The tested archive has the SHA-256 digest below. Only this report and
-three pictures in the documentation changed after it.
+The tested archive has the SHA-256 digest below. Only this report
+changed after it.
 
 ```text
-edbb05a2af176d0d044ce00a651d28faa5508e1198fc89c669ddcd7cd7b52608
+5b4b7ab3ae1482a2e92e2d773f1fe3b8d35610d3ee73ae02f9c4ea10086497c0
 ```
 
 ## 24 December 2026: the console on phones and tablets
