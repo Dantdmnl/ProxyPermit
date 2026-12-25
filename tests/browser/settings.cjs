@@ -2247,7 +2247,9 @@ async function main() {
                                        { input: secret, encoding: 'utf8' }).trim();
         await signin.locator('#loginOtp').fill(freshCode);
         await signin.locator('#loginButton').click();
-        await signin.locator('#workspace').waitFor();
+        await signin.locator('#workspace').waitFor().catch(async error => {
+            throw new Error(`Signed in with a fresh code, but the page shows: ${await signin.locator('body').innerText()}`, { cause: error });
+        });
         assert.equal(new URL(signin.url()).pathname, '/proxy');
         const events = readFileSync(file('audit.log'), 'utf8').split('\n').filter(Boolean).map(JSON.parse);
         assert.ok(events.some(event => event.username === 'admin' && event.event === 'account_create' && event.target_account === 'reviewer'));
