@@ -3,6 +3,7 @@ import ipaddress
 
 from flask import Blueprint, jsonify, request
 
+from ..core.filter_lists import generated_part, own_part
 from ..core.native_filter import matching_lines
 from ..core.tinyproxy import ConfigError, parse, summary
 from ..core.validators import WhitelistValidator
@@ -31,6 +32,13 @@ def register_filter_check(app, requires_auth):
         response.headers['Cache-Control'] = 'no-store'
         return response
 
+    def origins(host, mode):
+        """Names of the lists behind a rule. Node B has the rules, but not the lists."""
+        try:
+            return app.extensions['filter_list_origins'](host, mode)
+        except (OSError, ValueError):
+            return []
+
     @routes.post('/api/filter/check')
     @requires_auth
     def check():
@@ -50,13 +58,16 @@ def register_filter_check(app, requires_auth):
                             for row in parse(config))
             # Refuses a filter file that is not the one the proxy uses.
             filters = app.extensions['ha_policy_tools']['filter_store'](config)[0]
-            found, more = matching_lines(filters.read()['content'], mode['filterType'].lower(), host, case_sensitive=sensitive)
+            content = filters.read()['content']
+            found, more = matching_lines(own_part(content), mode['filterType'].lower(), host, case_sensitive=sensitive)
+            listed = bool(matching_lines(generated_part(content), mode['filterType'].lower(), host, case_sensitive=sensitive, limit=1)[0])
         except ConfigError as error:
             return jsonify(error=str(error)), 409
         except (OSError, ValueError, TimeoutError):
             app.logger.exception('The address could not be compared with the filter rules.')
             return jsonify(error='The address could not be checked. Review the system log.'), 500
-        return jsonify(host=host, allowed=bool(found) == (mode['filterMode'] == 'allowlist'), mode=mode['filterMode'],
-                       rules=[app.extensions['describe_rule'](line) for line in found], more=more)
+        return jsonify(host=host, allowed=bool(found or listed) == (mode['filterMode'] == 'allowlist'), mode=mode['filterMode'],
+                       rules=[app.extensions['describe_rule'](line) for line in found], more=more,
+                       listed=listed, lists=origins(host, mode['filterMode']) if listed else [])
 
     app.register_blueprint(routes)

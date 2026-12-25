@@ -24,7 +24,8 @@ HOURS = (1, 6, 12, 24, 72, 168)
 FETCH_SECONDS = 30
 FAILED_RETRY = 3600
 PARENTS = ('drop', 'keep', None)
-DEFAULTS = dict(limit=lists.DEFAULT_LIMIT, sources=[], exclusions=[])
+DEFAULTS = dict(limit=lists.DEFAULT_LIMIT, night=True, sources=[], exclusions=[])
+NIGHT = range(1, 5)  # Hours in the time zone of the server. New rules can restart Tinyproxy and end open connections.
 EMPTY = dict(accepted=None, previous=None, candidate=None)
 
 
@@ -85,6 +86,8 @@ def clean(value):
     limit = value.get('limit')
     if type(limit) is not int or not 1000 <= limit <= lists.HIGHEST_LIMIT:
         raise ListError('Choose a limit between 1,000 and 50,000 domains.')
+    if type(value.get('night')) is not bool:
+        raise ListError('Invalid input.')
     if len(value['sources']) > MAX_SOURCES or len(value['exclusions']) > MAX_EXCLUSIONS:
         raise ListError('Use at most 25 lists and 1,000 exclusions.')
     sources = [clean_source(item) for item in value['sources']]
@@ -93,7 +96,7 @@ def clean(value):
         raise ListError('This list has already been added.')
     if len({item['name'] for item in exclusions}) != len(exclusions):
         raise ListError('This domain is already excluded.')
-    return dict(limit=limit, sources=sources, exclusions=sorted(exclusions, key=lambda item: item['name']))
+    return dict(limit=limit, night=value['night'], sources=sources, exclusions=sorted(exclusions, key=lambda item: item['name']))
 
 
 def _json(path, default):
@@ -187,8 +190,13 @@ class FilterSources:
 
     def write(self, value):
         value = clean(value)
+        kinds = {source['id']: source['kind'] for source in self.settings()['sources']} if self.settings_path.exists() else {}
+        # The names of a block list must never open access after someone turns it into an allow list.
+        kept = {source['id'] for source in value['sources'] if kinds.get(source['id'], source['kind']) == source['kind']}
+        turned = {source['id'] for source in value['sources']} - kept
+        for identifier in turned:
+            (self.folder / FOLDER / f'{identifier}.json').unlink(missing_ok=True)
         atomic_write(self.settings_path, json.dumps(value, indent=2, ensure_ascii=False), 0o600)
-        kept = {source['id'] for source in value['sources']}
         state = self.state()
         if any(key not in kept for key in state['sources']):
             state['sources'] = {key: item for key, item in state['sources'].items() if key in kept}
@@ -225,10 +233,12 @@ class FilterSources:
         atomic_write(folder / f'{identifier}.json', json.dumps(value), 0o600)
 
     def due(self, now=None):
-        """Lists whose refresh time has come; a failed one is tried again within the hour."""
+        """Lists whose refresh time has come, at night unless chosen otherwise; a failed one is tried again within the hour."""
         now, state = time.time() if now is None else now, self.state()['sources']
-        result = []
-        for source in self.settings()['sources']:
+        settings, result = self.settings(), []
+        if settings['night'] and time.localtime(now).tm_hour not in NIGHT:
+            return []
+        for source in settings['sources']:
             entry = state.get(source['id'], {})
             checked = entry.get('checked') or 0
             wait = min(source['hours'] * 3600, FAILED_RETRY) if entry.get('error') else source['hours'] * 3600
@@ -237,7 +247,7 @@ class FilterSources:
                 result.append(source)
         return result
 
-    def refresh(self, source, now=None, fetch=download):
+    def refresh(self, source, now=None, fetch=None):
         """Download one list and decide what may happen with it. Returns its new state.
 
         The caller holds refreshing(); the settings stay free while the download runs.
@@ -249,18 +259,20 @@ class FilterSources:
         origin = [source['url'], source['subdomains'], source['kind']]
         known = entry.get('origin') == origin and (versions['accepted'] is not None or versions['candidate'] is not None)
         if entry.get('origin') != origin:
-            entry = {key: value for key, value in entry.items() if key in ('count', 'hold')}
+            entry = {key: value for key, value in entry.items() if key in ('count', 'hold', 'failing')}
         entry = dict(entry, origin=origin, checked=now, error='')
         try:
-            result = fetch(source['url'], self.version, entry.get('etag', '') if known else '', entry.get('modified', '') if known else '')
+            result = (fetch or download)(source['url'], self.version, entry.get('etag', '') if known else '', entry.get('modified', '') if known else '')
             if result is not None:
                 names, skipped = interpret(result['text'], source)
                 if not names:
                     raise ListError('The list contains no domain names that ProxyPermit can use.')
                 entry.update(etag=result['etag'], modified=result['modified'], skipped=skipped)
                 self._judge(source, entry, versions, names, now)
+            entry.pop('failing', None)
         except ListError as error:
             entry['error'] = str(error)
+            entry.setdefault('failing', now)
         with self.lock():
             if not any(item['id'] == identifier for item in self.settings()['sources']):
                 return None  # Removed while the download ran.

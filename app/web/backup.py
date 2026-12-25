@@ -14,9 +14,11 @@ from ..core.access_safety import ensure_access
 from ..core.accounts import load_accounts
 from ..core.files import file_lock
 from ..core.filter_history import MAX_LINES, differences
+from ..core.filter_lists import generated_part, join, own_part
 from ..core.ha_policy import POLICY, merge_policy, portable_config
 from ..core.tinyproxy import ConfigError, PolicyCompletionError, atomic_write, summary
 from . import proxy
+from .filter_lists import MODE_CHANGE, mode_conflict
 
 STALE = 'Something changed on this node since the review. Review the backup again.'
 
@@ -81,6 +83,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         try:
             with file_lock(str(manager.whitelist_path) + '.lock'):
                 config, rules, style, accounts, saved, alerts = live()
+                rules = own_part(rules)
             document = backup.create(config=config, rules=rules, alerts=alerts, settings={**os.environ, **saved}, style=style,
                                      node=socket.gethostname(), version=__version__, secret=secret, parts=chosen,
                                      accounts={name: backup.account(name, value) for name, value in accounts.items()} if 'accounts' in chosen else {})
@@ -141,10 +144,12 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         if 'rules' in parts:
             # The same rule permits on an allowlist and blocks on a blocklist.
             meaning = (now['filterType'].lower(), now['filterMode']) == (document['filterType'], document['filterMode'])
-            change = differences(rules, parts['rules'])
+            change = differences(own_part(rules), parts['rules'])
             blocked = obstacle or (None if now['filterMode'] != 'disabled' else 'Configure Filter in the proxy settings first.')
             if not blocked and not meaning and 'proxy' not in parts:
                 blocked = 'These rules were made for another filter mode. Set the same mode under Proxy configuration first.'
+            if not blocked and not meaning and generated_part(rules):
+                blocked = MODE_CHANGE
             if not blocked:
                 checks = proxy.validate_filter(parts['rules'], document['filterType'])
                 blocked = None if checks['valid'] else checks['errors'][0]
@@ -226,7 +231,10 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                         undo.append(lambda: atomic_write(accounts_path(), json.dumps(accounts, indent=2)))
                         atomic_write(accounts_path(), json.dumps(targets['accounts'], indent=2))
                     updated = targets['proxy'] if 'proxy' in wanted else config
-                    replaced = targets['rules'] if 'rules' in wanted else rules
+                    conflict = mode_conflict(manager, config, updated)
+                    if conflict:
+                        raise ConfigError(conflict)
+                    replaced = join(targets['rules'], generated_part(rules)) if 'rules' in wanted else rules
                     if (updated, replaced) != (config, rules):
                         tools = app.extensions['ha_policy_tools']
                         filters, _ = tools['filter_store'](updated)

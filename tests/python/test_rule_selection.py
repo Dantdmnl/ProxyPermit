@@ -65,7 +65,7 @@ class RuleSelectionTests(unittest.TestCase):
 class ExposedRoutesTests(unittest.TestCase):
     """What answers without signing in. Extend this list only on purpose."""
     PUBLIC = {'static', 'index', 'auth_login', 'auth_me', 'auth_consume', 'handle_preflight', 'connection_check', 'privacy_notice',
-              'branding.styles', 'branding.logo', 'settings.page', 'proxy.page',
+              'branding.styles', 'branding.logo', 'settings.page', 'proxy.page', 'filter_lists.page',
               # The visitor has no session yet; the flow has its own state, nonce and rate limit.
               'company.start', 'company.callback',
               # Off until an administrator creates a token, and then only with that token.

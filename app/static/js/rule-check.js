@@ -28,7 +28,11 @@
         outcome.dataset.state = data.allowed ? 'allowed' : 'blocked';
         outcome.textContent = data.allowed ? I18n.msg`${host} is allowed.` : I18n.msg`${host} is blocked.`;
         if (data.mode === 'disabled') reason.textContent = t('The filter is off, so every address is allowed.');
-        else if (!data.rules.length) reason.textContent = t(data.mode === 'allowlist' ? 'No rule matches, and an allowlist blocks everything else.'
+        else if (data.listed) {
+            // Lists come after the own rules, so both can be the reason.
+            const origin = data.lists.length ? I18n.msg`This domain is in the filter lists: ${data.lists.join(', ')}.` : t('This domain is in a subscribed filter list.');
+            reason.textContent = data.rules.length ? origin + ' ' + t('Your own matching rules:') : origin;
+        } else if (!data.rules.length) reason.textContent = t(data.mode === 'allowlist' ? 'No rule matches, and an allowlist blocks everything else.'
             : 'No rule matches, and a blocklist allows everything else.');
         else reason.textContent = t(data.more ? 'The first matching rules:' : 'Matching rules:');
         rules.replaceChildren(...data.rules.map(rule => {
@@ -38,7 +42,7 @@
             item.append(code, rule.description ? ' ' + rule.description : '');
             return item;
         }));
-        if (add) add.hidden = data.mode === 'disabled' || data.rules.length > 0 || !rulesWritable();
+        if (add) add.hidden = data.mode === 'disabled' || data.rules.length > 0 || data.listed || !rulesWritable();
     }
 
     form.addEventListener('submit', async event => {

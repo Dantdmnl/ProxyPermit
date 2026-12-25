@@ -283,6 +283,7 @@
         filterRevision = result.revision; filterOriginal = result.content; $('filter').value = result.content;
         filterStaged = result.staged;
         $('filter-discard').hidden = !result.draft;
+        $('filter-subscribed').hidden = !result.subscribed;
         const modes = { allowlist: 'Allowlist', blocklist: 'Blocklist' };
         $('filter-mode').textContent = I18n.t(modes[result.filterMode]) + ' · ' + result.filterType.toUpperCase();
         showValidation(result);

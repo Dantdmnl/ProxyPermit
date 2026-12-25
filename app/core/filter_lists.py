@@ -152,7 +152,7 @@ def own_part(content):
     try:
         return split(content)[0]
     except ValueError:
-        return content[:content.index(BEGIN)]
+        return content[:re.search(rf'^{re.escape(BEGIN)}', content, re.MULTILINE).start()]
 
 
 def generated_part(content):
@@ -193,7 +193,7 @@ def changes(before, after):
     return added, removed
 
 
-def suspicious(before, after, share=0.25, floor=50):
+def suspicious(before, after, share=0.25, floor=10):
     """Whether a refresh changes so much that a person should look at it first."""
     if not before:
         return False

@@ -5,6 +5,7 @@ import time
 
 from flask import Blueprint, jsonify, request
 
+from ..core.filter_lists import own_part
 from ..core.filter_history import MAX_LINES, NAME, differences
 from .logs import audit_records, policy
 from .proxy import domain_editor_error, rules_obstacle
@@ -23,7 +24,7 @@ def register_filter_history(app, requires_auth, manager, *, mutation, activate, 
     def live():
         path = manager.whitelist_path
         raw = path.read_bytes() if path.exists() else b''
-        return raw.decode('utf-8'), hashlib.sha256(raw).hexdigest()
+        return own_part(raw.decode('utf-8')), hashlib.sha256(raw).hexdigest()
 
     def describe(line):
         if line.startswith('#'):

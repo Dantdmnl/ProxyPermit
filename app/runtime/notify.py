@@ -17,6 +17,7 @@ from ..core import cluster, ha_certificates, management_tls, notifications, upda
 from ..core.accounts import load_accounts
 from ..core.audit import open_audit, record_time
 from ..core.files import file_lock
+from ..core.filter_sources import FilterSources
 from ..core.proxy_health import proxy_responsive
 from ..core.tinyproxy import atomic_write
 
@@ -49,6 +50,23 @@ def disk():
     paths = {folder(), Path(os.getenv('AUDIT_LOG_PATH', '/var/log/proxypermit/audit.log')).parent}
     free = min(usage.free / usage.total for usage in map(shutil.disk_usage, paths))
     return ['Less than {0} percent is free.', str(int(MINIMUM_FREE * 100))] if free < MINIMUM_FREE else ''
+
+
+def filter_lists():
+    """Only what someone has to look at: a waiting version, or a list that fails for longer than a day."""
+    sources = FilterSources(folder())
+    if not sources.settings_path.is_file():
+        return ''
+    settings, state, now = sources.settings(), sources.state(), time.time()
+    if state['applied'].get('error'):
+        return 'The lists could not be applied to the proxy.'
+    for source in settings['sources']:
+        entry = state['sources'].get(source['id'], {})
+        if source['enabled'] and entry.get('waiting'):
+            return ['Changes of the list {0} wait for a review.', source['name']]
+        if source['enabled'] and entry.get('error') and now - (entry.get('failing') or now) > 24 * 3600:
+            return ['The list {0} could not be refreshed for a day.', source['name']]
+    return ''
 
 
 def protection():
@@ -131,7 +149,7 @@ def update(now):
 
 
 def observe(now, topics):
-    checks = dict(proxy=proxy, console=console, disk=disk, protection=protection, standby=standby, sync=lambda: sync(now),
+    checks = dict(proxy=proxy, console=console, disk=disk, protection=protection, standby=standby, sync=lambda: sync(now), lists=filter_lists,
                   certificate=lambda: certificate(now), signins=lambda: signins(now), update=lambda: update(now))
     result = {}
     for key, check in checks.items():

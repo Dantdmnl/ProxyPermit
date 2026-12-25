@@ -14,6 +14,7 @@ from ..core import ha_credentials as credentials
 from ..core.ha_policy_order import PolicyOrderError
 from ..core import ha_certificates as certificates
 from ..core import cluster
+from ..core.filter_lists import generated_part, join, own_part
 from ..core.native_filter import validate_filter
 from ..core.files import LockTimeout, file_lock
 from ..core.access_safety import ensure_access, read_profile
@@ -230,6 +231,10 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                     return jsonify(error=RECOVERY_REQUIRED), 409
                 if not app.extensions['has_permission']('admin'):
                     ensure_policy_only(store.path.read_text(encoding='utf-8-sig'), data['content'])
+                from .filter_lists import mode_conflict
+                conflict = mode_conflict(manager, store.path.read_text(encoding='utf-8-sig'), data['content']) if activating else None
+                if conflict:
+                    return jsonify(error=conflict), 409
                 if activating and filters.draft_path.exists():
                     filters, _ = filter_store(data['content'])
                 action = service_activation_action(config_store().path.read_text(encoding='utf-8-sig'), data['content'])
@@ -728,7 +733,10 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
         try:
             if request.method == 'GET':
                 filters, config = filter_store()
-                return jsonify(**filters.read(), filterType=config['filterType'], filterMode=config['filterMode'])
+                # Rules of subscribed lists have their own page; this editor shows and changes only the own rules.
+                current = filters.read()
+                return jsonify(**dict(current, content=own_part(current['content'])), filterType=config['filterType'],
+                               filterMode=config['filterMode'], subscribed=bool(generated_part(current['content'])))
             if ha_enabled() and not managed_ha():
                 return jsonify(error='Direct filter editing requires a standalone deployment. Use the existing ERE domain editor and sync on this HA cluster.'), 409
             data = request.get_json(silent=True)
@@ -738,7 +746,9 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 if policy_recovery_required(config_store(), TinyproxyConfigStore(manager.whitelist_path)):
                     return jsonify(error=RECOVERY_REQUIRED), 409
                 filters, _ = filter_store()
-                result = filters.save(data['content'], data['revision'])
+                result = filters.save(join(data['content'], generated_part(manager.current_content())), data['revision'])
+                if 'content' in result:
+                    result['content'] = own_part(result['content'])
             audit('tinyproxy_filter_saved', revision=result['revision'])
             return jsonify(success=True, **result)
         except RevisionConflict as exc:
