@@ -50,6 +50,9 @@ remembers the size. On a narrow screen, logs always fill the width.
 **Live logs** opens with the newest lines and refreshes by itself. To look further back:
 
 - **Search server** searches all logs that are kept, including archives.
+- A search reads the system journals for at most four seconds, so the console stays available. When it
+  needs longer, you see the newest matches and a notice that the results are incomplete. Choose a source
+  or a shorter period to search further back.
 - **Date range** shows a period in your own time zone. **Back to live** returns to the newest lines.
 - **Browse retained logs** goes through older lines without a search.
 

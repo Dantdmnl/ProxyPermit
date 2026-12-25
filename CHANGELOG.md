@@ -38,6 +38,8 @@ All changes are listed under 1.4.4-dev.1 below. New since that prerelease:
 - Use the console comfortably on phones and tablets. The Overview page shows the first filter rules without scrolling, buttons and links are large enough for a finger, Safari on iPhone and iPad no longer zooms in when you select a field, and the menu closes after a choice. The browser tests now also run with the engine of Safari and with touch.
 - Change the order of filter rules on a touchscreen and with the keyboard. Drag the handle with a finger, or press the arrow keys on it. A second move within a second is no longer refused.
 - Show the **Close** button of the log window in Safari. It fell outside the window on iPad and Mac.
+- Keep the console available while logs are searched. A few searches at once, or going through older pages, could stop the whole console for several seconds on a server with a large system journal. Every worker now answers four requests at a time and leaves room for other pages, a search reads the journals for at most four seconds and shows what it found, and a new search stops the previous one on the server. The live view pauses in a hidden tab and slows down on a slow server.
+- Record sign-ins and changes without waiting for a search in the audit log.
 - Follow redirects of the update server only over HTTPS.
 - Offer prereleases to development builds, as documented. The default release source leaves them out, so a development build was only told about stable releases.
 

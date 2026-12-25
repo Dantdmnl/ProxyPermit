@@ -9,12 +9,12 @@ class ServerCommandTests(unittest.TestCase):
         self.assertEqual(command[:3], ['python', '-m', 'gunicorn'])
         self.assertEqual(command[-1], 'wsgi:app')
 
-    def test_granian_uses_wsgi_and_single_blocking_thread(self):
+    def test_granian_uses_wsgi_and_answers_several_requests_at_once(self):
         command = build_command('granian', {'APP_BIND': '127.0.0.1:9090'}, 'python')
         self.assertIn('wsgi', command)
         self.assertIn('--no-access-log', command)
         self.assertEqual(command[command.index('--port') + 1], '9090')
-        self.assertEqual(command[command.index('--blocking-threads') + 1], '1')
+        self.assertEqual(command[command.index('--blocking-threads') + 1], '4')
 
     def test_ipv6_and_legacy_bind_are_preserved(self):
         command = build_command('granian', {'GUNICORN_BIND': '[::1]:8080'})

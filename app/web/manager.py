@@ -2451,7 +2451,7 @@ def audit_log_path():
 @requires_auth
 def get_logs():
     """Query only application logs within the configured retention window."""
-    from .logs import query_logs
+    from .logs import QueryBusy, QueryReplaced, limited_query
     try:
         path = audit_log_path()
         arguments = request.args.to_dict()
@@ -2459,10 +2459,14 @@ def get_logs():
         source = hmac.new(app.config['SECRET_KEY'].encode(), identity.encode(), hashlib.sha256).hexdigest()[:24]
         if arguments.get('source') != source:
             arguments.pop('after', None)
-        result = query_logs(arguments, path)
+        result = limited_query(arguments, path, identity)
         if result['pagination']['recent']:
             result['pagination']['source'] = source
         return jsonify(result), 200, {'Cache-Control': 'no-store'}
+    except QueryBusy:
+        return jsonify(success=False, busy=True, error='Other log searches are still running. Try again in a moment.'), 503, {'Retry-After': '1'}
+    except QueryReplaced:
+        return jsonify(success=False, error='A newer log request replaced this one.'), 409
     except ValueError as error:
         return jsonify(success=False, error=str(error)), 400
     except (OSError, TimeoutError):

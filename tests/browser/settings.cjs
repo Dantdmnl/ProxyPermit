@@ -1766,6 +1766,7 @@ async function main() {
         await page.waitForFunction(() => window.location.hash === '');
         const logRequests = [];
         let logFailure = false;
+        let logBusy = 0;
         let routineLogs = false;
         let longLogView = false;
         let deltaLogMode = '';
@@ -1778,6 +1779,11 @@ async function main() {
                 const waitForRelease = holdLogResponse;
                 holdLogResponse = null;
                 await waitForRelease;
+            }
+            if (logBusy) {
+                logBusy--;
+                await route.fulfill({ status: 503, json: { success: false, busy: true, error: 'Other log searches are still running. Try again in a moment.' } });
+                return;
             }
             if (logFailure) {
                 await route.fulfill({ status: 503, json: { error: 'Fixture log failure' } });
@@ -1931,7 +1937,36 @@ async function main() {
         await logs.getByRole('button', { name: 'Refresh now' }).click();
         await logs.locator('#logLoadingStatusText').filter({ hasText: 'Done' }).waitFor();
         await logs.locator('#logFreshness:not([data-stale])').waitFor();
+        // A busy server is asked again by itself, without an error and for the same window.
+        const beforeBusy = logRequests.length;
+        logBusy = 2;
+        await logs.getByRole('button', { name: 'Refresh now' }).click();
+        await page.waitForFunction(() => !logRequestPending);
+        await logs.locator('#logLoadingStatusText').filter({ hasText: 'Done' }).waitFor();
+        const repeated = logRequests.slice(beforeBusy);
+        assert.equal(repeated.length, 3);
+        assert.match(repeated[0].searchParams.get('window'), /^[0-9a-f]{16}$/);
+        assert.equal(new Set(repeated.map(url => url.searchParams.get('window'))).size, 1);
         await logs.locator('#autoRefreshBtn').click();
+        // Automatic refreshes wait while the tab is hidden or the last read was slow.
+        const skipped = await page.evaluate(async () => {
+            const original = window.fetch;
+            let calls = 0;
+            window.fetch = (...values) => { if (String(values[0]).includes('/api/logs?limit=100')) calls++; return original(...values); };
+            Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+            await refreshLogs('auto');
+            const hidden = calls;
+            delete document.hidden;
+            logNextAutomatic = Date.now() + 60000;
+            pollLogs();
+            const resting = calls;
+            logNextAutomatic = 0;
+            pollLogs();
+            window.fetch = original;
+            return { hidden, resting, asked: calls };
+        });
+        assert.deepEqual({ hidden: skipped.hidden, resting: skipped.resting }, { hidden: 0, resting: 0 });
+        assert.ok(skipped.asked >= 1);
         await simulateConnection('offline');
         await logs.locator('#logFreshness[data-stale]').waitFor();
         const recoveredRequest = page.waitForRequest(request => request.url().includes('/api/logs?'));
