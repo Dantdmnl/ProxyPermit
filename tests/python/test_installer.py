@@ -583,6 +583,34 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual((tls / 'unknown').read_text(), 'operator file')
 
     @unittest.skipIf(os.name == 'nt', 'The installer manages Linux symlinks and systemd.')
+    def test_uninstall_recognizes_units_that_another_release_wrote(self):
+        from scripts.deploy import cluster_status, cluster_web, console_update, management_tls, management_tls_web, policy_writer
+        base = Path('/opt/proxypermit')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / 'opt/proxypermit').mkdir(parents=True)
+            (root / 'opt/proxypermit/installed.json').write_text(json.dumps({'release': '/opt/proxypermit/releases/fixture'}))
+            (root / 'opt/proxypermit/current').symlink_to('/opt/proxypermit/releases/fixture')
+            unit = root / 'etc/systemd/system/proxypermit.service'
+            unit.parent.mkdir(parents=True)
+            unit.write_text('WorkingDirectory=/opt/proxypermit/current\n')
+            for helper, location in ((cluster_status, base / 'current'), (management_tls, base / 'current'), (management_tls_web, base),
+                                     (cluster_web, base), (console_update, base), (policy_writer, base)):
+                for path, content in helper.assets(location).items():
+                    if not path.as_posix().startswith('/etc/systemd/'):
+                        continue
+                    target = root / path.as_posix().lstrip('/')
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    cases = [(content, True), (content.replace(helper.MARKER, helper.MARKER + '# An earlier version\n'), True),
+                             (content.replace(helper.MARKER, '# Administrator\n'), False)]
+                    if 'WorkingDirectory=' in content:
+                        cases.append((content.replace('/opt/proxypermit', '/srv/other'), False))
+                    for text, removed in cases:
+                        with self.subTest(path=path.name, removed=removed, text=text[:60]):
+                            target.write_text(text, encoding='utf-8', newline='\n')
+                            self.assertEqual(str(target) in installer.build_uninstall_plan(root, '/opt/proxypermit')['paths'], removed)
+
+    @unittest.skipIf(os.name == 'nt', 'The installer manages Linux symlinks and systemd.')
     def test_uninstall_is_scoped_and_can_restore_on_failure(self):
         from scripts.deploy import proxmox_fence
         with tempfile.TemporaryDirectory() as directory:

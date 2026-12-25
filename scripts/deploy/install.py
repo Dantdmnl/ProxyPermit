@@ -1448,6 +1448,20 @@ def installed_deployment(root, install_dir):
     return installed, unit, current, marker
 
 
+def managed_unit(target, content, marker, install_dir):
+    """Recognize a unit file of this installation, also as another release wrote it.
+
+    After a rollback the files come from the older release, whose text can differ.
+    """
+    if target.is_symlink() or not target.is_file():
+        return False
+    current = target.read_text(encoding='utf-8')
+    if current == content:
+        return True
+    directory = f'WorkingDirectory={Path(install_dir).as_posix()}/current\n'
+    return current.startswith(marker) and (directory in current or directory not in content)
+
+
 def build_uninstall_plan(root, install_dir, *, purge=False):
     installed, unit, current, marker = installed_deployment(root, install_dir)
     paths = [unit, current, marker]
@@ -1465,20 +1479,13 @@ def build_uninstall_plan(root, install_dir, *, purge=False):
         target = Path(root).resolve() / path.as_posix().lstrip('/')
         if not target.is_symlink() and target.is_file() and target.read_text(encoding='utf-8') == content:
             paths.append(target)
-    for path, content in cluster_status_assets(Path(install_dir) / 'current').items():
-        target = Path(root).resolve() / path.as_posix().lstrip('/')
-        if not target.is_symlink() and target.is_file() and target.read_text(encoding='utf-8') == content:
-            paths.append(target)
-    from scripts.deploy.management_tls import assets as management_tls_assets
-    for path, content in management_tls_assets(Path(install_dir) / 'current').items():
-        target = Path(root).resolve() / path.as_posix().lstrip('/')
-        if not target.is_symlink() and target.is_file() and target.read_text(encoding='utf-8') == content:
-            paths.append(target)
-    from scripts.deploy import cluster_web, console_update, management_tls_web, policy_writer
-    for helper in (management_tls_web, cluster_web, console_update, policy_writer):
-        for path, content in helper.assets(Path(install_dir)).items():
+    from scripts.deploy import cluster_status, cluster_web, console_update, management_tls, management_tls_web, policy_writer
+    base = Path(install_dir)
+    for helper, location in ((cluster_status, base / 'current'), (management_tls, base / 'current'), (management_tls_web, base),
+                             (cluster_web, base), (console_update, base), (policy_writer, base)):
+        for path, content in helper.assets(location).items():
             target = Path(root).resolve() / path.as_posix().lstrip('/')
-            if not target.is_symlink() and target.is_file() and target.read_text(encoding='utf-8') == content:
+            if managed_unit(target, content, helper.MARKER, install_dir):
                 paths.append(target)
     plan = {
         'action': 'uninstall', 'mode': installed.get('mode'), 'installDir': install_dir,
