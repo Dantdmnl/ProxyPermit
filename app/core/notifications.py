@@ -51,6 +51,8 @@ CONDITIONS = {
                     'Renew it before that date. Administrators see the steps under Settings.'),
     'lists': ('service', 2, 1, 'A filter list needs attention', 'The filter lists are up to date again',
               'The last good version stays active. Open Filter lists in the console.'),
+    'forward': ('security', 15, 1, 'The central log server does not receive the audit log', 'The central log server receives the audit log again',
+                'The records are kept on this node and are sent as soon as the server can be reached.'),
     'signins': ('security', 1, 0, 'Sign-in was blocked after repeated failures', None,
                 'Check the sign-ins under Settings for the account and the IP address.'),
     'update': ('updates', 1, 0, 'A new version of ProxyPermit is available', None,

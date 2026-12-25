@@ -20,6 +20,7 @@ from ..core.files import file_lock
 from ..core.filter_sources import FilterSources
 from ..core.proxy_health import proxy_responsive
 from ..core.tinyproxy import atomic_write
+from . import audit_forward
 
 logger = logging.getLogger('proxypermit.notify')
 FOLDER = Path('/var/lib/proxypermit')
@@ -67,6 +68,13 @@ def filter_lists():
         if source['enabled'] and entry.get('error') and now - (entry.get('failing') or now) > 24 * 3600:
             return ['The list {0} could not be refreshed for a day.', source['name']]
     return ''
+
+
+def forwarding():
+    """Records that wait because the log server does not take them."""
+    if not (folder() / audit_forward.SETTINGS).is_file():
+        return ''
+    return read_state(folder() / audit_forward.STATE).get('error') or ''
 
 
 def protection():
@@ -149,7 +157,7 @@ def update(now):
 
 
 def observe(now, topics):
-    checks = dict(proxy=proxy, console=console, disk=disk, protection=protection, standby=standby, sync=lambda: sync(now), lists=filter_lists,
+    checks = dict(proxy=proxy, console=console, disk=disk, protection=protection, standby=standby, sync=lambda: sync(now), lists=filter_lists, forward=forwarding,
                   certificate=lambda: certificate(now), signins=lambda: signins(now), update=lambda: update(now))
     result = {}
     for key, check in checks.items():

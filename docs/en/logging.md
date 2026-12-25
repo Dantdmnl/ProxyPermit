@@ -8,6 +8,7 @@ This page explains which logs ProxyPermit keeps, how you search them, and what t
 | --- | --- |
 | Find an event | [Search the logs](#search-dates-and-archives) |
 | See who signed in and from where | [Sign-ins and IP addresses](#sign-ins-and-ip-addresses) |
+| Keep a copy on a log server or in a SIEM | [Send the audit log](#send-the-audit-log-to-a-log-server) |
 | Know what is recorded about people | [Personal data](#personal-data-and-the-notice) |
 | Change how long logs are kept | [Change the settings](#configure-and-verify) |
 
@@ -77,6 +78,39 @@ Warnings, errors and failed checks are always shown. A download contains what yo
 
 **Logs in a file:** the console also reads `/var/log/tinyproxy/tinyproxy.log` and its archives. Your system's
 own log rotation decides how long that file is kept. Other locations are not shown in the console.
+
+## Send the audit log to a log server
+
+ProxyPermit can send a copy of the audit log to a central log server or SIEM, such as rsyslog, syslog-ng,
+Graylog, Splunk or Microsoft Sentinel with its log forwarder. The copy stays available when the node is lost, and someone who
+takes over the node cannot erase it. This is off by default. Only a system administrator can change it.
+
+1. On the log server, open an input for syslog over TLS. The usual port is 6514.
+2. Open **Settings → Central log server** and choose **Send the audit log**.
+3. Enter the server and port. If its certificate comes from your own CA, paste the CA certificate.
+4. Choose **Send test message** and check on the server that `audit_forward_test` arrived.
+5. Enter your password and save.
+
+New records follow within a minute. What was recorded earlier is not sent. The last record that a server receives tells who
+turned this off or chose another server.
+
+| Setting | When to use it |
+| --- | --- |
+| TLS | Always, if the server supports it. ProxyPermit checks the certificate and the name of the server. |
+| TCP or UDP | Only on a network that you trust: others can read the records. With UDP, nobody notices a lost message. |
+| End every message with a new line | When messages stay away or stick together, for example in Splunk or Logstash. Without this, the length comes before each message (RFC 6587). |
+
+**What does the server receive?** One syslog message (RFC 5424) per record, with the program name `proxypermit`, the event as
+message type and all fields as JSON, including user names and [IP addresses](#personal-data-and-the-notice). Only the audit
+log is sent, not the traffic of Tinyproxy. You decide on the server how long it keeps the copy; tell your users if that is
+longer than on the node.
+
+**When the server is down**, records wait on the node and follow later. After 15 minutes you get a
+[notification](administration.md#receive-notifications), if you use those. Records still expire on the node after the normal
+retention period; the console says so when that happened before they were sent. A server does not confirm that it stored a
+message, so records from the last moments before a failure can be missing or arrive twice. Each record has its own `id`.
+
+On an HA pair, set this up on both nodes. The settings are not part of a backup.
 
 ## Administrative background operations
 

@@ -15,6 +15,7 @@ maken en updates installeren. Voor het dagelijkse werk met regels is er de
 | Je eigen naam en logo gebruiken | [Huisstijl](#je-eigen-huisstijl-gebruiken) |
 | Een bericht krijgen als er iets mis is | [Meldingen](#meldingen-ontvangen) |
 | De node volgen in Prometheus | [Bewaken](#bewaken-met-prometheus) |
+| Het auditlog naar een logserver of SIEM sturen | [Centrale logserver](logging.md#het-auditlog-naar-een-logserver-sturen) |
 | Een back-up maken of terugzetten | [Back-up en herstel](#back-up-en-herstel) |
 | Een nieuwe versie installeren | [Updates](#updates) |
 | Toegang tot de server en console houden | [Anti-lockoutprofiel](#anti-lockoutprofiel) |

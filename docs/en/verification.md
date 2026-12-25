@@ -18,6 +18,21 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 **Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
 
+## 25 December 2026: the audit log on a central log server
+
+Tested with a development build of 1.5. Python on Ubuntu sent 1,000 records at a time to servers in containers.
+
+| Server and connection | Result |
+| --- | --- |
+| rsyslog 8.2312, TLS with length and with new lines | All records arrived, with the event, severity, user name and `id` |
+| syslog-ng 4.13, TLS with length (`syslog`) and with new lines (`network`) | All records arrived |
+| syslog-ng 4.13 over TCP, and both servers over UDP (3 records) | All records arrived |
+| TCP to a port that expects TLS | Refused with a clear message; nothing is marked as sent |
+| Server stopped | Reported as not reachable |
+
+With syslog-ng, `HOST` shows the address of the sender unless `keep-hostname(yes)` is set; the field `node` in the record has
+the name. Splunk, Graylog and Microsoft Sentinel were not tested. Delivery by the timer on a server is still to be tested.
+
 ## 25 December 2026: release archive of 1.4.4 on a standalone server
 
 A disposable Ubuntu 24.04 server ran the published archive of 1.4.3 and a locally built

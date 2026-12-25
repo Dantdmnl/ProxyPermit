@@ -18,6 +18,21 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 **Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
 
+## 25 december 2026: het auditlog op een centrale logserver
+
+Getest met een ontwikkelversie van 1.5. Python op Ubuntu stuurde telkens 1.000 regels naar servers in containers.
+
+| Server en verbinding | Resultaat |
+| --- | --- |
+| rsyslog 8.2312, TLS met lengte en met nieuwe regels | Alle regels kwamen aan, met gebeurtenis, ernst, gebruikersnaam en `id` |
+| syslog-ng 4.13, TLS met lengte (`syslog`) en met nieuwe regels (`network`) | Alle regels kwamen aan |
+| syslog-ng 4.13 via TCP, en beide servers via UDP (3 regels) | Alle regels kwamen aan |
+| TCP naar een poort die TLS verwacht | Geweigerd met een duidelijke melding; niets telt als verstuurd |
+| Server gestopt | Gemeld als niet bereikbaar |
+
+Bij syslog-ng toont `HOST` het adres van de afzender, tenzij `keep-hostname(yes)` aan staat; het veld `node` in de regel bevat
+de naam. Splunk, Graylog en Microsoft Sentinel zijn niet getest. Verzending door de timer op een server moet nog worden getest.
+
 ## 25 december 2026: het releasearchief van 1.4.4 op een zelfstandige server
 
 Een wegwerpserver met Ubuntu 24.04 draaide het gepubliceerde archief van 1.4.3 en een lokaal
