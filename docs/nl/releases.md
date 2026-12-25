@@ -83,8 +83,9 @@ productie-installaties bij te werken.
 ### Begin aan de volgende versie
 
 Zet `VERSION` na een stabiele release op het volgende patchnummer met `-dev.1`
-en voer `python scripts/release.py sync` uit. De console, screenshots en
-testinstallaties laten dan zien dat ze nog niet uitgebrachte code bevatten. Dit
+en voer `python scripts/release.py sync` uit. De console en
+testinstallaties laten dan zien dat ze nog niet uitgebrachte code bevatten; de
+screenshots tonen het nummer zonder `-dev`, omdat de documentatie over de release gaat. Dit
 nummer wordt niet vanzelf gepubliceerd. Maak de screenshots vóór een stabiele
 release opnieuw met `PP_DOC_SCREENSHOTS=1`, zodat ze de uitgebrachte versie tonen.
 

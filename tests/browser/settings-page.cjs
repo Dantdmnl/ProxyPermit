@@ -31,4 +31,10 @@ async function confirm(page, password) {
     await page.keyboard.press('Enter');
 }
 
-module.exports = { group, openGroup, openForm, press, confirm };
+// The documentation is about the release, so its pictures do not name the test version that made them.
+const showRelease = page => page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    const version = document.querySelector('.sidebar-footer')?.firstChild;
+    if (version) version.textContent = version.textContent.replace(/-dev\.\d+/, '');
+}));
+
+module.exports = { group, openGroup, openForm, press, confirm, showRelease };
