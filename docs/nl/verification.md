@@ -12,11 +12,36 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Back-up en terugzetten | Ubuntu-server | [Geslaagd](#23-december-2026-een-node-back-uppen-en-terugzetten) |
 | Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
 | Beveiligde HA: regelwijzigingen terwijl de proxy in gebruik is | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-regelwijzigingen-op-een-beveiligd-ha-paar) |
+| Filterlijsten, automatische back-ups en andere functies van 1.5 | Ubuntu-server, OpenSSH en Nextcloud | [Geslaagd na correcties](#25-december-2026-filterlijsten-back-ups-en-andere-functies-van-15-op-een-server) |
 | Beveiligde HA: uitval van Pacemaker | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#24-december-2026-pacemaker-stopt-terwijl-een-node-het-vip-heeft) |
 | Beveiligde HA: overname, stroomuitval, verlopen certificaat | Hetzelfde Proxmox-lab | [Geslaagd](#23-december-2026) |
 
 **Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 25 december 2026: filterlijsten, back-ups en andere functies van 1.5 op een server
+
+Getest met ontwikkelversies van 1.5 op een wegwerpserver met Ubuntu 24.04, HTTPS en
+Tinyproxy 1.11.3. De timers van de installatie deden het werk.
+
+| Controle | Resultaat |
+| --- | --- |
+| Een openbare lijst met 6.538 domeinen (AdAway) | Wachtte op beoordeling; in 1,3 seconde geaccepteerd en opgeslagen als 4.265 regels |
+| Een domein van die lijst uitsluiten | Het domein en een naam eronder waren toegestaan; de andere regels bleven |
+| Auditlog naar een logserver die een tijd stilstond | Alle wachtende regels kwamen daarna aan; geen enkele ging verloren of kwam dubbel |
+| Bezoekers van `http://` | Doorgestuurd naar het beveiligde adres, ook na een herstart; een bezette poort werd gemeld |
+| Auditlog 60 of 90 dagen en verkeerslog 3 dagen bewaren | Alleen toegepast op de logs van ProxyPermit; een regel van 45 dagen oud bleef |
+| Beschadigd instellingenbestand | Het opruimen stopt, zodat er niets te vroeg verdwijnt |
+| Terugdraaien naar 1.4.4 en opnieuw bijwerken | Geen achtergebleven diensten van 1.5; de instellingen kwamen terug na het bijwerken |
+
+| Automatische back-up naar | Resultaat |
+| --- | --- |
+| OpenSSH op Ubuntu 24.04, met een sleutel die alleen bestanden mag overzetten | Volledig bestand, privérechten, te openen met de wachtwoordzin |
+| Nextcloud 35.0.4 via HTTPS, met een app-wachtwoord | Volledig bestand, te openen met de wachtwoordzin |
+| Ontbrekende of verkeerde sleutel, andere serversleutel, verkeerd wachtwoord, geen map, geen schrijfrechten, gesloten poort, onbekend certificaat | Elk geweigerd met een eigen uitleg |
+
+Deze rondes vonden fouten die in de versies erna zijn opgelost: het auditlog negeerde een
+langere bewaartermijn, en een mislukte SFTP-verbinding toonde niet de echte reden.
 
 ## 25 december 2026: het auditlog op een centrale logserver
 
@@ -31,7 +56,7 @@ Getest met een ontwikkelversie van 1.5. Python op Ubuntu stuurde telkens 1.000 r
 | Server gestopt | Gemeld als niet bereikbaar |
 
 Bij syslog-ng toont `HOST` het adres van de afzender, tenzij `keep-hostname(yes)` aan staat; het veld `node` in de regel bevat
-de naam. Splunk, Graylog en Microsoft Sentinel zijn niet getest. Verzending door de timer op een server moet nog worden getest.
+de naam. Splunk, Graylog en Microsoft Sentinel zijn niet getest.
 
 ## 25 december 2026: het releasearchief van 1.4.4 op een zelfstandige server
 

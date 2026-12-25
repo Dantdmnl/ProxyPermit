@@ -12,11 +12,36 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Backup and restore | Ubuntu server | [Passed](#23-december-2026-backup-and-restore-of-a-node) |
 | Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
 | Protected HA: rule changes while the proxy is in use | Two nodes and a witness on Proxmox | [Passed after a correction](#25-december-2026-rule-changes-on-a-protected-ha-pair) |
+| Filter lists, automatic backups and other functions of 1.5 | Ubuntu server, OpenSSH and Nextcloud | [Passed after corrections](#25-december-2026-filter-lists-backups-and-other-functions-of-15-on-a-server) |
 | Protected HA: failure of Pacemaker | Two nodes and a witness on Proxmox | [Passed after a correction](#24-december-2026-pacemaker-stops-while-a-node-has-the-vip) |
 | Protected HA: failover, power loss, expired certificate | The same Proxmox lab | [Passed](#23-december-2026) |
 
 **Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 25 December 2026: filter lists, backups and other functions of 1.5 on a server
+
+Tested with development builds of 1.5 on a disposable Ubuntu 24.04 server with HTTPS and
+Tinyproxy 1.11.3. The timers of the installation did the work.
+
+| Check | Result |
+| --- | --- |
+| A public list with 6,538 domains (AdAway) | Waited for review; accepted in 1.3 seconds and stored as 4,265 rules |
+| Exclude a domain from that list | The domain and a name below it were allowed; the other rules stayed |
+| Audit log to a log server that stopped for a while | Every waiting record arrived afterwards; none was lost or sent twice |
+| Visitors to `http://` | Sent to the secure address, also after a restart; a port in use was reported |
+| Keep the audit log 60 or 90 days and the traffic log 3 days | Applied to the logs of ProxyPermit only; a record of 45 days old stayed |
+| Damaged settings file | Cleaning up stops, so nothing is deleted too early |
+| Rollback to 1.4.4 and another upgrade | No services of 1.5 left behind; the settings returned after the upgrade |
+
+| Automatic backup to | Result |
+| --- | --- |
+| OpenSSH on Ubuntu 24.04, with a key that only allows file transfer | Complete file, private permissions, opened with the passphrase |
+| Nextcloud 35.0.4 over HTTPS, with an app password | Complete file, opened with the passphrase |
+| Missing or wrong key, another server key, wrong password, no folder, no write access, closed port, unknown certificate | Each refused with its own explanation |
+
+These runs found faults that the builds after them fix: the audit log ignored a longer
+period, and a failed SFTP connection did not show the real reason.
 
 ## 25 December 2026: the audit log on a central log server
 
@@ -31,7 +56,7 @@ Tested with a development build of 1.5. Python on Ubuntu sent 1,000 records at a
 | Server stopped | Reported as not reachable |
 
 With syslog-ng, `HOST` shows the address of the sender unless `keep-hostname(yes)` is set; the field `node` in the record has
-the name. Splunk, Graylog and Microsoft Sentinel were not tested. Delivery by the timer on a server is still to be tested.
+the name. Splunk, Graylog and Microsoft Sentinel were not tested.
 
 ## 25 December 2026: release archive of 1.4.4 on a standalone server
 
