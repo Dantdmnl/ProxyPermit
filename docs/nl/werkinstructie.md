@@ -58,7 +58,7 @@ de functie gaat doen, wat je nu kunt gebruiken en wat de status is op de
 [roadmap](vervolgwerk.md).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1179" }
+![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1178" }
 <figcaption>Het overzicht brengt nodestatus, serviceacties, bestemmingsregels en recente activiteit samen.</figcaption>
 </figure>
 
@@ -171,7 +171,7 @@ Meerdere regels verwijderen doe je in één keer:
 2. Kies **Verwijderen** en controleer het aantal in de vraag.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Meerdere regels kiezen](../assets/nl/select-rules.png){ loading=lazy width="770" height="925" }
+![Meerdere regels kiezen](../assets/nl/select-rules.png){ loading=lazy width="770" height="923" }
 <figcaption>De balk boven de lijst toont hoeveel regels je hebt gekozen.</figcaption>
 </figure>
 
@@ -365,7 +365,7 @@ proxy, het cluster of een certificaat aandacht nodig heeft.
 Systeembeheerders kunnen ook [een back-up van de node downloaden en terugzetten](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Een back-up terugzetten met de verschillen per onderdeel](../assets/nl/backup.png){ loading=lazy width="672" height="814" }
+![Een back-up terugzetten met de verschillen per onderdeel](../assets/nl/backup.png){ loading=lazy width="672" height="924" }
 <figcaption>Bekijk wat een back-up verandert voordat je hem terugzet, en kies de onderdelen.</figcaption>
 </figure>
 

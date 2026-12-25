@@ -117,7 +117,7 @@ these settings without access to the server:
 | Audit log, management logs, proxy traffic (days) | `AUDIT_LOG_RETENTION_DAYS`, `LOG_RETENTION_DAYS`, `PROXY_TRAFFIC_RETENTION_DAYS` | 30, 30 and 7 days |
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Changing sign-in protection and privacy](../assets/en/server-settings.png){ loading=lazy width="496" height="936" }
+![Changing sign-in protection and privacy](../assets/en/server-settings.png){ loading=lazy width="496" height="1076" }
 <figcaption>The form starts with the values that are in use.</figcaption>
 </figure>
 

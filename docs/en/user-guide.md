@@ -55,7 +55,7 @@ Functions marked **Planned** do not exist yet. Choose one to read what it will
 do, what you can use now and where it stands on the [roadmap](planned-work.md).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Overview of the console](../assets/en/overview.png){ loading=lazy width="1360" height="1179" }
+![Overview of the console](../assets/en/overview.png){ loading=lazy width="1360" height="1178" }
 <figcaption>The overview brings node status, service actions, destination rules and recent activity together.</figcaption>
 </figure>
 
@@ -168,7 +168,7 @@ To remove several rules at once:
 2. Choose **Remove** and check the number in the question.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Selecting several rules](../assets/en/select-rules.png){ loading=lazy width="770" height="925" }
+![Selecting several rules](../assets/en/select-rules.png){ loading=lazy width="770" height="923" }
 <figcaption>The bar above the list shows how many rules are selected.</figcaption>
 </figure>
 
@@ -358,7 +358,7 @@ when the proxy, the cluster or a certificate needs attention.
 System administrators can also [download a backup of the node and restore it](administration.md#back-up-and-restore-from-the-console).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Restoring a backup with the differences per part](../assets/en/backup.png){ loading=lazy width="672" height="814" }
+![Restoring a backup with the differences per part](../assets/en/backup.png){ loading=lazy width="672" height="924" }
 <figcaption>See what a backup would change before you restore it, and choose the parts.</figcaption>
 </figure>
 
