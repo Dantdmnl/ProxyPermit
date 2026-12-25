@@ -130,6 +130,7 @@
         <div class="settings-panel-note">
             <p>{{ _('Schijflimieten kunnen de beschikbare geschiedenis verkorten. Oudere systeemlogs, eigen logbestanden, back-ups en downloads vallen onder het beleid van de beheerder.') }}</p>
             <a class="settings-info-link" href="{{ url_for('privacy_notice') }}" target="_blank" rel="noopener">{{ _('Privacy en logging') }} <span aria-hidden="true">↗</span></a>
+            {% if permissions.admin and not sign_in and log_privacy.managed %}<a class="settings-info-link" href="#server-settings">{{ _('Change how long logs stay') }}</a>{% endif %}
         </div>
     </section>
     {% if permissions.admin and not sign_in %}

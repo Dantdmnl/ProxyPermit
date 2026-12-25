@@ -19,7 +19,7 @@ dates, and the order can change.
 | [Send audit records to another system](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Protected HA](#protected-ha) | Experimental |
 | [Scheduled backups](#backups-and-settings) | Built, planned for 1.5 |
-| [More settings in the console](#backups-and-settings) | Planned |
+| [Retention periods in the console](#backups-and-settings) | Built, planned for 1.5 |
 | [Subscribe to filter lists](#subscribed-filter-lists) | Built, planned for 1.5 |
 | [Send http:// to https://](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Synchronize accounts between nodes](#topics-for-later-investigation) | Under investigation |
@@ -63,8 +63,8 @@ when the network between them fails.
 
 - [x] **Scheduled backups:** [make an encrypted backup regularly](administration.md#make-backups-automatically) and
   store it on another system. Built, planned for 1.5.
-- [ ] **Retention periods and other settings:** change them in the console instead of in
-  `.env`.
+- [x] **Retention periods:** [choose in the console](administration.md#sign-in-protection-and-privacy) how long logs
+  stay. Built, planned for 1.5.
 
 You can already [back up and restore a node](administration.md#back-up-and-restore-from-the-console)
 yourself.

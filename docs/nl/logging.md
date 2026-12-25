@@ -194,23 +194,17 @@ privacybeleid. `/privacy` vermeldt het automatisch.
 
 ## Instellen en controleren
 
-Hoe adressen en regels worden vastgelegd, wijzig je [in de console](beheer.md#inlogbeveiliging-en-privacy). De termijnen
-en opslaglimieten staan in `/etc/proxypermit/.env`:
+Hoe adressen en regels worden vastgelegd en hoelang logs blijven staan, wijzig je
+[in de console](beheer.md#inlogbeveiliging-en-privacy). Een opschoning past de termijnen elk uur toe.
+
+Logs hebben ook een maximale grootte. Op een drukke proxy kunnen oudere regels dus verdwijnen voordat de termijn
+om is: 100 MB voor de beheerlogs, 32 MB voor het proxyverkeer en ongeveer 12 MB voor het auditlog. Wil je een langer
+auditlog, verhoog dan de grenzen in `/etc/proxypermit/.env` en herstart de console met
+`sudo systemctl restart proxypermit`, of [stuur het naar een logserver](#het-auditlog-naar-een-logserver-sturen):
 
 ```dotenv
-AUDIT_LOG_RETENTION_DAYS=30
-LOG_RETENTION_DAYS=30
-PROXY_TRAFFIC_RETENTION_DAYS=7
 AUDIT_LOG_MAX_BYTES=2097152
 AUDIT_LOG_BACKUP_COUNT=5
-```
-
-Voer daarna een installerupgrade uit met de versie die je al hebt. Dit herstart de proxy en Keepalived; doe bij twee servers
-één node tegelijk:
-
-```bash
-sudo bash install.sh --upgrade --plan
-sudo bash install.sh --upgrade --apply
 ```
 
 Een kortere termijn verwijdert oudere logs definitief; een back-up terugzetten brengt ze niet terug. **Instellingen** toont de

@@ -195,23 +195,17 @@ mentions it automatically.
 
 ## Configure and verify
 
-You change how addresses and rules are recorded [in the console](administration.md#sign-in-protection-and-privacy).
-For the periods and storage limits, edit `/etc/proxypermit/.env`:
+You change how addresses and rules are recorded, and how long logs stay,
+[in the console](administration.md#sign-in-protection-and-privacy). An hourly cleanup applies the periods.
+
+Logs also have a size limit, so on a busy proxy older lines can disappear before the period ends: 100 MB for
+the management logs, 32 MB for the proxy traffic, and about 12 MB for the audit log. To keep a longer audit log,
+raise its limits in `/etc/proxypermit/.env` and restart the console with
+`sudo systemctl restart proxypermit`, or [send it to a log server](#send-the-audit-log-to-a-log-server):
 
 ```dotenv
-AUDIT_LOG_RETENTION_DAYS=30
-LOG_RETENTION_DAYS=30
-PROXY_TRAFFIC_RETENTION_DAYS=7
 AUDIT_LOG_MAX_BYTES=2097152
 AUDIT_LOG_BACKUP_COUNT=5
-```
-
-Then run an installer upgrade with the version you already have. This restarts the proxy and Keepalived; with two
-servers, do one at a time:
-
-```bash
-sudo bash install.sh --upgrade --plan
-sudo bash install.sh --upgrade --apply
 ```
 
 A shorter period deletes older logs for good; restoring a backup does not bring them back. **Settings** shows the

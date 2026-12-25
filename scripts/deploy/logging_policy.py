@@ -3,6 +3,7 @@ from pathlib import Path
 import os
 import stat
 
+from app.core import console_settings
 from app.core.tinyproxy import atomic_write
 
 MARKER = '# Managed by ProxyPermit logging policy\n'
@@ -54,15 +55,35 @@ def days(values, key, default):
     return value
 
 
+def choices(values):
+    """The settings of the server, with the retention periods that an administrator chose in the console."""
+    import pwd  # Only the tests run on Windows.  # pylint: disable=import-error
+    try:
+        owner = pwd.getpwnam('proxypermit').pw_uid  # pylint: disable=no-member
+    except KeyError:
+        return values  # A first installation: nobody has chosen anything yet.
+    state = values.get('SESSION_STATE_FILE') or '/var/lib/proxypermit/session-state.json'
+    try:
+        saved = console_settings.read(console_settings.location(state), owner)
+    except ValueError:
+        raise ValueError(f'The saved console settings are damaged. Review {console_settings.location(state)} first; nothing was removed.') from None
+    return {**values, **{name: saved[name] for name in console_settings.RETENTION if name in saved}}
+
+
+def journals(values):
+    """Each private journal with its period in days and its size limit in MB."""
+    return (('proxypermit', days(values, 'LOG_RETENTION_DAYS', 30), 100), ('proxypermit-traffic', days(values, 'PROXY_TRAFFIC_RETENTION_DAYS', 7), 32))
+
+
+def journal_policy(name, age, budget):
+    return Path(f'/etc/systemd/journald@{name}.conf.d/20-proxypermit.conf'), MARKER + (
+        f'[Journal]\nStorage=persistent\nCompress=yes\nSystemMaxUse={budget}M\nRuntimeMaxUse=16M\n'
+        f'SystemMaxFileSize=8M\nMaxFileSec=1h\nMaxRetentionSec={age}day\n'
+        'ForwardToSyslog=no\nForwardToKMsg=no\nForwardToConsole=no\nForwardToWall=no\n')
+
+
 def assets(release, values):
-    management = days(values, 'LOG_RETENTION_DAYS', 30)
-    traffic = days(values, 'PROXY_TRAFFIC_RETENTION_DAYS', 7)
-    result = {}
-    for name, age, budget in (('proxypermit', management, 100), ('proxypermit-traffic', traffic, 32)):
-        result[Path(f'/etc/systemd/journald@{name}.conf.d/20-proxypermit.conf')] = MARKER + (
-            f'[Journal]\nStorage=persistent\nCompress=yes\nSystemMaxUse={budget}M\nRuntimeMaxUse=16M\n'
-            f'SystemMaxFileSize=8M\nMaxFileSec=1h\nMaxRetentionSec={age}day\n'
-            'ForwardToSyslog=no\nForwardToKMsg=no\nForwardToConsole=no\nForwardToWall=no\n')
+    result = dict(journal_policy(*journal) for journal in journals(values))
     units = ('proxypermit', 'proxypermit-ha-policy', 'proxypermit-ha-tls', 'proxypermit-ha-setup',
              'proxypermit-ha-retire', 'proxypermit-ha-cert-recover', 'keepalived', 'tinyproxy')
     for name in units:
@@ -82,9 +103,9 @@ def assets(release, values):
         'ReadWritePaths=/var/log/proxypermit /var/lib/proxypermit\nNoNewPrivileges=true\nTimeoutStartSec=120\n')
     result[Path('/etc/systemd/system/proxypermit-journal-retention.service')] = MARKER + (
         '[Unit]\nDescription=Expire only ProxyPermit journal namespaces\n'
-        '[Service]\nType=oneshot\nLogNamespace=proxypermit\n'
-        f'ExecStart=/usr/bin/journalctl --namespace=proxypermit --rotate --vacuum-time={management}d --vacuum-size=100M\n'
-        f'ExecStart=/usr/bin/journalctl --namespace=proxypermit-traffic --rotate --vacuum-time={traffic}d --vacuum-size=32M\n'
+        '[Service]\nType=oneshot\nUser=root\nLogNamespace=proxypermit\n'
+        'EnvironmentFile=/etc/proxypermit/.env\n'
+        f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m scripts.deploy.journal_retention\n'
         'PrivateTmp=true\nProtectHome=true\nTimeoutStartSec=120\n')
     # Only runs after an administrator has saved notification settings.
     result[Path('/etc/systemd/system/proxypermit-notify.service')] = MARKER + (

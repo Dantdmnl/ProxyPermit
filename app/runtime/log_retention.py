@@ -4,17 +4,17 @@ import json
 import time
 from pathlib import Path
 from datetime import datetime
-from ..core.audit import bounded_setting, open_audit
+from ..core.audit import open_audit, retention_days
 from ..core.files import file_lock
 from ..core.tinyproxy import atomic_write
 from ..core.audit import prune_audit
 
 
-def prune_legacy_entry_history():
+def prune_legacy_entry_history(days):
     path = Path(os.getenv('WHITELIST_ENTRY_LOG_PATH', '/var/lib/proxypermit/whitelist_entry_log.json'))
     if path.parent != Path('/var/lib/proxypermit') or not path.exists():
         return
-    cutoff = time.time() - bounded_setting('AUDIT_LOG_RETENTION_DAYS', 30) * 86400
+    cutoff = time.time() - days * 86400
     with file_lock(str(path) + '.lock'):
         with open_audit(path) as handle:
             if os.fstat(handle.fileno()).st_size > 32 * 1024 * 1024:
@@ -34,8 +34,9 @@ def prune_legacy_entry_history():
 
 
 def main():
-    removed = prune_audit(os.getenv('AUDIT_LOG_PATH', '/var/log/proxypermit/audit.log'))
-    prune_legacy_entry_history()
+    days = retention_days()
+    removed = prune_audit(os.getenv('AUDIT_LOG_PATH', '/var/log/proxypermit/audit.log'), days)
+    prune_legacy_entry_history(days)
     print(f'Audit retention completed; removed {removed} expired or malformed records.')
     return 0
 

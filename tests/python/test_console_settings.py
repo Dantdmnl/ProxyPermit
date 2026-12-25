@@ -93,6 +93,21 @@ class SettingsApiTests(unittest.TestCase):
         self.assertIn('After 2 failed attempts in 5 minutes', page)
         self.assertNotIn('privacy@example.org', self.client.get('/').get_data(as_text=True))
 
+    def test_a_shorter_retention_period_is_a_warning_in_the_audit_log(self):
+        with patch.dict(os.environ, LOG_RETENTION_DAYS='60', AUDIT_LOG_RETENTION_DAYS='9999'):
+            page = self.client.get('/settings').get_data(as_text=True)
+            self.assertRegex(page, r'(?s)Beheerlogs|Management logs')
+            self.assertEqual([console_settings.live.shown(name) for name in console_settings.RETENTION], ['30', '60', '7'])
+            self.save(400, LOG_RETENTION_DAYS='0')
+            with patch.object(main.audit_logger, 'warning', side_effect=lambda text, *_: self.events.append(dict(json.loads(text), warned=True))):
+                self.save(LOG_RETENTION_DAYS='90')
+                self.assertNotIn('warned', self.events[-1])
+                self.client.get('/settings')
+                self.save(AUDIT_LOG_RETENTION_DAYS='14')
+                self.assertTrue(self.events[-1]['warned'])
+            self.assertEqual(json.loads(self.path.read_text()), dict(AUDIT_LOG_RETENTION_DAYS='14', LOG_RETENTION_DAYS='90'))
+            self.assertIn('<strong>90</strong>', self.client.get('/settings').get_data(as_text=True))
+
     def test_an_unchanged_form_saves_nothing(self):
         self.save()
         self.assertFalse(self.path.exists())

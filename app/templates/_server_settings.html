@@ -5,7 +5,7 @@
 {% set addresses = (('masked', _('Network only, such as 192.0.2.0/24')), ('hash', _('A code instead of the address')), ('full', _('Full address'))) %}
 <section class="card settings-panel settings-info-panel" id="server-settings" aria-labelledby="server-settings-title" data-csrf="{{ csrf }}">
     <header><div><h2 id="server-settings-title">{{ _('Sign-in protection and privacy') }}</h2>
-        <p>{{ _('When someone is locked out, and what the logs record. Changes work at once.') }}</p></div>
+        <p>{{ _('When someone is locked out, what the logs record and how long they stay.') }}</p></div>
         <button type="button" class="button button-secondary" id="serverSettingsOpen" aria-haspopup="dialog">{{ _('Change') }}</button></header>
     <dl class="settings-facts">
         <div><dt>{{ _('Lockout') }}</dt><dd>{% if now.AUTH_LOGIN_RATE_LIMIT_ENABLED == 'true' %}{{ _('After {0} failed attempts in {1} minutes'.format(now.AUTH_LOGIN_MAX_ATTEMPTS, minutes('AUTH_LOGIN_WINDOW_SECONDS'))) }}{% else %}{{ _('Off') }}{% endif %}</dd></div>
@@ -35,6 +35,14 @@
                     <label>{{ _('Contact for privacy questions') }}<input type="text" name="PRIVACY_CONTACT" maxlength="300" value="{{ now.PRIVACY_CONTACT }}" placeholder="privacy@example.com"></label>
                     <label>{{ _('Address of your privacy policy') }}<input type="url" name="PRIVACY_POLICY_URL" maxlength="512" pattern="https://.+" value="{{ now.PRIVACY_POLICY_URL }}" placeholder="https://www.example.com/privacy"></label>
                     <p class="help-text">{{ _('Existing records stay as they are. Everyone who opens the console can read the contact and the policy address.') }}</p>
+                </fieldset>
+                <fieldset class="setting-group" {% if not log_privacy.managed %}hidden{% endif %}><legend>{{ _('How long logs stay') }}</legend>
+                    <div class="setting-row">
+                        <label>{{ _('Audit log (days)') }}<input type="number" name="AUDIT_LOG_RETENTION_DAYS" min="1" max="3650" required value="{{ now.AUDIT_LOG_RETENTION_DAYS }}"></label>
+                        <label>{{ _('Management logs (days)') }}<input type="number" name="LOG_RETENTION_DAYS" min="1" max="3650" required value="{{ now.LOG_RETENTION_DAYS }}"></label>
+                        <label>{{ _('Proxy traffic (days)') }}<input type="number" name="PROXY_TRAFFIC_RETENTION_DAYS" min="1" max="3650" required value="{{ now.PROXY_TRAFFIC_RETENTION_DAYS }}"></label>
+                    </div>
+                    <p class="help-text">{{ _('Applied within an hour. A shorter period deletes older logs for good. Logs also have a size limit, so on a busy proxy older lines can disappear sooner.') }}</p>
                 </fieldset>
                 <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
                 {% if accounts.get(actor, {}).get('totp_secret') %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}

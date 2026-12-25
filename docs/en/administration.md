@@ -114,6 +114,7 @@ these settings without access to the server:
 | IP addresses in logs and of sign-ins | `LOG_IP_MODE`, `SIGNIN_IP_MODE` | See [logging](logging.md#sign-ins-and-ip-addresses) |
 | Filter rules in the audit log | `AUDIT_ENTRY_MODE` | A code instead of the rule |
 | Privacy contact and policy address | `PRIVACY_CONTACT`, `PRIVACY_POLICY_URL` | Empty |
+| Audit log, management logs, proxy traffic (days) | `AUDIT_LOG_RETENTION_DAYS`, `LOG_RETENTION_DAYS`, `PROXY_TRAFFIC_RETENTION_DAYS` | 30, 30 and 7 days |
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
 ![Changing sign-in protection and privacy](../assets/en/server-settings.png){ loading=lazy width="496" height="936" }
@@ -121,16 +122,14 @@ these settings without access to the server:
 </figure>
 
 A change works at once, needs your password and optional 2FA, and is recorded in the
-audit log. Existing log records stay as they are.
+audit log. Existing log records stay as they are, except when you shorten how long logs stay: an
+hourly cleanup then deletes the older ones for good.
 
 A setting changed here goes before the same name in `/etc/proxypermit/.env`; the
 others keep following that file. The choices are in `console-settings.json`, next to
 the session state in the ProxyPermit data folder. To return to `.env`, an operating
 system administrator removes that file. This also resets the
 [update server](#update-notice). On HA nodes, each node has its own settings.
-
-Retention periods are not on this card: they also change timers and journal limits,
-which needs an [installer upgrade](logging.md#configure-and-verify).
 
 ## Use your own house style
 
@@ -391,7 +390,7 @@ with the configuration of this node:
 | Notifications | Encrypted backup only, with the mail password and webhook address | Yes |
 | Connections | Encrypted backup only: company account, RADIUS, access for Prometheus and the central log server, with their secrets | Yes |
 | Users and roles | Encrypted backup only, with password hashes and 2FA secrets | Yes |
-| Server settings | Portable choices from `.env`, such as retention periods and sign-in limits | The update server, sign-in protection and privacy; for the others the console shows the lines to set |
+| Server settings | Portable choices from `.env`, such as retention periods and sign-in limits | The update server, sign-in protection, retention and privacy; for the others the console shows the lines to set |
 
 **Encrypted with a passphrase** protects the whole file with a passphrase of at least 12
 characters (scrypt and AES-256-GCM). Store the passphrase separately: without it,

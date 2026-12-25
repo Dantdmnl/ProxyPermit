@@ -275,13 +275,13 @@ class BackupApiTests(unittest.TestCase):
 
     def test_the_console_restores_the_settings_it_can_change(self):
         fork = 'https://git.example.org/api/v1/repos/team/proxypermit/releases/latest'
-        values = dict(UPDATE_SOURCE=fork, UPDATE_CHECK='true', AUTH_LOGIN_MAX_ATTEMPTS='3', AUDIT_LOG_RETENTION_DAYS='14')
-        own = {name: value for name, value in values.items() if name != 'AUDIT_LOG_RETENTION_DAYS'}
+        values = dict(UPDATE_SOURCE=fork, UPDATE_CHECK='true', AUTH_LOGIN_MAX_ATTEMPTS='3', HTTP_ACCESS_LOGS='true')
+        own = {name: value for name, value in values.items() if name != 'HTTP_ACCESS_LOGS'}
         content = backup.seal(document(settings=values))
         self.settings.write_text(json.dumps(dict(UPDATE_CHECK='false')))
         shown = self.post('/inspect', content=content).json['parts']['settings']
         self.assertEqual((shown['own'], shown['lines'], shown['manual']),
-                         (['AUTH_LOGIN_MAX_ATTEMPTS=3', 'UPDATE_CHECK=true', f'UPDATE_SOURCE={fork}'], ['AUDIT_LOG_RETENTION_DAYS=14'], False))
+                         (['AUTH_LOGIN_MAX_ATTEMPTS=3', 'UPDATE_CHECK=true', f'UPDATE_SOURCE={fork}'], ['HTTP_ACCESS_LOGS=true'], False))
         with patch.object(branding, 'write', side_effect=OSError('disk full')):
             self.restore(content, ['settings', 'branding'], 500)
         self.assertEqual(console_settings.read(self.settings), dict(UPDATE_CHECK='false'))
@@ -308,7 +308,7 @@ class BackupApiTests(unittest.TestCase):
         content = backup.seal(document(), PASSPHRASE)
         self.restore(content, ['rules'], 401, password='wrong')
         self.restore(content, ['rules'], 400, confirmed=False)
-        self.restore(backup.seal(document(settings=dict(AUDIT_LOG_RETENTION_DAYS='14'))), ['settings'], 400)
+        self.restore(backup.seal(document(settings=dict(HTTP_ACCESS_LOGS='true'))), ['settings'], 400)
         self.restore(content, ['rules'], 409, review='0' * 64)
         self.post('/inspect', 403, headers={}, content=content)
         self.assertEqual(self.rules.read_text(), '^two\\.example(:[0-9]+)?$\n')

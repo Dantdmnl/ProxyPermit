@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Choose how long logs stay in the console. Under **Settings → Sign-in protection and privacy**, a system administrator sets the number of days for the audit log, the management logs and the proxy traffic. The hourly cleanup applies it; an installer upgrade is no longer needed.
 - Make encrypted backups automatically and keep a copy on another system. Under **Settings → Automatic backup**, a system administrator chooses the day and time, how many files stay on the server, and an SFTP server or a WebDAV folder such as Nextcloud. When a copy cannot be sent, ProxyPermit tries again every hour and can send a notification.
 - Include the settings of the company account, RADIUS, monitoring and the central log server in an encrypted backup.
 - Send visitors who type `http://` to the secure address of the console. Turn this on under **Settings → From http:// to https://**; it is off by default and opens port 80.
