@@ -231,9 +231,9 @@ is imported. Rules that already exist are skipped too.
 
 !!! warning "Lists for ad blockers and DNS filters"
     A line such as `||ads.example.com^` or `0.0.0.0 ads.example.com` is not a
-    filter rule and is skipped. Convert such a list to one domain per line
-    first, and import it only into a blocklist. Following a list by URL is
-    [planned](planned-work.md#subscribed-filter-lists).
+    filter rule and is skipped. Add the address of
+    such a list under **Filter lists** instead. ProxyPermit then converts it and keeps
+    it up to date; see [Filter lists](filter-lists.md).
 
 A pattern is shown and exported as a domain name only when it means exactly that
 domain or `*.domain`. Every other regular expression, such as
@@ -358,7 +358,7 @@ when the proxy, the cluster or a certificate needs attention.
 System administrators can also [download a backup of the node and restore it](administration.md#back-up-and-restore-from-the-console).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Restoring a backup with the differences per part](../assets/en/backup.png){ loading=lazy width="672" height="892" }
+![Restoring a backup with the differences per part](../assets/en/backup.png){ loading=lazy width="672" height="814" }
 <figcaption>See what a backup would change before you restore it, and choose the parts.</figcaption>
 </figure>
 

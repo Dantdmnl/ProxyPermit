@@ -171,6 +171,7 @@ een dagelijkse herinnering zolang het duurt, en een bericht als het voorbij is.
 | Onderwerp | Je krijgt bericht als |
 | --- | --- |
 | Proxy, console en schijfruimte | Tinyproxy twee controles achter elkaar niet antwoordt, de console dan niet draait, of minder dan 5% van de schijf vrij is |
+| Filterlijsten (bij het onderwerp hierboven) | een nieuwe versie op je wacht, een lijst een dag lang niet kon worden ververst, of de lijsten niet konden worden toegepast |
 | Hoge beschikbaarheid | de failoverbescherming niet volledig is, er geen standby-node is, of de nodes geen beleid uitwisselen |
 | Verlopende certificaten | het certificaat voor HTTPS-beheer of interne HA, of de fencing-toegang, binnenkort verloopt (wekelijkse herinnering) |
 | Geblokkeerde aanmeldingen | aanmelden is geblokkeerd na herhaalde mislukte pogingen; hooguit één bericht per uur zolang dit doorgaat |
@@ -346,6 +347,7 @@ toegang tot de meetwaarden, niet tot regels, logs of instellingen.
 | `proxypermit_tinyproxy_denied_connections_total` | Verzoeken die het filter of de toegangslijst blokkeerde |
 | `proxypermit_tinyproxy_open_connections` | Verbindingen die nu open zijn |
 | `proxypermit_filter_rules`, `proxypermit_filter_changed_timestamp_seconds` | Aantal regels en de laatste wijziging |
+| `proxypermit_filter_list_domains` | Actieve domeinen uit [filterlijsten](filterlijsten.md) |
 | `proxypermit_certificate_expires_timestamp_seconds` | Einde van het consolecertificaat en het interne HA-certificaat |
 | `proxypermit_disk_free_ratio` | Vrij deel van de schijf, van 0 tot 1 |
 | `proxypermit_virtual_ip_active` | 1 op de node die het virtuele IP-adres heeft |
@@ -389,6 +391,7 @@ bestand met de configuratie van deze node:
 | Onderdeel | In het bestand | Terug te zetten vanuit de console |
 | --- | --- | --- |
 | Filterregels | De volledige lijst met omschrijvingen | Ja |
+| Filterlijsten | De adressen, opties en uitzonderingen, niet de domeinen. Een nieuwe lijst wacht weer op je beoordeling | Ja |
 | Proxyconfiguratie | Limieten, toegangsregels, filtermodus, upstreams en logging. Proxywachtwoorden alleen in een versleutelde back-up | Ja |
 | Huisstijl | Naam, logo, kleur en inlogtekst | Ja |
 | Meldingen | Alleen in een versleutelde back-up, met het mailwachtwoord en webhookadres | Ja |
@@ -398,7 +401,8 @@ bestand met de configuratie van deze node:
 **Versleuteld met een wachtwoordzin** beveiligt het hele bestand met een wachtwoordzin van
 minstens 12 tekens (scrypt en AES-256-GCM). Bewaar de wachtwoordzin apart: zonder kan
 niemand het bestand openen. **Leesbare tekst** bevat nooit accounts of wachtwoorden, maar
-iedereen met het bestand kan de rest lezen, zoals je filterregels en netwerkbereiken.
+iedereen met het bestand kan de rest lezen, zoals je filterregels en netwerkbereiken. Bevat het
+adres van een filterlijst een vraagteken, dan kan daar een sleutel in staan en is een versleuteld bestand nodig.
 
 Zet bij **Inhoud** een onderdeel uit om het weg te laten, bijvoorbeeld **Filterregels** als
 je alleen de instellingen naar een andere server wilt kopiëren. De naam van zo'n bestand

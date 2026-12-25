@@ -6,7 +6,7 @@ What is coming, and what will it do for you? This page looks ahead. The
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases) list what is already in
 each version, and the [verification report](verification.md) shows what has been tested.
 
-Updated on 24 December 2026, with **v1.4.4** as the starting point. There are no promised
+Updated on 25 December 2026, with **v1.4.4** as the starting point. There are no promised
 dates, and the order can change.
 
 ## At a glance
@@ -19,7 +19,8 @@ dates, and the order can change.
 | [Send audit records to another system](#version-15-connect-to-your-organization) | Next |
 | [Protected HA](#protected-ha) | Experimental |
 | [Scheduled backups and more settings in the console](#backups-and-settings) | Planned |
-| [Subscribe to filter lists](#subscribed-filter-lists) | Design ready, waiting for a decision |
+| [Subscribe to filter lists](#subscribed-filter-lists) | Built, planned for 1.5 |
+| [Send http:// to https://](#version-15-connect-to-your-organization) | Planned for 1.5 |
 | [Synchronize accounts between nodes](#topics-for-later-investigation) | Under investigation |
 
 ## Version 1.5: connect to your organization
@@ -32,6 +33,8 @@ dates, and the order can change.
   OpenID Connect. Groups decide who gets which role.
 - **RADIUS:** sign in through your own RADIUS server, with a second server as a backup.
 - **Monitoring:** let Prometheus read the state of the proxy, certificates and HA.
+- **From http:// to https://:** let the console send visitors who type an address without `https` to the secure
+  address. This option will be off by default and still has to be built.
 - **Audit records elsewhere:** send the audit log to a central log system. This part still
   has to be built.
 
@@ -75,6 +78,8 @@ your organization already uses. Planned for version 1.5, in this order.
 - [x] **Company sign-in:** [sign in through OpenID Connect](administration.md#sign-in-with-a-company-account), for example Microsoft Entra ID, with roles from the directory. A local recovery account stays available.
 - [x] **RADIUS:** [sign in through a RADIUS server](administration.md#sign-in-through-radius) such as Microsoft NPS or FreeRADIUS, set up and tested in the console.
 - [x] **Monitoring:** [read-only measurements](administration.md#monitor-with-prometheus) for Prometheus and similar systems.
+- [x] **Filter lists:** [subscribe to lists of domains](filter-lists.md) that others keep up to date.
+- [ ] **From http:// to https://:** an optional service that only sends visitors to the secure address.
 - [ ] **Audit forwarding:** send audit events to a central log server or SIEM.
 
 ## Subscribed filter lists
@@ -82,12 +87,9 @@ your organization already uses. Planned for version 1.5, in this order.
 **What you gain:** subscribe to allow or block lists by URL, as in AdGuard Home or Pi-hole.
 ProxyPermit refreshes them, keeps your own rules separate, and lets you exclude domains.
 
-Nothing has been built yet. Measurements show that Tinyproxy can handle about 20,000
-imported domains well; for much larger lists, a second engine based on Squid is being
-considered. Read the [research and design](filter-lists.md).
-
-Until then, you can [import a list](user-guide.md#import-or-export-rules) with one domain
-per line.
+This is built and planned for 1.5. The [guide](filter-lists.md) explains how it works and what protects you against a bad
+list. Tinyproxy handles about 20,000 domains well. For much larger lists, a second engine based on
+[Squid](filter-lists.md#squid-as-an-optional-engine) is being considered.
 
 ## Topics for later investigation
 

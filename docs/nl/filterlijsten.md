@@ -1,33 +1,107 @@
-# Filterlijsten: onderzoek en ontwerp
+# Filterlijsten
 
-[English](../en/filter-lists.md) · [Roadmap](vervolgwerk.md#geabonneerde-filterlijsten)
+[English](../en/filter-lists.md) · [Werken met de console](werkinstructie.md)
 
-Het idee: net als bij AdGuard Home of Pi-hole abonneer je je via een URL op allow- of
-blocklijsten, die op vaste tijden worden ververst. Deze pagina legt het onderzoek en het
-voorgestelde ontwerp vast. **Er is nog niets gebouwd.**
+**Voor:** beheerders die domeinlijsten van anderen willen gebruiken, zoals in AdGuard Home of Pi-hole.
 
-## Wat Tinyproxy toelaat
+Je geeft ProxyPermit het adres van een lijst. ProxyPermit downloadt de lijst regelmatig, controleert die en voegt de
+domeinen toe aan het filter. Je eigen regels blijven apart: een lijst wijzigt ze nooit, en ze staan niet door elkaar in de
+console, in een export of onder **Geschiedenis**.
 
-- Tinyproxy heeft per node één filtermodus. Met `FilterDefaultDeny Yes` vormen
-  de regels een allowlist, anders een blocklist. Een abonnement volgt daarom de
-  modus van de node: allowbronnen in allowlistmodus, blockbronnen in
-  blocklistmodus. Een bron van het andere soort wordt getoond maar niet
-  toegepast.
-- Voor elk verzoek vergelijkt Tinyproxy de host één voor één met de
-  gecompileerde regels, en de eerste overeenkomst beslist. Er is geen index,
-  geen negatie en geen uitzonderingssyntaxis, dus het uitsluiten van een domein
-  moet gebeuren terwijl ProxyPermit de regels genereert. Tinyproxy kan dat zelf
-  niet. [filter.c](https://github.com/tinyproxy/tinyproxy/blob/master/src/filter.c)
-- Het filterbestand wordt gelezen in regels van hooguit 512 bytes. Een langere
-  regel wordt opgesplitst, wat kapotte regels oplevert. Als Tinyproxy bij
-  herladen een ongeldige lijst vindt, houdt het de vorige.
+| Ik wil | Ga naar |
+| --- | --- |
+| Een lijst volgen | [Een lijst toevoegen](#een-lijst-toevoegen) |
+| Een website bereikbaar houden die een lijst blokkeert | [Een domein uitzonderen](#een-domein-uitzonderen) |
+| Weten waarom een wijziging niet actief is | [Wat je beschermt](#wat-je-beschermt) |
+| Een slechte versie van een lijst ongedaan maken | [Terug naar een eerdere versie](#terug-naar-een-eerdere-versie) |
+| Een heel grote lijst gebruiken | [Hoe groot mag een lijst zijn?](#hoe-groot-mag-een-lijst-zijn) |
 
-## Metingen
+![Filterlijsten met hun status, en de uitzonderingen](../assets/nl/filter-lists.png){ loading=lazy width="1360" height="1078" }
 
-Tinyproxy 1.11.3 in WSL (Ubuntu, 16 cores) is gemeten in allowlistmodus met
-een host die op geen enkele regel past, zodat elke regel wordt gecontroleerd.
-Elk getal komt uit één run van 200 opeenvolgende verzoeken en is alleen
-indicatief.
+## Voordat je begint
+
+- **De filtermodus moet passen.** Tinyproxy gebruikt een blocklist of een allowlist. Een lijst die blokkeert, werkt alleen
+  met een blocklist, en een lijst die toestaat alleen met een allowlist. ProxyPermit toont een lijst van het andere soort
+  wel, maar gebruikt die niet.
+- **Gebruik het filtertype ERE zonder URL-filtering**, de standaard van ProxyPermit. Je ziet dit onder **Proxyconfiguratie**.
+- **De node moet bij de lijst kunnen** via HTTPS op poort 443, en via DNS.
+- **Kies een bron die je vertrouwt.** De beheerder van de lijst bepaalt wat er wordt geblokkeerd of, bij een allowlist, wat
+  er open staat. Lees ook de gebruiksvoorwaarden van de lijst.
+
+## Een lijst toevoegen
+
+Hiervoor heb je de rol systeembeheerder nodig.
+
+1. Open **Filterlijsten** en kies **Lijst toevoegen**.
+2. Vul een naam en het adres van de lijst in. Gebruik het adres van het tekstbestand zelf, niet van de webpagina erover.
+3. Kies of de lijst blokkeert of toestaat, en hoe vaak die wordt ververst.
+4. Kies **Opslaan**. ProxyPermit downloadt de lijst en toont wat erin staat.
+5. Bekijk de domeinen en kies **Deze versie gebruiken**. Tot dat moment is er niets actief.
+
+ProxyPermit leest drie soorten lijsten. Elke regel die niet bruikbaar is, wordt overgeslagen en geteld.
+
+- **Domeinen:** `ads.example.com`
+- **Hostsbestand:** `0.0.0.0 ads.example.com`
+- **Adblock:** `||ads.example.com^`, en `@@||good.example.com^` als uitzondering
+
+Alleen domeinnamen worden gebruikt, nooit expressies, paden of andere opdrachten uit de lijst.
+
+## Wat je beschermt
+
+| Wat er gebeurt | Wat ProxyPermit doet |
+| --- | --- |
+| De download mislukt, is leeg, is een webpagina of is groter dan 16 MB | De laatste goede versie blijft actief, en ProxyPermit probeert het opnieuw |
+| Meer dan 25 procent van een lijst verandert (en meer dan 10 domeinen) | De nieuwe versie wacht tot je die hebt bekeken |
+| Een lijst die toestaat, krijgt nieuwe domeinen | De nieuwe versie wacht, tenzij je **Kleine wijzigingen gebruiken zonder te vragen** hebt gekozen |
+| Alle lijsten samen hebben meer domeinen dan de limiet | Er verandert niets |
+| Tinyproxy start niet met de nieuwe regels | De vorige regels komen automatisch terug |
+| Je hebt een opgeslagen concept van de configuratie of regels | De lijsten wachten tot je het concept publiceert of verwerpt |
+| Iemand wil de filtermodus wijzigen terwijl er lijsten actief zijn | De wijziging wordt geweigerd, want elke regel zou het omgekeerde gaan betekenen |
+
+Met [meldingen](beheer.md#meldingen-ontvangen) krijg je bericht als een versie op je wacht, als een lijst een dag lang niet
+kon worden ververst of als de lijsten niet konden worden toegepast.
+
+Nieuwe regels kunnen Tinyproxy herstarten, en dat verbreekt open verbindingen. Daarom worden lijsten **tussen 1:00 en 5:00**
+ververst, in de tijdzone van de server. Je wijzigt dit bij **Opties → Automatisch verversen**. Een versie die je zelf
+accepteert, wordt direct gebruikt. Met [filterherlading](beheer.md#optioneel-filters-herladen) blijven verbindingen open.
+
+## Een domein uitzonderen
+
+Een uitzondering houdt een domein en zijn subdomeinen uit elke lijst. Vul het domein in onder **Uitzonderingen** en kies
+**Uitzonderen**. Je eigen regels blijven ervoor gelden.
+
+Een lijst kan een breder domein bevatten dan het domein dat je uitzondert. Stel dat een lijst `example.com` blokkeert en je
+`cdn.example.com` uitzondert. Tinyproxy kan binnen een regel geen uitzondering maken, dus je kiest:
+
+- **`example.com` helemaal weglaten:** de uitzondering werkt, en de rest van `example.com` is ook bereikbaar.
+- **`example.com` houden:** de uitzondering doet niets.
+
+Zolang je niet kiest, geldt de uitkomst met de minste toegang.
+
+**In welke lijst staat een domein?** Kies **Adres controleren** op de pagina Overzicht. Daar zie je de naam van de lijst of
+je eigen regel.
+
+## Terug naar een eerdere versie
+
+Kies **Terug naar vorige versie** bij de lijst. Nieuwe versies wachten dan tot je er een accepteert, want daar zit
+waarschijnlijk dezelfde fout in. Wil je een lijst niet meer gebruiken? Kies **Bewerken** en zet **Deze lijst gebruiken** uit,
+of kies **Verwijderen**. De domeinen verdwijnen direct uit het filter.
+
+Het auditlog legt elke nieuwe versie, beslissing en wijziging van de instellingen vast.
+
+## Met twee servers
+
+Beheer de lijsten op node A. Node B krijgt dezelfde regels via het gedeelde beleid en downloadt zelf niets. Beheert B de
+regels omdat A uit staat, dan blijven de lijsten zoals ze zijn.
+
+## Hoe groot mag een lijst zijn?
+
+Elk domein kost geheugen in Tinyproxy en maakt elk verzoek iets trager. De standaardlimiet is 20.000 domeinen voor alle
+lijsten samen. Bij **Opties** kun je 1.000 tot 50.000 instellen. Het filterbestand mag hooguit 1 MB zijn; met lange namen
+bereik je die grens eerder.
+
+Deze metingen zijn van Tinyproxy 1.11.3 op een computer met 16 cores, met een website die op geen enkele regel past.
+ProxyPermit gebruikt gegroepeerde regels.
 
 | Domeinen | Indeling van de regels | Extra tijd per verzoek | Geheugen (RSS) | Starttijd |
 | ---: | --- | ---: | ---: | ---: |
@@ -39,66 +113,8 @@ indicatief.
 | 50.000 | gegroepeerd, ≤ 500 bytes per regel | ≈ 1 ms | 304 MB | 0,4 s |
 | 100.000 | gegroepeerd, ≤ 500 bytes per regel | ≈ 3 ms | 603 MB | 0,6 s |
 
-Domeinen groeperen in alternaties zoals `(^|\.)(a\.com|b\.net)$` maakt het
-vergelijken snel, maar het geheugen groeit nog steeds met ongeveer 6 KB per
-domein. Populaire blocklijsten bevatten tienduizenden tot enkele
-honderdduizenden domeinen. Zo heeft het unified hosts-bestand van StevenBlack
-ongeveer 140.000 tot 170.000 vermeldingen, en lopen HaGeZi Light tot Pro van
-ongeveer 40.000 tot meer dan 300.000. Met Tinyproxy moet ProxyPermit daarom
-een limiet afdwingen en duidelijk zeggen dat een DNS-filter vóór de proxy, of
-de hieronder beschreven Squid-engine, beter past bij heel grote lijsten.
-
-## Voorgesteld ontwerp
-
-- [ ] **Bronnen:** elke bron heeft een naam, een HTTPS-URL, een soort (allow of
-  block), een verversingsinterval en een aan/uit-schakelaar. Het standaard
-  interval is 24 uur en het minimum is 1 uur; AdGuard Home controleert standaard
-  elk uur. Verzoeken gebruiken conditionele HTTP (`ETag`,
-  `If-Modified-Since`), een tijdslimiet, een groottelimiet en een beperkt
-  aantal HTTPS-omleidingen. Per bron worden bijgehouden: wanneer hij voor het
-  laatst is gecontroleerd en gewijzigd, de status, fout en SHA-256, en het
-  aantal geaccepteerde en overgeslagen regels.
-- [ ] **Formaten:** gewone domeinlijsten, hosts-bestanden (`0.0.0.0 domein`,
-  `127.0.0.1 domein`) en het domeindeel van de Adblock-syntaxis (`||domein^`),
-  met `@@||domein^` als uitzondering binnen dezelfde lijst. Al het andere wordt
-  overgeslagen en geteld: cosmetische regels, paden, modifiers en reguliere
-  expressies. Geïmporteerde tekst wordt nooit een reguliere expressie. Elk
-  domein wordt gevalideerd, omgezet naar kleine letters en punycode,
-  ge-escaped, ontdubbeld en weggelaten als een bovenliggend domein het al
-  dekt.
-- [ ] **Eigen regels blijven gescheiden:** handmatige regels en geïmporteerde
-  vermeldingen worden in aparte delen van het filterbestand gegenereerd. Een
-  lijst wijzigt of verwijdert nooit handmatige regels, en het verwijderen van
-  een bron verwijdert alleen de eigen vermeldingen van die bron.
-- [ ] **Uitsluitingen winnen altijd:** een uitsluiting geldt voor het domein en
-  zijn subdomeinen en verwijdert ze uit elke bron voordat de regels worden
-  gegenereerd. Tinyproxy heeft geen uitzonderingssyntaxis. Als een lijst
-  `example.com` bevat en je `cdn.example.com` uitsluit, kiest de beheerder dus
-  tussen `example.com` behouden, waardoor de uitsluiting niet werkt, en het
-  bovenliggende domein weglaten. ProxyPermit toont die keuze in plaats van haar
-  stilzwijgend te maken. Net als bij Pi-hole wint een uitsluiting van elke
-  geïmporteerde vermelding.
-- [ ] **Wijzigingsbewaking en controle:** een verversing levert eerst een
-  kandidaat op, met de verschillen ten opzichte van de actieve lijst. Een
-  mislukte download, een leeg resultaat, een resultaat boven de limiet of een
-  ongewoon grote wijziging, zoals meer dan 25%, houdt de laatste goede versie
-  aan en geeft een waarschuwing. Allowbronnen vereisen standaard controle,
-  omdat een gecompromitteerde allowlist toegang opent. Blockbronnen mogen
-  binnen de wijzigingsbewaking automatisch worden toegepast. Activeren gebruikt
-  de bestaande stappen voor validatie, concept, activering en terugdraaien.
-- [ ] **Limieten met Tinyproxy:** de standaardlimiet is ongeveer 20.000 geïmporteerde domeinen
-  per node. Een instelbare harde limiet ligt rond 50.000, samen met een
-  geheugenschatting in de console. Boven de limiet wordt niets toegepast.
-- [ ] **Duidelijkheid:** de console toont de status van elke bron, een
-  voorbeeld van de wijzigingen, en een domeinopzoeking die laat zien welke bron
-  of regel een domein toestaat of blokkeert. Elke verversing, controle en
-  uitsluiting wordt in het auditlog vastgelegd met de beheerder, aantallen en
-  hash.
-- [ ] **HA:** in een gekoppeld cluster haalt alleen A de lijsten op. Het
-  gegenereerde resultaat gaat mee met het gedeelde beleid, en B haalt zelf
-  niets op, zodat beide nodes dezelfde inhoud afdwingen. Een losse node haalt
-  zijn eigen lijsten op. Een node zonder directe internettoegang kan een
-  ingestelde uitgaande proxy gebruiken.
+Populaire lijsten zijn vaak groter: de lijst van StevenBlack heeft ongeveer 150.000 domeinen, en die van HaGeZi lopen van
+ongeveer 40.000 tot meer dan 300.000. Gebruik de kleinste versie van zo'n lijst, of zet een DNS-filter vóór de proxy.
 
 ## Squid als optionele engine
 
@@ -137,12 +153,6 @@ afhankelijk van de beveiligingsupdates van de distributie.
   na elkaar controleert), logging, installatie, terugdraaien,
   HA-beleidssynchronisatie en de verificatie op het Proxmox-lab. Bestaande
   installaties worden niet automatisch omgezet.
-
-## Open vragen
-
-Open vragen vóór de uitvoering: welke rol bronnen beheert en welke
-uitsluitingen, of URL-filtering (`FilterURLs`) wordt ondersteund, en of een
-abonnement de modus van de node mag wijzigen.
 
 ## Bronnen
 

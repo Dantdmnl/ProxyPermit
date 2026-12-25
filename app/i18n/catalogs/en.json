@@ -2340,5 +2340,7 @@
   "The proxy will allow the added domains.": "The proxy will allow the added domains.",
   "The proxy will block the added domains.": "The proxy will block the added domains.",
   "Removed domains are blocked, unless another rule allows them.": "Removed domains are blocked, unless another rule allows them.",
-  "Removed domains can be reached again, unless another rule blocks them.": "Removed domains can be reached again, unless another rule blocks them."
+  "Removed domains can be reached again, unless another rule blocks them.": "Removed domains can be reached again, unless another rule blocks them.",
+  "Manage the filter lists on node A. This node uses the same rules.": "Manage the filter lists on node A. This node uses the same rules.",
+  "Rules from the filter lists of another node are still active. Save the options to remove them, or add your own lists.": "Rules from the filter lists of another node are still active. Save the options to remove them, or add your own lists."
 }

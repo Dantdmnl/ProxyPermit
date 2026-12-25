@@ -12,6 +12,7 @@ logs wat er gebeurt. Met twee servers neemt de ene het over als de andere uitval
 | --- | --- |
 | Ik heb een adres voor de beheerinterface en een account | [Eerste stappen](eerste-stappen.md) |
 | Ik wil een website toevoegen, regels importeren of instellingen wijzigen | [De interface gebruiken](werkinstructie.md) |
+| Ik wil domeinlijsten van anderen blokkeren of toestaan | [Filterlijsten](filterlijsten.md) |
 | Ik wil ProxyPermit installeren, bijwerken of verwijderen | [Installeren](installatie.md) |
 | Ik wil weten welke pakketten nodig zijn en waarop ProxyPermit is getest | [Vereisten en geteste platformen](vereisten.md) |
 | Ik wil weten wat elk account mag | [Gebruikers en rollen](rollen.md) |

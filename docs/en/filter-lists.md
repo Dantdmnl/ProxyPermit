@@ -1,30 +1,105 @@
-# Filter lists: research and design
+# Filter lists
 
-[Nederlands](../nl/filterlijsten.md) · [Roadmap](planned-work.md#subscribed-filter-lists)
+[Nederlands](../nl/filterlijsten.md) · [Using the console](user-guide.md)
 
-The idea: like AdGuard Home or Pi-hole, subscribe to allow or block lists by URL and
-refresh them on a schedule. This page records the research and the proposed design.
-**Nothing has been built yet.**
+**For:** administrators who want to use lists of domains that others keep up to date, as in AdGuard Home or Pi-hole.
 
-## What Tinyproxy allows
+You give ProxyPermit the address of a list. It downloads the list regularly, checks it and adds the domains to the
+filter. Your own rules stay separate: a list never changes them, and they are not mixed in the console, in an export or
+under **History**.
 
-- Tinyproxy has one filter mode per node. With `FilterDefaultDeny Yes` the
-  rules form an allowlist, otherwise a blocklist. A subscription therefore
-  follows the node's mode: allow sources in allowlist mode, block sources in
-  blocklist mode. A source of the other kind is shown but not applied.
-- For each request, Tinyproxy compares the host with the compiled rules one
-  after another, and the first match decides. There is no index, no negation and
-  no exception syntax, so excluding a domain must happen while ProxyPermit
-  generates the rules. Tinyproxy itself cannot do it. [filter.c](https://github.com/tinyproxy/tinyproxy/blob/master/src/filter.c)
-- The filter file is read in lines of at most 512 bytes. A longer line is
-  split, which produces broken rules. When a reload finds an invalid list,
-  Tinyproxy keeps the previous one.
+| I want to | Go to |
+| --- | --- |
+| Follow a list | [Add a list](#add-a-list) |
+| Keep a website reachable that a list blocks | [Exclude a domain](#exclude-a-domain) |
+| Know why a change is not active | [What protects you](#what-protects-you) |
+| Undo a bad update of a list | [Return to an earlier version](#return-to-an-earlier-version) |
+| Use a very large list | [How large can a list be?](#how-large-can-a-list-be) |
 
-## Measurements
+![Filter lists with their status, and the exclusions](../assets/en/filter-lists.png){ loading=lazy width="1360" height="1078" }
 
-Tinyproxy 1.11.3 in WSL (Ubuntu, 16 cores) was measured in allowlist mode with
-a host that matches no rule, so every rule is checked. Each figure is one run,
-of 200 consecutive requests, and is indicative only.
+## Before you start
+
+- **Match the filter mode.** Tinyproxy uses either a blocklist or an allowlist. A list that blocks works only with a
+  blocklist, and a list that allows only with an allowlist. ProxyPermit shows a list of the other kind, but does not use it.
+- **Use the filter type ERE without URL filtering**, the default of ProxyPermit. You see this under **Proxy configuration**.
+- **The node needs access to the list** over HTTPS on port 443, and DNS.
+- **Choose a source that you trust.** The maintainer decides what is blocked or, with an allowlist, what is open. Also read
+  the terms of use of the list.
+
+## Add a list
+
+You need the role of system administrator.
+
+1. Open **Filter lists** and choose **Add list**.
+2. Enter a name and the address of the list. Use the address of the text file itself, not of the web page about it.
+3. Choose whether the list blocks or allows, and how often it is refreshed.
+4. Choose **Save**. ProxyPermit downloads the list and shows what it found.
+5. Look at the domains and choose **Use this version**. Until then, nothing is active.
+
+ProxyPermit reads three kinds of lists. It skips every line that it cannot use and shows how many.
+
+- **Domains:** `ads.example.com`
+- **Hosts file:** `0.0.0.0 ads.example.com`
+- **Adblock:** `||ads.example.com^`, and `@@||good.example.com^` as an exception
+
+Only domain names are used, never expressions, paths or other instructions from the list.
+
+## What protects you
+
+| What happens | What ProxyPermit does |
+| --- | --- |
+| The download fails, is empty, is a web page or is larger than 16 MB | The last good version stays active, and ProxyPermit tries again |
+| More than 25 percent of a list changes (and more than 10 domains) | The new version waits until you have looked at it |
+| A list that allows gets new domains | The new version waits, unless you chose **Use small changes without asking** |
+| All lists together have more domains than the limit | Nothing changes |
+| Tinyproxy does not start with the new rules | The previous rules return automatically |
+| You have a saved draft of the configuration or rules | The lists wait until you publish or discard the draft |
+| Someone tries to change the filter mode while lists are active | The change is refused, because every rule would get the opposite meaning |
+
+With [notifications](administration.md#receive-notifications), you get a message when a version waits for you, when a list
+could not be refreshed for a day or when the lists could not be applied.
+
+New rules can restart Tinyproxy, which ends open connections. That is why lists are refreshed **between 1:00 and 5:00**, in
+the time zone of the server. Choose **Options → Refresh automatically** to change this. A version that you accept yourself
+is used immediately. With [filter reload](administration.md#optional-filter-reload), connections stay open.
+
+## Exclude a domain
+
+An exclusion keeps a domain and its subdomains out of every list. Enter the domain under **Exclusions** and choose
+**Exclude**. Your own rules still apply to it.
+
+A list can contain a wider domain than the one you exclude. Suppose a list blocks `example.com` and you exclude
+`cdn.example.com`. Tinyproxy cannot make an exception inside a rule, so you choose:
+
+- **Leave out `example.com` completely:** the exclusion works, and the rest of `example.com` can also be reached.
+- **Keep `example.com`:** the exclusion does nothing.
+
+Until you choose, the outcome with the least access applies.
+
+**Which list has a domain?** Choose **Check an address** on the Overview page. It names the list or your own rule.
+
+## Return to an earlier version
+
+Choose **Return to previous version** next to the list. New versions then wait until you accept one, because they probably
+contain the same mistake. To stop using a list, choose **Edit** and clear **Use this list**, or choose **Remove**. The domains
+leave the filter immediately.
+
+The audit log records every new version, decision and change of the settings.
+
+## With two servers
+
+Manage the lists on node A. Node B gets the same rules with the shared policy and downloads nothing itself. While B manages
+the rules because A is off, the lists stay as they are.
+
+## How large can a list be?
+
+Every domain uses memory in Tinyproxy and makes each request a little slower. The standard limit is 20,000 domains for all
+lists together. You can set it from 1,000 to 50,000 under **Options**. The filter file can be at most 1 MB, which can be
+reached earlier with long names.
+
+These measurements are from Tinyproxy 1.11.3 on a computer with 16 cores, with a website that matches no rule. ProxyPermit
+uses grouped rules.
 
 | Domains | Rule layout | Extra time per request | Memory (RSS) | Start time |
 | ---: | --- | ---: | ---: | ---: |
@@ -36,60 +111,8 @@ of 200 consecutive requests, and is indicative only.
 | 50,000 | grouped, ≤ 500 bytes per line | ≈ 1 ms | 304 MB | 0.4 s |
 | 100,000 | grouped, ≤ 500 bytes per line | ≈ 3 ms | 603 MB | 0.6 s |
 
-Grouping domains into alternations such as `(^|\.)(a\.com|b\.net)$` makes
-matching fast, but memory still grows by about 6 KB per domain. Popular
-blocklists contain tens of thousands to several hundred thousand domains. For
-example, StevenBlack's unified hosts file has about 140,000 to 170,000 entries,
-and HaGeZi Light to Pro range from about 40,000 to more than 300,000.
-With Tinyproxy, ProxyPermit should therefore enforce a limit and say plainly
-that a DNS filter in front of the proxy, or the Squid engine described below,
-is the better fit for very large lists.
-
-## Proposed design
-
-- [ ] **Sources:** each source has a name, an HTTPS URL, a kind (allow or block),
-  a refresh interval and an on/off switch. The default interval is 24 hours and
-  the minimum is 1 hour; AdGuard Home checks every hour by default. Requests
-  use conditional HTTP (`ETag`, `If-Modified-Since`), a time limit, a size limit
-  and a limited number of HTTPS redirects. Each source records when it was last
-  checked and last changed, its status, error and SHA-256, and its number of
-  accepted and skipped lines.
-- [ ] **Formats:** plain domain lists, hosts files (`0.0.0.0 domain`,
-  `127.0.0.1 domain`) and the domain-only part of Adblock syntax (`||domain^`),
-  with `@@||domain^` as an exception within the same list. Anything else is
-  skipped and counted: cosmetic rules, paths, modifiers and regular
-  expressions. Imported text never becomes a regular expression. Every domain
-  is validated, converted to lowercase and punycode, escaped, de-duplicated and
-  dropped when a parent domain already covers it.
-- [ ] **Own rules stay separate:** manual rules and imported entries are
-  generated into separate parts of the filter file. A list never changes or
-  removes manual rules, and removing a source removes only its own entries.
-- [ ] **Exclusions always win:** an exclusion applies to the domain and its
-  subdomains and removes them from every source before rules are generated.
-  Tinyproxy has no exception syntax, so if a list contains `example.com` and
-  you exclude `cdn.example.com`, the administrator must choose between keeping
-  `example.com`, which leaves the exclusion ineffective, and dropping the
-  parent domain. ProxyPermit shows that choice instead of resolving it
-  silently. As with Pi-hole, an exclusion beats any imported entry.
-- [ ] **Change guard and review:** a refresh first produces a candidate with a
-  difference from the active list. A failed download, an empty result, a
-  result above the limit or an unusually large change, such as more than 25%,
-  keeps the last good version and raises a warning. Allow sources need review
-  by default, because a compromised allowlist opens access. Block sources may
-  be applied automatically within the change guard. Activation uses the
-  existing validation, draft, activation and rollback steps.
-- [ ] **Limits with Tinyproxy:** the default limit is about 20,000 imported domains per node.
-  An adjustable hard limit sits around 50,000, together with a memory estimate
-  in the console. Above the limit nothing is applied.
-- [ ] **Clarity:** the console shows the status of each source, a preview of
-  the changes, and a domain lookup that shows which source or rule allows or
-  blocks a domain. Every refresh, review and exclusion is recorded in the audit
-  log with the administrator, counts and hash.
-- [ ] **HA:** in a paired cluster only A fetches the lists. The generated
-  result travels with the shared policy, and B never fetches anything itself,
-  so both nodes enforce the same content. A standalone node fetches its own
-  lists. A node without direct internet access can use a configured
-  outbound proxy.
+Popular lists are often larger: the list of StevenBlack has about 150,000 domains, and those of HaGeZi run from about 40,000
+to more than 300,000. Use the smallest version of such a list, or put a DNS filter in front of the proxy.
 
 ## Squid as an optional engine
 
@@ -128,12 +151,6 @@ updates of the distribution.
   does), logging, installation, rollback, HA policy synchronization and the
   verification on the Proxmox lab. Existing installations are not switched
   automatically.
-
-## Open questions
-
-Open questions before implementation: which role manages sources and which
-manages exclusions, whether URL filtering (`FilterURLs`) is supported, and
-whether a subscription should be able to switch the node's mode.
 
 ## Sources
 

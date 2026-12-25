@@ -14,6 +14,8 @@ accounts, passwords, 2FA and roles are not copied to the other HA node.
 | Change own password and optional 2FA | Yes | Yes | Yes |
 | Add, edit, import, remove, reorder or restore rules | No | Yes | Yes |
 | View Tinyproxy configuration and edit/publish proxy policy | No | Yes | Yes |
+| Refresh filter lists, review a new version and manage exclusions | No | Yes | Yes |
+| Add, change or remove a filter list | No | No | Yes |
 | Restart Tinyproxy | No | Yes | Yes |
 | Change service user/group, listener bindings or file paths | No | No | Yes |
 | Change the house style: name, accent colour, logo and sign-in text | No | No | Yes |

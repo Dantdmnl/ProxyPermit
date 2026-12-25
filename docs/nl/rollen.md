@@ -14,6 +14,8 @@ Accounts, wachtwoorden, 2FA en rollen worden niet naar de andere HA-node gekopie
 | Eigen wachtwoord en optionele 2FA beheren | Ja | Ja | Ja |
 | Regels toevoegen, aanpassen, importeren, verwijderen, verplaatsen of herstellen | Nee | Ja | Ja |
 | Tinyproxy-configuratie bekijken en proxybeleid aanpassen en publiceren | Nee | Ja | Ja |
+| Filterlijsten verversen, een nieuwe versie beoordelen en uitzonderingen beheren | Nee | Ja | Ja |
+| Een filterlijst toevoegen, wijzigen of verwijderen | Nee | Nee | Ja |
 | Tinyproxy herstarten | Nee | Ja | Ja |
 | Servicegebruiker/-groep, luisterbindingen of bestandspaden wijzigen | Nee | Nee | Ja |
 | De huisstijl wijzigen: naam, accentkleur, logo en tekst op de aanmeldpagina | Nee | Nee | Ja |

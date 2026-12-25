@@ -26,6 +26,22 @@ open(sys.argv[1], 'wb').write(made.public_bytes(serialization.Encoding.PEM))
 open(sys.argv[2], 'wb').write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
 `;
 
+/** The picture in the documentation, with an example of every state. */
+async function picture(context, base, locale) {
+    const nl = locale === 'nl', checked = Date.UTC(2026, 11, 25, 2, 14) / 1000, page = await context.newPage();
+    const source = (name, url, values) => ({ id: url, name, url, kind: 'block', hours: 24, enabled: true, subdomains: true, automatic: true, used: true, error: '', checked, previous: false, ...values });
+    await page.route('**/api/filter-lists', route => route.fulfill({ json: {
+        sources: [source(nl ? 'Advertenties' : 'Advertising', 'https://lists.example.com/ads.txt', { count: 11842, changed: checked - 86400, skipped: 37, previous: true }),
+            source(nl ? 'Schadelijke websites' : 'Malicious websites', 'https://security.example.net/hosts.txt', { count: 2310, changed: checked - 5 * 86400, waiting: { reason: 'large' } })],
+        exclusions: [{ name: 'newsletter.example.org', parents: null }, { name: 'shop.example.com', parents: null }], conflicts: [], limit: 20000, night: true, mode: 'blocklist',
+        problem: null, locked: false, admin: true, revision: 'x', applied: { count: 14152, error: '' } } }));
+    await page.setViewportSize({ width: 1360, height: 1040 });
+    await page.goto(`${base}/lists?lang=${locale}`);
+    await page.locator('.list-items > li').nth(3).waitFor();
+    await page.screenshot({ animations: 'disabled', fullPage: true, path: path.join(root, 'docs/assets', locale, 'filter-lists.png') });
+    await page.close();
+}
+
 async function main() {
     const directory = mkdtempSync(path.join(os.tmpdir(), 'proxypermit-lists-'));
     const file = name => path.join(directory, name);
@@ -57,7 +73,7 @@ async function main() {
         const context = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await context.newPage(), errors = [];
         page.on('pageerror', error => errors.push(error.message));
         page.setDefaultTimeout(15000);
-        const shot = async name => { if (process.env.PP_LISTS_SHOTS) await page.screenshot({ path: `${process.env.PP_LISTS_SHOTS}/${name}.png`, fullPage: true }); };
+        const shot = async name => { if (process.env.PP_LISTS_SHOTS) await wait(300).then(() => page.screenshot({ path: `${process.env.PP_LISTS_SHOTS}/${name}.png`, fullPage: true })); };
         const rules = () => readFileSync(file('filter.txt'), 'utf8');
         const message = page.locator('#listsMessage'), form = page.locator('#listForm'), review = page.locator('#reviewDialog');
         const row = name => page.locator('.list-items > li').filter({ hasText: name });
@@ -160,6 +176,7 @@ async function main() {
                 await shot(`page-${locale}-${theme}-${width}`);
             }
             await page.setViewportSize({ width: 1440, height: 900 });
+            if (process.env.PP_DOC_SCREENSHOTS) await picture(context, base, locale);
         }
         page.once('dialog', dialog => dialog.accept());
         await row('Advertising').getByRole('button', { name: /^Verwijderen/ }).click();

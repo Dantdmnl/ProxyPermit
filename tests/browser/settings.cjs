@@ -23,7 +23,7 @@ async function fixturePort() {
 
 async function checkConnectivity(page, base, signedIn) {
     const context = page.context();
-    const routes = signedIn ? ['/', '/proxy', '/settings', '/privacy'] : ['/', '/missing'];
+    const routes = signedIn ? ['/', '/lists', '/proxy', '/settings', '/privacy'] : ['/', '/missing'];
     for (const language of ['en', 'nl']) {
         for (const route of routes) {
             await page.goto(`${base}${route}?lang=${language}`);
@@ -1056,7 +1056,7 @@ async function checkAddress(page, base, filterPath) {
 // A click next to a window closes it, on every page. Unsaved input asks first, and selecting text does not close anything.
 async function checkOutsideClick(page, base) {
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const path of ['/', '/proxy', '/settings']) {
+    for (const path of ['/', '/lists', '/proxy', '/settings']) {
         await page.goto(base + path + '?lang=en');
         await page.waitForLoadState('networkidle');
         const ids = await page.evaluate(() => [...document.querySelectorAll('dialog')].filter(item => !item.open).map(item => item.id));
@@ -1435,7 +1435,7 @@ async function main() {
             await page.getByRole('heading', { name: 'Users and roles' }).waitFor();
         };
         await page.goto(base + '/?lang=en');
-        for (const route of ['/', '/proxy', '/settings']) {
+        for (const route of ['/', '/lists', '/proxy', '/settings']) {
             const response = await page.request.get(base + route);
             const html = await response.text();
             assert.match(html, /id="loginForm"/);
@@ -2377,7 +2377,7 @@ async function main() {
             { width: 1440, height: 560 }, { width: 2560, height: 1440 }
         ]) {
             await page.setViewportSize(viewport);
-            for (const route of ['/', '/proxy', '/settings']) {
+            for (const route of ['/', '/lists', '/proxy', '/settings']) {
                 await page.goto(base + route);
                 await page.locator('#workspace').waitFor();
                 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true,

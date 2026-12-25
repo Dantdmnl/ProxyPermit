@@ -237,9 +237,9 @@ geïmporteerd. Regels die al bestaan, worden ook overgeslagen.
 
 !!! warning "Lijsten voor adblockers en DNS-filters"
     Een regel als `||ads.example.com^` of `0.0.0.0 ads.example.com` is geen
-    filterregel en wordt overgeslagen. Zet zo'n lijst eerst om naar één domein per
-    regel en importeer hem alleen in een blocklist. Een lijst via een URL volgen
-    is [gepland](vervolgwerk.md#geabonneerde-filterlijsten).
+    filterregel en wordt overgeslagen. Voeg het adres van zo'n lijst toe onder
+    **Filterlijsten**. ProxyPermit zet de lijst dan om en houdt die bij; zie
+    [Filterlijsten](filterlijsten.md).
 
 Een patroon wordt alleen als domeinnaam getoond en geëxporteerd als het precies
 dat domein of `*.domein` betekent. Elke andere reguliere expressie, zoals
@@ -365,7 +365,7 @@ proxy, het cluster of een certificaat aandacht nodig heeft.
 Systeembeheerders kunnen ook [een back-up van de node downloaden en terugzetten](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Een back-up terugzetten met de verschillen per onderdeel](../assets/nl/backup.png){ loading=lazy width="672" height="892" }
+![Een back-up terugzetten met de verschillen per onderdeel](../assets/nl/backup.png){ loading=lazy width="672" height="814" }
 <figcaption>Bekijk wat een back-up verandert voordat je hem terugzet, en kies de onderdelen.</figcaption>
 </figure>
 

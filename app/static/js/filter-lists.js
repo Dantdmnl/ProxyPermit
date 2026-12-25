@@ -246,6 +246,7 @@
     find('reviewReject').addEventListener('click', () => decide('reject', msg`${reviewing.source.name} stays as it was. This version is not offered again.`));
 
     if (listDialog) {
+        original = JSON.stringify(formValues());
         protectDialogDismiss(listDialog, listDialog.querySelectorAll('[data-close]'), () => JSON.stringify(formValues()) !== original, () => busy);
         find('listAdd').addEventListener('click', () => openList());
         listForm.addEventListener('change', event => { if (event.target.name === 'kind') explainKind(true); });
