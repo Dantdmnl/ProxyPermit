@@ -73,20 +73,30 @@ def _digest(token):
     return hashlib.sha256(token.encode('ascii')).hexdigest()  # A long random token needs no slow hash.
 
 
+def clean(value):
+    if (not isinstance(value, dict) or not isinstance(value.get('token'), str) or not re.fullmatch(r'[0-9a-f]{64}', value['token'])
+            or type(value.get('created')) is not int):
+        raise ValueError('Invalid access to measurements.')
+    return dict(token=value['token'], created=value['created'])
+
+
 def read(path):
     """The saved access, or None when measurements are off or the file is damaged."""
     try:
-        value = json.loads(Path(path).read_text(encoding='utf-8'))
-        return value if re.fullmatch(r'[0-9a-f]{64}', value['token']) and type(value['created']) is int else None
-    except (OSError, ValueError, TypeError, KeyError):
+        return clean(json.loads(Path(path).read_text(encoding='utf-8')))
+    except (OSError, ValueError):
         return None
 
 
 def create(path):
     """Replace the token. Only its digest is saved, so it can be shown just once."""
     token = 'ppm_' + secrets.token_urlsafe(32)
-    atomic_write(path, json.dumps(dict(token=_digest(token), created=int(time.time()))), 0o600)
+    write(path, dict(token=_digest(token), created=int(time.time())))
     return token
+
+
+def write(path, value):
+    atomic_write(path, json.dumps(value), 0o600)
 
 
 def remove(path):

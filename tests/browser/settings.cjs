@@ -770,8 +770,8 @@ async function checkNodeBackup(page, base, filterPath) {
     const original = readFileSync(filterPath, 'utf8');
     const passphrase = 'browser backup passphrase';
     writeFileSync(filterPath, '^one\\.example$  # Portal\n^two\\.example$\n');
-    for (const [locale, words] of [['en', { wrong: /incorrect/, same: /same as on this node/, done: /was restored/, plain: /Not in this backup: Filter rules, Notifications, Users and roles\./ }],
-        ['nl', { wrong: /onjuist/, same: /Gelijk aan deze node/, done: /is teruggezet/, plain: /Niet in deze back-up: Filterregels, Meldingen, Gebruikers en rollen\./ }]]) {
+    for (const [locale, words] of [['en', { wrong: /incorrect/, same: /same as on this node/, done: /was restored/, plain: /Not in this backup: Filter rules, Notifications, Connections, Users and roles\./ }],
+        ['nl', { wrong: /onjuist/, same: /Gelijk aan deze node/, done: /is teruggezet/, plain: /Niet in deze back-up: Filterregels, Meldingen, Koppelingen, Gebruikers en rollen\./ }]]) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(base + '/settings?lang=' + locale);
         await page.locator('#backupOpen').click();

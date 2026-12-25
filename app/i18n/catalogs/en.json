@@ -2082,9 +2082,9 @@
   "Saved. Notifications are off.": "Saved. Notifications are off.",
   "With accounts, 2FA, notifications and proxy passwords. Needed to replace a server.": "With accounts, 2FA, notifications and proxy passwords. Needed to replace a server.",
   "Poort": "Port",
-  "Can hold accounts, 2FA, notifications and proxy passwords. Needed to replace a server.": "Can hold accounts, 2FA, notifications and proxy passwords. Needed to replace a server.",
+  "Can hold accounts, 2FA, notifications, connections and proxy passwords. Needed to replace a server.": "Can hold accounts, 2FA, notifications, connections and proxy passwords. Needed to replace a server.",
   "With the mail password and webhook address; encrypted only": "With the mail password and webhook address; encrypted only",
-  "Accounts and notifications can only be saved in an encrypted backup.": "Accounts and notifications can only be saved in an encrypted backup.",
+  "Accounts, notifications and connections can only be saved in an encrypted backup.": "Accounts, notifications and connections can only be saved in an encrypted backup.",
   "Confirm with your company account": "Confirm with your company account",
   "Confirmed": "Confirmed",
   "You can close this window and continue in the console.": "You can close this window and continue in the console.",
@@ -2390,5 +2390,10 @@
   "Turn on": "Turn on",
   "The redirect is off.": "The redirect is off.",
   "Redirect to https changed": "Redirect to https changed",
-  "The setting could not be saved. Review the system log.": "The setting could not be saved. Review the system log."
+  "The setting could not be saved. Review the system log.": "The setting could not be saved. Review the system log.",
+  "Connections": "Connections",
+  "Company account, RADIUS, monitoring and log server; encrypted only": "Company account, RADIUS, monitoring and log server; encrypted only",
+  "People who signed in through these connections sign in again.": "People who signed in through these connections sign in again.",
+  "Use a local administrator account to restore connections.": "Use a local administrator account to restore connections.",
+  "The backup was restored, except for some connections. Review them in the settings and in the system log.": "The backup was restored, except for some connections. Review them in the settings and in the system log."
 }

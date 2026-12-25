@@ -110,7 +110,7 @@ het je gebruikers als dat langer is dan op de node.
 bewaartermijn; de console meldt het als dat gebeurde voordat ze waren verstuurd. Een server bevestigt niet dat een bericht is
 opgeslagen. Regels van vlak voor een storing kunnen daardoor ontbreken of dubbel aankomen. Elke regel heeft een eigen `id`.
 
-Stel dit bij een HA-paar op beide nodes in. De instellingen zitten niet in een back-up.
+Stel dit bij een HA-paar op beide nodes in. Een versleutelde [back-up](beheer.md#back-up-en-herstel) bevat de instellingen.
 
 ## Beheeracties op de achtergrond
 

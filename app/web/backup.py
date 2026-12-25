@@ -11,7 +11,7 @@ from flask import Blueprint, Response, jsonify, request, session
 from .. import __version__
 from ..core import backup, branding, console_settings, notifications
 from ..core.access_safety import ensure_access
-from ..core.accounts import load_accounts
+from ..core.accounts import is_company, load_accounts
 from ..core.files import file_lock
 from ..core.filter_history import MAX_LINES, differences
 from ..core.filter_lists import generated_part, join, own_part
@@ -68,7 +68,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
     def live():
         config = proxy.config_store().path.read_text(encoding='utf-8-sig')
         return config, manager.current_content(), branding.read(branding_path()), load_accounts(accounts_path()), saved_settings(), \
-            notifications.read(alerts_path()), lists().settings()
+            notifications.read(alerts_path()), lists().settings(), {name: read() for name, (read, _) in app.extensions['connections'].items()}
 
     @routes.post('/api/settings/backup')
     @requires_auth
@@ -79,7 +79,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                 or any(part not in backup.PARTS for part in chosen)):
             raise backup.BackupError('Choose what goes in the backup first.')
         if backup.SECRET_PARTS & set(chosen) and not secret:
-            raise backup.BackupError('Accounts and notifications can only be saved in an encrypted backup.')
+            raise backup.BackupError('Accounts, notifications and connections can only be saved in an encrypted backup.')
         if secret:
             if len(data.get('passphrase', '')) < backup.MIN_PASSPHRASE:
                 raise backup.BackupError('Use a passphrase of at least 12 characters.')
@@ -88,9 +88,9 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                 return error
         try:
             with file_lock(str(manager.whitelist_path) + '.lock'):
-                config, rules, style, accounts, saved, alerts, subscribed = live()
+                config, rules, style, accounts, saved, alerts, subscribed, connected = live()
                 rules = own_part(rules)
-            document = backup.create(config=config, rules=rules, lists=subscribed, alerts=alerts, settings={**os.environ, **saved}, style=style,
+            document = backup.create(config=config, rules=rules, lists=subscribed, alerts=alerts, connections=connected, settings={**os.environ, **saved}, style=style,
                                      node=socket.gethostname(), version=__version__, secret=secret, parts=chosen,
                                      accounts={name: backup.account(name, value) for name, value in accounts.items()} if 'accounts' in chosen else {})
             # Prove that the file can be read back before anyone relies on it.
@@ -141,7 +141,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
 
     def plan(document, state):
         """What restoring each part would do now, and why a part cannot be restored."""
-        config, rules, style, accounts, saved, alerts, subscribed = state
+        config, rules, style, accounts, saved, alerts, subscribed, connected = state
         parts, omitted = document['parts'], set(document['omitted'])
         obstacle = proxy.policy_obstacle() or (proxy.PENDING_CHANGES if proxy.has_pending_changes(manager.whitelist_path) else None)
         result, merged, merged_accounts, own = {}, config, None, {}
@@ -176,6 +176,12 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         if 'notifications' in parts:
             result['notifications'] = dict(changed=parts['notifications'] != alerts,
                                            channels=[channel for channel in notifications.CHANNELS if parts['notifications'][channel]])
+        if 'connections' in parts:
+            # What the backup does not have stays as it is on this node.
+            different = [name for name, value in parts['connections'].items() if value != connected[name]]
+            own_account = is_company(accounts[session['user']])
+            result['connections'] = dict(changed=bool(different), items=different,
+                                         blocked='Use a local administrator account to restore connections.' if own_account else None)
         if 'accounts' in parts:
             merged_accounts = backup.merge_accounts(accounts, parts['accounts'], session['user'])
             listed = backup.account_changes(accounts, merged_accounts)
@@ -229,7 +235,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                     return jsonify(error='These rules were made for another filter mode. Restore the proxy settings as well.'), 409
                 if 'settings' in wanted and parts['settings']['manual']:
                     raise backup.BackupError('Choose what to restore first.')
-                config, rules, style, accounts, saved, alerts, subscribed = state
+                config, rules, style, accounts, saved, alerts, subscribed, _ = state
                 try:
                     if 'settings' in wanted and parts['settings']['changed']:
                         undo.append(lambda: console_settings.write(settings_path(), saved))
@@ -276,11 +282,20 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         except (OSError, TimeoutError):
             app.logger.exception('The backup could not be restored.')
             return jsonify(error='The backup could not be restored. The previous state was kept. Review the system log.'), 500
+        failed = []
+        for name in parts['connections']['items'] if 'connections' in wanted else ():
+            try:
+                app.extensions['connections'][name][1](document['parts']['connections'][name])
+            except (OSError, ValueError, TimeoutError):
+                app.logger.exception('The connection %s could not be restored.', name)
+                failed.append(name)
         audit('backup_restored', parts=' '.join(wanted), origin=document['node'], made=document['created'],
               **({'filter_version': version} if version else {}))
         if 'lists' in wanted:
             # A restored list keeps the version this node already accepted; a new one waits for a review.
             app.extensions['apply_filter_lists']()
+        if failed:
+            return jsonify(error='The backup was restored, except for some connections. Review them in the settings and in the system log.'), 500
         return jsonify(success=True, parts=wanted)
 
     app.register_blueprint(routes)
