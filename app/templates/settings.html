@@ -35,6 +35,7 @@
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/backup.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/notifications.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/metrics.js', v=app_version) }}" defer></script>{% endif %}
+    {% if permissions.admin %}<script src="{{ url_for('static', filename='js/http-redirect.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/audit-forward.js', v=app_version) }}" defer></script>{% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/connectivity.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/touch.css', v=app_version) }}">
@@ -603,6 +604,7 @@
             <a class="button button-secondary" href="{{ url_for('settings.diagnostics') }}">{{ _('Download diagnostic report') }}</a>
         </header>
     </section>
+    {% if editable %}{% include "_http_redirect.html" %}{% endif %}
     {% if editable %}{% include "_company.html" %}{% endif %}
     {% if editable %}{% include "_radius.html" %}{% endif %}
     {% if editable %}{% include "_notifications.html" %}{% endif %}

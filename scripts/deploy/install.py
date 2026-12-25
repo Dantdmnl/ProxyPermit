@@ -33,7 +33,7 @@ from app.core import cluster, cluster_setup
 from app.core.ha import ha_firewall_rules, ha_topology
 from app.web.ha_network import discover_network
 from scripts.deploy.install_terminal import InstallTerminal, Phases, ReleaseCheckProgress
-from scripts.deploy.logging_policy import MARKER as LOGGING_MARKER, assets as logging_assets, write_asset as write_logging_asset
+from scripts.deploy.logging_policy import FEATURES, FEATURE_UNITS, MARKER as LOGGING_MARKER, assets as logging_assets, write_asset as write_logging_asset
 from app.runtime import policy_recovery
 from scripts.deploy.cluster_status import MARKER as CLUSTER_STATUS_MARKER, VIP_RELEASE, assets as cluster_status_assets
 
@@ -1033,7 +1033,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
         if not cluster_upgrade:
             auxiliary_units.append('keepalived.service')
     if managed:
-        auxiliary_units.extend(('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-notify.timer', 'proxypermit-filter-lists.timer', 'proxypermit-audit-forward.timer',
+        auxiliary_units.extend(('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', *FEATURE_UNITS,
                                 'systemd-journald@proxypermit.service', 'systemd-journald@proxypermit-traffic.service',
                                 'proxypermit-cluster-status.timer', 'proxypermit-cluster-status.service',
                                 'proxypermit-vip-return.timer', 'proxypermit-vip-return.service',
@@ -1371,9 +1371,9 @@ def _apply_locked(plan, args, frozen=False, source=None):
         if tls_profile or tls_services:
             run_captured('systemctl', 'enable', '--now', 'proxypermit-management-tls-renew.timer')
         if managed:
-            for timer in ('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-notify.timer', 'proxypermit-filter-lists.timer', 'proxypermit-audit-forward.timer', 'proxypermit-cluster-status.timer',
+            for timer in ('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', *FEATURES, 'proxypermit-cluster-status.timer',
                           'proxypermit-vip-return.timer', 'proxypermit-survivor.timer', 'proxypermit-policy-handback.path'):
-                if timer.endswith(('.path', 'notify.timer', 'filter-lists.timer', 'audit-forward.timer')) and not (Path('/etc/systemd/system') / timer).is_file():
+                if (timer in FEATURES or timer.endswith('.path')) and not (Path('/etc/systemd/system') / timer).is_file():
                     continue  # An older release returned by a rollback has no such unit.
                 run_captured('systemctl', 'enable', '--now', timer)
             run('systemctl', 'start', 'proxypermit-audit-retention.service', 'proxypermit-journal-retention.service')
@@ -1520,9 +1520,17 @@ def build_uninstall_plan(root, install_dir, *, purge=False):
                       'SSH configuration and firewall rules',
                       'Tinyproxy, Keepalived, fencing agents, legacy sync, system packages, and the service account'],
     }
+    for path in logging_assets(Path(install_dir) / 'current', {'DEPLOYMENT_MODE': 'ha'}):
+        target = Path(root).resolve() / path.as_posix().lstrip('/')
+        if (path.name in FEATURE_UNITS and not target.is_symlink() and target.is_file()
+                and target.read_text(encoding='utf-8').startswith(LOGGING_MARKER)):
+            plan['paths'].append(str(target))
+            paths.append(target)
     if purge:
         root = Path(root).resolve()
         for path in logging_assets(Path(install_dir) / 'current', {'DEPLOYMENT_MODE': 'ha'}):
+            if path.name in FEATURE_UNITS:
+                continue
             target = root / path.as_posix().lstrip('/')
             if not target.is_symlink() and target.is_file() and target.read_text(encoding='utf-8').startswith(LOGGING_MARKER):
                 paths.append(target)
@@ -1607,7 +1615,7 @@ def uninstall(install_dir, *, detached=False, purge=False):
         for name in ('proxypermit-cluster-status.timer', 'proxypermit-cluster-status.service',
                      'proxypermit-vip-return.timer', 'proxypermit-vip-return.service',
                      'proxypermit-survivor.timer', 'proxypermit-survivor.service', VIP_RELEASE, cluster_setup.WEB_UNIT,
-                     'proxypermit-policy-writer.service', 'proxypermit-policy-handback.path', 'proxypermit-policy-handback.service'):
+                     'proxypermit-policy-writer.service', 'proxypermit-policy-handback.path', 'proxypermit-policy-handback.service', *FEATURE_UNITS):
             if str(Path('/etc/systemd/system') / name) in plan['paths']:
                 previous.setdefault('auxiliary', {})[name] = service_state(name)
         for name in ('proxypermit-management-tls-renew.timer', 'proxypermit-management-tls-renew.service',

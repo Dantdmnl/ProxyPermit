@@ -2376,5 +2376,19 @@
   "Someone else changed these settings. Reload the page and try again.": "Someone else changed these settings. Reload the page and try again.",
   "The central log server does not receive the audit log": "The central log server does not receive the audit log",
   "The central log server receives the audit log again": "The central log server receives the audit log again",
-  "The records are kept on this node and are sent as soon as the server can be reached.": "The records are kept on this node and are sent as soon as the server can be reached."
+  "The records are kept on this node and are sent as soon as the server can be reached.": "The records are kept on this node and are sent as soon as the server can be reached.",
+  "From http:// to https://": "From http:// to https://",
+  "Send visitors who type the address without https to the secure address. For this, the node listens on port 80 as well.": "Send visitors who type the address without https to the secure address. For this, the node listens on port 80 as well.",
+  "First let the console use HTTPS. Behind a reverse proxy, set the redirect on that proxy.": "First let the console use HTTPS. Behind a reverse proxy, set the redirect on that proxy.",
+  "The address of the console does not allow a redirect.": "The address of the console does not allow a redirect.",
+  "The console can only be reached from the server itself, so nobody needs a redirect.": "The console can only be reached from the server itself, so nobody needs a redirect.",
+  "Another program on this server already uses port 80.": "Another program on this server already uses port 80.",
+  "Port 80 could not be opened. Review the system log.": "Port 80 could not be opened. Review the system log.",
+  "Off. The address without https gives no answer.": "Off. The address without https gives no answer.",
+  "On, but the service has not started yet. Reload this page in a moment.": "On, but the service has not started yet. Reload this page in a moment.",
+  "Active: {0} leads to {1}. If the page stays away, allow TCP port 80 in the firewall.": "Active: {0} leads to {1}. If the page stays away, allow TCP port 80 in the firewall.",
+  "Turn on": "Turn on",
+  "The redirect is off.": "The redirect is off.",
+  "Redirect to https changed": "Redirect to https changed",
+  "The setting could not be saved. Review the system log.": "The setting could not be saved. Review the system log."
 }

@@ -11,6 +11,7 @@ page explains how to turn it on later, and how to renew certificates.
 | Your browser warns about the certificate | [Trust the node CA](#trust-the-node-ca) |
 | You have a certificate of your own | [Replace and renew it](#replace-and-renew-your-own-certificate) |
 | There is a reverse proxy in front of the console | [Behind a reverse proxy](#behind-a-reverse-proxy) |
+| Visitors forget to type `https://` | [Send http:// to https://](#send-http-to-https) |
 | A renewal failed | [Renewal and recovery](#renewal-and-recovery) |
 
 This is about the website you manage ProxyPermit with. The proxy itself and the connection between two nodes have nothing to do with it and
@@ -34,6 +35,31 @@ itself.
 
 With two servers, do this on each node, using its own address: every node has its own certificate. To add a name to the certificate, use the
 command line below.
+
+## Send http:// to https://
+
+Someone who types only the name of the console, without `https://`, gets no answer. If you want, the node can send those
+visitors to the secure address. This is off by default, because it opens an extra port.
+
+1. Open **Settings → From http:// to https://**, enter your password and choose **Turn on**. The card shows which address leads where.
+2. If the server has a firewall, allow TCP port 80 for the same networks as the console, for example:
+
+   ```bash
+   sudo ufw allow from 192.0.2.0/24 to any port 80 proto tcp comment 'ProxyPermit redirect'
+   ```
+
+A small separate service listens on port 80. It has no access to rules or accounts and only answers with the secure address. It refuses forms,
+so a password that was sent without encryption is not accepted. Turning it off closes the port within a few seconds; remove the firewall
+rule yourself.
+
+| Message | What to do |
+| --- | --- |
+| Another program on this server already uses port 80 | Stop that program, or set the redirect there. ProxyPermit tries again every 30 seconds. |
+| First let the console use HTTPS | [Turn on HTTPS](#use-the-web-interface). Behind a reverse proxy, that proxy handles the redirect. |
+| The console can only be reached from the server itself | A redirect has no use with an SSH tunnel. |
+
+With two servers, set this on each node. **A redirect does not replace typing `https://`:** someone on the network can change the first,
+unencrypted answer. A bookmark to the secure address is safer.
 
 ## OS fallback: enable HTTPS
 

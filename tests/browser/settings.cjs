@@ -995,6 +995,48 @@ async function checkAuditForward(page, base) {
     }
 }
 
+async function checkHttpRedirect(page, base) {
+    // The fixture has no HTTPS of its own, so the answers of the server are simulated.
+    const state = page.locator('#redirectState'), save = page.locator('#redirectSave'), field = page.locator('#redirectForm [name=password]');
+    for (const [locale, words] of [['en', { first: /First let the console use HTTPS/, off: /^Off\./, active: /^Active: http:\/\/127\.0\.0\.1 leads to https:\/\/127\.0\.0\.1:8444\./, busy: /already uses port 80/, on: 'Turn on', stop: 'Turn off' }],
+        ['nl', { first: /Laat de console eerst HTTPS gebruiken/, off: /^Uit\./, active: /^Actief: http:\/\/127\.0\.0\.1 leidt naar https:\/\/127\.0\.0\.1:8444\./, busy: /gebruikt poort 80 al/, on: 'Aanzetten', stop: 'Uitzetten' }]]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/settings?lang=' + locale);
+        await state.filter({ hasText: words.first }).waitFor();
+        assert.deepEqual([await save.isVisible(), await field.isVisible()], [false, false]);
+        const answer = { enabled: false, obstacle: null, port: 8444, listening: false, error: null };
+        let asked = 0;
+        await page.route('**/api/settings/http-redirect', route => {
+            const body = route.request().postDataJSON();
+            if (body) { assert.equal(body.password, password); Object.assign(answer, { enabled: body.enabled, listening: false }); }
+            else if (answer.enabled && (asked += 1) > 1) answer.listening = !answer.error;
+            return route.fulfill({ json: answer });
+        });
+        await page.reload();
+        await state.filter({ hasText: words.off }).waitFor();
+        assert.equal(await save.textContent(), words.on);
+        await field.fill(password);
+        await page.keyboard.press('Enter');
+        await state.filter({ hasText: words.active }).waitFor();
+        assert.equal(await save.textContent(), words.stop);
+        for (const theme of ['light', 'dark']) for (const width of [320, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(name => { document.documentElement.dataset.theme = name; }, theme);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `redirect at ${width}`);
+            if (process.env.PP_REDIRECT_SHOTS) await page.locator('#http-redirect').screenshot({ path: `${process.env.PP_REDIRECT_SHOTS}/r-${locale}-${theme}-${width}.png` });
+        }
+        Object.assign(answer, { listening: false, error: 'Another program on this server already uses port 80.' });
+        await page.reload();
+        await state.filter({ hasText: words.busy }).waitFor();
+        assert.equal(await state.getAttribute('data-state'), 'error');
+        await field.fill(password);
+        answer.error = null;
+        await save.click();
+        await state.filter({ hasText: words.off }).waitFor();
+        await page.unroute('**/api/settings/http-redirect');
+    }
+}
+
 async function checkMonitoring(page, base) {
     const form = page.locator('#metricsForm'), message = page.locator('#metricsMessage'), token = page.locator('#metricsToken input');
     for (const [locale, words] of [['en', { off: /^Off\./, ready: /token is ready/, replace: 'Replace token', stopped: 'Monitoring is off.' }],
@@ -1601,7 +1643,7 @@ async function main() {
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings],
             [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule],
-            [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkNodeBackup, checkHouseStyle],
+            [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkNodeBackup, checkHouseStyle],
         ];
         if (part !== 'console') {
             for (const check of part.startsWith('workspace-') ? thirds[Number(part.slice(10)) - 1] : thirds.flat()) await check(page, base, filter);

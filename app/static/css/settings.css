@@ -262,7 +262,7 @@
 .company-roles textarea { width: 100%; min-width: 0; min-height: 64px; resize: vertical; white-space: pre; overflow-x: auto; }
 
 /* RADIUS */
-#companyForm, #radiusForm, #forwardForm { margin-top: 12px; }
+#companyForm, #radiusForm, #forwardForm, #redirectForm { margin-top: 12px; }
 .radius-fields { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; }
 .radius-fields[hidden] { display: none; }
 .radius-fields p { margin: 0; }
@@ -331,11 +331,11 @@
 
 /* Central log server */
 #forwardState { margin: 0 0 12px; }
-#forwardState[data-state="error"], #forwardMessage[data-state="error"] { color: var(--danger, #923428); }
+#forwardState[data-state="error"], #forwardMessage[data-state="error"], #redirectState[data-state="error"], #redirectMessage[data-state="error"] { color: var(--danger, #923428); }
 #forwardFields .branding-check { margin-top: 12px; }
 #forwardFields .radius-server { grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr) minmax(0, 1.5fr); }
 #forwardFields [hidden] { display: none; }
 #forwardFields textarea { width: 100%; min-width: 0; font-family: monospace; }
-#forwardMessage { margin-top: 10px; }
-#forwardMessage:empty { display: none; }
+#forwardMessage, #redirectMessage { margin-top: 10px; }
+#forwardMessage:empty, #redirectMessage:empty { display: none; }
 @media (max-width: 640px) { #forwardFields .radius-server { grid-template-columns: minmax(0, 1fr); } }

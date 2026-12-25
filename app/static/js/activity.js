@@ -30,6 +30,7 @@
         ['filter_list_settings_changed', I18n.t('Filter list settings changed')],
         ['filter_list_exclusion_changed', I18n.t('Exclusion of the filter lists changed')],
         ['filter_list_reviewed', I18n.t('Filter list reviewed')],
+        ['http_redirect_changed', I18n.t('Redirect to https changed')],
         ['audit_forward_changed', I18n.t('Central log server changed')],
         ['backup_created', I18n.t('Backup downloaded')],
         ['backup_restored', I18n.t('Backup restored')],
