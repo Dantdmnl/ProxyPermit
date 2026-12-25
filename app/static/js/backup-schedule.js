@@ -7,12 +7,13 @@
     const { t } = I18n;
     const find = id => document.getElementById(id);
     const fields = form.elements, message = find('scheduleMessage'), area = find('scheduleFields');
-    let revision = '', saved = null, hostKey = '', checked = '', busy = false;
+    let revision = '', saved = null, last = null, hostKey = '', checked = '', busy = false;
 
     // Monday first, as the server counts.
     for (let day = 0; day < 7; day += 1) fields.weekday.add(new Option(new Intl.DateTimeFormat(I18n.tag, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + day))), day));
     for (let hour = 0; hour < 24; hour += 1) fields.hour.add(new Option(String(hour).padStart(2, '0') + ':00', hour));
 
+    const feature = settingsFeature(card, { step: 'backup', begin() { fields.enabled.checked = true; update(); }, restore() { say(); show(last); } });
     const say = (text = '', state = '') => { message.textContent = text; message.dataset.state = state; };
     const moment = seconds => new Date(seconds * 1000).toLocaleString(I18n.tag, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -24,7 +25,7 @@
         }).catch(() => null);
         if (!response) throw new Error(t('No answer from the server. Check the connection and try again.'));
         const data = await response.json().catch(() => null);
-        if (!response.ok || !data) throw new Error(t(data?.error || 'The request failed. Review the system log.'));
+        if (!response.ok || !data) throw Object.assign(new Error(t(data?.error || 'The request failed. Review the system log.')), { status: response.status });
         return data;
     }
 
@@ -69,6 +70,7 @@
     function show(data) {
         const { settings, state, files } = data;
         revision = data.revision;
+        last = data;
         saved = settings;
         form.reset();
         [hostKey, checked] = ['', ''];
@@ -94,7 +96,7 @@
         find('scheduleState').textContent = facts.join(' ');
         find('scheduleState').dataset.state = state.error ? 'error' : '';
         find('scheduleState').hidden = !settings;
-        find('scheduleBadge').hidden = find('scheduleRun').hidden = !settings;
+        find('scheduleActions').hidden = !settings;
         const list = find('scheduleFiles');
         list.hidden = !files.length;
         list.querySelector('summary').textContent = I18n.msg`Backups on this server: ${files.length}`;
@@ -106,7 +108,7 @@
             item.append(link, ` (${Math.max(1, Math.round(file.size / 1024))} KB)`);
             return item;
         }));
-        form.hidden = false;
+        feature.show(Boolean(settings));
         update();
     }
 
@@ -144,18 +146,19 @@
         if (data.failed) throw new Error(t(data.failed));
         say(t(data.settings.target ? 'The backup was made and sent.' : 'The backup was made.'), 'success');
     }));
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
         event.preventDefault();
-        during(find('scheduleSave'), 'Bezig...', async () => {
-            const settings = fields.enabled.checked ? { every: fields.every.value, weekday: Number(fields.weekday.value), hour: Number(fields.hour.value), keep: Number(fields.keep.value), target: target() } : null;
-            try {
-                show(await request('', { settings, revision, passphrase: settings ? fields.passphrase.value : '', password: fields.password.value, otp: fields.otp?.value || '' }));
-                say(t(settings ? 'Saved. Choose "Back up now" to test it.' : 'Automatic backup is off. Existing backups stay on this server.'), 'success');
-            } finally {
-                fields.password.value = '';
-                if (fields.otp) fields.otp.value = '';
-            }
-        });
+        if (busy) return;
+        say();
+        const settings = fields.enabled.checked ? { every: fields.every.value, weekday: Number(fields.weekday.value), hour: Number(fields.hour.value), keep: Number(fields.keep.value), target: target() } : null;
+        try {
+            const data = await withPassword(t('Automatic backup'), proof => request('', { settings, revision, passphrase: settings ? fields.passphrase.value : '', ...proof }));
+            if (!data) return;
+            show(data);
+            say(t(settings ? 'Saved. Choose "Back up now" to test it.' : 'Automatic backup is off. Existing backups stay on this server.'), 'success');
+        } catch (error) {
+            say(error.message, 'error');
+        }
     });
     request().then(data => { say(); show(data); }, error => say(error.message, 'error'));
 })();

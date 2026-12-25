@@ -61,7 +61,7 @@ blocklist**:
 `example.com` matches only that name and not `www.example.com`. Use `*.example.com` to
 include every subdomain. See [How filter rules work](user-guide.md#how-filter-rules-work).
 
-With two servers, open **Settings → High availability (HA) → Policy synchronization** to
+With two servers, open **Settings → High availability → Policy synchronization** to
 check that B received the change. This can take a little time.
 
 Made a mistake? Choose **History** above the rules to see each change and

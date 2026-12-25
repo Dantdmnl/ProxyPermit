@@ -2,16 +2,13 @@
 <section class="card settings-panel" id="metrics" aria-labelledby="metrics-title" data-csrf="{{ csrf }}">
     <header><div><h2 id="metrics-title">{{ _('Monitoring') }}</h2>
         <p>{{ _('Let Prometheus or a similar system read measurements of this node. A token gives access to the measurements only.') }}</p></div>
-        <span class="settings-badge" id="metricsBadge" data-enabled="true" hidden>{{ _('Aan') }}</span></header>
+        <div class="settings-header-actions"><span class="settings-badge" id="metricsBadge" hidden></span>
+            <button type="button" class="button button-secondary" data-setup aria-expanded="false" aria-controls="metricsForm" aria-describedby="metrics-title" hidden></button></div></header>
+    <p id="metricsState"></p>
     <form id="metricsForm" autocomplete="off" hidden>
-        <p id="metricsState"></p>
-        <div class="notify-fields company-proof">
-            <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
-            {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
-        </div>
         <div class="settings-actions">
-            <button type="submit" class="button button-primary" name="action" value="create" id="metricsCreate">{{ _('Create token') }}</button>
-            <button type="submit" class="button button-secondary" name="action" value="remove" id="metricsRemove" hidden>{{ _('Turn off') }}</button>
+            <button type="submit" class="button button-secondary" name="action" value="create" id="metricsCreate">{{ _('Replace token') }}</button>
+            <button type="submit" class="button button-secondary" name="action" value="remove" id="metricsRemove">{{ _('Turn off') }}</button>
         </div>
     </form>
     <div id="metricsToken" class="metrics-token" hidden>

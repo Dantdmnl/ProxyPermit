@@ -150,8 +150,7 @@ Trek de koppeling op beide nodes in voor je de andere node of een TLS-certificaa
    desgewenst een volledige uitval van A te testen.
 4. Test het uit bedrijf nemen apart. Laat A aanstaan met Keepalived gestopt
    en laat B het verkeer afhandelen. Open de webinterface van A via een SSH-tunnel
-   naar zijn fysieke IP. Gebruik **Instellingen → Hoge beschikbaarheid
-   (HA)** om A uit bedrijf te nemen.
+   naar zijn fysieke IP. Gebruik **Instellingen → Hoge beschikbaarheid** om A uit bedrijf te nemen.
 5. Controleer op A dat Keepalived en Tinyproxy gestopt zijn en dat de
    geregistreerde HA-regels zijn verdwenen uit `sudo ufw show added`.
    Herhaal de clienttest met `proxy-b`. Herstel A via de back-upnaam in het

@@ -1,0 +1,37 @@
+{# Recommended steps for a system administrator, and the way to every group. #}
+{% set done = overview.values() | select | list | length %}
+{% set texts = dict(
+    https=(_('Use a secure address (HTTPS)'), _('Without HTTPS, others on the network can read passwords.'), 'management-tls-title' if management_tls or https_control else '', _('Set up')),
+    factor=(_('Protect your account with 2FA'), _('A stolen password alone is then not enough to sign in.'), 'profile-title', _('Set up')),
+    admins=(_('Add a second system administrator'), _('Someone can then still sign in when you lose your password or are away.'), 'accounts-title', _('Add')),
+    lockout=(_('Fix the networks that always keep access'), _('A wrong proxy setting then never locks you out. The administrator of the server does this with the installer.'), 'access-safety', _('View')),
+    backup=(_('Make backups automatically'), _('You can then replace a broken server without setting everything up again.'), 'backup-schedule', _('Set up')),
+    notifications=(_('Receive a message when something is wrong'), _('You then hear about a full disk, an expiring certificate or a stopped proxy in time.'), 'notifications', _('Set up')),
+    updates=(_('Check for new versions every day'), _('New versions also solve security problems. Nothing is installed by itself.'), 'updates', _('View'))) %}
+<section class="card settings-panel" id="steps" aria-labelledby="steps-title">
+    <header><div><h2 id="steps-title">{{ _('Recommended steps') }}</h2>
+        <p id="stepsProgress" role="status" data-text="{{ _('{0} of {1} done.') }}" data-ready="{{ _('Everything we recommend is set up.') }}">{{ _('Everything we recommend is set up.') if done == overview | length else _('{0} of {1} done.').format(done, overview | length) }}</p></div></header>
+    <progress class="steps-bar" id="stepsBar" max="{{ overview | length }}" value="{{ done }}" aria-labelledby="steps-title"></progress>
+    <ul class="steps-list">
+        {% for name, ready in overview.items() %}
+        {% set title, why, target, label = texts[name] %}
+        <li data-step="{{ name }}" data-done="{{ 'true' if ready else 'false' }}">
+            <span class="step-mark" aria-hidden="true"></span>
+            <div><strong id="step-{{ name }}">{{ title }}</strong> <span class="settings-badge step-state" data-done="{{ _('Done') }}" data-open="{{ _('To do') }}">{{ _('Done') if ready else _('To do') }}</span>
+                <p>{{ why }}</p></div>
+            {% if target %}<a class="button button-secondary" href="#{{ target }}" aria-describedby="step-{{ name }}"{% if name in ('backup', 'notifications') %} data-open-form{% endif %} data-label="{{ label }}" data-view="{{ _('View') }}">{{ _('View') if ready else label }}</a>
+            {% else %}<a class="button button-secondary" href="{{ 'https://dantdmnl.github.io/ProxyPermit/nl/beheer-https/' if locale == 'nl' else 'https://dantdmnl.github.io/ProxyPermit/en/management-https/' }}" target="_blank" rel="noopener" aria-describedby="step-{{ name }}">{{ _('Open the guide') }} <span aria-hidden="true">↗</span></a>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% if not editable %}<p class="settings-notice">{{ _('Many settings appear only over HTTPS or through an SSH tunnel, because you confirm them with your password.') }}</p>{% endif %}
+</section>
+<section class="card settings-panel" aria-labelledby="find-title">
+    <header><div><h2 id="find-title">{{ _('What do you want to arrange?') }}</h2>
+        <p>{{ _('Search (Ctrl+K) finds every setting by its name.') }}</p></div></header>
+    <ul class="settings-tiles">
+        {% for name, (visible, title, text) in groups.items() if visible and name != 'start' %}
+        <li><a href="#{{ name }}"><strong>{{ title }}</strong><span>{{ text }}</span></a></li>
+        {% endfor %}
+    </ul>
+</section>

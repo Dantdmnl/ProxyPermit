@@ -35,6 +35,7 @@
         const error = new Error(t(data?.error || 'The request failed. Review the system log.'));
         error.passphrase = Boolean(data?.passphrase);
         error.stale = response.status === 409;
+        error.status = response.status;
         throw error;
     }
 
@@ -42,8 +43,6 @@
     async function run(form, output, action) {
         if (busy) return;
         busy = true;
-        const submit = form.querySelector('[type=submit]');
-        submit.disabled = true;
         form.setAttribute('aria-busy', 'true');
         output.textContent = '';
         try {
@@ -52,7 +51,6 @@
             output.textContent = error.message;
         } finally {
             busy = false;
-            submit.disabled = false;
             form.removeAttribute('aria-busy');
         }
     }
@@ -94,7 +92,9 @@
         event.preventDefault();
         run(backup, find('backupError'), async () => {
             const fields = Object.fromEntries(encrypted() ? new FormData(backup) : []);
-            const response = await post('', { encrypted: encrypted(), parts: saved(), passphrase: fields.passphrase || '', password: fields.password || '', otp: fields.otp || '' });
+            const download = (proof = {}) => post('', { encrypted: encrypted(), parts: saved(), passphrase: fields.passphrase || '', password: '', otp: '', ...proof });
+            const response = await (encrypted() ? withPassword(t('Download backup'), download) : download());
+            if (!response) return;
             const link = element('a');
             link.href = URL.createObjectURL(await response.blob());
             link.download = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || 'proxypermit-backup.json';
@@ -223,8 +223,8 @@
                 return inspect();
             }
             try {
-                await post('/restore', { content, passphrase, review: review.review, parts: chosen(), confirmed: true,
-                    password: restore.elements.password.value, otp: restore.elements.otp?.value || '' });
+                const done = await withPassword(t('Restore backup'), proof => post('/restore', { content, passphrase, review: review.review, parts: chosen(), confirmed: true, ...proof }));
+                if (!done) return;
             } catch (error) {
                 if (error.stale) await inspect(); // Show what a restore would do now, with the same choices.
                 throw error;
@@ -246,6 +246,6 @@
     if (sessionStorage.getItem('proxypermit-backup-restored')) {
         sessionStorage.removeItem('proxypermit-backup-restored');
         say(t('The backup was restored.'), 'success');
-        card.scrollIntoView();
+        openSettings('backup');
     }
 })();

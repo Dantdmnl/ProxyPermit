@@ -2,14 +2,17 @@
 <section class="card settings-panel" id="radius" aria-labelledby="radius-title" data-csrf="{{ csrf }}">
     <header><div><h2 id="radius-title">RADIUS</h2>
         <p>{{ _('Let a RADIUS server, such as Microsoft NPS or FreeRADIUS, check who signs in. Local accounts keep working.') }}</p></div>
-        <span class="settings-badge" id="radiusBadge" data-enabled="true" hidden>{{ _('Aan') }}</span></header>
+        <div class="settings-header-actions"><span class="settings-badge" id="radiusBadge" hidden></span>
+            <button type="button" class="button button-secondary" data-setup aria-expanded="false" aria-controls="radiusForm" aria-describedby="radius-title" hidden></button></div></header>
     {% if company_user or radius_user %}
     <p class="settings-source-help">{{ _('Use a local administrator account to change RADIUS.') }}</p>
     {% else %}
     <form id="radiusForm" autocomplete="off" hidden>
-        <label class="branding-check"><input type="checkbox" name="enabled" aria-controls="radiusFields"> <strong>{{ _('Sign in through RADIUS') }}</strong></label>
+        <label class="branding-check" data-setup-switch><input type="checkbox" name="enabled" aria-controls="radiusFields"> <strong>{{ _('Sign in through RADIUS') }}</strong></label>
         <fieldset id="radiusFields" class="radius-fields"><legend class="sr-only">RADIUS</legend>
-            <p class="settings-source-help">{{ _('Register this node as a client on the server first. Use a trusted management network: RADIUS protects the password only with the shared secret.') }}</p>
+            <div class="setup-step"><h3>{{ _('Register this node on the RADIUS server') }}</h3>
+            <p>{{ _('Add this node there as a client and choose a shared secret. Use a trusted management network: RADIUS protects the password only with that secret.') }} <a class="settings-info-link" href="{{ 'https://dantdmnl.github.io/ProxyPermit/nl/beheer/#aanmelden-via-radius' if locale == 'nl' else 'https://dantdmnl.github.io/ProxyPermit/en/administration/#sign-in-through-radius' }}" target="_blank" rel="noopener">{{ _('Open the guide') }} <span aria-hidden="true">↗</span></a></p></div>
+            <div class="setup-step"><h3>{{ _('Enter the server') }}</h3>
             {% for number, title in ((1, _('Server')), (2, _('Backup server (optional)'))) %}
             <div class="notify-fields radius-server" role="group" aria-label="{{ title }}">
                 <label>{{ title }}<input name="address{{ number }}" type="text" maxlength="253" spellcheck="false" autocapitalize="none" placeholder="{{ 'radius.example.com' if number == 1 else '' }}"{% if number == 1 %} required{% endif %}></label>
@@ -17,18 +20,19 @@
                 <label>{{ _('Shared secret') }}<input name="secret{{ number }}" type="password" minlength="16" maxlength="255" autocomplete="new-password"></label>
             </div>
             {% endfor %}
+            <div class="notify-fields setup-short"><label>{{ _('Waiting time per server') }}<input name="wait" type="number" min="3" max="60" value="5" required aria-describedby="radiusWaitHelp">
+                    <small id="radiusWaitHelp">{{ _('In seconds. Use 60 when people approve the sign-in on a phone.') }}</small></label></div></div>
+            <div class="setup-step"><h3>{{ _('Decide who gets which role') }}</h3>
             <div class="notify-fields">
                 <label>{{ _('Attribute with the role') }}<select name="attribute"><option>Filter-Id</option><option>Class</option></select></label>
-                <label>{{ _('Waiting time per server') }}<input name="wait" type="number" min="3" max="60" value="5" required aria-describedby="radiusWaitHelp">
-                    <small id="radiusWaitHelp">{{ _('In seconds. Use 60 when people approve the sign-in on a phone.') }}</small></label>
                 <div class="notify-wide company-roles" role="group" aria-labelledby="radiusRolesTitle">
                     <p id="radiusRolesTitle">{{ _('Which value gives which role? One value per line. Without a match, nobody gets access.') }}</p>
                     <label>{{ _('Systeembeheerder') }}<textarea name="admin" rows="2" spellcheck="false" placeholder="ProxyPermit-Admin"></textarea></label>
                     <label>{{ _('Proxybeheerder') }}<textarea name="manager" rows="2" spellcheck="false" placeholder="ProxyPermit-Manager"></textarea></label>
                     <label>{{ _('Monitor') }}<textarea name="monitor" rows="2" spellcheck="false" placeholder="ProxyPermit-Monitor"></textarea></label>
                 </div>
-            </div>
-            <div class="radius-test" role="group" aria-labelledby="radiusTestTitle">
+            </div></div>
+            <div class="setup-step radius-test" role="group" aria-labelledby="radiusTestTitle">
                 <h3 id="radiusTestTitle">{{ _('Test before you save') }}</h3>
                 <p>{{ _('Signs in once with each server, using the settings above. Nothing is saved.') }}</p>
                 <div class="notify-fields">
@@ -39,10 +43,6 @@
                 <ul id="radiusResults" aria-live="polite"></ul>
             </div>
         </fieldset>
-        <div class="notify-fields company-proof">
-            <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
-            {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
-        </div>
         <div class="settings-actions"><button type="submit" class="button button-primary" id="radiusSave">{{ _('Opslaan') }}</button></div>
     </form>
     <p id="radiusMessage" role="status">{{ _('Laden...') }}</p>

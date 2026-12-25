@@ -38,7 +38,7 @@ Settings of the server itself are not copied, and accounts only if you
 
 By default each node has its own accounts. To let everyone sign in on both nodes with the same password, 2FA and role:
 
-1. On **node A**, open **Settings → Synchronize accounts between nodes** and choose **Turn on**.
+1. On **node A**, open **Settings → Users and sign-in → Synchronize accounts between nodes** and choose **Turn on**.
 2. On **node B**, do the same with an administrator account of node B itself. The received accounts appear right away, marked
    **From node A**.
 
@@ -150,7 +150,7 @@ There are two different actions. For both, you need your password and, if you us
 | **Revoke pairing** | Stops copying the rules. Both proxies keep working with their last rules. | Pair the nodes again |
 | **Retire this HA node** | Stops the proxy and HA services on this node | Take a server out of the pair |
 
-**Pair again:** choose **Settings → High availability (HA) → HA maintenance → Revoke pairing** on both nodes.
+**Pair again:** choose **Settings → High availability → HA maintenance → Revoke pairing** on both nodes.
 Then create a new code on A and use it on B. A new code replaces an unused earlier one, and a code works once.
 The clocks of both nodes must be right.
 
@@ -173,7 +173,7 @@ because only A can change them.
 | Quorum with a third server | Decides which node may continue | No | Yes |
 | Fencing | Switches off a node before the other takes over | No | Yes |
 
-**Settings → Failover protection** therefore shows **Quorum and fencing are not configured**
+**Settings → High availability → Failover protection** therefore shows **Quorum and fencing are not configured**
 for ordinary HA. That is not an error, and it says nothing about the synchronization of rules.
 
 Reduce the chance of split-brain with two separate network connections between the nodes. If
@@ -186,7 +186,7 @@ B uses this key to fetch the rules from A. Renew it if someone else may have see
 requires. The proxy and its rules keep working.
 
 1. Check that both nodes have the same version and that synchronization works.
-2. On A, choose **Settings → High availability (HA) → Rotate peer key** and confirm with your password and, if
+2. On A, choose **Settings → High availability → Rotate peer key** and confirm with your password and, if
    you use 2FA, your code.
 3. Wait until the console reports that it is finished. B receives the new key by itself.
 

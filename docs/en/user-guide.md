@@ -331,19 +331,19 @@ Finding nothing does not prove that something did not happen: it may be older th
 
 ## Accounts, passwords and optional 2FA
 
-**Change your password** under **Settings → Change password**. You need your current password and, if
+**Change your password** under **Settings → My account → Change password**. You need your current password and, if
 you use 2FA, your current code. You are then signed out everywhere else.
 
 **Turn on 2FA** with **Set up 2FA**. Scan the QR code with your authenticator app and confirm with a
 new code. 2FA is optional, but recommended. Never share the QR code or the key. If you lose your
 authenticator, your administrator can restore your access.
 
-**Check your sign-ins** under **Settings → Sign-ins**: the times, IP addresses and browsers used with
-your account. If you do not recognize one, change your password and tell your administrator. See
+**Check your sign-ins** under **Settings → My account → Sign-ins**: the times, IP addresses and browsers used with
+your account. System administrators find the sign-ins of everyone under **Users and sign-in**. If you do not recognize one, change your password and tell your administrator. See
 [sign-ins and IP addresses](logging.md#sign-ins-and-ip-addresses).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Recent sign-ins with time, address and browser](../assets/en/sign-ins.png){ loading=lazy width="851" height="319" }
+![Recent sign-ins with time, address and browser](../assets/en/sign-ins.png){ loading=lazy width="850" height="319" }
 <figcaption>Failed attempts and a first sign-in from another address stand out.</figcaption>
 </figure>
 
@@ -351,14 +351,14 @@ System administrators can [receive a message](administration.md#receive-notifica
 when the proxy, the cluster or a certificate needs attention.
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Notification settings for e-mail and webhook](../assets/en/notifications.png){ loading=lazy width="851" height="864" }
+![Notification settings for e-mail and webhook](../assets/en/notifications.png){ loading=lazy width="850" height="1041" }
 <figcaption>Choose where messages go and what they are about, then send a test message.</figcaption>
 </figure>
 
 System administrators can also [download a backup of the node and restore it](administration.md#back-up-and-restore-from-the-console).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Restoring a backup with the differences per part](../assets/en/backup.png){ loading=lazy width="672" height="924" }
+![Restoring a backup with the differences per part](../assets/en/backup.png){ loading=lazy width="672" height="846" }
 <figcaption>See what a backup would change before you restore it, and choose the parts.</figcaption>
 </figure>
 
@@ -372,7 +372,7 @@ repeats nothing by itself. Check whether your change was made before you try it 
 
 ## Anti-lockout protection
 
-**Settings → Anti-lockout** shows the networks from which the server can always be managed, and the
+**Settings → Console → Anti-lockout** shows the networks from which the server can always be managed, and the
 ports that stay open for this. No change in the console can close them, so you cannot lock yourself
 out. With two servers, each node has its own list.
 

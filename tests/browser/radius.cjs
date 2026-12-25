@@ -9,6 +9,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { group, openGroup, openForm, confirm } = require('./settings-page.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const python = process.env.PP_TEST_PYTHON || path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -88,10 +89,12 @@ async function main() {
         assert.equal(await admin.locator('#loginForm').getAttribute('data-wait'), '0');
         await signIn(admin, 'admin', password);
         const form = admin.locator('#radiusForm'), message = admin.locator('#radiusMessage'), results = admin.locator('#radiusResults li');
-        await form.waitFor();
+        await admin.locator('#workspace').waitFor();
+        await group(admin, 'radius');
         const fill = async values => { for (const [name, value] of Object.entries(values)) await form.locator(`[name=${name}]`).fill(value); };
-        await form.locator('[name=enabled]').focus();
-        await admin.keyboard.press('Space');
+        await admin.locator('#radius [data-setup]').focus();
+        await admin.keyboard.press('Enter');
+        await form.waitFor();
         await fill({ address1: '127.0.0.1', port1: String(server.port), secret1: secret, wait: '3', admin: 'PP-Admin', monitor: 'PP-Monitor' });
 
         // The test tells apart a refusal, a missing role and success, and Enter starts it.
@@ -105,8 +108,8 @@ async function main() {
         for (const locale of ['en', 'nl']) {
             const page = locale === 'en' ? admin : await admin.context().newPage();
             if (locale === 'nl') {
-                await page.goto(base + '/settings?lang=nl');
-                await page.locator('#radiusForm [name=enabled]').check();
+                await openGroup(page, base, 'nl', 'radius');
+                await openForm(page, 'radius');
             }
             for (const theme of ['light', 'dark']) for (const width of [320, 768, 1440]) {
                 await page.setViewportSize({ width, height: 900 });
@@ -117,11 +120,11 @@ async function main() {
             await page.setViewportSize({ width: 1440, height: 900 });
             if (locale === 'nl') await page.close();
         }
-        await fill({ password: 'not the password' });
         await admin.locator('#radiusSave').click();
-        await message.filter({ hasText: /incorrect/ }).waitFor();
-        await fill({ password });
-        await admin.locator('#radiusSave').click();
+        await confirm(admin, 'not the password');
+        await admin.locator('#confirmPasswordError').filter({ hasText: /incorrect/ }).waitFor();
+        assert.equal(await form.locator('[name=secret1]').inputValue(), secret);
+        await confirm(admin, password);
         await message.filter({ hasText: /^Saved/ }).waitFor();
         assert.equal(await form.locator('[name=secret1]').inputValue(), '');
         assert.equal(await form.locator('[name=secret1]').getAttribute('placeholder'), 'Saved');
@@ -133,13 +136,17 @@ async function main() {
         await signIn(ada, 'eve', 'eve passphrase');
         await ada.locator('#loginFeedback').filter({ hasText: /no access/ }).waitFor();
         state.delay = 3500;
-        await fill({ wait: '10', password });
+        await openForm(admin, 'radius');
+        await fill({ wait: '10' });
         await admin.locator('#radiusSave').click();
+        await confirm(admin, password);
         await message.filter({ hasText: /^Saved/ }).waitFor();
         await ada.reload();
         await signIn(ada, 'Ada', 'ada passphrase');
         await ada.locator('#loginFeedback').filter({ hasText: /phone/ }).waitFor();
         await shot(ada, 'waiting');
+        await ada.locator('#workspace').waitFor();
+        await group(ada, 'radius');
         await ada.locator('#radius').getByText('Use a local administrator account').waitFor();
         state.delay = 0;
         assert.equal(await ada.locator('#radiusForm').count(), 0);
@@ -150,24 +157,24 @@ async function main() {
             await ada.locator('[data-action=create]').click();
             await ada.locator('#accountName').fill('colleague');
             await ada.locator('#newAccountPassword').fill('a long new passphrase');
-            await ada.locator('#currentAccountPassword').fill(value);
             await ada.locator('#accountSubmit').click();
+            await confirm(ada, value);
         };
         await create('wrong');
-        await ada.locator('#accountDialog').getByText(/incorrect or your role changed/).waitFor();
+        await ada.locator('#confirmPasswordError').getByText(/incorrect or your role changed/).waitFor();
         assert.equal(readFileSync(file('accounts.json'), 'utf8').includes('colleague'), false);
         const reloaded = ada.waitForEvent('load');
-        await ada.locator('#currentAccountPassword').fill('ada passphrase');
-        await ada.locator('#accountSubmit').click();
+        await confirm(ada, 'ada passphrase');
         await reloaded;
         await ada.locator('.settings-accounts').getByText('colleague').waitFor();
         await ada.locator('.sign-in-list').getByText('RADIUS').first().waitFor();
         assert.equal(state.names.includes('admin'), false); // A local account is never sent.
 
         // Turning it off signs the RADIUS user out.
+        await openForm(admin, 'radius');
         await form.locator('[name=enabled]').uncheck();
-        await fill({ password });
         await admin.locator('#radiusSave').click();
+        await confirm(admin, password);
         await message.filter({ hasText: /RADIUS is off/ }).waitFor();
         await ada.reload();
         await ada.locator('#loginForm').waitFor();

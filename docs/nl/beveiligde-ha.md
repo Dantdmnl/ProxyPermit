@@ -40,7 +40,7 @@ een onderhoudsvenster voor het laatste deel, de activering.
 **In de console:**
 
 1. Open het adres van node A zelf, niet het gedeelde adres. Ga naar **Instellingen → Hoge
-   beschikbaarheid (HA) → Split-brainbescherming voorbereiden** en kies **Proxmox VE**. Bij
+   beschikbaarheid → Split-brainbescherming voorbereiden** en kies **Proxmox VE**. Bij
    **Vereiste netwerkverbindingen** staat welke poorten open moeten.
 2. Vul de Proxmox-VM-ID's in, de IPv4-adressen van de witness en de Proxmox-API, en de hostnaam
    van de andere node. Kies **Proxmox-plan controleren**.
@@ -267,7 +267,7 @@ uit waarom.
 
 ### Het cluster activeren
 
-Elke node meldt welke stap aan de beurt is. Je ziet dat onder **Instellingen → Beschermde HA migreren
+Elke node meldt welke stap aan de beurt is. Je ziet dat onder **Instellingen → Hoge beschikbaarheid → Beschermde HA migreren
 en herstellen**, op het adres van de node zelf, of op de opdrachtregel. Het operatie-ID en de
 vingerafdruk van het plan moeten op beide nodes gelijk zijn; de fasen mogen verschillen. Wijkt een ID
 af, ontbreekt het of is het verlopen? Stop dan en controleer beide hosts via SSH.
@@ -466,7 +466,7 @@ aanmeldpagina toont of dat A of B is.
 Werk één node tegelijk bij. De installer verplaatst het VIP eerst naar de andere node, zodat clients
 hooguit één korte onderbreking merken.
 
-1. Controleer onder **Instellingen → Bescherming bij overname** of het cluster gezond is.
+1. Controleer onder **Instellingen → Hoge beschikbaarheid → Bescherming bij overname** of het cluster gezond is.
 2. Pak de nieuwe release uit op de node en start de installer. Voeg `--install-dir /jouw/pad` toe als
    je een andere map gebruikt:
 

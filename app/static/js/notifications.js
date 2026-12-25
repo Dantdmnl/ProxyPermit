@@ -11,8 +11,9 @@
     const names = { email: t('E-mail'), webhook: t('Webhook') };
     const ports = { starttls: '587', tls: '465', none: '25' };
     const time = new Intl.DateTimeFormat(I18n.tag, { dateStyle: 'medium', timeStyle: 'short' });
-    let revision = '', saved = null, dirty = false, busy = false;
+    let revision = '', saved = null, last = null, dirty = false, busy = false;
 
+    const feature = settingsFeature(card, { step: 'notifications', restore() { say(); show(last); } });
     const say = (text = '', state = '') => { message.textContent = text; message.dataset.state = state; };
 
     async function request(path = '', body = null) {
@@ -44,6 +45,7 @@
 
     function show(data) {
         const { settings } = data;
+        last = data;
         saved = settings;
         revision = data.revision;
         dirty = false;
@@ -58,9 +60,12 @@
         for (const box of form.querySelectorAll('[name=topic]')) box.checked = settings.topics.includes(box.value);
         fields.language.value = settings.email || settings.webhook ? settings.language : I18n.locale;
         const active = Boolean(settings.email || settings.webhook);
-        badge.hidden = !active;
-        badge.dataset.enabled = String(!data.problems.length);
-        badge.textContent = data.problems.length ? I18n.msg`Needs attention: ${data.problems.length}` : t('Aan');
+        feature.show(active);
+        find('notifyActions').hidden = !active;
+        if (active && data.problems.length) {
+            badge.dataset.enabled = 'false';
+            badge.textContent = I18n.msg`Needs attention: ${data.problems.length}`;
+        }
         const lines = [...data.problems.map(problem => t(problem) + '.')];
         if (active && !data.scheduled) lines.push(t('This installation has no automatic check yet. Upgrade it with the installer to receive messages.'));
         else if (active && data.checked) lines.push(I18n.msg`Last check: ${time.format(new Date(data.checked * 1000))}.`);
@@ -70,7 +75,6 @@
         }
         if (data.waiting) lines.push(I18n.msg`Messages waiting for another attempt: ${data.waiting}.`);
         find('notifyStatus').textContent = lines.join(' ');
-        form.hidden = false;
         update();
     }
 

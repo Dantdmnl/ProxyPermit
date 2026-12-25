@@ -338,19 +338,19 @@ Niets vinden bewijst niet dat iets niet is gebeurd: het kan ouder zijn dan de lo
 
 ## Accounts, wachtwoorden en optionele 2FA
 
-**Wijzig je wachtwoord** onder **Instellingen → Wachtwoord wijzigen**. Je hebt je huidige wachtwoord nodig
+**Wijzig je wachtwoord** onder **Instellingen → Mijn account → Wachtwoord wijzigen**. Je hebt je huidige wachtwoord nodig
 en, als je 2FA gebruikt, je huidige code. Daarna ben je overal elders uitgelogd.
 
 **Zet 2FA aan** met **2FA instellen**. Scan de QR-code met je authenticator-app en bevestig met een nieuwe
 code. 2FA is optioneel, maar aanbevolen. Deel de QR-code of sleutel met niemand. Raak je je authenticator
 kwijt, dan kan je beheerder je toegang herstellen.
 
-**Controleer je aanmeldingen** onder **Instellingen → Aanmeldingen**: de tijden, IP-adressen en browsers
-waarmee je account is gebruikt. Herken je iets niet, wijzig dan je wachtwoord en waarschuw je beheerder. Zie
+**Controleer je aanmeldingen** onder **Instellingen → Mijn account → Aanmeldingen**: de tijden, IP-adressen en browsers
+waarmee je account is gebruikt. Systeembeheerders vinden de aanmeldingen van iedereen onder **Gebruikers en inloggen**. Herken je iets niet, wijzig dan je wachtwoord en waarschuw je beheerder. Zie
 [aanmeldingen en IP-adressen](logging.md#aanmeldingen-en-ip-adressen).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Recente aanmeldingen met tijd, adres en browser](../assets/nl/sign-ins.png){ loading=lazy width="851" height="319" }
+![Recente aanmeldingen met tijd, adres en browser](../assets/nl/sign-ins.png){ loading=lazy width="850" height="319" }
 <figcaption>Mislukte pogingen en een eerste aanmelding vanaf een ander adres vallen op.</figcaption>
 </figure>
 
@@ -358,14 +358,14 @@ Systeembeheerders kunnen [een bericht krijgen](beheer.md#meldingen-ontvangen) al
 proxy, het cluster of een certificaat aandacht nodig heeft.
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Meldingen instellen voor e-mail en een webhook](../assets/nl/notifications.png){ loading=lazy width="851" height="891" }
+![Meldingen instellen voor e-mail en een webhook](../assets/nl/notifications.png){ loading=lazy width="850" height="1068" }
 <figcaption>Kies waar berichten naartoe gaan en waarover, en verstuur daarna een testbericht.</figcaption>
 </figure>
 
 Systeembeheerders kunnen ook [een back-up van de node downloaden en terugzetten](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Een back-up terugzetten met de verschillen per onderdeel](../assets/nl/backup.png){ loading=lazy width="672" height="924" }
+![Een back-up terugzetten met de verschillen per onderdeel](../assets/nl/backup.png){ loading=lazy width="672" height="846" }
 <figcaption>Bekijk wat een back-up verandert voordat je hem terugzet, en kies de onderdelen.</figcaption>
 </figure>
 
@@ -380,7 +380,7 @@ opnieuw probeert.
 
 ## Anti-lockoutbescherming
 
-**Instellingen → Anti-lockout** toont de netwerken van waaruit de server altijd te beheren is, en de poorten
+**Instellingen → Console → Anti-lockout** toont de netwerken van waaruit de server altijd te beheren is, en de poorten
 die daarvoor open blijven. Geen enkele wijziging in de console kan die sluiten, dus je kunt jezelf niet
 buitensluiten. Bij twee servers heeft elke node een eigen lijst.
 

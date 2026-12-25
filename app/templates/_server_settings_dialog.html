@@ -1,0 +1,44 @@
+{# Sign-in protection, privacy and retention: changed here, or in .env for the starting values. Two cards open their own part. #}
+{% set now = server_settings() %}
+{% macro minutes(name) %}{{ '%g' % ((now[name] | int) / 60) }}{% endmacro %}
+{% macro options(name, choices) %}{% for value, label in choices %}<option value="{{ value }}" {% if now[name] == value %}selected{% endif %}>{{ label }}</option>{% endfor %}{% endmacro %}
+{% set addresses = (('masked', _('Network only, such as 192.0.2.0/24')), ('hash', _('A code instead of the address')), ('full', _('Full address'))) %}
+<dialog id="serverSettingsDialog" class="workspace-dialog credential-dialog" data-csrf="{{ csrf }}" aria-labelledby="serverSettingsTitle">
+    <form id="serverSettingsForm" class="workspace-panel" autocomplete="off">
+        <header class="workspace-dialog-header"><h3 id="serverSettingsTitle"></h3></header>
+        <div class="workspace-dialog-body">
+            {% if ha_enabled %}<p>{{ _('This applies to this node only. Set it on the other node as well.') }}</p>{% endif %}
+            <fieldset class="setting-group" data-part="protection"><legend class="sr-only">{{ _('Sign-in protection') }}</legend>
+                <label class="setting-check"><input type="checkbox" name="AUTH_LOGIN_RATE_LIMIT_ENABLED" {% if now.AUTH_LOGIN_RATE_LIMIT_ENABLED == 'true' %}checked{% endif %}> {{ _('Lock out after failed sign-ins') }}</label>
+                <div class="setting-row">
+                    <label>{{ _('Failed attempts') }}<input type="number" name="AUTH_LOGIN_MAX_ATTEMPTS" min="1" max="100" required value="{{ now.AUTH_LOGIN_MAX_ATTEMPTS }}"></label>
+                    <label>{{ _('Within (minutes)') }}<input type="number" name="AUTH_LOGIN_WINDOW_SECONDS" data-minutes min="0.2" max="1440" step="any" required value="{{ minutes('AUTH_LOGIN_WINDOW_SECONDS') }}"></label>
+                    <label>{{ _('Lockout (minutes)') }}<input type="number" name="AUTH_LOGIN_LOCKOUT_SECONDS" data-minutes min="0.2" max="1440" step="any" required value="{{ minutes('AUTH_LOGIN_LOCKOUT_SECONDS') }}"></label>
+                </div>
+                <label class="setting-check"><input type="checkbox" name="AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED" {% if now.AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED == 'true' %}checked{% endif %}> {{ _('Double the lockout each time it happens again') }}</label>
+                <div class="setting-row"><label>{{ _('Longest lockout (minutes)') }}<input type="number" name="AUTH_LOGIN_MAX_LOCKOUT_SECONDS" data-minutes min="0.2" max="10080" step="any" required value="{{ minutes('AUTH_LOGIN_MAX_LOCKOUT_SECONDS') }}"></label></div>
+            </fieldset>
+            <fieldset class="setting-group" data-part="privacy"><legend>{{ _('Privacy') }}</legend>
+                <label>{{ _('IP addresses in logs') }}<select name="LOG_IP_MODE">{{ options('LOG_IP_MODE', addresses) }}</select></label>
+                <label>{{ _('IP addresses of sign-ins') }}<select name="SIGNIN_IP_MODE">{{ options('SIGNIN_IP_MODE', (('', _('The same as in other logs')),) + addresses) }}</select></label>
+                <label>{{ _('Filter rules in the audit log') }}<select name="AUDIT_ENTRY_MODE">{{ options('AUDIT_ENTRY_MODE', (('hash', _('A code instead of the rule')), ('preview', _('The first part of the rule')), ('full', _('The complete rule with its description')))) }}</select></label>
+                <label>{{ _('Contact for privacy questions') }}<input type="text" name="PRIVACY_CONTACT" maxlength="300" value="{{ now.PRIVACY_CONTACT }}" placeholder="privacy@example.com"></label>
+                <label>{{ _('Address of your privacy policy') }}<input type="url" name="PRIVACY_POLICY_URL" maxlength="512" pattern="https://.+" value="{{ now.PRIVACY_POLICY_URL }}" placeholder="https://www.example.com/privacy"></label>
+                <p class="help-text">{{ _('Existing records stay as they are. Everyone who opens the console can read the contact and the policy address.') }}</p>
+            </fieldset>
+            <fieldset class="setting-group" {% if log_privacy.managed %}data-part="privacy"{% else %}hidden{% endif %}><legend>{{ _('How long logs stay') }}</legend>
+                <div class="setting-row">
+                    <label>{{ _('Audit log (days)') }}<input type="number" name="AUDIT_LOG_RETENTION_DAYS" min="1" max="3650" required value="{{ now.AUDIT_LOG_RETENTION_DAYS }}"></label>
+                    <label>{{ _('Management logs (days)') }}<input type="number" name="LOG_RETENTION_DAYS" min="1" max="3650" required value="{{ now.LOG_RETENTION_DAYS }}"></label>
+                    <label>{{ _('Proxy traffic (days)') }}<input type="number" name="PROXY_TRAFFIC_RETENTION_DAYS" min="1" max="3650" required value="{{ now.PROXY_TRAFFIC_RETENTION_DAYS }}"></label>
+                </div>
+                <p class="help-text">{{ _('Applied within an hour. A shorter period deletes older logs for good. Logs also have a size limit, so on a busy proxy older lines can disappear sooner.') }}</p>
+            </fieldset>
+            <p id="serverSettingsError" role="alert"></p>
+        </div>
+        <footer class="workspace-dialog-footer">
+            <button type="button" id="serverSettingsCancel" class="button-secondary">{{ _('Annuleren') }}</button>
+            <button type="submit" class="button button-primary">{{ _('Opslaan') }}</button>
+        </footer>
+    </form>
+</dialog>

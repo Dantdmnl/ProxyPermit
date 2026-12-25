@@ -1,0 +1,43 @@
+<section class="card settings-panel" id="house-style" aria-labelledby="brandingTitle">
+    <header><div><h2 id="brandingTitle">{{ _('House style') }}</h2>
+        <p>{{ _('For everyone who opens this console, including the sign-in page.') }}{% if management_node_role %} {{ _('Set it on both nodes.') }}{% endif %}</p></div></header>
+    <form id="brandingForm" class="branding-form" data-revision="{{ brand.revision }}" autocomplete="off" aria-labelledby="brandingTitle">
+        <div class="branding-fields">
+        <div class="branding-field"><label for="brandingName">{{ _('Name') }}</label>
+            <input type="text" id="brandingName" name="name" maxlength="40" value="{{ brand.name }}" placeholder="ProxyPermit"></div>
+        <div class="branding-field"><span class="branding-label" id="brandingLogoLabel">{{ _('Logo') }}</span>
+            <div class="branding-row">
+                <input type="file" id="brandingFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+                <button type="button" class="button-secondary" id="brandingChoose" aria-describedby="brandingLogoHelp">{{ _('Choose image') }}</button>
+                <button type="button" class="button-secondary" id="brandingRemove" hidden>{{ _('Remove') }}</button>
+            </div>
+            <p id="brandingLogoHelp" class="help-text">{{ _('PNG, JPEG, WebP or SVG. Empty edges are removed and large images are made smaller.') }}</p>
+            <div id="brandingLogoOptions" class="branding-options" hidden>
+                <fieldset class="branding-sizes"><legend>{{ _('Logo size') }}</legend>
+                    {% for value, label in (('small', _('Small')), ('medium', _('Medium')), ('large', _('Large'))) %}<label><input type="radio" name="size" value="{{ value }}" {% if brand.size == value %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+                </fieldset>
+                <label class="branding-check"><input type="checkbox" name="showName" {% if brand.showName %}checked{% endif %}> {{ _('Show the name with the logo') }}</label>
+                <label class="branding-check"><input type="checkbox" name="plate" {% if brand.plate %}checked{% endif %}> {{ _('White background behind the logo') }}</label>
+            </div></div>
+        <div class="branding-field"><label for="brandingAccent">{{ _('Accent colour') }}</label>
+            <div class="branding-row">
+                <input type="color" name="picker" value="#246b58" aria-label="{{ _('Pick a colour') }}">
+                <input type="text" id="brandingAccent" name="accent" maxlength="7" value="{{ brand.accent }}" placeholder="#246b58" spellcheck="false" aria-describedby="brandingAdjusted">
+                <button type="button" class="button-secondary" id="brandingDefaultColor">{{ _('Default') }}</button>
+            </div>
+            <p id="brandingAdjusted" class="help-text" hidden>{{ _('Made darker for the light theme, so that text stays readable.') }}</p></div>
+        <div class="branding-field"><label for="brandingText">{{ _('Text on the sign-in page') }}</label>
+            <textarea id="brandingText" name="message" rows="2" maxlength="200" aria-describedby="brandingTextHelp" placeholder="{{ _('For example: Questions? Call the service desk.') }}">{{ brand.message }}</textarea>
+            <p id="brandingTextHelp" class="help-text">{{ _('Anyone who can open the sign-in page can read this.') }}</p></div>
+        </div>
+        <div class="branding-mocks" id="brandingMocks" aria-hidden="true" data-wide="{{ brand.wide|tojson }}" data-logo="{{ brand.logo or '' }}" data-default="{{ url_for('static', filename='logo.svg', v=app_version) }}">
+            <span class="branding-label">{{ _('Preview') }}</span>
+            <div class="mock-nav"><div class="mock-brand"><img alt=""><span><b data-mock="name"></b><small>ProxyPermit</small></span></div>
+                <i class="mock-link is-current"></i><i class="mock-link"></i><i class="mock-link"></i></div>
+            {% for theme in ('light', 'dark') %}<div class="mock-signin" data-theme-sample="{{ theme }}"><div class="mock-brand"><img alt=""><span><b data-mock="name"></b><small>ProxyPermit</small></span></div>
+                <strong>{{ _('Inloggen') }}</strong><i class="mock-input"></i><i class="mock-button">{{ _('Inloggen') }}</i><div data-mock="message"></div></div>
+            {% endfor %}</div>
+        <div class="settings-actions"><button type="submit" class="button button-primary" id="brandingSave">{{ _('Save house style') }}</button>
+            <p id="brandingMessage" role="status"></p></div>
+    </form>
+</section>

@@ -2,11 +2,13 @@
 <section class="card settings-panel" id="audit-forward" aria-labelledby="audit-forward-title" data-csrf="{{ csrf }}">
     <header><div><h2 id="audit-forward-title">{{ _('Central log server') }}</h2>
         <p>{{ _('Send a copy of the audit log to a syslog server or SIEM, so that it is also kept outside this node.') }}</p></div>
-        <span class="settings-badge" id="forwardBadge" data-enabled="true" hidden>{{ _('Aan') }}</span></header>
+        <div class="settings-header-actions"><span class="settings-badge" id="forwardBadge" hidden></span>
+            <button type="button" class="button button-secondary" data-setup aria-expanded="false" aria-controls="forwardForm" aria-describedby="audit-forward-title" hidden></button></div></header>
+    <p id="forwardState" class="settings-source-help"></p>
     <form id="forwardForm" autocomplete="off" hidden>
-        <p id="forwardState" class="settings-source-help"></p>
-        <label class="branding-check"><input type="checkbox" name="enabled" aria-controls="forwardFields"> <strong>{{ _('Send the audit log') }}</strong></label>
+        <label class="branding-check" data-setup-switch><input type="checkbox" name="enabled" aria-controls="forwardFields"> <strong>{{ _('Send the audit log') }}</strong></label>
         <fieldset id="forwardFields" class="radius-fields"><legend class="sr-only">{{ _('Central log server') }}</legend>
+            <div class="setup-step"><h3>{{ _('Enter the log server') }}</h3>
             <div class="notify-fields radius-server">
                 <label>{{ _('Server') }}<input name="host" type="text" maxlength="253" spellcheck="false" autocapitalize="none" placeholder="logs.example.com" required></label>
                 <label>{{ _('Port number') }}<input name="port" type="number" min="1" max="65535" value="6514" required></label>
@@ -17,13 +19,11 @@
             <div class="notify-fields" id="forwardCertificate">
                 <label class="notify-wide">{{ _('CA certificate (only for a private CA)') }}<textarea name="ca" rows="4" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea></label>
             </div>
-            <label class="branding-check" id="forwardNewline"><input type="checkbox" name="newline"> <span>{{ _('End every message with a new line. Splunk and Logstash often need this.') }}</span></label>
-            <div class="settings-actions"><button type="button" class="button button-secondary" id="forwardTest">{{ _('Send test message') }}</button></div>
+            <label class="branding-check" id="forwardNewline"><input type="checkbox" name="newline"> <span>{{ _('End every message with a new line. Splunk and Logstash often need this.') }}</span></label></div>
+            <div class="setup-step"><h3>{{ _('Test before you save') }}</h3>
+            <p>{{ _('Look on the log server whether the test message arrived.') }}</p>
+            <div class="settings-actions"><button type="button" class="button button-secondary" id="forwardTest">{{ _('Send test message') }}</button></div></div>
         </fieldset>
-        <div class="notify-fields company-proof">
-            <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
-            {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
-        </div>
         <div class="settings-actions"><button type="submit" class="button button-primary" id="forwardSave">{{ _('Opslaan') }}</button></div>
     </form>
     <p id="forwardMessage" role="status">{{ _('Laden...') }}</p>

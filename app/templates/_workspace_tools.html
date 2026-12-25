@@ -45,7 +45,14 @@
         {{ option(_('Hoge beschikbaarheid (HA)'), _('Setting'), 'page', 'data-href="/settings#ha-title"', 'cluster vip keepalived') }}
         {{ option(_('Management HTTPS'), _('Setting'), 'page', 'data-href="/settings#management-tls-title"', 'tls certificate certificaat ca') }}
         {{ option(_('Gebruikers en rollen'), _('Setting'), 'page', 'data-href="/settings#accounts-title"', 'account user 2fa') }}
-        {{ option(_('Sign-in protection and privacy'), _('Setting'), 'page', 'data-href="/settings#server-settings"', 'lockout blokkering failed attempts pogingen ip address adres log logs privacy policy beleid retention bewaartermijn days dagen') }}
+        {{ option(_('Sign-in protection'), _('Setting'), 'page', 'data-href="/settings#server-settings"', 'lockout blokkering failed attempts mislukte pogingen password wachtwoord raden guess') }}
+        {{ option(_('Logs and privacy'), _('Setting'), 'page', 'data-href="/settings#privacy-retention"', 'ip address adres log logs privacy policy beleid retention bewaartermijn days dagen') }}
+        {{ option(_('Company account'), _('Setting'), 'page', 'data-href="/settings#company"', 'oidc openid sso entra azure microsoft google keycloak single sign-on aanmelden bedrijfsaccount') }}
+        {{ option('RADIUS', _('Setting'), 'page', 'data-href="/settings#radius"', 'nps freeradius server inloggen sign in') }}
+        {{ option(_('Monitoring'), _('Setting'), 'page', 'data-href="/settings#metrics"', 'prometheus grafana metrics metingen token zabbix') }}
+        {{ option(_('House style'), _('Setting'), 'page', 'data-href="/settings#house-style"', 'logo colour color kleur name naam brand huisstijl appearance weergave') }}
+        {{ option(_('Anti-lockout'), _('Setting'), 'page', 'data-href="/settings#access-safety"', 'network netwerk ssh access toegang buitensluiten') }}
+        {{ option(_('Diagnostics'), _('Setting'), 'page', 'data-href="/settings#diagnostics-title"', 'report rapport support troubleshooting storing probleem') }}
         {{ option(_('Notifications'), _('Setting'), 'page', 'data-href="/settings#notifications"', 'email mail smtp webhook slack teams discord alert waarschuwing melding') }}
         {{ option(_('From http:// to https://'), _('Setting'), 'page', 'data-href="/settings#http-redirect"', 'http https redirect doorsturen poort port 80') }}
         {{ option(_('Central log server'), _('Setting'), 'page', 'data-href="/settings#audit-forward"', 'syslog siem audit forward splunk rsyslog doorsturen logserver') }}
@@ -54,6 +61,7 @@
         {{ option(_('Updates'), _('Setting'), 'page', 'data-href="/settings#updates"', 'version versie release upgrade bijwerken') }}
         {% endif %}
         {{ option(_('Sign-ins'), _('Setting'), 'page', 'data-href="/settings#sign-ins"', 'ip address adres login aanmeldingen inlog browser failed mislukt') }}
+        {{ option(_('Thema'), _('Setting'), 'page', 'data-href="/settings#appearance"', 'dark light donker licht theme appearance weergave') }}
         {{ option(_('Mijn account'), _('Setting'), 'page', 'data-href="/settings#profile-title"', 'password wachtwoord 2fa') }}
         {% if permissions.admin %}
         {% if sharing_role %}{{ option(_('Synchronize accounts between nodes'), _('Setting'), 'page', 'data-href="/settings#shared-accounts"', 'users gebruikers replication share delen') }}{% endif %}

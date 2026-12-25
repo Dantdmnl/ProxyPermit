@@ -27,11 +27,13 @@
         $('accountTarget').textContent = target || '';
         field('accountNameGroup', 'accountName', action === 'create');
         field('newPasswordGroup', 'newAccountPassword', action === 'create' || action === 'password');
-        field('currentPasswordGroup', 'currentAccountPassword', true);
-        field('accountOtpGroup', 'accountOtp', hasFactor);
+        // A form with choices asks for the password after them, in a window of its own.
+        const later = ['create', 'role'].includes(action);
+        field('currentPasswordGroup', 'currentAccountPassword', !later);
+        field('accountOtpGroup', 'accountOtp', hasFactor && !later);
         $('enrollGroup').hidden = true;
         dialog.showModal();
-        $(action === 'create' ? 'accountName' : 'currentAccountPassword').focus();
+        $({ create: 'accountName', role: 'accountRole' }[action] || 'currentAccountPassword').focus();
     }));
     protectDialogDismiss(dialog, closeButtons, () =>
         action === 'totp-confirm' || [...form.querySelectorAll('input:not([readonly])')].some(input => input.value), () => busy);
@@ -49,17 +51,22 @@
         closeButtons.forEach(button => { button.disabled = true; });
         $('accountError').textContent = '';
         try {
-            const response = await fetch('/api/settings/accounts', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-                body: JSON.stringify({
-                    action, role: $('accountRole').value, username: target || $('accountName').value.trim(),
-                    password: $('currentAccountPassword').value, newPassword: $('newAccountPassword').value,
-                    otp: $('accountOtp').value.trim(), code: $('accountOtp').value.trim()
-                })
-            });
-            const result = await response.json();
-            if (!response.ok) throw new Error(I18n.t(result.error || 'Onbekende fout'));
+            const send = async proof => {
+                const response = await fetch('/api/settings/accounts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({
+                        action, role: $('accountRole').value, username: target || $('accountName').value.trim(),
+                        newPassword: $('newAccountPassword').value, code: proof.otp, ...proof
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok) throw Object.assign(new Error(I18n.t(data.error || 'Onbekende fout')), { status: response.status });
+                return data;
+            };
+            const result = await (['create', 'role'].includes(action) ? withPassword($('accountDialogTitle').textContent, send)
+                : send({ password: $('currentAccountPassword').value, otp: $('accountOtp').value.trim() }));
+            if (!result) return;
             if (action === 'totp-start') {
                 action = 'totp-confirm';
                 $('currentAccountPassword').value = '';

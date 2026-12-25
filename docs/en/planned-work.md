@@ -64,7 +64,7 @@ when the network between them fails.
 
 - [x] **Scheduled backups:** [make an encrypted backup regularly](administration.md#make-backups-automatically) and
   store it on another system. Built, planned for 1.5.
-- [x] **Retention periods:** [choose in the console](administration.md#sign-in-protection-and-privacy) how long logs
+- [x] **Retention periods:** [choose in the console](administration.md#sign-in-protection-logs-and-privacy) how long logs
   stay. Built, planned for 1.5.
 
 You can already [back up and restore a node](administration.md#back-up-and-restore-from-the-console)

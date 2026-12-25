@@ -131,7 +131,7 @@ en kies een kortere periode. Meldt de console dat een resultaat onvolledig is, d
 
 ## Wat vermeld je in een hulpvraag?
 
-Open als systeembeheerder **Instellingen → Diagnose** en download het
+Open als systeembeheerder **Instellingen → Back-up en updates → Diagnose** en download het
 JSON-rapport. Het bevat een momentopname van de lokale proxyservice en de
 laatste bevestigde clusterstatus. Het rapport bevat geen logs, proxyregels,
 accountgegevens of sleutels. Onderzoek je een overname? Download dan een

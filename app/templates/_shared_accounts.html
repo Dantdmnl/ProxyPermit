@@ -3,19 +3,16 @@
     <header><div><h2 id="shared-accounts-title">{{ _('Synchronize accounts between nodes') }}</h2>
         <p>{% if sharing_role == 'a' %}{{ _('Let node B use the accounts of this node, so that everyone signs in there with the same password, 2FA and role.') }}
            {% else %}{{ _('Use the accounts of node A on this node too, so that everyone signs in with the same password, 2FA and role.') }}{% endif %}</p></div>
-        <span class="settings-badge" id="sharingBadge" data-enabled="true" hidden>{{ _('Aan') }}</span></header>
+        <div class="settings-header-actions"><span class="settings-badge" id="sharingBadge" hidden></span>
+            <button type="button" class="button button-secondary" data-setup aria-expanded="false" aria-controls="sharingForm" aria-describedby="shared-accounts-title" hidden></button></div></header>
+    <p id="sharingState" class="settings-source-help"></p>
+    <p id="sharingConflicts" class="settings-source-help" hidden></p>
     <form id="sharingForm" autocomplete="off" hidden>
-        <p id="sharingState" class="settings-source-help"></p>
-        <p id="sharingConflicts" class="settings-source-help" hidden></p>
         {% if sharing_role == 'b' %}
         <label class="branding-check" id="sharingKeep" hidden><input name="keep" type="checkbox">
             <span>{{ _('Keep the received accounts on this node') }}<small>{{ _('For example when node A will not return. Otherwise they are removed when you turn this off.') }}</small></span></label>
         {% endif %}
-        <div class="notify-fields company-proof">
-            <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
-            {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
-        </div>
-        <div class="settings-actions"><button type="submit" class="button button-primary" id="sharingSave"></button></div>
+        <div class="settings-actions"><button type="submit" class="button button-secondary" id="sharingSave">{{ _('Turn off') }}</button></div>
     </form>
     <p id="sharingMessage" role="status">{{ _('Laden...') }}</p>
 </section>

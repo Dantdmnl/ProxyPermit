@@ -132,7 +132,7 @@ chosen source and choose a shorter period. If the console says that a result is 
 
 ## What to include in a support request
 
-If you are a system administrator, open **Settings → Diagnostics** and
+If you are a system administrator, open **Settings → Backup and updates → Diagnostics** and
 download the JSON report. It contains a snapshot of the local proxy service
 and the latest validated cluster status. It excludes logs, proxy rules, account
 data and credentials. Capture a report from each node's direct management
