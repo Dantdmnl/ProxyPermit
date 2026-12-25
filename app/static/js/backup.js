@@ -64,7 +64,7 @@
 
     const encrypted = () => backup.elements.kind.value === 'encrypted';
     const contents = [...backup.querySelectorAll('[name=part]')];
-    const secret = contents.filter(box => ['notifications', 'accounts'].includes(box.value));
+    const secret = contents.filter(box => ['notifications', 'connections', 'accounts'].includes(box.value));
     const saved = () => contents.filter(box => box.checked).map(box => box.value);
     let left = new Set(); // Choices that return when the file is encrypted again.
     function choose(event) {
@@ -105,7 +105,8 @@
         });
     });
 
-    const names = { rules: t('Filterregels'), lists: t('Filter lists'), proxy: t('Proxyconfiguratie'), branding: t('House style'), notifications: t('Notifications'), accounts: t('Gebruikers en rollen'), settings: t('Server settings') };
+    const names = { rules: t('Filterregels'), lists: t('Filter lists'), proxy: t('Proxyconfiguratie'), branding: t('House style'), notifications: t('Notifications'), connections: t('Connections'), accounts: t('Gebruikers en rollen'), settings: t('Server settings') };
+    const connections = { company: t('Company account'), radius: 'RADIUS', metrics: t('Monitoring'), forward: t('Central log server') };
     const boxes = () => [...parts.querySelectorAll('input[type=checkbox]')];
     const chosen = () => boxes().filter(box => box.checked).map(box => box.value);
 
@@ -120,6 +121,7 @@
             box.append(more);
         } else if (name === 'branding') box.append(element('p', '', [value.name || t('Default'), value.logo && t('with logo')].filter(Boolean).join(', ')));
         else if (name === 'notifications') box.append(element('p', '', value.channels.map(channel => channel === 'email' ? t('E-mail') : t('Webhook')).join(', ') || t('Uit')));
+        else if (name === 'connections') box.append(element('p', '', value.items.map(item => connections[item]).join(', ')), element('p', '', t('People who signed in through these connections sign in again.')));
         else if (name === 'accounts') {
             for (const [key, label] of [['added', t('Added')], ['removed', t('Removed')], ['changed', t('Changed')]]) {
                 if (value[key].length) box.append(element('p', '', label + ': ' + value[key].join(', ')));
@@ -159,7 +161,7 @@
         review = data;
         const made = new Intl.DateTimeFormat(I18n.tag, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(data.created));
         find('restoreOrigin').textContent = I18n.msg`Made on ${made} on ${data.node} with version ${data.version}.`;
-        parts.replaceChildren(...['rules', 'lists', 'proxy', 'branding', 'notifications', 'accounts', 'settings'].filter(name => data.parts[name]).map(name => {
+        parts.replaceChildren(...['rules', 'lists', 'proxy', 'branding', 'notifications', 'connections', 'accounts', 'settings'].filter(name => data.parts[name]).map(name => {
             const value = data.parts[name];
             const row = element('div', 'restore-part');
             const label = element('label');

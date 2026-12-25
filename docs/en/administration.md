@@ -241,7 +241,7 @@ What to expect:
 - Only a local system administrator can change these settings. Every change signs
   out all company accounts.
 - The settings belong to one node. Set them up on both nodes of an HA pair.
-  They are not part of a backup.
+  An encrypted [backup](#backup-and-restore) includes them.
 
 If signing in fails, the sign-in page names the reason. The system log contains the
 technical details.
@@ -308,7 +308,7 @@ What to expect:
 - Only a local system administrator can change these settings. Every change signs out
   all RADIUS users.
 - The settings belong to one node. Set them up on both nodes of an HA pair, and register
-  both nodes as a client. They are not part of a backup.
+  both nodes as a client. An encrypted [backup](#backup-and-restore) includes them.
 
 | Message | What to check |
 | --- | --- |
@@ -366,9 +366,9 @@ groups:
         expr: proxypermit_certificate_expires_timestamp_seconds - time() < 14 * 86400
 ```
 
-**Replace token** ends the old token at once. The token belongs to one node and is not
-part of a backup: monitor both nodes of an HA pair on their own address, not on the
-virtual IP address.
+**Replace token** ends the old token at once. After you restore an encrypted
+backup, the token from that time works again. Monitor both nodes of an HA pair on their own
+address, not on the virtual IP address.
 
 ## Backup and restore
 
@@ -387,6 +387,7 @@ with the configuration of this node:
 | Proxy configuration | Limits, access rules, filter mode, upstreams and logging. Proxy passwords only in an encrypted backup | Yes |
 | House style | Name, logo, colour and sign-in text | Yes |
 | Notifications | Encrypted backup only, with the mail password and webhook address | Yes |
+| Connections | Encrypted backup only: company account, RADIUS, access for Prometheus and the central log server, with their secrets | Yes |
 | Users and roles | Encrypted backup only, with password hashes and 2FA secrets | Yes |
 | Server settings | Portable choices from `.env`, such as retention periods and sign-in limits | The update server, sign-in protection and privacy; for the others the console shows the lines to set |
 
@@ -406,9 +407,10 @@ your password and optional 2FA. If Tinyproxy does not accept the result, every p
 returns to its previous state. The previous rules also remain under **History**.
 
 - Your own account stays as it is. Accounts that are not in the backup are removed, and accounts that change have to sign in again.
+- A connection that is not in the backup stays as it is. After restoring the company account or RADIUS, people sign in again through it. Only a local administrator can restore connections.
 - Rules for another filter mode are restored only together with the proxy configuration. Otherwise an allowlist could become a blocklist. If the backup has no proxy configuration, set the same mode first.
-- Listener addresses, ports, file paths, certificates, encryption keys, the anti-lockout profile, the HA pairing, logs and change history are not in the file. A new server gets those from the installer.
-- On a paired cluster, restore filter rules and proxy configuration on the node that manages the rules; the other node receives them. Restore accounts, house style and notifications on each node.
+- Listener addresses, ports, file paths, certificates, encryption keys, the anti-lockout profile, the HA pairing, the redirect from `http://`, logs and change history are not in the file. A new server gets those from the installer.
+- On a paired cluster, restore filter rules and proxy configuration on the node that manages the rules; the other node receives them. Restore accounts, house style, notifications and connections on each node.
 
 To replace a server, install ProxyPermit on the new one, sign in with the account the
 installer creates and restore the complete backup. Then set the server settings shown,

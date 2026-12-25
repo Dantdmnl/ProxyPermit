@@ -110,7 +110,7 @@ longer than on the node.
 retention period; the console says so when that happened before they were sent. A server does not confirm that it stored a
 message, so records from the last moments before a failure can be missing or arrive twice. Each record has its own `id`.
 
-On an HA pair, set this up on both nodes. The settings are not part of a backup.
+On an HA pair, set this up on both nodes. An encrypted [backup](administration.md#backup-and-restore) includes the settings.
 
 ## Administrative background operations
 

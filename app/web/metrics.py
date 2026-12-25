@@ -93,6 +93,14 @@ def register_metrics(app, requires_auth, filters, *, folder, audit):
             text = latest['text']
         return text, 200, {'Content-Type': 'text/plain; version=0.0.4; charset=utf-8', 'Cache-Control': 'no-store'}
 
+    def restore(value):
+        """Accept the token from a backup again."""
+        with file_lock(str(path()) + '.lock'):
+            metrics.write(path(), value)
+        audit('metrics_changed', username=session.get('user') or '-', enabled=True)
+
+    app.extensions.setdefault('connections', {})['metrics'] = (lambda: metrics.read(path()), restore)
+
     def shown(token=None):
         saved = metrics.read(path())
         return jsonify(created=saved['created'] if saved else None, address=request.url_root.rstrip('/') + '/metrics',

@@ -148,6 +148,19 @@ def register_radius(app, requires_auth, *, folder, accounts_path, audit, client_
         audit('radius_tested', username=session.get('user') or '-', test_user=name, accepted=' '.join(item['server'] for item in results if item['accepted']) or '-')
         return jsonify(results=results), 200, {'Cache-Control': 'no-store'}
 
+    def store(value):
+        """Save the settings. Roles may mean something else now, so everyone signs in again."""
+        radius.write(path(), value)
+        ended = accounts.remove_company(accounts_path(), radius=True)
+        audit('radius_changed', username=session.get('user') or '-', enabled=value is not None, ended_accounts=ended,
+              servers=' '.join(item['address'] for item in value['servers']) if value else '-')
+
+    def restore(value):
+        with file_lock(str(path()) + '.lock'):
+            store(value)
+
+    app.extensions.setdefault('connections', {})['radius'] = (current, restore)
+
     @routes.post('/api/settings/radius')
     @requires_auth
     def save():
@@ -167,11 +180,7 @@ def register_radius(app, requires_auth, *, folder, accounts_path, audit, client_
                 if revision(current()) != revision(previous):
                     return jsonify(error='Someone else changed RADIUS. Reload the page and try again.'), 409
                 if value != previous:
-                    radius.write(path(), value)
-                    # Roles may mean something else now; everyone signs in again.
-                    ended = accounts.remove_company(accounts_path(), radius=True)
-                    audit('radius_changed', username=session.get('user') or '-', enabled=value is not None, ended_accounts=ended,
-                          servers=' '.join(item['address'] for item in value['servers']) if value else '-')
+                    store(value)
         except (OSError, TimeoutError, ValueError):
             app.logger.exception('RADIUS could not be saved.')
             return jsonify(error='RADIUS could not be saved. Review the system log.'), 500

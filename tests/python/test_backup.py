@@ -1,13 +1,14 @@
 import json
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from werkzeug.security import generate_password_hash
 
-from app.core import backup, branding, console_settings, filter_lists, notifications
+from app.core import accounts as account_store, audit_forward, backup, branding, console_settings, filter_lists, metrics, notifications, oidc, radius
 from app.core.filter_history import FilterHistory
 from app.core.filter_sources import FilterSources
 from app.web import manager as main
@@ -20,6 +21,9 @@ ALERTS = dict(notifications.DEFAULT, webhook=dict(url='https://hooks.example.com
 LISTS = dict(limit=20000, night=True, exclusions=[dict(name='good.example', parents=None)], sources=[
     dict(id='0123456789ab', name='Ads', url='https://lists.example/ads.txt', kind='block', hours=24, enabled=True, subdomains=True, automatic=True)])
 STYLE = dict(branding.DEFAULT, name='Voorbeeld')
+ROLES_BY_VALUE = dict(admin=['PP-Admin'], manager=[], monitor=[])
+CONNECTIONS = dict(company=None, radius=dict(servers=[dict(address='192.0.2.5', port=1812, secret='a-shared-secret-value')], attribute='Class', wait=5, roles=ROLES_BY_VALUE),
+                   metrics=dict(token='a' * 64, created=1766660000), forward=dict(host='logs.example.com', port=6514, protocol='tls', ca='', newline=False))
 
 
 def config(path, extra='', listen='127.0.0.1', mode='Yes'):
@@ -28,7 +32,7 @@ def config(path, extra='', listen='127.0.0.1', mode='Yes'):
 
 
 def document(secret=True, extra='', **changes):
-    values = dict(config=config('/etc/tinyproxy/whitelist.txt', extra), rules=RULES, lists=LISTS, style=STYLE, alerts=ALERTS, node='proxy-01', version='1.4.4',
+    values = dict(config=config('/etc/tinyproxy/whitelist.txt', extra), rules=RULES, lists=LISTS, style=STYLE, alerts=ALERTS, connections=CONNECTIONS, node='proxy-01', version='1.4.4',
                   settings=dict(AUTH_LOGIN_MAX_ATTEMPTS='3', FLASK_SECRET_KEY='never-export'), secret=secret,
                   accounts=dict(admin=dict(password_hash=HASH, role='admin'), old=dict(password_hash=HASH, role='monitor')))
     return backup.create(**{**values, **changes})
@@ -69,7 +73,7 @@ class BackupFileTests(unittest.TestCase):
 
     def test_every_part_of_a_file_is_checked(self):
         for part, value in (('proxy', 'Listen 0.0.0.0'), ('proxy', 'User root'), ('proxy', 'Allow nonsense!'), ('proxy', None), ('rules', 5), ('lists', []), ('lists', dict(LISTS, limit=1)), ('lists', dict(LISTS, sources=[dict(LISTS['sources'][0], id='../../x')])),
-                            ('branding', dict(STYLE, accent='red')), ('settings', []), ('notifications', {}), ('notifications', dict(ALERTS, webhook=dict(url='http://x', format='json'))), ('accounts', {}), ('accounts', {'../x': dict(password_hash=HASH, role='admin')}),
+                            ('branding', dict(STYLE, accent='red')), ('settings', []), ('notifications', {}), ('connections', dict(radius={})), ('connections', dict(metrics=dict(token='x', created=1))), ('connections', dict(forward=dict(host='a b'))), ('notifications', dict(ALERTS, webhook=dict(url='http://x', format='json'))), ('accounts', {}), ('accounts', {'../x': dict(password_hash=HASH, role='admin')}),
                             ('accounts', dict(admin=dict(password_hash='plain', role='admin'))), ('accounts', dict(admin=dict(password_hash=HASH, role='root'))),
                             ('accounts', dict(admin=dict(password_hash=HASH, role='admin', totp_secret='x')))):
             damaged = document()
@@ -164,6 +168,43 @@ class BackupApiTests(unittest.TestCase):
         self.assertEqual({name: part['changed'] for name, part in parts.items()}, dict.fromkeys(backup.PARTS, False))
         self.assertEqual([event['event'] for event in self.events][-1], 'backup_created')
 
+    def test_connections_return_and_absent_ones_stay(self):
+        folder = self.accounts.parent
+        oidc.write(folder / 'company-sign-in.json', dict(issuer='https://login.example.com', clientId='c', clientSecret='s', label='Work', claim='roles', roles=ROLES_BY_VALUE))
+        content = backup.seal(document(), PASSPHRASE)
+        review = self.post('/inspect', content=content, passphrase=PASSPHRASE)
+        self.assertEqual(review.json['parts']['connections'], dict(changed=True, items=['radius', 'metrics', 'forward'], blocked=None))
+        for secret in ('a-shared-secret-value', 'a' * 64):
+            self.assertNotIn(secret, review.get_data(as_text=True))
+        account_store.save_company(self.accounts, 'eve', dict(radius=True, subject='eve'), 'monitor')
+        self.restore(content, ['connections'])
+        self.assertEqual(radius.read(folder / 'radius.json'), CONNECTIONS['radius'])
+        self.assertEqual(metrics.read(folder / 'metrics.json'), CONNECTIONS['metrics'])
+        saved = audit_forward.read(folder / 'audit-forward.json')
+        self.assertEqual({key: saved[key] for key in CONNECTIONS['forward']}, CONNECTIONS['forward'])
+        self.assertAlmostEqual(saved['since'], time.time(), delta=60)
+        self.assertEqual(oidc.read(folder / 'company-sign-in.json')['label'], 'Work')
+        self.assertNotIn('eve', json.loads(self.accounts.read_text()))
+        self.assertLessEqual({'radius_changed', 'metrics_changed', 'audit_forward_changed', 'backup_restored'}, {event['event'] for event in self.events})
+        self.assertFalse(self.post('/inspect', content=content, passphrase=PASSPHRASE).json['parts']['connections']['changed'])
+
+    def test_a_connection_that_cannot_be_saved_is_reported(self):
+        content = backup.seal(document(), PASSPHRASE)
+        with patch.object(metrics, 'write', side_effect=OSError('full')):
+            self.assertIn('except for some connections', self.restore(content, ['connections', 'branding'], 500)['error'])
+        self.assertEqual(branding.read(self.style)['name'], 'Voorbeeld')
+        self.assertIsNotNone(radius.read(self.accounts.parent / 'radius.json'))
+
+    def test_only_a_local_administrator_restores_connections(self):
+        accounts = json.loads(self.accounts.read_text())
+        content, review = backup.seal(document(), PASSPHRASE), None
+        with patch('app.web.backup.is_company', return_value=True):
+            review = self.post('/inspect', content=content, passphrase=PASSPHRASE).json
+            self.assertIn('local administrator', review['parts']['connections']['blocked'])
+            self.restore(content, ['connections'], 409)
+        self.assertEqual(json.loads(self.accounts.read_text()), accounts)
+        self.assertFalse((self.accounts.parent / 'radius.json').exists())
+
     def test_restore_replaces_the_chosen_parts_and_keeps_the_host(self):
         content = backup.seal(document(extra='BasicAuth client hunter2\n'), PASSPHRASE)
         review = self.post('/inspect', content=content, passphrase=PASSPHRASE)
@@ -192,7 +233,7 @@ class BackupApiTests(unittest.TestCase):
                      dict(encrypted=False, parts=['rules', 'notifications'])):
             with self.subTest(body=body):
                 self.post(status=400, **body)
-        without = [part for part in EVERYTHING if part not in ('rules', 'notifications', 'accounts')]
+        without = [part for part in EVERYTHING if part not in ('rules', 'notifications', 'connections', 'accounts')]
         for parts, suffix in ((without, '-partial'), ([*without, 'rules'], '-without-accounts')):
             response = self.post(encrypted=False, parts=parts)
             self.assertIn(suffix + '.json', response.headers['Content-Disposition'])

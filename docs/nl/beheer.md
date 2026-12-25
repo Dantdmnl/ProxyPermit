@@ -245,7 +245,7 @@ Wat je kunt verwachten:
 - Alleen een lokale systeembeheerder kan deze instellingen wijzigen. Elke wijziging
   meldt alle bedrijfsaccounts af.
 - De instellingen horen bij één node. Stel ze op beide nodes van een HA-paar in.
-  Ze zitten niet in een back-up.
+  Een versleutelde [back-up](#back-up-en-herstel) bevat ze.
 
 Lukt aanmelden niet, dan noemt de aanmeldpagina de reden. In het systeemlog staan de
 technische details.
@@ -316,7 +316,7 @@ Wat je kunt verwachten:
 - Alleen een lokale systeembeheerder kan deze instellingen wijzigen. Elke wijziging
   meldt alle RADIUS-gebruikers af.
 - De instellingen horen bij één node. Stel ze op beide nodes van een HA-paar in en
-  registreer beide nodes als client. Ze zitten niet in een back-up.
+  registreer beide nodes als client. Een versleutelde [back-up](#back-up-en-herstel) bevat ze.
 
 | Melding | Wat je controleert |
 | --- | --- |
@@ -375,9 +375,9 @@ groups:
         expr: proxypermit_certificate_expires_timestamp_seconds - time() < 14 * 86400
 ```
 
-**Token vervangen** beëindigt het oude token meteen. Het token hoort bij één node en zit
-niet in een back-up: bewaak beide nodes van een HA-paar op hun eigen adres, niet op het
-virtuele IP-adres.
+**Token vervangen** beëindigt het oude token meteen. Zet je een versleutelde
+back-up terug, dan werkt het token van dat moment weer. Bewaak beide nodes van een HA-paar op hun
+eigen adres, niet op het virtuele IP-adres.
 
 ## Back-up en herstel
 
@@ -396,6 +396,7 @@ bestand met de configuratie van deze node:
 | Proxyconfiguratie | Limieten, toegangsregels, filtermodus, upstreams en logging. Proxywachtwoorden alleen in een versleutelde back-up | Ja |
 | Huisstijl | Naam, logo, kleur en inlogtekst | Ja |
 | Meldingen | Alleen in een versleutelde back-up, met het mailwachtwoord en webhookadres | Ja |
+| Koppelingen | Alleen in een versleutelde back-up: bedrijfsaccount, RADIUS, toegang voor Prometheus en de centrale logserver, met hun geheimen | Ja |
 | Gebruikers en rollen | Alleen in een versleutelde back-up, met wachtwoordhashes en 2FA-sleutels | Ja |
 | Serverinstellingen | Overdraagbare keuzes uit `.env`, zoals bewaartermijnen en aanmeldlimieten | De updateserver, inlogbeveiliging en privacy; voor de rest toont de console de regels die je instelt |
 
@@ -417,9 +418,10 @@ elk onderdeel terug naar de vorige toestand. De vorige regels blijven ook staan 
 **Geschiedenis**.
 
 - Je eigen account blijft zoals het is. Accounts die niet in de back-up staan worden verwijderd, en gewijzigde accounts moeten opnieuw inloggen.
+- Een koppeling die niet in de back-up staat, blijft zoals die is. Na het terugzetten van het bedrijfsaccount of RADIUS melden mensen zich daar opnieuw mee aan. Alleen een lokale beheerder kan koppelingen terugzetten.
 - Regels voor een andere filtermodus zet je alleen samen met de proxyconfiguratie terug. Anders kan een allowlist een blocklist worden. Staat er geen proxyconfiguratie in de back-up, stel dan eerst dezelfde modus in.
-- Luisteradressen, poorten, bestandspaden, certificaten, encryptiesleutels, het anti-lockoutprofiel, de HA-koppeling, logs en de wijzigingsgeschiedenis staan niet in het bestand. Op een nieuwe server regelt de installer die.
-- Zet op een gekoppeld cluster filterregels en proxyconfiguratie terug op de node die de regels beheert; de andere node ontvangt ze. Accounts, huisstijl en meldingen zet je op elke node terug.
+- Luisteradressen, poorten, bestandspaden, certificaten, encryptiesleutels, het anti-lockoutprofiel, de HA-koppeling, het doorsturen van `http://`, logs en de wijzigingsgeschiedenis staan niet in het bestand. Op een nieuwe server regelt de installer die.
+- Zet op een gekoppeld cluster filterregels en proxyconfiguratie terug op de node die de regels beheert; de andere node ontvangt ze. Accounts, huisstijl, meldingen en koppelingen zet je op elke node terug.
 
 Wil je een server vervangen? Installeer ProxyPermit op de nieuwe server, log in met het
 account dat de installer maakt en zet de volledige back-up terug. Stel daarna de getoonde

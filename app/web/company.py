@@ -172,6 +172,18 @@ def register_company(app, requires_auth, *, folder, accounts_path, audit, start_
     def status():
         return jsonify(shown(current())), 200, {'Cache-Control': 'no-store'}
 
+    def store(value):
+        """Save the settings. Roles may mean something else now, so everyone signs in again."""
+        oidc.write(path(), value)
+        ended = accounts.remove_company(accounts_path())
+        audit('company_sign_in_changed', enabled=value is not None, issuer=value['issuer'] if value else '-', ended_accounts=ended)
+
+    def restore(value):
+        with file_lock(str(path()) + '.lock'):
+            store(value)
+
+    app.extensions.setdefault('connections', {})['company'] = (current, restore)
+
     @routes.post('/api/settings/company')
     @requires_auth
     def save():
@@ -198,10 +210,7 @@ def register_company(app, requires_auth, *, folder, accounts_path, audit, start_
                 if revision(current()) != revision(previous):
                     return jsonify(error='Someone else changed company sign-in. Reload the page and try again.'), 409
                 if value != previous:
-                    oidc.write(path(), value)
-                    # Roles may mean something else now; everyone signs in again.
-                    ended = accounts.remove_company(folder_path)
-                    audit('company_sign_in_changed', enabled=value is not None, issuer=value['issuer'] if value else '-', ended_accounts=ended)
+                    store(value)
         except (OSError, TimeoutError, ValueError):
             app.logger.exception('Company sign-in could not be saved.')
             return jsonify(error='Company sign-in could not be saved. Review the system log.'), 500

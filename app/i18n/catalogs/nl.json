@@ -2082,9 +2082,9 @@
   "Saved. Notifications are off.": "Opgeslagen. Meldingen staan uit.",
   "With accounts, 2FA, notifications and proxy passwords. Needed to replace a server.": "Met accounts, 2FA, meldingen en proxywachtwoorden. Nodig om een server te vervangen.",
   "Poort": "Poort",
-  "Can hold accounts, 2FA, notifications and proxy passwords. Needed to replace a server.": "Kan accounts, 2FA, meldingen en proxywachtwoorden bevatten. Nodig om een server te vervangen.",
+  "Can hold accounts, 2FA, notifications, connections and proxy passwords. Needed to replace a server.": "Kan accounts, 2FA, meldingen, koppelingen en proxywachtwoorden bevatten. Nodig om een server te vervangen.",
   "With the mail password and webhook address; encrypted only": "Met het mailwachtwoord en webhookadres; alleen versleuteld",
-  "Accounts and notifications can only be saved in an encrypted backup.": "Accounts en meldingen kunnen alleen in een versleutelde back-up.",
+  "Accounts, notifications and connections can only be saved in an encrypted backup.": "Accounts, meldingen en koppelingen kunnen alleen in een versleutelde back-up.",
   "Confirm with your company account": "Bevestigen met je bedrijfsaccount",
   "Confirmed": "Bevestigd",
   "You can close this window and continue in the console.": "Je kunt dit venster sluiten en verdergaan in de console.",
@@ -2390,5 +2390,10 @@
   "Turn on": "Aanzetten",
   "The redirect is off.": "Het doorsturen staat uit.",
   "Redirect to https changed": "Doorsturen naar https gewijzigd",
-  "The setting could not be saved. Review the system log.": "De instelling kon niet worden opgeslagen. Bekijk het systeemlog."
+  "The setting could not be saved. Review the system log.": "De instelling kon niet worden opgeslagen. Bekijk het systeemlog.",
+  "Connections": "Koppelingen",
+  "Company account, RADIUS, monitoring and log server; encrypted only": "Bedrijfsaccount, RADIUS, monitoring en logserver; alleen versleuteld",
+  "People who signed in through these connections sign in again.": "Wie via deze koppelingen is aangemeld, meldt zich opnieuw aan.",
+  "Use a local administrator account to restore connections.": "Gebruik een lokaal beheerdersaccount om koppelingen terug te zetten.",
+  "The backup was restored, except for some connections. Review them in the settings and in the system log.": "De back-up is teruggezet, behalve enkele koppelingen. Bekijk ze in de instellingen en in het systeemlog."
 }

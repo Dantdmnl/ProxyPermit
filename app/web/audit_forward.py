@@ -96,26 +96,36 @@ def register_audit_forward(app, requires_auth, *, folder, audit):
                     return jsonify(error='Someone else changed these settings. Reload the page and try again.'), 409
                 if value == previous:
                     return shown(value)
-                if value:
-                    # The first record is the one below. Another server also receives what the previous one missed.
-                    since = audit_forward.read(path())['since'] if previous else time.time() - 0.001
-                    audit_forward.write(path().with_suffix('.new'), dict(value, since=since))
-                audit('audit_forward_changed', enabled=value is not None, server=value['host'] if value else '-',
-                      previous=previous['host'] if previous else '-')
-                if previous:
-                    farewell()
-                if value is None:
-                    path().unlink(missing_ok=True)
-                if value is None or previous is None:
-                    # Records from a period without forwarding are not sent later.
-                    with file_lock(str(folder() / delivery.STATE) + '.lock', timeout=FAREWELL):
-                        (folder() / delivery.STATE).unlink(missing_ok=True)
-                if value:
-                    path().with_suffix('.new').replace(path())
+                store(value, previous)
         except (OSError, TimeoutError):
             app.logger.exception('The settings of the log server could not be saved.')
             return jsonify(error='The settings of the log server could not be saved. Review the system log.'), 500
         return shown(value)
+
+    def store(value, previous):
+        """Save the settings. The previous server first receives the record of this change."""
+        if value:
+            # The first record is the one below. Another server also receives what the previous one missed.
+            since = audit_forward.read(path())['since'] if previous else time.time() - 0.001
+            audit_forward.write(path().with_suffix('.new'), dict(value, since=since))
+        audit('audit_forward_changed', enabled=value is not None, server=value['host'] if value else '-',
+              previous=previous['host'] if previous else '-')
+        if previous:
+            farewell()
+        if value is None:
+            path().unlink(missing_ok=True)
+        if value is None or previous is None:
+            # Records from a period without forwarding are not sent later.
+            with file_lock(str(folder() / delivery.STATE) + '.lock', timeout=FAREWELL):
+                (folder() / delivery.STATE).unlink(missing_ok=True)
+        if value:
+            path().with_suffix('.new').replace(path())
+
+    def restore(value):
+        with file_lock(str(path()) + '.lock'):
+            store(value, current())
+
+    app.extensions.setdefault('connections', {})['forward'] = (current, restore)
 
     def farewell():
         """The server that no longer receives the audit log still learns who changed that."""

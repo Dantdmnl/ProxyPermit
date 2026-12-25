@@ -8,14 +8,17 @@ import secrets
 import zlib
 from datetime import datetime, timezone
 
-from . import branding, console_settings, filter_sources, notifications
+from . import audit_forward, branding, console_settings, filter_sources, metrics, notifications, oidc, radius
 from .accounts import ROLES, account_role, is_company
 from .ha_policy import POLICY, portable_config
 from .tinyproxy import ConfigError, parse, summary, validate
 
 FORMAT, SCHEMA = 'proxypermit-backup', 1
-PARTS = ('rules', 'lists', 'proxy', 'settings', 'branding', 'notifications', 'accounts')
-SECRET_PARTS = frozenset({'notifications', 'accounts'})  # Only in an encrypted file.
+PARTS = ('rules', 'lists', 'proxy', 'settings', 'branding', 'notifications', 'connections', 'accounts')
+SECRET_PARTS = frozenset({'notifications', 'connections', 'accounts'})  # Only in an encrypted file.
+# How the settings of each connection are checked.
+CONNECTIONS = dict(company=lambda value: oidc.clean(dict(value, enabled=True)), radius=lambda value: radius.clean(dict(value, enabled=True)),
+                   metrics=metrics.clean, forward=audit_forward.clean)
 MAX_FILE, MAX_TEXT = 4 * 1024 * 1024, 8 * 1024 * 1024
 MIN_PASSPHRASE = 12
 # Fixed work factor: a file cannot ask for more memory, or for a weaker key.
@@ -52,8 +55,8 @@ def policy_lines(config, secret):
     return '\n'.join(kept), sorted(found)
 
 
-def create(*, config, rules, lists, settings, style, accounts, alerts, node, version, secret, parts=PARTS):
-    """The chosen parts. Accounts, notifications and proxy passwords are present only when the file will be encrypted."""
+def create(*, config, rules, lists, settings, style, accounts, alerts, connections, node, version, secret, parts=PARTS):
+    """The chosen parts. Accounts, notifications, connections and proxy passwords are present only when the file will be encrypted."""
     if 'lists' in parts and not secret and any('?' in source['url'] for source in lists['sources']):
         raise BackupError('The address of a filter list contains a question mark, so it may hold a key. Encrypt the backup, or leave the filter lists out.')
     proxy, omitted = policy_lines(config, secret)
@@ -61,7 +64,8 @@ def create(*, config, rules, lists, settings, style, accounts, alerts, node, ver
     # The identity provider recreates its accounts at the next sign-in.
     local = {name: item for name, item in accounts.items() if not is_company(item)}
     content = dict(rules=rules, lists=lists, proxy=proxy, settings={key: settings[key] for key in SETTINGS if settings.get(key)}, branding=style,
-                   accounts=local if secret else None, notifications=alerts if secret else None)
+                   accounts=local if secret else None, notifications=alerts if secret else None,
+                   connections={name: value for name, value in connections.items() if value} if secret else None)
     return dict(format=FORMAT, schema=SCHEMA, version=version, node=node, omitted=omitted if 'proxy' in parts else [],
                 created=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                 filterType=mode['filterType'].lower(), filterMode=mode['filterMode'],
@@ -165,6 +169,8 @@ def checked(document):
                                                      style['message']), logo=branding.logo(style['logo']['data']) if style['logo'] else None)
         if 'notifications' in parts:
             result['notifications'] = notifications.clean(parts['notifications'], parts['notifications'])
+        if 'connections' in parts:
+            result['connections'] = {name: check(parts['connections'][name]) for name, check in CONNECTIONS.items() if name in parts['connections']}
         if 'accounts' in parts:
             result['accounts'] = {name: account(name, value) for name, value in parts['accounts'].items()}
             if not result['accounts']:

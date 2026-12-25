@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Include the settings of the company account, RADIUS, monitoring and the central log server in an encrypted backup.
 - Send visitors who type `http://` to the secure address of the console. Turn this on under **Settings → From http:// to https://**; it is off by default and opens port 80.
 - Send the audit log to a central log server or SIEM as syslog over TLS, TCP or UDP. Under **Settings → Central log server**, a system administrator enters the server and sends a test message first. Records wait on the node while the server is down.
 - Subscribe to lists of domains that others keep up to date, such as blocklists for advertising or malware. Under **Filter lists**, a system administrator adds the address of a list; ProxyPermit refreshes it and keeps your own rules separate. A new list waits for your review, and so does a change of more than 25 percent. After a failed download the last good version stays active, and when Tinyproxy refuses the new rules, the previous ones return. Exclude domains from every list, and see under **Check an address** which list decides.

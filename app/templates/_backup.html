@@ -20,7 +20,7 @@
             <div class="workspace-dialog-body">
                 <fieldset class="choice-cards"><legend>{{ _('Protection') }}</legend>
                     <label><input type="radio" name="kind" value="encrypted" checked> <span><strong>{{ _('Encrypted with a passphrase') }}</strong>
-                        <small>{{ _('Can hold accounts, 2FA, notifications and proxy passwords. Needed to replace a server.') }}</small></span></label>
+                        <small>{{ _('Can hold accounts, 2FA, notifications, connections and proxy passwords. Needed to replace a server.') }}</small></span></label>
                     <label><input type="radio" name="kind" value="plain"> <span><strong>{{ _('Readable text') }}</strong>
                         <small>{{ _('Never holds accounts or passwords. Anyone with the file can read the rest.') }}</small></span></label>
                 </fieldset>
@@ -32,6 +32,7 @@
                         ('branding', _('House style'), _('Name, logo and colour')),
                         ('settings', _('Server settings'), _('Update server, sign-in protection, retention and privacy')),
                         ('notifications', _('Notifications'), _('With the mail password and webhook address; encrypted only')),
+                        ('connections', _('Connections'), _('Company account, RADIUS, monitoring and log server; encrypted only')),
                         ('accounts', _('Gebruikers en rollen'), _('With passwords and 2FA; encrypted only'))) %}
                     <label><input type="checkbox" name="part" value="{{ value }}" checked> <span>{{ label }} <small>{{ note }}</small></span></label>
                     {% endfor %}
