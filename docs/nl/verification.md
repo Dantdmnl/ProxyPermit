@@ -14,6 +14,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Beveiligde HA: regelwijzigingen terwijl de proxy in gebruik is | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-regelwijzigingen-op-een-beveiligd-ha-paar) |
 | Filterlijsten, automatische back-ups en andere functies van 1.5 | Ubuntu-server, OpenSSH en Nextcloud | [Geslaagd na correcties](#25-december-2026-filterlijsten-back-ups-en-andere-functies-van-15-op-een-server) |
 | Gedeelde accounts, filterlijsten en overname met 1.5 | Twee nodes en een witness op Proxmox | [Geslaagd](#25-december-2026-15-op-een-beveiligd-ha-paar) |
+| Beveiligde HA: volledige installatie met één commando, met 1.5 | Twee nodes en een nieuwe witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-beveiligde-ha-instellen-met-cluster_guide) |
 | Beveiligde HA: uitval van Pacemaker | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#24-december-2026-pacemaker-stopt-terwijl-een-node-het-vip-heeft) |
 | Beveiligde HA: overname, stroomuitval, verlopen certificaat | Hetzelfde Proxmox-lab | [Geslaagd](#23-december-2026) |
 
@@ -60,7 +61,7 @@ witness. Beide nodes draaiden aan het begin 1.4.4.
 | Meetwaarden en het auditlog naar een logserver, op beide nodes | Geslaagd; zonder het token antwoordt `/metrics` met 404 |
 | A uitschakelen terwijl die het VIP heeft | A werd afgesloten met fencing, en B bediende clients na 11,6 seconden |
 
-## 25 december 2026: beveiligde HA instellen met één commando
+## 25 december 2026: beveiligde HA instellen met cluster_guide
 
 Een ontwikkelversie van 1.5 richtte de beveiliging in op twee Proxmox-nodes met gewone HA en een server zonder
 witnessdienst. Elke stap gebruikte `cluster_guide`; de tekstblokken zijn van de ene server naar de volgende geplakt.
