@@ -802,13 +802,13 @@ async function checkNodeBackup(page, base, filterPath) {
         await form.locator('[value=encrypted]').check();
         assert.equal(await part('accounts').isChecked(), true);
         await form.locator('[value=plain]').check();
-        for (const name of ['rules', 'proxy', 'branding', 'settings']) await part(name).uncheck();
+        for (const name of ['rules', 'proxy', 'lists', 'branding', 'settings']) await part(name).uncheck();
         assert.equal(await part('rules').evaluate(input => input.validity.customError), true);
-        for (const name of ['proxy', 'branding', 'settings']) await part(name).check();
+        for (const name of ['proxy', 'lists', 'branding', 'settings']) await part(name).check();
         assert.equal(await form.locator('#backupPartial').isVisible(), true);
         const [readable] = await Promise.all([page.waitForEvent('download'), form.locator('[type=submit]').click()]);
         const plain = readFileSync(await readable.path(), 'utf8');
-        assert.deepEqual(Object.keys(JSON.parse(plain).parts).sort(), ['branding', 'proxy', 'settings']);
+        assert.deepEqual(Object.keys(JSON.parse(plain).parts).sort(), ['branding', 'lists', 'proxy', 'settings']);
         assert.match(readable.suggestedFilename(), /-partial\.json$/);
 
         writeFileSync(filterPath, '^two\\.example$\n^three\\.example$\n');
@@ -1542,23 +1542,18 @@ async function main() {
         await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
         await home.click();
         await page.locator('#workspace').waitFor();
-        // PP_BROWSER_PART=workspace or =console runs one half, so both can run at the same time.
+        // PP_BROWSER_PART runs a part, so that several can run at the same time:
+        // console, workspace, or workspace-1, workspace-2 and workspace-3 for a third of the workspace each.
         const part = process.env.PP_BROWSER_PART || 'all';
-        if (part !== 'console') await checkWorkspaceTools(page, base);
-        if (part !== 'console') await checkConsoleUpdate(page, base);
-        if (part !== 'console') await checkUpdateServer(page, base);
-        if (part !== 'console') await checkServerSettings(page, base);
-        if (part !== 'console') await checkRuleSelection(page, base, filter);
-        if (part !== 'console') await checkAddress(page, base, filter);
-        if (part !== 'console') await checkOutsideClick(page, base);
-        if (part !== 'console') await checkFilterHistory(page, base);
-        if (part !== 'console') await checkRegexRule(page, base, filter);
-        if (part !== 'console') await checkSignIns(page, base);
-        if (part !== 'console') await checkNotifications(page, base);
-        if (part !== 'console') await checkMonitoring(page, base);
-        if (part !== 'console') await checkNodeBackup(page, base, filter);
-        if (part !== 'console') await checkHouseStyle(page, base);
-        if (part === 'workspace') {
+        const thirds = [
+            [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings],
+            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule],
+            [checkSignIns, checkNotifications, checkMonitoring, checkNodeBackup, checkHouseStyle],
+        ];
+        if (part !== 'console') {
+            for (const check of part.startsWith('workspace-') ? thirds[Number(part.slice(10)) - 1] : thirds.flat()) await check(page, base, filter);
+        }
+        if (part.startsWith('workspace')) {
             console.log('Playwright workspace tools passed.');
             return;
         }
