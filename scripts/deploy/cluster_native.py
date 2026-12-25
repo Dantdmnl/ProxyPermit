@@ -422,15 +422,16 @@ def seed(operation):
     credential = cluster_setup.protected(Path('/etc/proxypermit/proxmox-fencing.json'), private=True)
     for _ in range(3):
         cib = cluster_maintenance.query()
-        if configuration_matches(cib, plan, credential['host'], credential['pveNode']):
-            break
+        if any(configuration_matches(cib, plan, credential['host'], credential['pveNode'], role) for role in ('Stopped', 'Started')):
+            break  # The other node added it, and may have activated it already.
         cluster_topology.initial_configuration(cib, plan, credential['host'], credential['pveNode'],
                                                cluster_setup.fence_targets(plan))
         if cluster_maintenance.replace(cib):
             break
     else:
         raise ValueError('The CIB changed concurrently; keep the VIP stopped and review the operation.')
-    if not configuration_matches(cluster_maintenance.query(), plan, credential['host'], credential['pveNode']):
+    cib = cluster_maintenance.query()
+    if not any(configuration_matches(cib, plan, credential['host'], credential['pveNode'], role) for role in ('Stopped', 'Started')):
         raise ValueError('The initial configuration was not confirmed; keep the VIP stopped.')
     state['phase'] = 'configured';save(state)
     audit('cluster_setup_configuration_seeded', operation)

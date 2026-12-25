@@ -8,9 +8,9 @@
 </template>
 {% endmacro %}
 {% if permissions.admin %}
-{{ planned('protected-setup', _('Set up protected HA in the console'),
-    _('Go through the whole setup in the console, including the third server that acts as witness.'),
-    _('The console guides pairing and shows what is still missing. The witness and fencing are set up on the server; the guide explains how.'),
+{{ planned('protected-platforms', _('Protected HA on VMware and physical servers'),
+    _('Set up quorum and fencing with ProxyPermit on other platforms than Proxmox VE.'),
+    _('On Proxmox VE, one command guides the whole setup. On other platforms, set up Corosync, Pacemaker and fencing yourself; ProxyPermit then shows the state of the cluster.'),
     'beveiligde-ha', 'protected-ha') }}
 {% endif %}
 
@@ -57,7 +57,7 @@
         {{ option(_('Mijn account'), _('Setting'), 'page', 'data-href="/settings#profile-title"', 'password wachtwoord 2fa') }}
         {% if permissions.admin %}
         {% if sharing_role %}{{ option(_('Synchronize accounts between nodes'), _('Setting'), 'page', 'data-href="/settings#shared-accounts"', 'users gebruikers replication share delen') }}{% endif %}
-        {{ option(_('Set up protected HA in the console'), _('Planned'), 'planned', 'data-planned="protected-setup"', 'witness quorum fencing pacemaker cluster beveiligde') }}
+        {{ option(_('Protected HA on VMware and physical servers'), _('Planned'), 'planned', 'data-planned="protected-platforms"', 'witness quorum fencing pacemaker cluster beveiligde vsphere ipmi') }}
         {% endif %}
     </ul>
     <p class="command-status" id="commandStatus" role="status" data-empty="{{ _('Nothing found.') }}"></p>

@@ -53,7 +53,7 @@ staat. Het blijft experimenteel totdat:
 
 - [ ] meer mensen het buiten het lab hebben gebruikt;
 - [ ] fencing is getest op echte VMware- en fysieke servers;
-- [ ] de console de hele inrichting kan begeleiden, inclusief de witness.
+- [x] [één commando](beveiligde-ha.md#de-installatie-afronden) de hele inrichting begeleidt, inclusief de witness. Gebouwd, gepland voor 1.5.
 
 Gewone HA met Keepalived is niet experimenteel, maar
 [kan niet voorkomen dat beide nodes actief zijn](hoge-beschikbaarheid.md#begrijp-de-bescherming-bij-overname)

@@ -395,8 +395,8 @@ async function checkModeAndCapture(page, base, filterPath) {
 
 async function checkWorkspaceTools(page, base) {
     for (const [locale, text] of Object.entries({
-        en: { palette: 'Search and actions', planned: 'Not available yet', topic: 'Set up protected HA in the console', empty: 'No recent changes.' },
-        nl: { palette: 'Zoeken en acties', planned: 'Nog niet beschikbaar', topic: 'Beveiligde HA instellen in de console', empty: 'Geen recente wijzigingen.' }
+        en: { palette: 'Search and actions', planned: 'Not available yet', topic: 'Protected HA on VMware and physical servers', empty: 'No recent changes.' },
+        nl: { palette: 'Zoeken en acties', planned: 'Nog niet beschikbaar', topic: 'Beveiligde HA op VMware en fysieke servers', empty: 'Geen recente wijzigingen.' }
     })) for (const theme of ['light', 'dark']) for (const width of [1440, 320]) {
         await page.setViewportSize({ width, height: 700 });
         await page.goto(`${base}/?lang=${locale}`);
@@ -480,7 +480,7 @@ async function checkWorkspaceTools(page, base) {
     await page.keyboard.press('Control+k');
     await page.locator('#commandInput').fill('witness');
     await page.keyboard.press('Enter');
-    assert.equal(await page.locator('#plannedTitle').textContent(), 'Set up protected HA in the console');
+    assert.equal(await page.locator('#plannedTitle').textContent(), 'Protected HA on VMware and physical servers');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+k');
     await page.locator('#commandInput').fill('browser fixture');

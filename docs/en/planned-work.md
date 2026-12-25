@@ -52,7 +52,7 @@ A is off. It remains experimental until:
 
 - [ ] more people have used it outside the lab;
 - [ ] fencing has been tested on real VMware and physical servers;
-- [ ] the console can guide the complete setup, including the witness.
+- [x] [one command](protected-ha.md#finish-with-one-command) guides the complete setup, including the witness. Built, planned for 1.5.
 
 Ordinary HA with Keepalived is not experimental, but
 [cannot prevent that both nodes are active](high-availability.md#understand-failover-protection)
