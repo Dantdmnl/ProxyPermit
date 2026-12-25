@@ -108,8 +108,22 @@ jobs:
           /tmp/proxypermit-ci-venv/bin/python -m coverage xml -o artifacts/coverage.xml
           /tmp/proxypermit-ci-venv/bin/python -m coverage json -o artifacts/coverage.json
           /tmp/proxypermit-ci-venv/bin/python -m coverage report --precision=2 --fail-under=48 >> "$GITHUB_STEP_SUMMARY"
-      - name: Run the same tests in the copy that the installer makes
+      - name: Run the same tests in the copy that the installer makes, on a server in use
         run: |
+          # An installation runs these tests next to real settings. Every file that ProxyPermit
+          # knows exists here with unusable contents, so a test that reads one fails.
+          python3 -B - <<'EOF'
+          import pathlib, re
+          source = '\n'.join(path.read_text(encoding='utf-8') for folder in ('app', 'scripts') for path in pathlib.Path(folder).rglob('*.py'))
+          names = set(re.findall(r"/(?:etc|var/lib|var/log)/proxypermit/[\w./-]+\.\w+", source)) | {'/etc/proxypermit/.env'}
+          names |= {'/var/lib/proxypermit/' + name for name in re.findall(r"'([a-z][a-z_-]*\.(?:json|key|pem))'", source)}
+          assert '/var/lib/proxypermit/console-settings.json' in names
+          for name in sorted(names):
+              path = pathlib.Path(name)
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text('{ in use')
+          print(len(names), 'files of a server in use')
+          EOF
           python3 -B - <<'EOF'
           import shutil, sys
           sys.path.insert(0, 'scripts/deploy')

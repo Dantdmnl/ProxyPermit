@@ -141,7 +141,8 @@ class RootJobTests(unittest.TestCase):
                      patch.object(job.tls, 'write', side_effect=lambda path, content, *_: path.write_text(content)),
                      patch.object(job.tls, 'protected', side_effect=lambda path, *_, **__: path.read_text()),
                      patch.object(job.tls.deploy, 'require_trusted_path'),
-                     patch.object(job.tls.deploy, 'env_values', return_value={}),
+                     # The installer runs these tests on servers in use: never read the settings of that server.
+                     patch.object(job.tls.deploy, 'env_values', return_value=dict(SESSION_STATE_FILE=str(self.root / 'session.json'))),
                      patch.object(update_check, 'read_release', side_effect=lambda *_: self.release),
                      patch.object(package, 'download', side_effect=lambda url, *_: build() if url.endswith('/a') else b'signature'),
                      patch.object(job.subprocess, 'run', side_effect=self.run_installer)):
