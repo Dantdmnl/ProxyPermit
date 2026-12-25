@@ -11,6 +11,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Settings, update server and address check | Ubuntu server with two web workers | [Passed](#24-december-2026-settings-and-address-check-on-a-standalone-server) |
 | Backup and restore | Ubuntu server | [Passed](#23-december-2026-backup-and-restore-of-a-node) |
 | Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
+| Protected HA: rule changes while the proxy is in use | Two nodes and a witness on Proxmox | [Passed after a correction](#25-december-2026-rule-changes-on-a-protected-ha-pair) |
 | Protected HA: failure of Pacemaker | Two nodes and a witness on Proxmox | [Passed after a correction](#24-december-2026-pacemaker-stops-while-a-node-has-the-vip) |
 | Protected HA: failover, power loss, expired certificate | The same Proxmox lab | [Passed](#23-december-2026) |
 
@@ -48,8 +49,21 @@ The tested archive has the SHA-256 digest below. Only this report
 changed after it.
 
 ```text
-5b4b7ab3ae1482a2e92e2d773f1fe3b8d35610d3ee73ae02f9c4ea10086497c0
+fe978af864d7c5d9cad5f1ea434ae0fefea1bad90b9a3ba6a7688df773654849
 ```
+
+## 25 December 2026: rule changes on a protected HA pair
+
+Every rule change restarts Tinyproxy, which takes less than half a second. On the Proxmox lab pair, Tinyproxy was
+restarted on the node with the shared address 1.3 seconds after each previous restart. Real changes
+follow each other much more slowly.
+
+| Check | Result |
+| --- | --- |
+| Before the correction | The address moved to the other node before the 10th restart, and this node could not take over for 10 minutes |
+| After the correction in this release | The address stayed through all 150 restarts |
+| Tinyproxy stops and does not return | The node released the address after 3.8 seconds; clients could continue on the other node after 8.6 seconds |
+| Upgrade of a protected node that still has the earlier health checks | Both checks replaced |
 
 ## 24 December 2026: the console on phones and tablets
 

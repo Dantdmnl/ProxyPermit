@@ -11,6 +11,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Instellingen, updateserver en adrescontrole | Ubuntu-server met twee webworkers | [Geslaagd](#24-december-2026-instellingen-en-adrescontrole-op-een-zelfstandige-server) |
 | Back-up en terugzetten | Ubuntu-server | [Geslaagd](#23-december-2026-een-node-back-uppen-en-terugzetten) |
 | Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
+| Beveiligde HA: regelwijzigingen terwijl de proxy in gebruik is | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-regelwijzigingen-op-een-beveiligd-ha-paar) |
 | Beveiligde HA: uitval van Pacemaker | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#24-december-2026-pacemaker-stopt-terwijl-een-node-het-vip-heeft) |
 | Beveiligde HA: overname, stroomuitval, verlopen certificaat | Hetzelfde Proxmox-lab | [Geslaagd](#23-december-2026) |
 
@@ -49,8 +50,21 @@ Het geteste archief heeft de SHA-256-controlesom hieronder. Daarna is
 alleen dit verslag gewijzigd.
 
 ```text
-5b4b7ab3ae1482a2e92e2d773f1fe3b8d35610d3ee73ae02f9c4ea10086497c0
+fe978af864d7c5d9cad5f1ea434ae0fefea1bad90b9a3ba6a7688df773654849
 ```
+
+## 25 december 2026: regelwijzigingen op een beveiligd HA-paar
+
+Elke regelwijziging herstart Tinyproxy, wat minder dan een halve seconde duurt. Op het Proxmox-labpaar is Tinyproxy op
+de node met het gedeelde adres telkens 1,3 seconden na de vorige herstart opnieuw herstart. Echte
+wijzigingen volgen elkaar veel langzamer op.
+
+| Controle | Resultaat |
+| --- | --- |
+| Vóór de correctie | Het adres verhuisde vóór de 10e herstart naar de andere node, en deze node kon 10 minuten niet overnemen |
+| Na de correctie in deze release | Het adres bleef staan bij alle 150 herstarts |
+| Tinyproxy stopt en komt niet terug | De node gaf het adres na 3,8 seconden vrij; clients konden na 8,6 seconden verder op de andere node |
+| Een beveiligde node bijwerken die de eerdere gezondheidscontroles nog heeft | Beide controles vervangen |
 
 ## 24 december 2026: de console op telefoons en tablets
 
