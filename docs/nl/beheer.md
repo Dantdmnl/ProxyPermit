@@ -418,11 +418,12 @@ met je wachtwoord en eventueel 2FA. Accepteert Tinyproxy het resultaat niet, dan
 elk onderdeel terug naar de vorige toestand. De vorige regels blijven ook staan onder
 **Geschiedenis**.
 
+- Bedrijfs- en RADIUS-accounts staan niet in het bestand; ze komen terug zodra mensen inloggen.
 - Je eigen account blijft zoals het is. Accounts die niet in de back-up staan worden verwijderd, en gewijzigde accounts moeten opnieuw inloggen.
 - Een koppeling die niet in de back-up staat, blijft zoals die is. Na het terugzetten van het bedrijfsaccount of RADIUS melden mensen zich daar opnieuw mee aan. Alleen een lokale beheerder kan koppelingen terugzetten.
 - Regels voor een andere filtermodus zet je alleen samen met de proxyconfiguratie terug. Anders kan een allowlist een blocklist worden. Staat er geen proxyconfiguratie in de back-up, stel dan eerst dezelfde modus in.
 - Luisteradressen, poorten, bestandspaden, certificaten, encryptiesleutels, het anti-lockoutprofiel, de HA-koppeling, het doorsturen van `http://`, logs en de wijzigingsgeschiedenis staan niet in het bestand. Op een nieuwe server regelt de installer die.
-- Zet op een gekoppeld cluster filterregels en proxyconfiguratie terug op de node die de regels beheert; de andere node ontvangt ze. Accounts, huisstijl, meldingen en koppelingen zet je op elke node terug.
+- Zet op een gekoppeld cluster filterregels en proxyconfiguratie terug op de node die de regels beheert; de andere node ontvangt ze. Accounts, huisstijl, meldingen en koppelingen zet je op elke node terug. [Accounts van node A](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken) staan alleen in de back-up van A.
 
 Wil je een server vervangen? Installeer ProxyPermit op de nieuwe server, log in met het
 account dat de installer maakt en zet de volledige back-up terug. Stel daarna de getoonde
@@ -635,10 +636,6 @@ De melding gaat over de console. De proxy kan intussen gewoon doorwerken.
 
 ## Wat ProxyPermit nog niet doet
 
-- **Accounts zijn lokaal.** Elke node heeft eigen accounts. Met
-  [bedrijfsaccounts](#aanmelden-met-een-bedrijfsaccount) beheer je mensen op één plek.
-- **Auditlogs blijven op de node.** Moet je ze elders bewaren, haal ze dan met je eigen
-  logsoftware op uit `/var/log/proxypermit`.
 - **Gewone HA sluit twee actieve nodes niet uit.** Zie
   [de bescherming bij overname](hoge-beschikbaarheid.md#begrijp-de-bescherming-bij-overname).
 

@@ -22,7 +22,7 @@ datums en de volgorde kan veranderen.
 | [Bewaartermijnen in de console](#back-ups-en-instellingen) | Gebouwd, gepland voor 1.5 |
 | [Abonneren op filterlijsten](#geabonneerde-filterlijsten) | Gebouwd, gepland voor 1.5 |
 | [Van http:// naar https://](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
-| [Accounts tussen nodes synchroniseren](#later-te-onderzoeken) | In onderzoek |
+| [Accounts tussen nodes synchroniseren](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 
 ## Versie 1.5: aansluiten op je organisatie
 
@@ -37,6 +37,7 @@ datums en de volgorde kan veranderen.
 - **Van http:// naar https://:** stuur bezoekers die een adres zonder `https` intypen door naar het beveiligde adres.
   Deze optie staat standaard uit.
 - **Auditregels elders:** stuur het auditlog naar een centrale logserver of SIEM.
+- **Dezelfde accounts op twee nodes:** laat node B [de accounts van node A gebruiken](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken).
 
 Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander systeem niet
 bereikbaar is.
@@ -96,8 +97,6 @@ slechte lijst. Tinyproxy kan ongeveer 20.000 domeinen goed aan. Voor veel groter
 
 Dit zijn ideeën. Het staat nog niet vast of en hoe ze er komen.
 
-- **Accounts tussen nodes synchroniseren:** beheer gebruikers één keer voor beide nodes,
-  zonder wachtwoorden, 2FA of lokale herstelaccounts te overschrijven.
 - **Bescherming tegen quantumcomputers:** de console gebruikt met OpenSSL 3.5 al
   [hybride sleuteluitwisseling](beheer-https.md#tls-13-en-post-quantum-sleuteluitwisseling).
   Granian en certificaten volgen als hun software dit breed ondersteunt.

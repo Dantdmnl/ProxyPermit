@@ -31,8 +31,30 @@ B stays read only, also while it handles the traffic. Only with
 [protected HA](protected-ha.md#manage-filter-rules-on-b-while-a-is-off) can an administrator
 change rules on B while A is off.
 
-Accounts, passwords, 2FA and settings of the server itself are not copied. HA is therefore
-not a backup.
+Settings of the server itself are not copied, and accounts only if you
+[turn that on](#use-the-same-accounts-on-both-nodes). HA is therefore not a backup.
+
+### Use the same accounts on both nodes
+
+By default each node has its own accounts. To let everyone sign in on both nodes with the same password, 2FA and role:
+
+1. On **node A**, open **Settings → Synchronize accounts between nodes** and choose **Turn on**.
+2. On **node B**, do the same with an administrator account of node B itself. The received accounts appear right away, marked
+   **From node A**.
+
+From then on, node B looks for changes every minute.
+
+- **Change these accounts on node A.** Someone you remove there also loses access to B. A new password, role or 2FA setting ends
+  their sessions on B.
+- **Keep your own administrator on node B.** Accounts of B itself stay as they are. If a name exists on both nodes, B uses its own
+  account and shows the name.
+- **If node A is off,** the received accounts keep working.
+- **Turning it off** on either node removes the received accounts from B. If A will not return, choose **Keep the received
+  accounts on this node** on B first.
+
+The accounts travel over the secured connection between the paired nodes, never as readable passwords. Node B does receive the
+password hashes and 2FA secrets, so protect B as well as A. Company and RADIUS accounts are not copied: set up that sign-in on
+each node.
 
 ### See which node you are on
 

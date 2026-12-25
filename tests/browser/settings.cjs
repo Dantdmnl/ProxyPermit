@@ -395,8 +395,8 @@ async function checkModeAndCapture(page, base, filterPath) {
 
 async function checkWorkspaceTools(page, base) {
     for (const [locale, text] of Object.entries({
-        en: { palette: 'Search and actions', planned: 'Not available yet', lists: 'Filter lists by URL', empty: 'No recent changes.' },
-        nl: { palette: 'Zoeken en acties', planned: 'Nog niet beschikbaar', lists: 'Filterlijsten via URL', empty: 'Geen recente wijzigingen.' }
+        en: { palette: 'Search and actions', planned: 'Not available yet', topic: 'Set up protected HA in the console', empty: 'No recent changes.' },
+        nl: { palette: 'Zoeken en acties', planned: 'Nog niet beschikbaar', topic: 'Beveiligde HA instellen in de console', empty: 'Geen recente wijzigingen.' }
     })) for (const theme of ['light', 'dark']) for (const width of [1440, 320]) {
         await page.setViewportSize({ width, height: 700 });
         await page.goto(`${base}/?lang=${locale}`);
@@ -418,14 +418,14 @@ async function checkWorkspaceTools(page, base) {
         const box = await palette.boundingBox();
         assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= 700, JSON.stringify(box));
         // A planned function explains itself instead of failing.
-        await page.locator('#commandInput').fill('adguard');
+        await page.locator('#commandInput').fill('witness');
         await page.keyboard.press('Enter');
         const planned = page.locator('#plannedDialog');
         await planned.waitFor();
         assert.equal(await palette.isVisible(), false);
-        assert.equal(await planned.locator('h3').textContent(), text.lists);
+        assert.equal(await planned.locator('h3').textContent(), text.topic);
         assert.equal(await planned.locator('.planned-badge').textContent(), text.planned);
-        assert.match(await page.locator('#plannedRoadmap').getAttribute('href'), locale === 'nl' ? /nl\/vervolgwerk\/#geabonneerde-filterlijsten$/ : /en\/planned-work\/#subscribed-filter-lists$/);
+        assert.match(await page.locator('#plannedRoadmap').getAttribute('href'), locale === 'nl' ? /nl\/vervolgwerk\/#beveiligde-ha$/ : /en\/planned-work\/#protected-ha$/);
         const contrast = await page.evaluate(() => {
             const luminance = color => color.match(/[\d.]+/g).slice(0, 3).map(Number)
                 .map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
@@ -478,9 +478,9 @@ async function checkWorkspaceTools(page, base) {
     await page.keyboard.press('Escape');
     await page.goto(base + '/settings?lang=en');
     await page.keyboard.press('Control+k');
-    await page.locator('#commandInput').fill('synchronize accounts');
+    await page.locator('#commandInput').fill('witness');
     await page.keyboard.press('Enter');
-    assert.equal(await page.locator('#plannedTitle').textContent(), 'Synchronize accounts between nodes');
+    assert.equal(await page.locator('#plannedTitle').textContent(), 'Set up protected HA in the console');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+k');
     await page.locator('#commandInput').fill('browser fixture');

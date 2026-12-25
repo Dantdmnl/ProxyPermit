@@ -331,13 +331,18 @@
 
 /* Central log server */
 #forwardState { margin: 0 0 12px; }
-#forwardState[data-state="error"], #forwardMessage[data-state="error"], #redirectState[data-state="error"], #redirectMessage[data-state="error"], #scheduleState[data-state="error"], #scheduleMessage[data-state="error"] { color: var(--danger, #923428); }
+#forwardState[data-state="error"], #forwardMessage[data-state="error"], #redirectState[data-state="error"], #redirectMessage[data-state="error"], #scheduleState[data-state="error"], #scheduleMessage[data-state="error"], #sharingState[data-state="error"], #sharingMessage[data-state="error"] { color: var(--danger, #923428); }
 #forwardFields .branding-check { margin-top: 12px; }
 #forwardFields .radius-server, #scheduleFields .radius-server { grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr) minmax(0, 1.5fr); }
 #forwardFields [hidden], #scheduleFields [hidden] { display: none; }
 #forwardFields textarea, #scheduleFields textarea { width: 100%; min-width: 0; font-family: monospace; }
-#forwardMessage, #redirectMessage, #scheduleMessage { margin-top: 10px; }
-#forwardMessage:empty, #redirectMessage:empty, #scheduleMessage:empty { display: none; }
+#forwardMessage, #redirectMessage, #scheduleMessage, #sharingMessage { margin-top: 10px; }
+#forwardMessage:empty, #redirectMessage:empty, #scheduleMessage:empty, #sharingMessage:empty { display: none; }
+#sharingState, #sharingConflicts { margin: 8px 0; }
+#sharingKeep { margin: 14px 0; align-items: flex-start; }
+#sharingKeep[hidden] { display: none; }
+#sharingKeep input { margin-top: 3px; }
+#sharingKeep small { display: block; margin-top: 2px; color: var(--muted); font-weight: 400; }
 @media (max-width: 640px) { #forwardFields .radius-server, #scheduleFields .radius-server, #scheduleFields .schedule-moment { grid-template-columns: minmax(0, 1fr); } }
 
 /* Automatic backup */

@@ -31,6 +31,8 @@
         ['filter_list_exclusion_changed', I18n.t('Exclusion of the filter lists changed')],
         ['filter_list_reviewed', I18n.t('Filter list reviewed')],
         ['http_redirect_changed', I18n.t('Redirect to https changed')],
+        ['account_sharing_changed', I18n.t('Synchronizing accounts changed')],
+        ['shared_accounts_updated', I18n.t('Accounts received from node A')],
         ['audit_forward_changed', I18n.t('Central log server changed')],
         ['automatic_backup_changed', I18n.t('Automatic backup changed')],
         ['automatic_backup_created', I18n.t('Automatic backup made')],

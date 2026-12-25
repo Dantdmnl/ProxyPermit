@@ -407,11 +407,12 @@ would change per part; nothing changes until you choose the parts and confirm wi
 your password and optional 2FA. If Tinyproxy does not accept the result, every part
 returns to its previous state. The previous rules also remain under **History**.
 
+- Company and RADIUS accounts are not in the file; they return when people sign in.
 - Your own account stays as it is. Accounts that are not in the backup are removed, and accounts that change have to sign in again.
 - A connection that is not in the backup stays as it is. After restoring the company account or RADIUS, people sign in again through it. Only a local administrator can restore connections.
 - Rules for another filter mode are restored only together with the proxy configuration. Otherwise an allowlist could become a blocklist. If the backup has no proxy configuration, set the same mode first.
 - Listener addresses, ports, file paths, certificates, encryption keys, the anti-lockout profile, the HA pairing, the redirect from `http://`, logs and change history are not in the file. A new server gets those from the installer.
-- On a paired cluster, restore filter rules and proxy configuration on the node that manages the rules; the other node receives them. Restore accounts, house style, notifications and connections on each node.
+- On a paired cluster, restore filter rules and proxy configuration on the node that manages the rules; the other node receives them. Restore accounts, house style, notifications and connections on each node. [Accounts from node A](high-availability.md#use-the-same-accounts-on-both-nodes) are in the backup of A only.
 
 To replace a server, install ProxyPermit on the new one, sign in with the account the
 installer creates and restore the complete backup. Then set the server settings shown,
@@ -619,10 +620,6 @@ This notice is about the console. The proxy can keep working in the meantime.
 
 ## What ProxyPermit does not do yet
 
-- **Accounts are local.** Each node has its own accounts. Use
-  [company accounts](#sign-in-with-a-company-account) to manage people in one place.
-- **Audit logs stay on the node.** If you must keep them elsewhere, collect them from
-  `/var/log/proxypermit` with your own log software.
 - **Ordinary HA cannot rule out two active nodes.** See
   [failover protection](high-availability.md#understand-failover-protection).
 

@@ -537,6 +537,8 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                         return jsonify(**policy, credentialProtocol=1, writerProtocol=writer.PROTOCOL, credentialRotation=credentials.rotation_offer(peer),
                                        credentialVersion=peer.get('credentialVersion'), certificateTransition=certificate), 200, {'Cache-Control': 'no-store'}
                     return '', 409
+            if action == 'accounts' and request.method == 'GET' and credentials.authorized(replication.read_state('peer'), token):
+                return jsonify(app.extensions['outgoing_accounts']()), 200, {'Cache-Control': 'no-store'}
             if action == 'handback' and request.method == 'POST' and credentials.authorized(replication.read_state('peer'), token):
                 try:
                     received = writer.receive_offer(request.get_json(silent=True))

@@ -199,12 +199,12 @@ def pinned_connection(host, pin):
 
 
 def fetch_primary(pin, key, action, applied='', payload=None, credential_version='', certificate_prepared='', certificate_version=''):
-    if not credentials.valid_key(key) or action not in ('enroll', 'policy', 'credential-commit', 'handback'):
+    if not credentials.valid_key(key) or action not in ('enroll', 'policy', 'accounts', 'credential-commit', 'handback'):
         raise ConfigError('Invalid HA peer request.')
     host = str(ipaddress.IPv4Address(os.environ['NODE0_ADDRESS']))
     connection = pinned_connection(host, pin)
     try:
-        connection.request('GET' if action == 'policy' else 'POST', '/internal/ha/' + action,
+        connection.request('GET' if action in ('policy', 'accounts') else 'POST', '/internal/ha/' + action,
                            body=json.dumps(payload).encode('utf-8') if payload is not None else None,
                            headers={'Authorization': 'Bearer ' + key, 'X-HA-Applied-Revision': applied,
                                     'X-HA-Credential-Version': credential_version,

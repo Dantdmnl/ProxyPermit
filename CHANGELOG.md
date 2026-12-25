@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Use the same accounts on both nodes of an HA pair. After you turn on **Settings → Synchronize accounts between nodes** on both nodes, node B receives the accounts of node A with their password, 2FA and role, and looks for changes every minute. Accounts of node B itself are never overwritten, and the received ones keep working while A is off. It is off by default.
 - Choose how long logs stay in the console. Under **Settings → Sign-in protection and privacy**, a system administrator sets the number of days for the audit log, the management logs and the proxy traffic. The hourly cleanup applies it; an installer upgrade is no longer needed.
 - Make encrypted backups automatically and keep a copy on another system. Under **Settings → Automatic backup**, a system administrator chooses the day and time, how many files stay on the server, and an SFTP server or a WebDAV folder such as Nextcloud. When a copy cannot be sent, ProxyPermit tries again every hour and can send a notification.
 - Include the settings of the company account, RADIUS, monitoring and the central log server in an encrypted backup.

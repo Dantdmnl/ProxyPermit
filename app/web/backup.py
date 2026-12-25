@@ -10,7 +10,7 @@ from flask import Blueprint, Response, jsonify, request, session
 from .. import __version__
 from ..core import backup, branding, console_settings, notifications
 from ..core.access_safety import ensure_access
-from ..core.accounts import is_company, load_accounts
+from ..core.accounts import is_company, is_shared, load_accounts
 from ..core.files import file_lock
 from ..core.filter_history import MAX_LINES, differences
 from ..core.filter_lists import generated_part, join, own_part
@@ -76,7 +76,8 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
             rules = own_part(rules)
         document = backup.create(config=config, rules=rules, lists=subscribed, alerts=alerts, connections=connected, settings={**os.environ, **saved}, style=style,
                                  node=socket.gethostname(), version=__version__, secret=secret, parts=chosen,
-                                 accounts={name: backup.account(name, value) for name, value in accounts.items()} if 'accounts' in chosen else {})
+                                 accounts={name: backup.account(name, value) for name, value in accounts.items()
+                                           if not is_company(value) and not is_shared(value)} if 'accounts' in chosen else {})
         # Prove that the file can be read back before anyone relies on it.
         text = backup.seal(document, passphrase, key=key)
         backup.unseal(text, passphrase, key=key)

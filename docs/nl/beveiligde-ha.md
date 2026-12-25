@@ -394,9 +394,8 @@ Bedient je eigen nginx-configuratie het interne HA-endpoint? Sta dan ook
 Laat je beheernetwerk alleen het VIP toe, dan kom je altijd uit op de node die
 het VIP op dat moment heeft. Regel dit voordat je het nodig hebt:
 
-- **Accounts:** maak dezelfde personen aan op A en op B. Accounts, wachtwoorden en
-  2FA zijn lokaal; met een account dat alleen op A bestaat, kun je op B niet
-  inloggen.
+- **Accounts:** laat node B [de accounts van A gebruiken](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken), of
+  maak dezelfde personen aan op beide nodes. Anders kun je met een account dat alleen op A bestaat niet op B inloggen.
 - **SSH-hostsleutels:** elke node heeft een eigen hostsleutel. Na een verhuizing
   van het VIP waarschuwt SSH dat de sleutel van het VIP is veranderd. Zet die
   controle niet uit. Lees de vingerafdruk op de console van elke node met

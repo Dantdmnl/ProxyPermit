@@ -390,8 +390,8 @@ If your own nginx configuration serves the internal HA endpoint, also allow
 If your management network allows only the VIP, you always reach the node that
 currently serves it. Prepare this before you need it:
 
-- **Accounts:** create the same people on A and on B. Accounts, passwords and 2FA
-  are local, so an account that exists only on A cannot sign in on B.
+- **Accounts:** let node B [use the accounts of A](high-availability.md#use-the-same-accounts-on-both-nodes), or create the same
+  people on both nodes. Otherwise an account that exists only on A cannot sign in on B.
 - **SSH host keys:** each node has its own host key. After a VIP move, SSH warns
   that the key of the VIP changed. Do not switch that check off. Read the
   fingerprint on the console of each node with

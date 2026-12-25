@@ -7,15 +7,11 @@
     <p>{{ now }}</p>
 </template>
 {% endmacro %}
-{{ planned('filter-lists', _('Filter lists by URL'),
-    _('Subscribe to allow or block lists by URL, refresh them on a schedule and exclude individual domains.'),
-    _('Paste or upload a list with Import. ProxyPermit checks every line before it saves anything.'),
-    'geabonneerde-filterlijsten', 'subscribed-filter-lists') }}
 {% if permissions.admin %}
-{{ planned('account-sync', _('Synchronize accounts between nodes'),
-    _('Manage users once for both HA nodes, without overwriting local recovery accounts.'),
-    _('Accounts, passwords and 2FA are local. Create the account on each node.'),
-    'later-te-onderzoeken', 'topics-for-later-investigation') }}
+{{ planned('protected-setup', _('Set up protected HA in the console'),
+    _('Go through the whole setup in the console, including the third server that acts as witness.'),
+    _('The console guides pairing and shows what is still missing. The witness and fencing are set up on the server; the guide explains how.'),
+    'beveiligde-ha', 'protected-ha') }}
 {% endif %}
 
 <dialog class="workspace-dialog command-palette" id="commandPalette" aria-label="{{ _('Search and actions') }}">
@@ -42,7 +38,7 @@
         {{ option(_('Live logs'), _('Action'), 'logs', 'data-target="[data-open-live-logs]"', 'journal audit') }}
         {{ option(_('Overzicht'), _('Page'), 'page', 'data-href="/"', 'home status') }}
         {{ option(_('Filterregels'), _('Page'), 'page', 'data-href="/#filter-rules"', 'whitelist blocklist allowlist') }}
-        {% if permissions.proxy %}{{ option(_('Filter lists'), _('Page'), 'page', 'data-href="/lists"', 'subscribe url adblock hosts blocklist allowlist lijst abonnement uitsluiten') }}{% endif %}
+        {% if permissions.proxy %}{{ option(_('Filter lists'), _('Page'), 'page', 'data-href="/lists"', 'adguard subscribe url adblock hosts blocklist allowlist lijst abonnement uitsluiten') }}{% endif %}
         {% if permissions.proxy %}{{ option(_('Proxyconfiguratie'), _('Page'), 'page', 'data-href="/proxy"', 'tinyproxy port poort allow') }}{% endif %}
         {{ option(_('Instellingen'), _('Page'), 'page', 'data-href="/settings"', 'settings') }}
         {% if permissions.admin %}
@@ -59,9 +55,9 @@
         {% endif %}
         {{ option(_('Sign-ins'), _('Setting'), 'page', 'data-href="/settings#sign-ins"', 'ip address adres login aanmeldingen inlog browser failed mislukt') }}
         {{ option(_('Mijn account'), _('Setting'), 'page', 'data-href="/settings#profile-title"', 'password wachtwoord 2fa') }}
-        {{ option(_('Filter lists by URL'), _('Planned'), 'planned', 'data-planned="filter-lists"', 'adguard blocklist subscription abonnement') }}
         {% if permissions.admin %}
-        {{ option(_('Synchronize accounts between nodes'), _('Planned'), 'planned', 'data-planned="account-sync"', 'users gebruikers replication') }}
+        {% if sharing_role %}{{ option(_('Synchronize accounts between nodes'), _('Setting'), 'page', 'data-href="/settings#shared-accounts"', 'users gebruikers replication share delen') }}{% endif %}
+        {{ option(_('Set up protected HA in the console'), _('Planned'), 'planned', 'data-planned="protected-setup"', 'witness quorum fencing pacemaker cluster beveiligde') }}
         {% endif %}
     </ul>
     <p class="command-status" id="commandStatus" role="status" data-empty="{{ _('Nothing found.') }}"></p>
