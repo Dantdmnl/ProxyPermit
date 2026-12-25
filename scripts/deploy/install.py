@@ -77,9 +77,22 @@ def ha_certificate_recovery_unit_text(base):
             f'--install-dir {base}\n[Install]\nWantedBy=multi-user.target\n')
 
 
-def health_helper_text(configuration=Path('/etc/tinyproxy/tinyproxy.conf')):
+def previous_health_helper_text(configuration=Path('/etc/tinyproxy/tinyproxy.conf')):
+    """The helper of 1.2.0 to 1.4.3, which probed once."""
     return ('#!/usr/bin/python3\n' + (SOURCE / 'app/core/proxy_health.py').read_text(encoding='utf-8')
             + '\nraise SystemExit(0 if proxy_responsive(' + repr(str(configuration)) + ') else 1)\n')
+
+
+def health_helper_text(configuration=Path('/etc/tinyproxy/tinyproxy.conf')):
+    """Probe again for a second, so that a restart after a rule change does not count.
+
+    Keepalived probes every 2 seconds, allows 2 seconds, and releases the VIP
+    after two failures. The last probe therefore starts within 1.2 seconds.
+    """
+    return ('#!/usr/bin/python3\n' + (SOURCE / 'app/core/proxy_health.py').read_text(encoding='utf-8')
+            + f'\nretry_until = time.monotonic() + 1\nwhile not (healthy := proxy_responsive({str(configuration)!r})):\n'
+              '    if time.monotonic() >= retry_until:\n        break\n    time.sleep(.2)\n'
+              'raise SystemExit(0 if healthy else 1)\n')
 
 
 KEEPALIVED_HEALTH_TEXT = health_helper_text()
@@ -413,17 +426,18 @@ def require_trusted_path(path, *, directory):
         raise ValueError(f'Expected a root-owned path without group or public write access: {path}')
 
 
-def upgrade_health_helper(transaction, path=KEEPALIVED_HEALTH, content=None):
+def upgrade_health_helper(transaction, path=KEEPALIVED_HEALTH, configuration=Path('/etc/tinyproxy/tinyproxy.conf')):
     """Replace only our exact old helper, with rollback and existing permissions."""
     if not path.exists() and not path.is_symlink():
         return False
     require_trusted_path(path.parent, directory=True)
     require_trusted_path(path, directory=False)
-    expected = [text.encode('utf-8') for text in (LEGACY_KEEPALIVED_HEALTH_TEXT, LISTENER_KEEPALIVED_HEALTH_TEXT)]
+    expected = [text.encode('utf-8') for text in (LEGACY_KEEPALIVED_HEALTH_TEXT, LISTENER_KEEPALIVED_HEALTH_TEXT,
+                                                     previous_health_helper_text(configuration))]
     if path.stat().st_size not in [len(value) for value in expected] or path.read_bytes() not in expected:
         return False
     transaction.track(path)
-    atomic_write(path, content or KEEPALIVED_HEALTH_TEXT, path.stat().st_mode & 0o777)
+    atomic_write(path, health_helper_text(configuration), path.stat().st_mode & 0o777)
     return True
 
 
@@ -1262,9 +1276,11 @@ def _apply_locked(plan, args, frozen=False, source=None):
             expected_health_config = keepalived_text(topology).replace('    user proxypermit\n', '').replace('    timeout 2\n', '    timeout 1\n')
             if current_health_config == expected_health_config:
                 transaction.track(KEEPALIVED_CONFIG)
-                if upgrade_health_helper(transaction, content=health_helper_text(config_path)):
+                if upgrade_health_helper(transaction, configuration=config_path):
                     atomic_write(KEEPALIVED_CONFIG, keepalived_text(topology), KEEPALIVED_CONFIG.stat().st_mode & 0o777)
                     run('keepalived', '--config-test', '-f', str(KEEPALIVED_CONFIG))
+            elif current_health_config == keepalived_text(topology):
+                upgrade_health_helper(transaction, configuration=config_path)
         if managed:
             atomic_write(HA_SETUP_UNIT, ha_setup_unit_text(str(base)), 0o644)
             atomic_write(HA_SETUP_SUDOERS, HA_SETUP_RULE, 0o440)
@@ -1305,6 +1321,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
                 legacy_values['VIP_ADDRESS'] + '/' + legacy_values['HA_VIP_PREFIX'],
                 legacy_values['HA_CLIENT_CIDR'], int(legacy_values['HA_VRID']))
             cluster_vip_start.upgrade(transaction, keepalived_text(topology), run_captured)
+            upgrade_health_helper(transaction, configuration=config_path)
         atomic_write('/etc/systemd/system/proxypermit.service',
                      service_text(current, 'standalone' if managed else 'ha', args.manager_bind, args.manager_port,
                                   preserve_binding=plan['action'] == 'upgrade', tls=direct_tls), 0o644)

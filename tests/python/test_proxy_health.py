@@ -1,15 +1,17 @@
 """Actual local HTTP responses and a listening but non-responsive server."""
+import hashlib
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from app.core.proxy_health import HEALTH_PATH, proxy_responsive
-from scripts.deploy.install import health_helper_text
+from scripts.deploy.install import health_helper_text, previous_health_helper_text
 
 
 class ProxyHealthTests(unittest.TestCase):
@@ -71,3 +73,29 @@ class ProxyHealthTests(unittest.TestCase):
         self.assertEqual(subprocess.run([sys.executable, '-c', helper], check=False).returncode, 1)
         self.config.write_text('Port 0\nStatHost "bad host"\n', encoding='utf-8')
         self.assertFalse(proxy_responsive(self.config))
+
+    def test_a_restart_does_not_fail_the_generated_helper_but_an_absent_proxy_does(self):
+        """Keepalived gives the helper 2 seconds; a refused probe during a restart is tried again."""
+        port = self.server.server_port
+        self.stop()
+        started = time.monotonic()
+        self.assertEqual(subprocess.run([sys.executable, '-c', health_helper_text(self.config)], check=False).returncode, 1)
+        self.assertGreater(time.monotonic() - started, .9)
+        with socket.socket() as returning, subprocess.Popen([sys.executable, '-c', health_helper_text(self.config)]) as helper:
+            time.sleep(.4)
+            self.assertIsNone(helper.poll())
+            returning.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            returning.bind(('127.0.0.1', port))
+            returning.listen()
+            returning.settimeout(5)
+            connection, _address = returning.accept()
+            with connection:
+                connection.recv(4096)
+                connection.sendall(b'HTTP/1.0 200 OK\r\n\r\nOK')
+            self.assertEqual(helper.wait(5), 0)
+
+    def test_the_helper_of_earlier_releases_is_still_recognized(self):
+        """An upgrade replaces only this exact text; changing the probe must keep this copy."""
+        text = previous_health_helper_text('/etc/tinyproxy/tinyproxy.conf')
+        self.assertEqual(hashlib.sha256(text.encode('utf-8')).hexdigest(),
+                         'b60de23a42d2de34bd2f26f6f7df279edbfa429911360d2c3400d20fc2f549d6')
