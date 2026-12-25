@@ -122,6 +122,65 @@ async function checkPolicyWriter(page, base, setNode) {
     await page.setViewportSize({ width: 1280, height: 720 });
 }
 
+// Accounts of node A on node B, with the real settings of both roles.
+async function checkSharedAccounts(page, base, setNode, file) {
+    const card = page.locator('#shared-accounts'), state = page.locator('#sharingState'), save = page.locator('#sharingSave');
+    const field = card.locator('input[name=password]'), row = page.locator('.settings-accounts li', { hasText: 'from-a' });
+    const accounts = () => JSON.parse(readFileSync(file('accounts.json'), 'utf8'));
+    const now = Math.floor(Date.now() / 1000);
+    for (const [locale, words] of Object.entries({
+        en: { off: 'Off. Each node has its own accounts.', on: 'Turn it on at node B as well.', asked: 'Node B last asked', lost: 'Node A gave no list', count: 'Accounts from node A: 1.', from: 'From node A', own: 'keeps its own account: monitor', start: 'Turn on', stop: 'Turn off' },
+        nl: { off: 'Uit. Elke node heeft eigen accounts.', on: 'Zet het ook op node B aan.', asked: 'Node B vroeg de accounts', lost: 'Node A gaf geen lijst', count: 'Accounts van node A: 1.', from: 'Van node A', own: 'het eigen account houdt: monitor', start: 'Aanzetten', stop: 'Uitzetten' }
+    })) {
+        const open = async (node, change) => {
+            setNode(node);
+            change?.();
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await page.goto(`${base}/settings?lang=${locale}`);
+        };
+        const submit = async () => { await field.fill(password); await page.keyboard.press('Enter'); };
+        await open('a');
+        await state.filter({ hasText: words.off }).waitFor();
+        assert.equal(await save.textContent(), words.start);
+        await submit();
+        await state.filter({ hasText: words.on }).waitFor();
+        assert.equal(await page.locator('#sharingKeep').count(), 0);
+        await open('a', () => writeFileSync(file('account-sharing-state.json'), JSON.stringify({ state: 'sent', checked: now })));
+        await state.filter({ hasText: words.asked }).waitFor();
+        await submit();
+        await state.filter({ hasText: words.off }).waitFor();
+        // This node B cannot reach a node A, and says so.
+        await open('b');
+        await submit();
+        await state.filter({ hasText: words.lost }).waitFor();
+        assert.equal(await state.getAttribute('data-state'), 'error');
+        const own = accounts();
+        await open('b', () => {
+            writeFileSync(file('accounts.json'), JSON.stringify({ ...own, 'from-a': { ...own.monitor, shared: true } }));
+            writeFileSync(file('account-sharing-state.json'), JSON.stringify({ state: 'received', checked: now, asked: now, count: 1, conflicts: ['monitor'] }));
+        });
+        await state.filter({ hasText: words.count }).waitFor();
+        await page.locator('#sharingConflicts').filter({ hasText: words.own }).waitFor();
+        await row.filter({ hasText: words.from }).waitFor();
+        assert.equal(await row.locator('button').count(), 0);
+        assert.equal(await page.locator('.settings-accounts li', { hasText: 'manager' }).locator('button').count(), 2);
+        for (const theme of ['light', 'dark']) for (const width of [320, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(name => { document.documentElement.dataset.theme = name; }, theme);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `shared accounts at ${width}`);
+            if (process.env.PP_SHARING_SHOTS) await card.screenshot({ path: `${process.env.PP_SHARING_SHOTS}/s-${locale}-${theme}-${width}.png` });
+        }
+        const keep = locale === 'nl';
+        if (keep) await page.locator('#sharingKeep').click();
+        assert.equal(await save.textContent(), words.stop);
+        await submit();
+        await page.waitForURL(url => url.hash === '#shared-accounts');
+        await state.filter({ hasText: words.off }).waitFor();
+        assert.deepEqual([Boolean(accounts()['from-a']), accounts()['from-a']?.shared], [keep, undefined]);
+    }
+    setNode('a');
+}
+
 async function main() {
     const state = mkdtempSync(path.join(os.tmpdir(), 'proxypermit-ha-browser-'));
     const file = name => path.join(state, name);
@@ -214,6 +273,7 @@ async function main() {
         // PP_BROWSER_PART=takeover or =cluster runs one half, so both can run at the same time.
         if (process.env.PP_BROWSER_PART === 'takeover') {
             assert.equal((await page.request.post(base + '/api/auth/login', { data: { username: 'admin', password } })).status(), 200);
+            await checkSharedAccounts(page, base, setNode, file);
             await checkPolicyWriter(page, base, setNode);
             console.log('Rule management takeover checks passed.');
             return;
@@ -615,7 +675,10 @@ async function main() {
             assert.equal(await page.locator('#clusterProtection').getAttribute('data-state'), 'fault');
             await page.locator('#clusterSummary').filter({ hasText: summary }).waitFor();
         }
-        if (process.env.PP_BROWSER_PART !== 'cluster') await checkPolicyWriter(page, base, setNode);
+        if (process.env.PP_BROWSER_PART !== 'cluster') {
+            await checkSharedAccounts(page, base, setNode, file);
+            await checkPolicyWriter(page, base, setNode);
+        }
         contact(600);
         await page.goto(base + '/?lang=en');
         await page.locator('#clusterSummary').filter({ hasText: 'The cluster needs attention.' }).waitFor();

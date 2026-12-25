@@ -2,8 +2,8 @@
 
 [Nederlands](../nl/rollen.md) · [Documentation](README.md)
 
-Choose the role that matches the person's work. A role applies to one node;
-accounts, passwords, 2FA and roles are not copied to the other HA node.
+Choose the role that matches the person's work. A role applies to one node,
+unless you [use the same accounts on both HA nodes](high-availability.md#use-the-same-accounts-on-both-nodes).
 
 | Task | Monitor | Proxy manager | System administrator |
 | --- | --- | --- | --- |

@@ -38,6 +38,7 @@
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/http-redirect.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/backup-schedule.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/audit-forward.js', v=app_version) }}" defer></script>{% endif %}
+    {% if permissions.admin and sharing_role %}<script src="{{ url_for('static', filename='js/shared-accounts.js', v=app_version) }}" defer></script>{% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/connectivity.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/touch.css', v=app_version) }}">
     <script src="{{ url_for('static', filename='js/connectivity.js', v=app_version) }}"></script>
@@ -580,6 +581,8 @@
         </header>
         {% if company_user or radius_user %}
         <p class="settings-source-help">{{ _('Your organization manages your password, 2FA and role. You sign in again after eight hours.') }}</p>
+        {% elif own.shared and sharing_role == 'b' %}
+        <p class="settings-source-help">{{ _('This account comes from node A. Change your password and 2FA there.') }}</p>
         {% elif editable %}
         <div class="settings-actions">
             <button type="button" class="button-secondary" data-action="password">{{ _('Wachtwoord wijzigen') }}</button>
@@ -625,10 +628,11 @@
             <li><strong>{{ username }}{% if username == actor %}<small>{{ _('Jij') }}</small>{% endif %}</strong>
                 <span class="settings-badge">{{ _(role_labels.get(account_roles.get(username), 'Monitor')) }}</span>
                 {% if account.company %}<span class="settings-badge">{{ 'RADIUS' if account.company.radius else _('Company account') }}</span>{% else %}
+                {% if account.shared %}<span class="settings-badge">{{ _('From node A') }}</span>{% endif %}
                 <span class="settings-badge" data-enabled="{{ 'true' if 'totp_secret' in account else 'false' }}">
                     {{ _('2FA aan') if 'totp_secret' in account else _('2FA uit') }}
                 </span>{% endif %}
-                {% if editable and username != actor %}{% if not account.company %}
+                {% if editable and username != actor and not (account.shared and sharing_role == 'b') %}{% if not account.company %}
                     <button type="button" class="button-secondary" data-action="role" data-username="{{ username }}" data-role="{{ account_roles.get(username) }}" aria-label="{{ _('Rol wijzigen') }} {{ username }}">{{ _('Rol wijzigen') }}</button>{% endif %}
                     <button type="button" class="button-danger" data-action="remove" data-username="{{ username }}"
                             aria-label="{{ _('Account verwijderen') }} {{ username }}">{{ _('Verwijderen') }}</button>
@@ -637,10 +641,10 @@
             {% endfor %}
         </ul>
         {% endif %}
-        {% if management_node_role %}<div class="settings-panel-note"><button type="button" class="button button-secondary button-planned" data-planned="account-sync" aria-haspopup="dialog">{{ _('Synchronize accounts between nodes') }} <span class="planned-badge">{{ _('Planned') }}</span></button></div>{% endif %}
     </section>
     {% endif %}
     {% if editable %}
+    {% if permissions.admin and editable and sharing_role %}{% include "_shared_accounts.html" %}{% endif %}
     <dialog class="rule-dialog credential-dialog" id="accountDialog" aria-labelledby="accountDialogTitle" data-mfa="{{ 'true' if mfa else 'false' }}">
         <form method="post" id="accountForm">
             <header class="rule-dialog-header"><h2 id="accountDialogTitle"></h2>

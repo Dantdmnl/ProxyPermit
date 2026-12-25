@@ -5,7 +5,7 @@ from ..core.tinyproxy import PolicyCheckpointError
 from ..web.manager import app
 
 
-def main():
+def reconcile_policy():
     try:
         with app.app_context():
             app.extensions['ha_policy_reconcile']()
@@ -16,6 +16,21 @@ def main():
         app.logger.warning('HA policy reconciliation failed; the timer will retry.')
         return 1
     return 0
+
+
+def receive_accounts():
+    """After the policy and apart from it: accounts never hold up or fail the filter rules."""
+    try:
+        with app.app_context():
+            app.extensions['receive_accounts']()
+    except (OSError, ValueError, KeyError, EOFError, TimeoutError):
+        app.logger.warning('The accounts of node A could not be stored; the timer will retry.')
+
+
+def main():
+    result = reconcile_policy()
+    receive_accounts()
+    return result
 
 
 if __name__ == '__main__':

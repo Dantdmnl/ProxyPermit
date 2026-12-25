@@ -22,7 +22,7 @@ dates, and the order can change.
 | [Retention periods in the console](#backups-and-settings) | Built, planned for 1.5 |
 | [Subscribe to filter lists](#subscribed-filter-lists) | Built, planned for 1.5 |
 | [Send http:// to https://](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
-| [Synchronize accounts between nodes](#topics-for-later-investigation) | Under investigation |
+| [Synchronize accounts between nodes](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 
 ## Version 1.5: connect to your organization
 
@@ -37,6 +37,7 @@ dates, and the order can change.
 - **From http:// to https://:** let the console send visitors who type an address without `https` to the secure
   address. This option is off by default.
 - **Audit records elsewhere:** send the audit log to a central log server or SIEM.
+- **One set of accounts for two nodes:** let node B [use the accounts of node A](high-availability.md#use-the-same-accounts-on-both-nodes).
 
 Local accounts always keep working, so you can still sign in when another system is down.
 
@@ -95,8 +96,6 @@ list. Tinyproxy handles about 20,000 domains well. For much larger lists, a seco
 
 These are ideas. It is not certain whether or how they will be built.
 
-- **Synchronize accounts between nodes:** manage users once for both nodes, without
-  overwriting passwords, 2FA or local recovery accounts.
 - **Post-quantum protection:** the console already uses
   [hybrid key exchange](management-https.md#tls-13-and-post-quantum-key-exchange) with
   OpenSSL 3.5. Granian and certificates follow when their software supports it widely.

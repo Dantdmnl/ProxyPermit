@@ -9,7 +9,7 @@ import zlib
 from datetime import datetime, timezone
 
 from . import audit_forward, branding, console_settings, filter_sources, metrics, notifications, oidc, radius
-from .accounts import ROLES, account_role, is_company
+from .accounts import ROLES, account_role, is_company, is_shared
 from .ha_policy import POLICY, portable_config
 from .tinyproxy import ConfigError, parse, summary, validate
 
@@ -212,7 +212,8 @@ def merge_accounts(current, restored, actor):
         # A new revision ends the sessions of an account that changed.
         result[name] = present if same else dict(value, revision=secrets.token_hex(16))
     company = {name: value for name, value in current.items() if is_company(value)}
-    return {**result, **company, actor: current[actor]}
+    shared = {name: value for name, value in current.items() if is_shared(value)}
+    return {**shared, **result, **company, actor: current[actor]}
 
 
 def account_changes(current, merged):

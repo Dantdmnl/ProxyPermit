@@ -31,8 +31,31 @@ B blijft alleen-lezen, ook terwijl die het verkeer afhandelt. Alleen met
 [beveiligde HA](beveiligde-ha.md#filterregels-op-b-beheren-terwijl-a-uit-staat) kan een
 beheerder regels op B wijzigen terwijl A uit staat.
 
-Accounts, wachtwoorden, 2FA en instellingen van de server zelf worden niet gekopieerd. HA is
-dus geen back-up.
+Instellingen van de server zelf worden niet gekopieerd, en accounts alleen als je dat
+[aanzet](#dezelfde-accounts-op-beide-nodes-gebruiken). HA is dus geen back-up.
+
+### Dezelfde accounts op beide nodes gebruiken
+
+Standaard heeft elke node eigen accounts. Wil je dat iedereen zich op beide nodes met hetzelfde wachtwoord, dezelfde 2FA en
+dezelfde rol aanmeldt?
+
+1. Open op **node A** **Instellingen → Accounts synchroniseren tussen nodes** en kies **Aanzetten**.
+2. Doe op **node B** hetzelfde, met een beheerdersaccount van node B zelf. De ontvangen accounts verschijnen meteen, met de
+   aanduiding **Van node A**.
+
+Daarna kijkt node B elke minuut of er iets is gewijzigd.
+
+- **Wijzig deze accounts op node A.** Wie je daar verwijdert, kan ook niet meer op B inloggen. Een nieuw wachtwoord, een andere
+  rol of een wijziging van 2FA beëindigt de sessies op B.
+- **Houd een eigen beheerder op node B.** Accounts van B zelf blijven zoals ze zijn. Bestaat een naam op beide nodes, dan
+  gebruikt B het eigen account en toont het de naam.
+- **Staat node A uit,** dan blijven de ontvangen accounts werken.
+- **Uitzetten** op een van beide nodes verwijdert de ontvangen accounts van B. Komt A niet terug, kies dan eerst op B **Bewaar de
+  ontvangen accounts op deze node**.
+
+De accounts gaan over de beveiligde verbinding tussen de gekoppelde nodes, nooit als leesbare wachtwoorden. Node B ontvangt wel
+de wachtwoordhashes en 2FA-geheimen. Beveilig B dus net zo goed als A. Bedrijfs- en RADIUS-accounts worden niet gekopieerd: stel
+die aanmelding op elke node in.
 
 ### Zien op welke node je werkt
 

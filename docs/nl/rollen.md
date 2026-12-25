@@ -2,8 +2,8 @@
 
 [English](../en/roles.md) · [Documentatie](README.md)
 
-Kies een rol die past bij het werk van de gebruiker. Een rol geldt voor één node.
-Accounts, wachtwoorden, 2FA en rollen worden niet naar de andere HA-node gekopieerd.
+Kies een rol die past bij het werk van de gebruiker. Een rol geldt voor één node,
+tenzij je [dezelfde accounts op beide HA-nodes gebruikt](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken).
 
 | Taak | Monitor | Proxybeheerder | Systeembeheerder |
 | --- | --- | --- | --- |

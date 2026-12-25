@@ -168,6 +168,18 @@ class BackupApiTests(unittest.TestCase):
         self.assertEqual({name: part['changed'] for name, part in parts.items()}, dict.fromkeys(backup.PARTS, False))
         self.assertEqual([event['event'] for event in self.events][-1], 'backup_created')
 
+    def test_accounts_that_others_manage_stay_out_and_survive_a_restore(self):
+        account_store.save_company(self.accounts, 'eve@example.com', dict(issuer='https://login.example.com', subject='1'), 'monitor')
+        present = json.loads(self.accounts.read_text())
+        present['from-a'] = dict(password_hash=HASH, role='manager', revision='a', shared=True)
+        self.accounts.write_text(json.dumps(present))
+        response = self.post(encrypted=True, parts=list(backup.PARTS), passphrase=PASSPHRASE, password=PASSWORD)
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        content = response.get_data(as_text=True)
+        self.assertEqual(sorted(backup.unseal(content, PASSPHRASE)['parts']['accounts']), ['left', 'me'])
+        self.restore(content, ['accounts'])
+        self.assertEqual(json.loads(self.accounts.read_text()), present)
+
     def test_connections_return_and_absent_ones_stay(self):
         folder = self.accounts.parent
         oidc.write(folder / 'company-sign-in.json', dict(issuer='https://login.example.com', clientId='c', clientSecret='s', label='Work', claim='roles', roles=ROLES_BY_VALUE))

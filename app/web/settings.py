@@ -20,7 +20,7 @@ from ..core.management_tls import status as management_tls_status
 from ..core.management_https import available as https_control_available
 from werkzeug.security import generate_password_hash
 
-from ..core.accounts import ROLES, account_for, account_role, admin_count, consume_totp, is_company, load_accounts, matching_totp_step
+from ..core.accounts import ROLES, account_for, account_role, admin_count, consume_totp, is_company, is_shared, load_accounts, matching_totp_step
 from ..core.files import file_lock
 from ..core.access_safety import read_profile
 from ..core import cluster, cluster_setup, cluster_topology
@@ -475,6 +475,8 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
                     return jsonify(error='Your role does not permit this action.'), 403
                 if is_company(current) and target == actor:
                     return jsonify(error='Your organization manages this account.'), 409
+                if action != 'create' and is_shared(accounts.get(target)) and os.getenv('PROXYPERMIT_HA_NODE') == 'b':
+                    return jsonify(error='Node A manages this account. Change it there.'), 409
                 step = None
                 if action != 'totp-confirm':
                     error, step = reauthenticate(actor, current, data.get('password'), data.get('otp'))
@@ -527,6 +529,8 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
                         accounts[target]['revision'] = secrets.token_hex(16)
                 else:
                     current['password_hash'] = generate_password_hash(new_password)
+                if target in accounts:
+                    accounts[target].pop('shared', None)  # Only still set after this node stopped being node B.
                 if target == actor:
                     current['revision'] = secrets.token_hex(16)
                     if step is not None and 'totp_secret' in current:

@@ -44,9 +44,14 @@ def is_radius(account):
     return is_company(account) and account['company'].get('radius') is True
 
 
+def is_shared(account):
+    """Whether node B received this account from node A, which manages its password, 2FA and role."""
+    return isinstance(account, dict) and account.get('shared') is True
+
+
 def admin_count(accounts):
-    """Local administrators only: they still get in when the identity provider does not answer."""
-    return sum(account_role(account) == 'admin' and not is_company(account) and isinstance(account.get('revision'), str)
+    """Administrators of this node itself: they get in when the identity provider or the other node does not answer."""
+    return sum(account_role(account) == 'admin' and not is_company(account) and not is_shared(account) and isinstance(account.get('revision'), str)
                and bool(account['revision']) and isinstance(account.get('password_hash'), str)
                and bool(account['password_hash']) for account in accounts.values())
 
