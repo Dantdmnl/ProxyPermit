@@ -29,6 +29,21 @@ If two people change the same thing, the second one gets a message instead of ov
 Tinyproxy sees only the name and port of an HTTPS website. The page and its contents are encrypted. Which settings are
 available depends on the installed version of Tinyproxy.
 
+## Contact with other systems
+
+These jobs start only after an administrator turns them on. Each runs as a separate service with the limited account of the
+console, so a slow or absent server never holds up the console or the proxy.
+
+| Job | How often | If the other server does not answer |
+| --- | --- | --- |
+| [Filter lists](filter-lists.md) | Looks every 10 minutes for a list that is due | The last approved rules stay active |
+| [Notifications](administration.md#receive-notifications) | Every minute | Tries again |
+| [Audit log to a log server](logging.md#send-the-audit-log-to-a-log-server) | Every minute | Records wait on this server and are sent later |
+| [Automatic backups](administration.md#make-backups-automatically) | Looks every 5 minutes for a planned backup | The file stays on this server and is sent again each hour |
+
+Prometheus works the other way around: it [fetches the measurements](administration.md#monitor-with-prometheus) from the
+console.
+
 ## Two servers
 
 Two tasks are kept apart: **who changes the rules** and **who handles the traffic**.

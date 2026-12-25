@@ -29,6 +29,20 @@ Wijzigen twee mensen hetzelfde, dan krijgt de tweede een melding in plaats van h
 Tinyproxy ziet van een HTTPS-website alleen de naam en poort. De pagina en de inhoud zijn versleuteld. Welke instellingen
 beschikbaar zijn, hangt af van de geïnstalleerde versie van Tinyproxy.
 
+## Contact met andere systemen
+
+Deze taken starten pas nadat een beheerder ze aanzet. Elke taak draait als aparte dienst met het beperkte account van de
+console. Een trage of afwezige server houdt de console en de proxy dus nooit op.
+
+| Taak | Hoe vaak | Als de andere server niet antwoordt |
+| --- | --- | --- |
+| [Filterlijsten](filterlijsten.md) | Kijkt elke 10 minuten of een lijst aan de beurt is | De laatst goedgekeurde regels blijven actief |
+| [Meldingen](beheer.md#meldingen-ontvangen) | Elke minuut | Probeert het opnieuw |
+| [Auditlog naar een logserver](logging.md#het-auditlog-naar-een-logserver-sturen) | Elke minuut | Regels wachten op deze server en worden later verstuurd |
+| [Automatische back-ups](beheer.md#automatisch-back-ups-maken) | Kijkt elke 5 minuten of er een back-up gepland is | Het bestand blijft op deze server en wordt elk uur opnieuw verstuurd |
+
+Prometheus werkt andersom: dat [haalt de meetwaarden op](beheer.md#bewaken-met-prometheus) bij de console.
+
 ## Twee servers
 
 Twee taken blijven gescheiden: **wie de regels wijzigt** en **wie het verkeer afhandelt**.
