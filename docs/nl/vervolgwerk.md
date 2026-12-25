@@ -18,7 +18,8 @@ datums en de volgorde kan veranderen.
 | [Bewaking met Prometheus](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Auditregels naar een ander systeem sturen](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Beveiligde HA](#beveiligde-ha) | Experimenteel |
-| [Geplande back-ups en meer instellingen in de console](#back-ups-en-instellingen) | Gepland |
+| [Geplande back-ups](#back-ups-en-instellingen) | Gebouwd, gepland voor 1.5 |
+| [Meer instellingen in de console](#back-ups-en-instellingen) | Gepland |
 | [Abonneren op filterlijsten](#geabonneerde-filterlijsten) | Gebouwd, gepland voor 1.5 |
 | [Van http:// naar https://](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Accounts tussen nodes synchroniseren](#later-te-onderzoeken) | In onderzoek |
@@ -61,8 +62,8 @@ als het netwerk ertussen uitvalt.
 
 **Wat heb je eraan?** Je hoeft minder vaak op de server zelf in te loggen.
 
-- [ ] **Geplande back-ups:** maak regelmatig een versleutelde back-up en bewaar die op een
-  ander systeem.
+- [x] **Geplande back-ups:** [maak regelmatig een versleutelde back-up](beheer.md#automatisch-back-ups-maken) en
+  bewaar die op een ander systeem. Gebouwd, gepland voor 1.5.
 - [ ] **Bewaartermijnen en andere instellingen:** wijzig ze in de console in plaats van in
   `.env`.
 

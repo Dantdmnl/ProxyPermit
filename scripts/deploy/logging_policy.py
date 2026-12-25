@@ -7,7 +7,7 @@ from app.core.tinyproxy import atomic_write
 
 MARKER = '# Managed by ProxyPermit logging policy\n'
 # Optional functions. Retention keeps running after ProxyPermit is removed; these stop with it.
-FEATURES = ('proxypermit-notify.timer', 'proxypermit-filter-lists.timer', 'proxypermit-audit-forward.timer', 'proxypermit-http-redirect.path')
+FEATURES = ('proxypermit-notify.timer', 'proxypermit-filter-lists.timer', 'proxypermit-audit-forward.timer', 'proxypermit-backup.timer', 'proxypermit-http-redirect.path')
 FEATURE_UNITS = tuple(name for feature in FEATURES for name in (feature, feature.rpartition('.')[0] + '.service'))
 
 
@@ -123,6 +123,18 @@ def assets(release, values):
     result[Path('/etc/systemd/system/proxypermit-audit-forward.timer')] = MARKER + (
         '[Unit]\nDescription=Send new ProxyPermit audit records every minute\n'
         '[Timer]\nOnCalendar=minutely\nAccuracySec=5s\n'
+        '[Install]\nWantedBy=timers.target\n')
+    # Only runs after an administrator has turned on automatic backups.
+    result[Path('/etc/systemd/system/proxypermit-backup.service')] = MARKER + (
+        '[Unit]\nDescription=Make and send an automatic ProxyPermit backup\n'
+        'After=network-online.target\nConditionPathExists=/var/lib/proxypermit/backup-schedule.json\n'
+        '[Service]\nType=oneshot\nUser=proxypermit\nGroup=proxypermit\n'
+        'EnvironmentFile=/etc/proxypermit/.env\n'
+        f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m app.runtime.backup_schedule\n'
+        'LogNamespace=proxypermit\nUMask=0077\nPrivateTmp=true\nProtectHome=true\nTimeoutStartSec=300\n')
+    result[Path('/etc/systemd/system/proxypermit-backup.timer')] = MARKER + (
+        '[Unit]\nDescription=Look for a planned ProxyPermit backup\n'
+        '[Timer]\nOnCalendar=*:0/5\nRandomizedDelaySec=30\n'
         '[Install]\nWantedBy=timers.target\n')
     # Runs while an administrator has turned the redirect on. It may open port 80 and nothing more.
     result[Path('/etc/systemd/system/proxypermit-http-redirect.service')] = MARKER + (

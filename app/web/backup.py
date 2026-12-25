@@ -2,7 +2,6 @@
 import hashlib
 import json
 import os
-import re
 import secrets
 import socket
 
@@ -70,6 +69,21 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         return config, manager.current_content(), branding.read(branding_path()), load_accounts(accounts_path()), saved_settings(), \
             notifications.read(alerts_path()), lists().settings(), {name: read() for name, (read, _) in app.extensions['connections'].items()}
 
+    def build(secret, chosen, passphrase=None, key=None):
+        """The document and the text of the file."""
+        with file_lock(str(manager.whitelist_path) + '.lock'):
+            config, rules, style, accounts, saved, alerts, subscribed, connected = live()
+            rules = own_part(rules)
+        document = backup.create(config=config, rules=rules, lists=subscribed, alerts=alerts, connections=connected, settings={**os.environ, **saved}, style=style,
+                                 node=socket.gethostname(), version=__version__, secret=secret, parts=chosen,
+                                 accounts={name: backup.account(name, value) for name, value in accounts.items()} if 'accounts' in chosen else {})
+        # Prove that the file can be read back before anyone relies on it.
+        text = backup.seal(document, passphrase, key=key)
+        backup.unseal(text, passphrase, key=key)
+        return document, text
+
+    app.extensions['build_backup'] = lambda key: build(True, backup.PARTS, key=key)
+
     @routes.post('/api/settings/backup')
     @requires_auth
     def create():
@@ -87,15 +101,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
             if error is not None:
                 return error
         try:
-            with file_lock(str(manager.whitelist_path) + '.lock'):
-                config, rules, style, accounts, saved, alerts, subscribed, connected = live()
-                rules = own_part(rules)
-            document = backup.create(config=config, rules=rules, lists=subscribed, alerts=alerts, connections=connected, settings={**os.environ, **saved}, style=style,
-                                     node=socket.gethostname(), version=__version__, secret=secret, parts=chosen,
-                                     accounts={name: backup.account(name, value) for name, value in accounts.items()} if 'accounts' in chosen else {})
-            # Prove that the file can be read back before anyone relies on it.
-            text = backup.seal(document, data['passphrase'] if secret else None)
-            backup.unseal(text, data['passphrase'] if secret else None)
+            document, text = build(secret, chosen, data['passphrase'] if secret else None)
         except (ListError, backup.BackupError):
             raise
         except (OSError, TimeoutError, UnicodeError, ConfigError):
@@ -105,12 +111,10 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
             app.logger.exception('The backup could not be made.')
             return jsonify(error='This node has content that a backup cannot hold. Review the system log.'), 409
         audit('backup_created', encrypted=secret, parts=' '.join(part for part in backup.PARTS if part in chosen))
-        name = re.sub(r'[^A-Za-z0-9-]+', '-', document['node']).strip('-')[:40] or 'node'
-        stamp = document['created'][:16].replace(':', '').replace('T', '-')
         missing = set(backup.PARTS) - set(chosen)
         suffix = '' if not missing else '-without-accounts' if missing == backup.SECRET_PARTS else '-partial'
         return Response(text, mimetype='application/json', headers={
-            'Content-Disposition': f'attachment; filename="proxypermit-{name}-{stamp}{suffix}.json"'})
+            'Content-Disposition': f'attachment; filename="{backup.file_name(document)}{suffix}.json"'})
 
     def masked(result):
         """Proxy passwords stay hidden in the comparison."""

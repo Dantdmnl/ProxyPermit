@@ -17,6 +17,7 @@ maken en updates installeren. Voor het dagelijkse werk met regels is er de
 | De node volgen in Prometheus | [Bewaken](#bewaken-met-prometheus) |
 | Het auditlog naar een logserver of SIEM sturen | [Centrale logserver](logging.md#het-auditlog-naar-een-logserver-sturen) |
 | Een back-up maken of terugzetten | [Back-up en herstel](#back-up-en-herstel) |
+| Op vaste tijden een back-up maken | [Automatische back-ups](#automatisch-back-ups-maken) |
 | Een nieuwe versie installeren | [Updates](#updates) |
 | Toegang tot de server en console houden | [Anti-lockoutprofiel](#anti-lockoutprofiel) |
 | Een probleem oplossen | [Een storing onderzoeken](#een-storing-onderzoeken) |
@@ -173,6 +174,7 @@ een dagelijkse herinnering zolang het duurt, en een bericht als het voorbij is.
 | --- | --- |
 | Proxy, console en schijfruimte | Tinyproxy twee controles achter elkaar niet antwoordt, de console dan niet draait, of minder dan 5% van de schijf vrij is |
 | Filterlijsten (bij het onderwerp hierboven) | een nieuwe versie op je wacht, een lijst een dag lang niet kon worden ververst, of de lijsten niet konden worden toegepast |
+| Automatische back-up (bij het eerste onderwerp) | de laatste back-up niet kon worden gemaakt of verzonden |
 | Hoge beschikbaarheid | de failoverbescherming niet volledig is, er geen standby-node is, of de nodes geen beleid uitwisselen |
 | Verlopende certificaten | het certificaat voor HTTPS-beheer of interne HA, of de fencing-toegang, binnenkort verloopt (wekelijkse herinnering) |
 | Geblokkeerde aanmeldingen | aanmelden is geblokkeerd na herhaalde mislukte pogingen; hooguit één bericht per uur zolang dit doorgaat |
@@ -427,6 +429,33 @@ Wil je een server vervangen? Installeer ProxyPermit op de nieuwe server, log in 
 account dat de installer maakt en zet de volledige back-up terug. Stel daarna de getoonde
 serverinstellingen in en test het inloggen en het proxyverkeer. Downloads en herstel staan
 in het auditlog als `backup_created` en `backup_restored`.
+
+### Automatisch back-ups maken
+
+Onder **Instellingen → Automatische back-up** laat een systeembeheerder ProxyPermit elke
+dag of elke week een versleutelde back-up met alle onderdelen maken. Je kiest de tijd, in de
+tijdzone van de server, en hoeveel back-ups op de server blijven staan.
+
+1. Zet **Automatisch back-ups maken** aan en kies het moment en het aantal.
+2. Voer een wachtwoordzin in en bewaar die in een wachtwoordbeheerder. Je hebt hem nodig om een back-up terug te zetten en niemand kan hem herstellen: ProxyPermit bewaart een sleutel die ervan is gemaakt, niet de wachtwoordzin zelf.
+3. Kies waar een kopie naartoe gaat. Een back-up op dezelfde server helpt niet als je die server kwijtraakt.
+4. Sla op en kies **Nu een back-up maken**. De console toont of het bestand is gemaakt en verzonden.
+5. Download een bestand onder **Back-ups op deze server** en open het met **Back-up terugzetten**. Je ziet de verschillen zonder iets te wijzigen.
+
+| Kopie naar | Wat je nodig hebt |
+| --- | --- |
+| SFTP | Een account op een server met SSH en een bestaande map. Zet de publieke sleutel die de console toont in `~/.ssh/authorized_keys` van dat account. Kies **Server controleren** en vergelijk de vingerafdruk met die op de server zelf: naar een server met een andere sleutel verstuurt ProxyPermit niets. |
+| WebDAV, zoals Nextcloud | Het `https://`-adres van een bestaande map, een gebruikersnaam en een app-wachtwoord. Deze server moet het certificaat vertrouwen. |
+
+- Gebruik een account dat alleen voor back-ups is en alleen bij die ene map kan. Bij SFTP laat je met `restrict` en `command="internal-sftp"` vóór de sleutel in `authorized_keys` alleen bestandsoverdracht toe.
+- ProxyPermit verwijdert nooit bestanden op het andere systeem. Bepaal daar hoelang ze blijven staan.
+- Kan een kopie niet worden verzonden, dan probeert ProxyPermit het elk uur opnieuw en maakt het de volgende back-up gewoon op tijd. Je hoort het via de [meldingen](#meldingen-ontvangen).
+- Een nieuwe wachtwoordzin geldt voor nieuwe bestanden. Bewaar de oude zolang je de oudere bestanden bewaart.
+- Heb je twee servers, stel dit dan op elke node in. De naam van de node staat in de bestandsnaam.
+- Deze instellingen staan niet in een back-up. Voer ze op een nieuwe server opnieuw in.
+
+In het auditlog staan `automatic_backup_changed`, `automatic_backup_created`,
+`automatic_backup_sent` en `automatic_backup_downloaded`.
 
 ### De bestanden van de server back-uppen
 

@@ -72,7 +72,13 @@ def create(*, config, rules, lists, settings, style, accounts, alerts, connectio
                 parts={name: value for name, value in content.items() if name in parts and value is not None})
 
 
-def _key(passphrase, salt):
+def file_name(document):
+    """The name without extension: the node and the moment."""
+    name = re.sub(r'[^A-Za-z0-9-]+', '-', document['node']).strip('-')[:40] or 'node'
+    return f"proxypermit-{name}-{document['created'][:16].replace(':', '').replace('T', '-')}"
+
+
+def derive(passphrase, salt):
     return hashlib.scrypt(passphrase.encode('utf-8'), salt=salt, dklen=32, maxmem=128 * 1024 * 1024, **SCRYPT)
 
 
@@ -81,20 +87,24 @@ def _header(salt, nonce):
                 salt=base64.b64encode(salt).decode('ascii'), nonce=base64.b64encode(nonce).decode('ascii'))
 
 
-def seal(document, passphrase=None):
-    if passphrase is None:
+def seal(document, passphrase=None, *, key=None):
+    """The text of the file: readable, or encrypted with a passphrase or with the (salt, key) that one gave earlier."""
+    if passphrase is None and key is None:
         return json.dumps(document, indent=2, ensure_ascii=False) + '\n'
-    if len(passphrase) < MIN_PASSPHRASE:
+    if key is None and len(passphrase) < MIN_PASSPHRASE:
         raise BackupError('Use a passphrase of at least 12 characters.')
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    salt, nonce = secrets.token_bytes(16), secrets.token_bytes(12)
+    if key is None:
+        salt = secrets.token_bytes(16)
+        key = salt, derive(passphrase, salt)
+    salt, nonce = key[0], secrets.token_bytes(12)
     header = _header(salt, nonce)
-    data = AESGCM(_key(passphrase, salt)).encrypt(nonce, zlib.compress(json.dumps(document).encode('utf-8')),
+    data = AESGCM(key[1]).encrypt(nonce, zlib.compress(json.dumps(document).encode('utf-8')),
                                                   json.dumps(header, sort_keys=True).encode('ascii'))
     return json.dumps(dict(header, data=base64.b64encode(data).decode('ascii')), indent=2) + '\n'
 
 
-def _decrypt(envelope, passphrase):
+def _decrypt(envelope, passphrase, key=None):
     from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     try:
@@ -105,7 +115,7 @@ def _decrypt(envelope, passphrase):
     except (KeyError, TypeError, ValueError, binascii.Error):
         raise BackupError('This backup file is damaged.') from None
     try:
-        packed = AESGCM(_key(passphrase, salt)).decrypt(nonce, data, json.dumps(header, sort_keys=True).encode('ascii'))
+        packed = AESGCM(key[1] if key and key[0] == salt else derive(passphrase or '', salt)).decrypt(nonce, data, json.dumps(header, sort_keys=True).encode('ascii'))
     except InvalidTag:
         raise BackupError('The passphrase is incorrect, or the file is damaged.') from None
     reader = zlib.decompressobj()
@@ -115,7 +125,7 @@ def _decrypt(envelope, passphrase):
     return text
 
 
-def unseal(text, passphrase=None):
+def unseal(text, passphrase=None, *, key=None):
     """Read a backup file. Nothing in it is trusted until its parts are checked."""
     if not isinstance(text, str) or len(text) > MAX_FILE:
         raise BackupError('This backup file is too large.')
@@ -128,10 +138,10 @@ def unseal(text, passphrase=None):
     if document.get('schema') != SCHEMA:
         raise BackupError('This backup was made by a newer version. Update this node first.')
     if 'encrypted' in document:
-        if not passphrase:
+        if not passphrase and key is None:
             raise PassphraseRequired('Enter the passphrase of this backup.')
         try:
-            document = json.loads(_decrypt(document, passphrase))
+            document = json.loads(_decrypt(document, passphrase, key))
         except (ValueError, RecursionError) as error:
             raise error if isinstance(error, BackupError) else BackupError('This backup file is damaged.') from None
     return checked(document)

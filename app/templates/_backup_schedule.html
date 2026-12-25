@@ -1,0 +1,52 @@
+{# Automatic encrypted backups, on this server and on another system. #}
+<section class="card settings-panel" id="backup-schedule" aria-labelledby="backup-schedule-title" data-csrf="{{ csrf }}">
+    <header><div><h2 id="backup-schedule-title">{{ _('Automatic backup') }}</h2>
+        <p>{{ _('Make an encrypted backup with every part at a fixed time, and keep a copy on another system.') }}</p></div>
+        <span class="settings-badge" id="scheduleBadge" data-enabled="true" hidden>{{ _('Aan') }}</span></header>
+    <form id="scheduleForm" autocomplete="off" hidden>
+        <p id="scheduleState" class="settings-source-help"></p>
+        <label class="branding-check"><input type="checkbox" name="enabled" aria-controls="scheduleFields"> <strong>{{ _('Make backups automatically') }}</strong></label>
+        <fieldset id="scheduleFields" class="radius-fields"><legend class="sr-only">{{ _('Automatic backup') }}</legend>
+            <div class="notify-fields schedule-moment">
+                <label>{{ _('How often') }}<select name="every"><option value="day">{{ _('Every day') }}</option><option value="week">{{ _('Every week') }}</option></select></label>
+                <label id="scheduleWeekday">{{ _('Day') }}<select name="weekday"></select></label>
+                <label>{{ _('Time') }}<select name="hour"></select></label>
+                <label>{{ _('Number of backups to keep on this server') }}<input name="keep" type="number" min="1" max="90" value="14" required></label>
+            </div>
+            <div class="notify-fields">
+                <label>{{ _('Passphrase for the backups') }}<input name="passphrase" type="password" autocomplete="new-password" minlength="12" maxlength="256" aria-describedby="schedulePassphraseHelp"></label>
+                <label>{{ _('Repeat passphrase') }}<input name="repeat" type="password" autocomplete="new-password" maxlength="256"></label>
+            </div>
+            <p id="schedulePassphraseHelp" class="settings-source-help">{{ _('At least 12 characters. Keep it somewhere safe: without it, nobody can open the backups, and this server does not store it.') }}</p>
+            <div class="notify-fields">
+                <label class="notify-wide">{{ _('Copy to') }}<select name="kind"><option value="">{{ _('No copy, only on this server') }}</option>
+                    <option value="sftp">{{ _('SFTP (a server with SSH)') }}</option><option value="webdav">{{ _('WebDAV, such as Nextcloud') }}</option></select></label>
+            </div>
+            <p id="scheduleLocal" class="settings-source-help">{{ _('A backup on this server does not help when the server is lost.') }}</p>
+            <div id="scheduleSftp">
+                <div class="notify-fields radius-server">
+                    <label>{{ _('Server') }}<input name="host" type="text" maxlength="253" spellcheck="false" autocapitalize="none" placeholder="backup.example.com" required></label>
+                    <label>{{ _('Port number') }}<input name="port" type="number" min="1" max="65535" value="22" required></label>
+                    <label>{{ _('Gebruikersnaam') }}<input name="sftpUser" type="text" maxlength="64" spellcheck="false" autocapitalize="none" required></label>
+                    <label class="notify-wide">{{ _('Folder on that server') }}<input name="folder" type="text" maxlength="255" spellcheck="false" autocapitalize="none" placeholder="backups/proxypermit" required></label>
+                </div>
+                <label class="schedule-key">{{ _('Add this public key to the account on the backup server') }}<textarea id="schedulePublicKey" rows="3" readonly spellcheck="false"></textarea></label>
+                <div class="settings-actions"><button type="button" class="button button-secondary" id="scheduleScan">{{ _('Check server') }}</button></div>
+                <p id="scheduleFingerprint" class="settings-source-help" role="status"></p>
+            </div>
+            <div id="scheduleWebdav" class="notify-fields">
+                <label class="notify-wide">{{ _('Address of the folder') }}<input name="url" type="url" maxlength="1024" spellcheck="false" placeholder="https://cloud.example.com/remote.php/dav/files/backup/proxypermit" required></label>
+                <label>{{ _('Gebruikersnaam') }}<input name="davUser" type="text" maxlength="256" spellcheck="false" autocapitalize="none" autocomplete="off" required></label>
+                <label>{{ _('App password') }}<input name="davPassword" type="password" maxlength="256" autocomplete="new-password"></label>
+            </div>
+        </fieldset>
+        <div class="notify-fields company-proof">
+            <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+            {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
+        </div>
+        <div class="settings-actions"><button type="submit" class="button button-primary" id="scheduleSave">{{ _('Opslaan') }}</button>
+            <button type="button" class="button button-secondary" id="scheduleRun" hidden>{{ _('Back up now') }}</button></div>
+    </form>
+    <p id="scheduleMessage" role="status">{{ _('Laden...') }}</p>
+    <details id="scheduleFiles" class="ha-settings" hidden><summary></summary><ul></ul></details>
+</section>
