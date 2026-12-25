@@ -646,7 +646,8 @@ sudo crm_resource --resource proxypermit-vip --meta --set-name proxypermit-vip-o
 The VIP monitor checks Keepalived, the address and the local proxy every
 5 seconds and normally finishes within a second. A health probe that stalls for
 2 seconds gets one more attempt, so a briefly paused guest no longer moves the
-VIP. A probe that answers with an error still fails immediately. New clusters
+VIP. A proxy that refuses gets 3 seconds to return, because a published rule
+change restarts it; only then does the monitor fail. New clusters
 allow the monitor 20 seconds; clusters set up earlier keep 10 seconds and
 receive the repeated probe with the next upgrade. Give protected nodes at least
 2 vCPUs: on the 1-vCPU Proxmox lab pair, host contention paused the guests for

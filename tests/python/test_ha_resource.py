@@ -38,12 +38,12 @@ class ProtectedResourceTests(unittest.TestCase):
         for active, vip, healthy, expected in ((True, True, True, 0), (True, True, False, 1),
                 (True, False, True, 1), (False, True, True, 1), (False, False, True, 7)):
             with self.subTest(active=active, vip=vip, healthy=healthy), \
-                    patch.object(agent, 'command', side_effect=self.runner(active, vip, healthy)):
+                    patch.object(agent, 'RESTART_SECONDS', 0), patch.object(agent, 'command', side_effect=self.runner(active, vip, healthy)):
                 self.assertEqual(agent.monitor(self.value), expected)
 
     def test_a_stalled_health_probe_gets_one_more_attempt(self):
         healthy = self.runner()
-        for outcomes, expected in ((['stall', 'ok'], 0), (['stall', 'fail'], 1), (['fail', 'ok'], 1)):
+        for outcomes, expected in ((['stall', 'ok'], 0), (['stall', 'fail', 'ok'], 0), (['fail', 'ok'], 0), (['fail', 'fail', 'stall', 'ok'], 0)):
             remaining = list(outcomes)
             probes = []
 
@@ -56,10 +56,25 @@ class ProtectedResourceTests(unittest.TestCase):
                     raise TimeoutExpired(list(args), 2)
                 return CompletedProcess(args, 0 if outcome == 'ok' else 1, '', '')
 
-            with self.subTest(outcomes=outcomes), patch.object(agent, 'command', side_effect=command):
+            with self.subTest(outcomes=outcomes), patch.object(agent, 'command', side_effect=command), patch.object(agent.time, 'sleep'):
                 self.assertEqual(agent.monitor(self.value), expected)
-                # A probe that answered, healthy or not, is never repeated.
-                self.assertEqual(len(probes), 2 if outcomes[0] == 'stall' else 1)
+                self.assertEqual(len(probes), len(outcomes))
+
+    def test_a_restart_of_the_proxy_does_not_move_the_vip_but_an_absent_proxy_does(self):
+        for away, expected in ((0.4, 0), (2.4, 0), (60, 1)):
+            clock = [100.0]
+
+            def command(*args, away=away, clock=clock, **options):
+                if args[0] != 'runuser':
+                    return self.runner()(*args, **options)
+                clock[0] += 0.1
+                return CompletedProcess(args, 0 if clock[0] - 100 > away else 1, '', '')
+
+            with self.subTest(away=away), patch.object(agent, 'command', side_effect=command), \
+                    patch.object(agent.time, 'monotonic', side_effect=lambda clock=clock: clock[0]), \
+                    patch.object(agent.time, 'sleep', side_effect=lambda seconds, clock=clock: clock.__setitem__(0, clock[0] + seconds)):
+                self.assertEqual(agent.monitor(self.value), expected)
+                self.assertLess(clock[0] - 100, 4)
 
     def test_two_stalled_health_probes_fail_the_monitor_with_a_reason(self):
         def command(*args, **options):
