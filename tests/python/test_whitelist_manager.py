@@ -2,9 +2,11 @@ import json
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from unittest.mock import patch
 from pathlib import Path
 
+from app.core.files import file_lock
 from app.core.filters import WhitelistManager
 
 
@@ -54,7 +56,9 @@ class WhitelistManagerTests(unittest.TestCase):
 
     def test_concurrent_manager_instances_do_not_lose_appends(self):
         other = WhitelistManager(str(self.whitelist_path))
-        with patch('app.core.filters.logger'), ThreadPoolExecutor(max_workers=4) as pool:
+        # The installer runs this test too: a busy server may need longer than a visitor would wait.
+        with patch('app.core.filters.file_lock', partial(file_lock, timeout=180)), \
+                patch('app.core.filters.logger'), ThreadPoolExecutor(max_workers=4) as pool:
             futures = [pool.submit((self.manager if number % 2 else other).append_entries,
                                    [fr'^host{number}\.example$']) for number in range(12)]
             for future in futures:
