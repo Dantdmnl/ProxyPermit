@@ -40,6 +40,7 @@ All changes are listed under 1.4.4-dev.1 below. New since that prerelease:
 - Show the **Close** button of the log window in Safari. It fell outside the window on iPad and Mac.
 - Keep the console available while logs are searched. A few searches at once, or going through older pages, could stop the whole console for several seconds on a server with a large system journal. Every worker now answers four requests at a time and leaves room for other pages, a search reads the journals for at most four seconds and shows what it found, and a new search stops the previous one on the server. The live view pauses in a hidden tab and slows down on a slow server.
 - Record sign-ins and changes without waiting for a search in the audit log.
+- Remove every service file when ProxyPermit is removed after a rollback. Two files of the older version stayed behind.
 - Follow redirects of the update server only over HTTPS.
 - Offer prereleases to development builds, as documented. The default release source leaves them out, so a development build was only told about stable releases.
 
