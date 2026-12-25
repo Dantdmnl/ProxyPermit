@@ -8,6 +8,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Onderdeel | Getest op | Resultaat |
 | --- | --- | --- |
 | Installeren, bijwerken, teruggaan en verwijderen | Een schone server met Ubuntu 24.04 | [Geslaagd](#25-december-2026-het-releasearchief-van-144-op-een-zelfstandige-server) |
+| Vanuit de console bijwerken naar de gepubliceerde 1.4.4, en oude versies opruimen | Ubuntu-server | [Geslaagd](#25-december-2026-de-gepubliceerde-144-en-oude-versies) |
 | Instellingen, updateserver en adrescontrole | Ubuntu-server met twee webworkers | [Geslaagd](#24-december-2026-instellingen-en-adrescontrole-op-een-zelfstandige-server) |
 | Back-up en terugzetten | Ubuntu-server | [Geslaagd](#23-december-2026-een-node-back-uppen-en-terugzetten) |
 | Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
@@ -20,6 +21,19 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 
 **Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 25 december 2026: de gepubliceerde 1.4.4 en oude versies
+
+Getest op een server met Ubuntu 24.04 en HTTPS die al 24 keer was bijgewerkt.
+
+| Controle | Resultaat |
+| --- | --- |
+| Het archief op GitHub vergelijken met de tag `v1.4.4` | Alle 367 bestanden zijn gelijk |
+| In de console bijwerken van de gepubliceerde 1.4.4-dev.1 naar 1.4.4 | Gevonden op GitHub, handtekening gecontroleerd en in 3 minuten geïnstalleerd; de console was enkele seconden weg |
+| Die update bevestigen met een verkeerd wachtwoord | Geweigerd; er veranderde niets |
+| Bijwerken naar een ontwikkelversie van 1.5 die oude versies opruimt | 5 van de 26 versies over, van 1,9 GB naar 441 MB; alle back-ups staan er nog |
+| Teruggaan naar een versie die is opgeruimd | Geweigerd met uitleg; er veranderde niets |
+| Instellingen, regels en accounts na elke stap | Ongewijzigd |
 
 ## 25 december 2026: filterlijsten, back-ups en andere functies van 1.5 op een server
 
