@@ -119,7 +119,7 @@ instellingen zonder toegang tot de server:
 | Auditlog, beheerlogs, proxyverkeer (dagen) | `AUDIT_LOG_RETENTION_DAYS`, `LOG_RETENTION_DAYS`, `PROXY_TRAFFIC_RETENTION_DAYS` | 30, 30 en 7 dagen |
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Inlogbeveiliging en privacy wijzigen](../assets/nl/server-settings.png){ loading=lazy width="496" height="936" }
+![Inlogbeveiliging en privacy wijzigen](../assets/nl/server-settings.png){ loading=lazy width="496" height="1076" }
 <figcaption>Het formulier begint met de waarden die nu gelden.</figcaption>
 </figure>
 

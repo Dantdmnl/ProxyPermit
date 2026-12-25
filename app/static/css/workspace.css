@@ -190,3 +190,6 @@
 #refreshStatusButton[aria-busy=true] .icon { animation: status-refresh .8s linear infinite; }
 @keyframes status-refresh { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #refreshStatusButton[aria-busy=true] .icon { animation: none; opacity: .4; } }
+
+/* A link that looks like a button is not underlined. */
+a.button { text-decoration: none; }
