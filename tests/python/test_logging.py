@@ -4,13 +4,14 @@ import logging
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-from app.core.audit import SharedAuditHandler, audit_paths, open_audit, prune_audit
+from app.core.audit import SharedAuditHandler, audit_lock, audit_paths, open_audit, prune_audit
 from app.web import logs
 from scripts.deploy.logging_policy import assets
 
@@ -440,6 +441,75 @@ class LoggingTests(unittest.TestCase):
             self.assertEqual(journal.call_args.kwargs['pattern'], 'timeout')
             logs.query_logs({'service': 'tinyproxy', 'q': 'warning'}, self.path)
             self.assertIsNone(journal.call_args.kwargs['pattern'])
+
+    def test_a_slow_journal_returns_what_was_read_and_later_sources_share_the_time(self):
+        script = 'import time; print("newest", flush=True); time.sleep(20)'
+        with patch.object(logs, 'JOURNAL_SOURCE_SECONDS', 1.5):
+            started = time.monotonic()
+            lines, incomplete = logs.journal_lines([sys.executable, '-c', script])
+        self.assertEqual([line.strip() for line in lines], ['newest'])
+        self.assertTrue(incomplete)
+        self.assertLess(time.monotonic() - started, 10)
+        query = logs.LogQuery()
+        query.journal_seconds = 0
+        token = logs.ACTIVE_QUERY.set(query)
+        try:
+            with patch.object(logs.subprocess, 'Popen') as start:
+                self.assertEqual(logs.journal_lines(['journalctl']), ([], True))
+            start.assert_not_called()
+        finally:
+            logs.ACTIVE_QUERY.reset(token)
+
+    def test_a_new_search_in_the_same_window_stops_the_previous_one(self):
+        gate, started, outcome = logs.QueryGate(long_wait=10), threading.Event(), []
+
+        def search():
+            try:
+                with gate.enter(True, ('admin', 'a')):
+                    started.set()
+                    logs.journal_lines([sys.executable, '-c', 'import time; time.sleep(20)'])
+            except logs.QueryReplaced:
+                outcome.append('replaced')
+        thread = threading.Thread(target=search)
+        with patch.object(logs, 'JOURNAL_SOURCE_SECONDS', 15), patch.object(logs, 'JOURNAL_BUDGET_SECONDS', 15):
+            thread.start()
+            self.assertTrue(started.wait(10))
+            before = time.monotonic()
+            with gate.enter(True, ('admin', 'a')):
+                self.assertLess(time.monotonic() - before, 8)
+            thread.join(10)
+        self.assertEqual(outcome, ['replaced'])
+        self.assertEqual(gate.windows, {})
+
+    def test_searches_leave_room_for_the_live_view_and_other_pages(self):
+        gate = logs.QueryGate(admitted=3, short_wait=0.05, long_wait=0.05)
+        with gate.enter(True, ('admin', 'a')):
+            with self.assertRaises(logs.QueryBusy):
+                with gate.enter(True, ('other', 'a')):
+                    self.fail('A second long search must not start.')
+            with gate.enter(False):
+                with self.assertRaises(logs.QueryBusy):
+                    with gate.enter(False):
+                        self.fail('A second short query must not start.')
+        with gate.enter(True), gate.enter(False):
+            pass
+        with patch.object(logs, 'QUERY_GATE', gate), patch.object(logs, 'query_logs', side_effect=ValueError('wrong')) as read:
+            with self.assertRaises(ValueError):
+                logs.limited_query({'service': 'audit', 'window': 'ab' * 8}, self.path, 'admin')
+            self.assertNotIn('window', read.call_args.args[0])
+        with gate.enter(True), gate.enter(False):
+            pass
+
+    @unittest.skipIf(os.name == 'nt', 'Windows keeps the lock because open files cannot be replaced')
+    def test_reading_the_audit_log_does_not_hold_up_a_writer(self):
+        self.write(self.path, [self.entry('before', age=1)])
+        with logs.audit_snapshot(self.path) as files:
+            with audit_lock(self.path):
+                self.path.rename(self.path.with_name(self.path.name + '.1'))
+                self.write(self.path, [self.entry('after', age=0)])
+            source, handle, info = files[0]
+            self.assertEqual(source, self.path)
+            self.assertIn(b'before', b''.join(logs.reverse_lines(handle, [65536], info.st_size)))
 
     def test_recent_budget_does_not_limit_explicit_history_search(self):
         self.write(self.path, [self.entry('history', age=1, message='history')])

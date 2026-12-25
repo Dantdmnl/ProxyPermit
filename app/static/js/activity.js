@@ -61,7 +61,11 @@
         pending = true;
         try {
             const response = await fetch('/api/logs?service=audit&limit=60', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-            const data = response.ok ? await response.json() : null;
+            const data = response.ok || response.status === 503 ? await response.json() : null;
+            if (data?.busy) {
+                setTimeout(load, 3000);
+                return;
+            }
             if (!data || !Array.isArray(data.logs)) throw new Error('Unavailable');
             const known = data.logs.filter(log => labels.has(log.audit?.event)).slice(0, 7);
             list.replaceChildren(...known.map(row));

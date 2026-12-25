@@ -47,6 +47,10 @@ window.addEventListener('proxypermit:connection', event => {
 document.addEventListener('DOMContentLoaded', openLogsFromNavigation);
 let logServerQuery = '';
 let logRequestPending = false;
+let logNextAutomatic = 0;
+// Lets the server stop a search of this window as soon as the next one starts.
+const logWindowId = Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2, '0')).join('');
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshLogs('auto'); });
 protectDialogDismiss(loggingDialog, [], () => false, () => false);
 
 loggingDialog.addEventListener('close', () => {
@@ -347,7 +351,7 @@ function startLogs(view) {
     // Lines that came along stay visible; an automatic refresh keeps the pause and reading position.
     refreshLogs(view?.rows ? 'auto' : 'open');
     clearInterval(logAutoRefreshInterval);
-    logAutoRefreshInterval = logAutoRefreshEnabled ? setInterval(() => refreshLogs('auto'), logRefreshIntervalMs) : null;
+    logAutoRefreshInterval = logAutoRefreshEnabled ? setInterval(pollLogs, logRefreshIntervalMs) : null;
     // Scroll-lock detectie: eenmalig registreren zodat filterLogs dit niet steeds overschrijft
     const logContainer = document.getElementById('logContainer');
     if (logContainer) {
@@ -378,7 +382,7 @@ function toggleAutoRefresh() {
         logAutoRefreshInterval = null;
     }
     if (logAutoRefreshEnabled) {
-        logAutoRefreshInterval = setInterval(() => refreshLogs('auto'), logRefreshIntervalMs);
+        logAutoRefreshInterval = setInterval(pollLogs, logRefreshIntervalMs);
     }
 }
 
@@ -402,7 +406,7 @@ function handleRefreshIntervalChange() {
     // Herstart interval met nieuwe waarde als auto-refresh aan staat
     if (logAutoRefreshEnabled) {
         if (logAutoRefreshInterval) clearInterval(logAutoRefreshInterval);
-        logAutoRefreshInterval = setInterval(() => refreshLogs('auto'), logRefreshIntervalMs);
+        logAutoRefreshInterval = setInterval(pollLogs, logRefreshIntervalMs);
     }
 }
 
@@ -735,13 +739,18 @@ function updateLogFreshness() {
         I18n.msg`Laatst opgehaald om ${time}`;
 }
 
+// The timer gives a slow server time to rest; a choice of the reader is answered at once.
+function pollLogs() {
+    if (Date.now() >= logNextAutomatic) void refreshLogs('auto');
+}
+
 async function refreshLogs(reason = 'page') {
     const logContainer = document.getElementById('logContainer');
     const automatic = reason === 'auto';
     const readingLogs = () => !logAutoScrollEnabled || logContainer.contains(document.activeElement) ||
         logContainer.querySelector('details[open]');
     if (!loggingDialog.open || (automatic && (!logIsLivePage || !logAutoRefreshEnabled ||
-        logConnectionState !== 'online' || logRequestPending || readingLogs()))) return;
+        logConnectionState !== 'online' || logRequestPending || document.hidden || readingLogs()))) return;
     const requestId = ++logRequestSequence;
     logRequestController?.abort();
     const controller = new AbortController();
@@ -751,6 +760,8 @@ async function refreshLogs(reason = 'page') {
     let failed = false;
     let failureMessage = '';
     let deferred = false;
+    let busy = false;
+    const started = Date.now();
     if (showLoadingIndicator) {
         setLogLoadingState(true, getLogLoadingLabel(reason));
     }
@@ -762,7 +773,7 @@ async function refreshLogs(reason = 'page') {
             logScanLimitMax,
             Math.max(logScanLimitBase, logPageOffset + (logPageLimit * 5))
         );
-        let url = `/api/logs?limit=${logPageLimit}&offset=${logPageOffset}&service=${encodeURIComponent(selectedService)}&scan_limit=${logHistoryMode ? requestedScanLimit : 1000}`;
+        let url = `/api/logs?limit=${logPageLimit}&offset=${logPageOffset}&service=${encodeURIComponent(selectedService)}&scan_limit=${logHistoryMode ? requestedScanLimit : 1000}&window=${logWindowId}`;
         if (!logHistoryMode) url += '&recent=1';
         if (document.getElementById('logHealthChecks')?.checked) url += '&health=include';
         if (document.getElementById('logRoutineMessages')?.checked) url += '&routine=include';
@@ -772,9 +783,21 @@ async function refreshLogs(reason = 'page') {
         if (!logIsLivePage && logAnchor) url += `&anchor=${encodeURIComponent(logAnchor)}`;
 
         const readPage = async address => {
-            const response = await fetch(address, { cache: 'no-store',
-                signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
-            const payload = await response.json();
+            let response;
+            let payload;
+            for (let attempt = 0; ; attempt++) {
+                response = await fetch(address, { cache: 'no-store',
+                    signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
+                payload = await response.json();
+                if (!payload?.busy) break;
+                if (automatic) {
+                    busy = true;
+                    return null;
+                }
+                if (attempt === 9) break;
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                if (requestId !== logRequestSequence) return null;
+            }
             if (!response.ok && typeof payload?.error === 'string') failureMessage = I18n.t(payload.error);
             return response.ok && Array.isArray(payload?.logs) ? payload : null;
         };
@@ -790,6 +813,11 @@ async function refreshLogs(reason = 'page') {
             }
         }
         if (requestId !== logRequestSequence) return;
+        if (busy) {
+            // The lines on screen stay; the next automatic refresh tries again.
+            deferred = true;
+            return;
+        }
         if (automatic && (!logAutoRefreshEnabled || readingLogs())) {
             deferred = true;
             return;
@@ -813,7 +841,7 @@ async function refreshLogs(reason = 'page') {
             }
             const coverage = document.getElementById('logCoverageFeedback');
             coverage.hidden = !data.coverage?.incomplete && !data.retention?.externalFileLogging;
-            coverage.textContent = data.coverage?.incomplete ? I18n.t('De resultaten zijn onvolledig door een scanlimiet, onleesbare bron of beschadigde logregel. Kies een kortere periode of controleer de logbronnen.') : '';
+            coverage.textContent = data.coverage?.incomplete ? I18n.t('De resultaten zijn onvolledig door een tijds- of scanlimiet, onleesbare bron of beschadigde logregel. Kies een kortere periode of controleer de logbronnen.') : '';
             if (data.retention?.externalFileLogging) coverage.textContent += ' ' + I18n.t('Deze Tinyproxy-bestandslogs gebruiken een afzonderlijk rotatie- en bewaarbeleid van de beheerder.');
             logTotalCount = nextTotal;
             logHasMore = Boolean(pagination.hasMore || (partial && (logHasMore || merged.length > logPageLimit)));
@@ -839,6 +867,8 @@ async function refreshLogs(reason = 'page') {
     } finally {
         if (requestId === logRequestSequence) {
             logRequestPending = false;
+            // A slow server gets at least four times as long to rest as the last read took.
+            logNextAutomatic = Date.now() + Math.min(60000, (Date.now() - started) * 4);
             if (!deferred) {
                 logRefreshFailed = failed || logConnectionState !== 'online';
                 if (!failed) logLastRead = new Date();

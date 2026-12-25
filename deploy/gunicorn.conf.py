@@ -66,8 +66,9 @@ def ssl_context(conf, default_ssl_context_factory):
 
 # Worker processen
 workers = int(os.getenv('GUNICORN_WORKERS', '2'))
-worker_class = 'gthread' if tls_enabled else 'sync'
-threads = 4 if tls_enabled else 1
+# Threads keep the console available while one request, such as a log search, takes longer.
+worker_class = 'gthread'
+threads = 4
 graceful_timeout = 10
 worker_connections = 1000
 timeout = 120

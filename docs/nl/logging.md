@@ -51,6 +51,9 @@ onthoudt de grootte. Op een smal scherm vullen logs altijd de breedte.
 **Live logs** opent met de nieuwste regels en ververst vanzelf. Zo kijk je verder terug:
 
 - **Zoek op server** doorzoekt alle logs die nog bewaard zijn, ook archieven.
+- Een zoekopdracht leest de systeemlogboeken hooguit vier seconden, zodat de console bereikbaar blijft.
+  Is dat niet genoeg, dan zie je de nieuwste resultaten en een melding dat ze onvolledig zijn. Kies een
+  bron of een kortere periode om verder terug te zoeken.
 - **Periode** toont een periode in je eigen tijdzone. **Terug naar live** brengt je terug bij de nieuwste regels.
 - **Bewaarde logs bekijken** bladert door oudere regels zonder zoekopdracht.
 

@@ -11,6 +11,8 @@ import sys
 import time
 import threading
 from collections import OrderedDict
+from contextlib import ExitStack, contextmanager, nullcontext
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -56,6 +58,10 @@ EMBEDDED_LEVEL_PATTERNS = {'WARNING': r'^\[[^\]\n]+\] \[\d+\] \[WARNING\] ',
                            'ERROR': r'^\[[^\]\n]+\] \[\d+\] \[(ERROR|CRITICAL)\] '}
 RECENT_SCAN_LIMIT = 1000
 LIVE_ANCHOR_MAX_AGE = 90
+# One query may read journals this long in total, and a single journal this long.
+JOURNAL_BUDGET_SECONDS = 4
+JOURNAL_SOURCE_SECONDS = 3
+WINDOW_ID = re.compile(r'[0-9a-f]{8,32}')
 AUDIT_ARCHIVE_SPANS = OrderedDict()
 AUDIT_ARCHIVE_SPANS_LOCK = threading.Lock()
 MANAGEMENT_TLS_ALERT = re.compile(
@@ -72,6 +78,99 @@ TLS_ATTENTION_ALERTS = {
     'UNSUPPORTED_PROTOCOL': 'tls-negotiation-failure',
     'WRONG_VERSION_NUMBER': 'tls-negotiation-failure',
 }
+
+
+class QueryBusy(Exception):
+    """Other log queries use the capacity that logs may take from the console."""
+
+
+class QueryReplaced(Exception):
+    """The same log window asked for something else, so nobody waits for this answer."""
+
+
+class LogQuery:
+    """The journal time left for one query, and a way for a later query to stop it."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.process = None
+        self.replaced = False
+        self.journal_seconds = JOURNAL_BUDGET_SECONDS
+
+    def check(self):
+        if self.replaced:
+            raise QueryReplaced
+
+    def reading(self, process):
+        with self.lock:
+            self.process = process
+            if self.replaced and process is not None:
+                process.kill()
+
+    def replace(self):
+        with self.lock:
+            self.replaced = True
+            if self.process is not None:
+                self.process.kill()
+
+
+ACTIVE_QUERY = ContextVar('active_log_query', default=None)
+
+
+class QueryGate:
+    """Keep log queries from taking every thread of a web worker.
+
+    One short query (live view, audit) and one long query (search, history) run at
+    the same time. A few more wait briefly; after that the browser tries again.
+    """
+
+    def __init__(self, admitted=3, short_wait=2, long_wait=0.5):
+        self.admitted = threading.BoundedSemaphore(admitted)
+        self.slots = {False: (threading.BoundedSemaphore(1), short_wait), True: (threading.BoundedSemaphore(1), long_wait)}
+        self.lock = threading.Lock()
+        self.windows = {}
+
+    @contextmanager
+    def enter(self, long, window=None):
+        query = LogQuery()
+        if window:
+            with self.lock:
+                previous, self.windows[window] = self.windows.get(window), query
+            if previous:
+                previous.replace()
+        try:
+            if not self.admitted.acquire(blocking=False):  # pylint: disable=consider-using-with
+                raise QueryBusy
+            try:
+                slot, wait = self.slots[long]
+                if not slot.acquire(timeout=wait):  # pylint: disable=consider-using-with
+                    raise QueryBusy
+                token = ACTIVE_QUERY.set(query)
+                try:
+                    query.check()
+                    yield query
+                finally:
+                    ACTIVE_QUERY.reset(token)
+                    slot.release()
+            finally:
+                self.admitted.release()
+        finally:
+            if window:
+                with self.lock:
+                    if self.windows.get(window) is query:
+                        del self.windows[window]
+
+
+QUERY_GATE = QueryGate()
+
+
+def limited_query(arguments, audit_path, owner):
+    """Answer a log request of the console without holding up its other pages."""
+    arguments = dict(arguments)
+    window = arguments.pop('window', '')
+    long = arguments.get('recent') != '1' and arguments.get('service') != 'audit'
+    with QUERY_GATE.enter(long, (owner, window) if WINDOW_ID.fullmatch(window) else None):
+        return query_logs(arguments, audit_path)
 
 
 def presentation_records(records, include_routine=False):
@@ -223,8 +322,8 @@ def journal_pattern(query):
     return re.escape(query)
 
 
-def reverse_lines(handle, budget):
-    position = handle.seek(0, os.SEEK_END)
+def reverse_lines(handle, budget, end=None):
+    position = handle.seek(0, os.SEEK_END) if end is None else end
     pending = b''
     while position > 0 and budget[0] > 0:
         size = min(65536, position, budget[0])
@@ -243,65 +342,86 @@ def reverse_lines(handle, budget):
         yield pending
 
 
+@contextmanager
+def audit_snapshot(path):
+    """Open all audit files under the writer lock and release it before reading.
+
+    Rotation and retention rename or replace files, which leaves an open file
+    intact, so a long search does not hold up sign-ins and changes that must be
+    recorded. Windows refuses to replace an open file; there the lock stays.
+    """
+    keep_lock = os.name == 'nt'
+    with ExitStack() as opened:
+        if keep_lock:
+            opened.enter_context(audit_lock(path))
+        with nullcontext() if keep_lock else audit_lock(path):
+            files = []
+            for source in audit_paths(path):
+                try:
+                    handle = opened.enter_context(open_audit(source))
+                except FileNotFoundError:
+                    continue
+                files.append((source, handle, os.fstat(handle.fileno())))
+        yield files
+
+
 def audit_records(path, since, until, maximum, accept=None, fields=()):
     """Matching records; ``fields`` adds unredacted values that the caller must authorize."""
     path = Path(path)
     records, scanned, malformed = [], 0, 0
     truncated = False
     budget = [64 * 1024 * 1024]
-    with audit_lock(path):
-        for source in audit_paths(path):
-            try:
-                with open_audit(source) as handle:
-                    identity = None
-                    if source != path:
-                        info = os.fstat(handle.fileno())
-                        identity = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-                        with AUDIT_ARCHIVE_SPANS_LOCK:
-                            span = AUDIT_ARCHIVE_SPANS.get(identity)
-                        if span and (span[1] < since or span[0] > until):
-                            malformed += span[2]
-                            continue
-                    first, last, invalid = float('inf'), float('-inf'), 0
-                    for line in reverse_lines(handle, budget):
-                        try:
-                            item = json.loads(line)
-                            timestamp = record_time(item.get('timestamp')) if isinstance(item, dict) else None
-                            if timestamp is None:
-                                raise ValueError('Missing timestamp')
-                        except (ValueError, UnicodeDecodeError, RecursionError):
-                            invalid += 1
-                            continue
-                        first, last = min(first, timestamp), max(last, timestamp)
-                        if since <= timestamp <= until:
-                            message = scrub_message(item.get('message') or item.get('event', ''))
-                            entry = dict(timestamp=iso(timestamp), level=item.get('level', 'INFO'), service='audit',
-                                         message=message, _time=timestamp,
-                                         _id=item['id'] if isinstance(item.get('id'), str) else hashlib.sha256(line).hexdigest())
-                            if isinstance(item.get('event'), str) and isinstance(item.get('username'), str):
-                                entry['audit'] = dict(event=item['event'][:100], username=scrub_message(item['username'])[:200])
-                                if isinstance(item.get('filter_version'), str) and FILTER_VERSION.fullmatch(item['filter_version']):
-                                    entry['audit']['filterVersion'] = item['filter_version']
-                            if fields:
-                                entry['fields'] = {name: item[name][:200] if isinstance(item.get(name), str) else '' for name in fields}
-                            if accept and not accept(entry):
-                                continue
-                            scanned += 1
-                            if scanned > maximum:
-                                truncated = True
-                                break
-                            records.append(entry)
-                    malformed += invalid
-                    if budget[0] <= 0:
+    query = ACTIVE_QUERY.get()
+    with audit_snapshot(path) as files:
+        for source, handle, info in files:
+            identity = None
+            if source != path:
+                identity = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                with AUDIT_ARCHIVE_SPANS_LOCK:
+                    span = AUDIT_ARCHIVE_SPANS.get(identity)
+                if span and (span[1] < since or span[0] > until):
+                    malformed += span[2]
+                    continue
+            first, last, invalid = float('inf'), float('-inf'), 0
+            for line in reverse_lines(handle, budget, info.st_size):
+                if query:
+                    query.check()
+                try:
+                    item = json.loads(line)
+                    timestamp = record_time(item.get('timestamp')) if isinstance(item, dict) else None
+                    if timestamp is None:
+                        raise ValueError('Missing timestamp')
+                except (ValueError, UnicodeDecodeError, RecursionError):
+                    invalid += 1
+                    continue
+                first, last = min(first, timestamp), max(last, timestamp)
+                if since <= timestamp <= until:
+                    message = scrub_message(item.get('message') or item.get('event', ''))
+                    entry = dict(timestamp=iso(timestamp), level=item.get('level', 'INFO'), service='audit',
+                                 message=message, _time=timestamp,
+                                 _id=item['id'] if isinstance(item.get('id'), str) else hashlib.sha256(line).hexdigest())
+                    if isinstance(item.get('event'), str) and isinstance(item.get('username'), str):
+                        entry['audit'] = dict(event=item['event'][:100], username=scrub_message(item['username'])[:200])
+                        if isinstance(item.get('filter_version'), str) and FILTER_VERSION.fullmatch(item['filter_version']):
+                            entry['audit']['filterVersion'] = item['filter_version']
+                    if fields:
+                        entry['fields'] = {name: item[name][:200] if isinstance(item.get(name), str) else '' for name in fields}
+                    if accept and not accept(entry):
+                        continue
+                    scanned += 1
+                    if scanned > maximum:
                         truncated = True
-                    if identity is not None and not truncated:
-                        with AUDIT_ARCHIVE_SPANS_LOCK:
-                            AUDIT_ARCHIVE_SPANS[identity] = (first, last, invalid)
-                            AUDIT_ARCHIVE_SPANS.move_to_end(identity)
-                            if len(AUDIT_ARCHIVE_SPANS) > 64:
-                                AUDIT_ARCHIVE_SPANS.popitem(last=False)
-            except FileNotFoundError:
-                continue
+                        break
+                    records.append(entry)
+            malformed += invalid
+            if budget[0] <= 0:
+                truncated = True
+            if identity is not None and not truncated:
+                with AUDIT_ARCHIVE_SPANS_LOCK:
+                    AUDIT_ARCHIVE_SPANS[identity] = (first, last, invalid)
+                    AUDIT_ARCHIVE_SPANS.move_to_end(identity)
+                    if len(AUDIT_ARCHIVE_SPANS) > 64:
+                        AUDIT_ARCHIVE_SPANS.popitem(last=False)
             if truncated:
                 break
     return records, truncated, malformed
@@ -317,6 +437,15 @@ def journal_grep_supported():
     return '+PCRE2' in result.stdout
 
 
+def lower_priority(process):
+    """Let the proxy and the console go first on a busy server."""
+    if hasattr(os, 'setpriority'):
+        try:
+            os.setpriority(os.PRIO_PROCESS, process.pid, 10)
+        except OSError:
+            pass
+
+
 def journal_lines(command, *, no_match_status=False):
     """Bound output bytes and wall time independently of the record limit.
 
@@ -324,10 +453,24 @@ def journal_lines(command, *, no_match_status=False):
     caller enables no_match_status to read that as an empty result.
     """
     output, size, truncated = [], 0, False
+    query = ACTIVE_QUERY.get()
+    seconds = min(JOURNAL_SOURCE_SECONDS, query.journal_seconds) if query else JOURNAL_SOURCE_SECONDS
+    if query:
+        query.check()
+    if seconds <= 0:
+        return [], True
+    expired = threading.Event()
+    started = time.monotonic()
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
-        timer = threading.Timer(3, process.kill)
+        def expire():
+            expired.set()
+            process.kill()
+        timer = threading.Timer(seconds, expire)
         timer.start()
         try:
+            if query:
+                query.reading(process)
+            lower_priority(process)
             while True:
                 line = process.stdout.readline(65537)
                 if not line:
@@ -337,14 +480,24 @@ def journal_lines(command, *, no_match_status=False):
                     truncated = True
                     process.kill()
                     break
+                if expired.is_set() and not line.endswith(b'\n'):
+                    break
                 output.append(line.decode('utf-8', errors='replace'))
             process.wait(timeout=1)
+            if query:
+                query.check()
+            if expired.is_set():
+                # Newest records come first, so what was read is a usable answer.
+                return output, True
             if no_match_status and process.returncode == 1 and not output:
                 return [], False
             if process.returncode and not truncated:
-                raise OSError('Journal query failed or timed out.')
+                raise OSError('Journal query failed.')
         finally:
             timer.cancel()
+            if query:
+                query.reading(None)
+                query.journal_seconds -= time.monotonic() - started
             if process.poll() is None:
                 process.kill()
                 process.wait(timeout=1)
@@ -423,6 +576,7 @@ def proxy_file_records(since, until, maximum, accept=None):
     for number in range(1, 32):
         paths.extend((Path(str(path) + '.' + str(number)), Path(str(path) + '.' + str(number) + '.gz')))
     records, scanned, size, incomplete = [], 0, 0, False
+    query = ACTIVE_QUERY.get()
     for source in paths:
         try:
             with open_audit(source) as handle:
@@ -437,6 +591,8 @@ def proxy_file_records(since, until, maximum, accept=None):
                             return records, True, True
                         lines = reversed(data.splitlines())
                     for line in lines:
+                        if query:
+                            query.check()
                         size += len(line) + 1
                         if len(line) > 65536 or size > 32 * 1024 * 1024:
                             return records, True, True

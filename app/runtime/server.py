@@ -9,6 +9,8 @@ from pathlib import Path
 from app.core import tls_policy
 
 ROOT = Path(__file__).resolve().parents[2]
+# Requests that a worker answers at the same time, so a slow one does not hold up the console.
+THREADS = 4
 
 
 def _integer(value, name, minimum, maximum):
@@ -36,7 +38,7 @@ def build_command(backend, env, executable=None):
     tls = tls_override in ('true', '1', 'yes') or (
         not tls_override and env.get('MANAGER_SCHEME', 'http').lower() == 'https')
     command = [python, '-m', 'granian', '--interface', 'wsgi', '--workers', workers,
-               '--blocking-threads', '1', '--working-dir', str(ROOT), '--no-access-log']
+               '--blocking-threads', str(THREADS), '--working-dir', str(ROOT), '--no-access-log']
     if tls:
         certificate, key = env.get('MANAGER_CERT', ''), env.get('MANAGER_KEY', '')
         if not certificate.startswith('/') or not key.startswith('/'):
