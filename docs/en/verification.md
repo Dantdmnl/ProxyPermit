@@ -40,11 +40,11 @@ has this fault too. A new installation right after a removal reported that the c
 was in use. A removal after a rollback left two service files behind. The daily certificate
 check failed when it started during an installation.
 
-The tested archive has the SHA-256 digest below. One later change is not in it: the daily
-certificate check now waits for the next day when an installation is running. Automated tests cover it.
+The tested archive has the SHA-256 digest below. Only this report and
+three pictures in the documentation changed after it.
 
 ```text
-7beaae5fe042f827eed6c35c3b32777229df1dd287980e6da5cf6efe76284b01
+edbb05a2af176d0d044ce00a651d28faa5508e1198fc89c669ddcd7cd7b52608
 ```
 
 ## 24 December 2026: the console on phones and tablets
