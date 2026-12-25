@@ -9,7 +9,7 @@ from flask import Blueprint, jsonify, redirect, render_template, request, sessio
 
 from .._version import __version__
 from ..core import filter_lists as lists
-from ..core.filter_sources import FilterSources, ListError, clean, clean_exclusion, clean_source, new_identifier
+from ..core.filter_sources import FilterSources, ListError, clean_exclusion, clean_source, new_identifier
 from ..core.files import LockTimeout, file_lock
 from ..core.native_filter import validate_filter
 from ..core.tinyproxy import ConfigError, PolicyCompletionError, TinyproxyConfigStore, atomic_write, summary
@@ -179,6 +179,7 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
         apply(sources)
 
     app.extensions['refresh_filter_lists'] = scheduled
+    app.extensions['apply_filter_lists'] = lambda: apply(store())
     app.extensions['filter_list_origins'] = lambda host, mode: store().origins(KIND[mode], host)
 
     def shown(sources, **extra):
@@ -193,7 +194,7 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
         items = []
         for source in settings['sources']:
             latest = state['sources'].get(source['id'], {})
-            versions = sources.versions(source['id'])
+            versions = sources.versions(source)
             items.append(dict(source, url=source['url'] if permitted('admin') else urlsplit(source['url']).hostname,
                               count=len(versions['accepted'] or {}), previous=versions['previous'] is not None, used=source['kind'] == kind,
                               **{key: latest.get(key) for key in ('checked', 'changed', 'error', 'skipped', 'waiting')}))
@@ -221,7 +222,8 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
             settings = sources.settings()
             if request.get_json().get('revision') != revision(settings):
                 return jsonify(error='Someone else changed the filter lists. Reload the page and try again.'), 409
-            sources.write(clean(edit(settings)))
+            sources.write(edit(settings))
+            sources.tidy()
         return None
 
     @routes.post('/api/filter-lists/sources')
@@ -281,8 +283,7 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
         apply(sources)
         return shown(sources)
 
-    def chosen(sources):
-        identifier = request.get_json().get('id')
+    def chosen(sources, identifier):
         source = next((source for source in sources.settings()['sources'] if source['id'] == identifier), None)
         if source is None:
             raise ListError('This list no longer exists.')
@@ -293,7 +294,7 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
     def refresh_now():
         sources = store()
         with sources.refreshing():
-            result = refresh(sources, chosen(sources))
+            result = refresh(sources, chosen(sources, request.get_json().get('id')))
         apply(sources)
         return shown(sources, failed=(result or {}).get('error') or None)
 
@@ -302,9 +303,7 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
     def changes(identifier):
         """What the waiting version adds and removes."""
         sources = store()
-        if all(source['id'] != identifier for source in sources.settings()['sources']):
-            raise ListError('This list no longer exists.')
-        versions = sources.versions(identifier)
+        versions = sources.versions(chosen(sources, identifier))
         if versions['candidate'] is None:
             raise ListError('No changes are waiting.')
         added, removed = lists.changes(versions['accepted'] or {}, versions['candidate'])
@@ -318,9 +317,9 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
         action = data.get('action')
         if action not in ('accept', 'reject', 'previous'):
             raise ListError('Invalid input.')
-        source = chosen(sources)
+        source = chosen(sources, data.get('id'))
         with sources.refreshing(), sources.lock():
-            sources.decide(source['id'], action, data.get('digest'))
+            sources.decide(source, action, data.get('digest'))
         audit('filter_list_reviewed', action=action, list=source['name'])
         apply(sources)
         return shown(sources)

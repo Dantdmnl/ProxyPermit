@@ -3805,6 +3805,7 @@ signins.register_signins(app, requires_auth, audit_path=lambda: audit_log_path()
                          accounts=lambda: load_accounts(AUTH_ACCOUNTS_FILE) if AUTH_ACCOUNTS_FILE else None)
 from .branding import register_branding
 register_branding(app, requires_auth, lambda: SESSION_STATE_FILE, _audit_event)
+from ..core.filter_sources import FilterSources
 from .filter_lists import register_filter_lists
 register_filter_lists(app, requires_auth, _is_authenticated_request, whitelist_manager, folder=lambda: Path(SESSION_STATE_FILE).parent,
                       audit=_audit_event, entry=_audit_entry_value)
@@ -3823,7 +3824,8 @@ register_backup(app, requires_auth, whitelist_manager, _audit_event,
                 accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,
                 branding_path=lambda: Path(SESSION_STATE_FILE).with_name('branding.json'),
                 settings_path=lambda: console_settings.location(SESSION_STATE_FILE),
-                alerts_path=lambda: Path(SESSION_STATE_FILE).with_name('notifications.json'), describe=app.extensions['describe_rule_changes'])
+                alerts_path=lambda: Path(SESSION_STATE_FILE).with_name('notifications.json'),
+                lists=lambda: FilterSources(Path(SESSION_STATE_FILE).parent), describe=app.extensions['describe_rule_changes'])
 from .notifications import register_notifications
 register_notifications(app, requires_auth, lambda: Path(SESSION_STATE_FILE).parent, _audit_event)
 from .metrics import register_metrics

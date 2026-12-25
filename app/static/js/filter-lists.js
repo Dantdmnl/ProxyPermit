@@ -93,7 +93,7 @@
         const facts = [source.count === 1 ? t('1 domain') : msg`${number(source.count)} domains`, t(source.kind === 'allow' ? 'Allow' : 'Block'), t(every[source.hours])];
         if (source.checked) facts.push(msg`checked ${moment(source.checked)}`);
         if (source.changed) facts.push(msg`changed ${moment(source.changed)}`);
-        if (source.skipped) facts.push(msg`${number(source.skipped)} lines skipped`);
+        if (source.skipped) facts.push(source.skipped === 1 ? t('1 line skipped') : msg`${number(source.skipped)} lines skipped`);
         row.append(head, element('p', facts.join(' · '), 'list-facts'));
         if (source.error) row.append(element('p', t(source.error), 'list-warning'));
         if (source.enabled && !source.used) {
@@ -135,13 +135,15 @@
         const above = conflict.above.join(', '), label = element('label', '', 'exclusion-choice'), choice = document.createElement('select');
         label.append(element('span', msg`A list contains the wider domain ${above}. The proxy cannot make an exception inside it.`));
         choice.append(new Option(msg`Leave out ${above} completely`, 'drop'), new Option(msg`Keep ${above}; this exclusion then does nothing`, 'keep'));
-        choice.value = conflict.effective ? 'drop' : 'keep';
+        if (!conflict.decided) choice.prepend(new Option(t('Choose what happens'), ''));
+        choice.value = !conflict.decided ? '' : conflict.effective ? 'drop' : 'keep';
         choice.disabled = state.locked;
-        choice.addEventListener('change', () => change('/exclusions', { action: 'decide', name: item.name, parents: choice.value, revision: state.revision }, 'Bezig...', t('Saved.'),
+        choice.addEventListener('change', () => choice.value && change('/exclusions', { action: 'decide', name: item.name, parents: choice.value, revision: state.revision }, 'Bezig...', t('Saved.'),
             error => { show(state); say(error.message, 'error'); }));
         label.append(choice);
         row.append(label);
-        if (!conflict.decided) row.append(element('p', t('You have not chosen yet. Until then, the choice that gives the least access applies.'), 'list-warning'));
+        // Without a choice, the outcome that gives the least access applies.
+        if (!conflict.decided) row.append(element('p', conflict.effective ? msg`For now, ${above} is left out.` : msg`For now, ${above} stays in the lists.`, 'list-warning'));
         return row;
     }
 
@@ -153,7 +155,7 @@
         find('lists').hidden = find('exclusions').hidden = false;
         const used = data.sources.filter(source => source.enabled && source.used && source.count).length;
         const active = find('listsActive');
-        active.textContent = data.applied.count ? msg`${number(data.applied.count)} domains active` : t('Nothing active');
+        active.textContent = !data.applied.count ? t('Nothing active') : data.applied.count === 1 ? t('1 domain active') : msg`${number(data.applied.count)} domains active`;
         active.dataset.state = data.applied.count && used ? 'success' : '';
         const problem = find('listsProblem'), text = data.problem || data.applied.error;
         problem.hidden = !text;
@@ -214,8 +216,11 @@
             reviewing = { source, digest: data.digest };
             find('reviewTitle').textContent = msg`Review ${source.name}`;
             find('reviewReason').textContent = t(reasons[source.waiting.reason]);
-            find('reviewEffect').textContent = t(source.kind === 'allow' ? 'Added domains can be reached through the proxy; removed domains cannot, unless another rule allows them.'
-                : 'Added domains are blocked by the proxy; removed domains can be reached again, unless another rule blocks them.');
+            const allow = source.kind === 'allow';
+            find('reviewEffect').textContent = [
+                data.addedCount && t(allow ? 'The proxy will allow the added domains.' : 'The proxy will block the added domains.'),
+                data.removedCount && t(allow ? 'Removed domains are blocked, unless another rule allows them.' : 'Removed domains can be reached again, unless another rule blocks them.'),
+            ].filter(Boolean).join(' ');
             find('reviewError').textContent = '';
             const fill = (id, title, names, count) => {
                 find(id + 'Title').textContent = title;
@@ -254,7 +259,11 @@
                 problem => { error.textContent = problem.message; }).then(() => {
                 save.disabled = false;
                 save.textContent = t('Opslaan');
-                if (!error.textContent) listDialog.close();
+                if (error.textContent) return;
+                listDialog.close();
+                // Continue with the version that waits, so that adding a list is one task.
+                const added = state.sources.find(item => item.id === state.saved);
+                if (added?.waiting) openReview(added);
             });
         });
         limitForm.addEventListener('submit', event => {

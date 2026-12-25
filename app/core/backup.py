@@ -8,13 +8,13 @@ import secrets
 import zlib
 from datetime import datetime, timezone
 
-from . import branding, console_settings, notifications
+from . import branding, console_settings, filter_sources, notifications
 from .accounts import ROLES, account_role, is_company
 from .ha_policy import POLICY, portable_config
 from .tinyproxy import ConfigError, parse, summary, validate
 
 FORMAT, SCHEMA = 'proxypermit-backup', 1
-PARTS = ('rules', 'proxy', 'settings', 'branding', 'notifications', 'accounts')
+PARTS = ('rules', 'lists', 'proxy', 'settings', 'branding', 'notifications', 'accounts')
 SECRET_PARTS = frozenset({'notifications', 'accounts'})  # Only in an encrypted file.
 MAX_FILE, MAX_TEXT = 4 * 1024 * 1024, 8 * 1024 * 1024
 MIN_PASSPHRASE = 12
@@ -52,13 +52,15 @@ def policy_lines(config, secret):
     return '\n'.join(kept), sorted(found)
 
 
-def create(*, config, rules, settings, style, accounts, alerts, node, version, secret, parts=PARTS):
+def create(*, config, rules, lists, settings, style, accounts, alerts, node, version, secret, parts=PARTS):
     """The chosen parts. Accounts, notifications and proxy passwords are present only when the file will be encrypted."""
+    if 'lists' in parts and not secret and any('?' in source['url'] for source in lists['sources']):
+        raise BackupError('The address of a filter list contains a question mark, so it may hold a key. Encrypt the backup, or leave the filter lists out.')
     proxy, omitted = policy_lines(config, secret)
     mode = summary(config)
     # The identity provider recreates its accounts at the next sign-in.
     local = {name: item for name, item in accounts.items() if not is_company(item)}
-    content = dict(rules=rules, proxy=proxy, settings={key: settings[key] for key in SETTINGS if settings.get(key)}, branding=style,
+    content = dict(rules=rules, lists=lists, proxy=proxy, settings={key: settings[key] for key in SETTINGS if settings.get(key)}, branding=style,
                    accounts=local if secret else None, notifications=alerts if secret else None)
     return dict(format=FORMAT, schema=SCHEMA, version=version, node=node, omitted=omitted if 'proxy' in parts else [],
                 created=datetime.now(timezone.utc).isoformat(timespec='seconds'),
@@ -145,6 +147,8 @@ def checked(document):
         datetime.fromisoformat(facts['created'])
         if 'rules' in parts:
             result['rules'] = parts['rules']
+        if 'lists' in parts:
+            result['lists'] = filter_sources.clean(parts['lists'])
         if 'proxy' in parts:
             if any(row['name'].lower() not in POLICY for row in parse(parts['proxy'])):
                 raise ValueError
