@@ -60,6 +60,22 @@ witness. Both nodes ran 1.4.4 at the start.
 | Measurements and the audit log to a log server, on both nodes | Passed; without the token, `/metrics` answers with 404 |
 | Switch off A while it has the VIP | A was fenced, and B served clients after 11.6 seconds |
 
+## 25 December 2026: set up protected HA with one command
+
+A development build of 1.5 set up protection on two Proxmox nodes with ordinary HA and a server without a witness
+service. Every step used `cluster_guide`; the blocks of text were pasted from one server to the next.
+
+| Check | Result |
+| --- | --- |
+| Certificates and keys through the witness, A and B | Passed; the witness service was installed on the way |
+| Token of Proxmox, and a fencing test in both directions | Passed; without the typed name of the node, nothing was switched off |
+| Start activation on the node with the shared address | Asked for the block of the other node; nothing changed |
+| Activation | The proxy was unreachable for 59 seconds |
+| Switch off A afterwards | A was fenced, and B served clients after 10.6 seconds |
+
+The first attempt found that a node refuses to continue just after a restart, because its clock is not
+synchronized yet. The command now waits for that.
+
 ## 25 December 2026: the audit log on a central log server
 
 Tested with a development build of 1.5. Python on Ubuntu sent 1,000 records at a time to servers in containers.

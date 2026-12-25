@@ -60,6 +60,22 @@ witness. Beide nodes draaiden aan het begin 1.4.4.
 | Meetwaarden en het auditlog naar een logserver, op beide nodes | Geslaagd; zonder het token antwoordt `/metrics` met 404 |
 | A uitschakelen terwijl die het VIP heeft | A werd afgesloten met fencing, en B bediende clients na 11,6 seconden |
 
+## 25 december 2026: beveiligde HA instellen met één commando
+
+Een ontwikkelversie van 1.5 richtte de beveiliging in op twee Proxmox-nodes met gewone HA en een server zonder
+witnessdienst. Elke stap gebruikte `cluster_guide`; de tekstblokken zijn van de ene server naar de volgende geplakt.
+
+| Controle | Resultaat |
+| --- | --- |
+| Certificaten en sleutels via de witness, A en B | Geslaagd; de witnessdienst werd onderweg geïnstalleerd |
+| Token van Proxmox, en een fencingtest in beide richtingen | Geslaagd; zonder de getypte naam van de node werd niets uitgeschakeld |
+| Activeren beginnen op de node met het gedeelde adres | Vroeg om het blok van de andere node; er veranderde niets |
+| Activeren | De proxy was 59 seconden onbereikbaar |
+| A daarna uitschakelen | A werd afgesloten met fencing, en B bediende clients na 10,6 seconden |
+
+De eerste poging liet zien dat een node vlak na een herstart weigert verder te gaan, omdat de klok dan nog
+niet gelijkloopt. Het commando wacht daar nu op.
+
 ## 25 december 2026: het auditlog op een centrale logserver
 
 Getest met een ontwikkelversie van 1.5. Python op Ubuntu stuurde telkens 1.000 regels naar servers in containers.

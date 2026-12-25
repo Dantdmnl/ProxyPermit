@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import DEFAULT, patch
 
@@ -35,6 +36,7 @@ class GuideTests(unittest.TestCase):
         self.start(patch.object(guide.install, 'maintenance_lock', side_effect=nullcontext))
         self.start(patch.object(guide.cluster_setup, 'protected', side_effect=lambda path, private=False: json.loads(Path(path).read_text())))
         self.start(patch.object(guide.time, 'sleep'))
+        self.clock = self.start(patch.object(guide.bootstrap, 'run', return_value=SimpleNamespace(stdout='NTP=yes\nNTPSynchronized=yes\n')))
 
     def start(self, patcher):
         value = patcher.start()
@@ -201,6 +203,23 @@ class GuideTests(unittest.TestCase):
         self.assertEqual(self.bring_up('a', 'running', pacemaker=pacemaker), ['seed', 'activate'])
         with patch.object(guide.time, 'monotonic', side_effect=[0, 5, 1000]), self.assertRaisesRegex(ValueError, 'continues here'):
             guide.wait('Waiting', lambda: None, 900)
+
+    def test_a_server_that_just_restarted_waits_for_its_clock(self):
+        self.clock.side_effect = [SimpleNamespace(stdout=f'NTP=yes\nNTPSynchronized={value}\n') for value in ('no', 'no', 'yes')]
+        guide.require_clock()
+        self.assertIn('Waiting until the clock', self.output)
+        self.clock.side_effect = None
+        self.clock.return_value = SimpleNamespace(stdout='NTP=no\nNTPSynchronized=no\n')
+        with self.assertRaisesRegex(ValueError, 'set-ntp true'):
+            guide.require_clock()
+
+    def test_a_finished_setup_shows_its_state_in_words(self):
+        for report, words in (({'vipPresent': True, 'protection': 'protected'}, ('on this node', 'Protection: active')),
+                              ({'vipPresent': False, 'protection': 'degraded'}, ('belongs on proxy-b', 'needs attention (degraded)'))):
+            self.said.clear()
+            guide.show_status(report, PLAN['nodes'][1])
+            for text in words:
+                self.assertIn(text, self.output)
 
     def test_a_host_without_a_plan_or_pair_gets_the_next_step(self):
         environment = self.folder / '.env'

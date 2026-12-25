@@ -128,6 +128,19 @@ def locked(action, *args, **options):
         return action(*args, **options)
 
 
+def clock_synchronized():
+    result = bootstrap.run('/usr/bin/timedatectl', 'show', '--property=NTP', '--property=NTPSynchronized').stdout.split()
+    if 'NTP=yes' not in result:
+        raise ValueError('Time synchronization is off on this server. Turn it on with: sudo timedatectl set-ntp true')
+    return 'NTPSynchronized=yes' in result
+
+
+def require_clock():
+    """After a restart, such as in the fencing test, the clock needs a moment."""
+    if not clock_synchronized():
+        wait('Waiting until the clock of this server is synchronized. This can take a few minutes after a restart.', clock_synchronized, 600)
+
+
 # Keys that only node B can read
 
 def shared_cipher(private, public, salt):
@@ -270,6 +283,7 @@ def witness():
     confirm(f'Witness {plan["witness"]} for {nodes}. Plan fingerprint {stamp[:16]}.', 'yes')
     if not cluster_setup.PLAN.parent.exists():
         cluster_setup.PLAN.parent.mkdir(mode=0o755)
+    require_clock()
     planning.stage_plan(plan, 'witness')
     say('Installing the package. This can take a few minutes.')
     bootstrap.prepare('witness')
@@ -516,6 +530,7 @@ def matching(plan, role=None):
 
 def bring_up(plan, side, operation, peer):
     """From reserved to active. Both nodes run this at the same time and wait for each other."""
+    require_clock()
     phase = native.load(operation)[3]['phase']
     if phase in ('reserved', 'transport'):
         say('Starting the encrypted connection between the nodes and with the witness.')
@@ -566,12 +581,12 @@ def node(keys=False):
         operation = cluster_setup.protected(native.STATE, private=True)['operation']
         _, topology, folder, current = native.load(operation)
         if current['phase'] == 'active':
-            say('Protected HA is active on this node.')
-            say(json.dumps(native.status(operation), indent=2))
+            show_status(native.status(operation), peer)
             return
     else:
         if cluster.reserved():
             raise ValueError('This node already belongs to a protected cluster.')
+        require_clock()
         native.require_prepared(stamp)
         if not state.get('operation') and enrolled(plan, stamp, {'operation': existing_operation(stamp)}):
             state['operation'] = existing_operation(stamp)
@@ -602,6 +617,15 @@ def node(keys=False):
     bring_up(plan, side, operation, peer)
     discard_keys(folder)
     say('\nProtected HA is active on this node. In the console, Failover protection shows the state of the cluster.')
+
+
+def show_status(report, peer):
+    say('The setup of protected HA is finished on this node.')
+    say('Shared address: ' + ('on this node' if report['vipPresent'] else f'not on this node; it belongs on {peer["name"]}'))
+    if report.get('protection') == 'protected':
+        say('Protection: active. The witness, fencing and the shared address are healthy.')
+    else:
+        say(f'Protection: needs attention ({report.get("protection", "unknown")}). See "Check a stopped or failing VIP" in the guide.')
 
 
 def discard_keys(folder):
