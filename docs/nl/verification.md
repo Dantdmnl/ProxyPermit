@@ -35,6 +35,14 @@ Getest op een server met Ubuntu 24.04 en HTTPS die al 24 keer was bijgewerkt.
 | Teruggaan naar een versie die is opgeruimd | Geweigerd met uitleg; er veranderde niets |
 | Instellingen, regels en accounts na elke stap | Ongewijzigd |
 
+Dezelfde versie is geïnstalleerd op beide nodes van het beveiligde Proxmox-paar:
+
+| Controle | Resultaat |
+| --- | --- |
+| Oude versies opruimen op beide nodes | Op elk 5 versies over; teruggaan naar de vorige versie blijft mogelijk |
+| Verzoeken via het gedeelde adres terwijl A, die het adres had, werd bijgewerkt | 2 van de 1.707 mislukten; 3 seconden onderbreking toen het adres naar B verhuisde |
+| Synchronisatie op B terwijl de regels voor een upgrade vergrendeld zijn | Meldde eerst elke halve minuut een fout; na de correctie wacht de synchronisatie zonder foutmelding |
+
 ## 25 december 2026: filterlijsten, back-ups en andere functies van 1.5 op een server
 
 Getest met ontwikkelversies van 1.5 op een wegwerpserver met Ubuntu 24.04, HTTPS en

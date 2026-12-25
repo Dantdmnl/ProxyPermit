@@ -35,6 +35,14 @@ Tested on an Ubuntu 24.04 server with HTTPS that had been upgraded 24 times befo
 | Go back to a version that was removed | Refused with an explanation; nothing changed |
 | Settings, rules and accounts after each step | Unchanged |
 
+The same build was installed on both nodes of the protected Proxmox pair:
+
+| Check | Result |
+| --- | --- |
+| Remove old versions on both nodes | 5 versions left on each; returning to the previous version stays possible |
+| Requests through the shared address while A, which had it, was upgraded | 2 of 1,707 failed; 3 seconds of interruption while the address moved to B |
+| Synchronization on B while the rules are locked for an upgrade | First reported as failed every half minute; after the correction it waits without an error |
+
 ## 25 December 2026: filter lists, backups and other functions of 1.5 on a server
 
 Tested with development builds of 1.5 on a disposable Ubuntu 24.04 server with HTTPS and
