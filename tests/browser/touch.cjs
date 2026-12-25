@@ -139,7 +139,7 @@ async function check([device, engine, locale, theme], hash, state) {
         assert.equal(await page.locator('#loggingModal').evaluate(dialog => dialog.open), false);
 
         await checkOrder(page, context, engine, app, open, label);
-        for (const url of ['/proxy', '/settings']) { await open(url); await unfold(); await inspect(url); }
+        for (const url of ['/lists', '/proxy', '/settings']) { await open(url); await unfold(); await inspect(url); }
         assert.deepEqual({ layout, errors }, { layout: [], errors: [] }, label);
     } finally {
         if (shots && browser) await browser.contexts()[0]?.pages()[0]?.screenshot({ path: path.join(shots, `${device}-last.png`.replace(/[^\w.]+/g, '-')) }).catch(() => {});

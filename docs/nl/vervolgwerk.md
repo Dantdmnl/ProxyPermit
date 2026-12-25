@@ -6,7 +6,7 @@ Wat komt eraan, en wat heb je eraan? Deze pagina kijkt vooruit. In de
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases) staat wat er al in elke
 versie zit, en in het [verificatierapport](verification.md) wat er is getest.
 
-Bijgewerkt op 24 december 2026, met **v1.4.4** als uitgangspunt. Er zijn geen toegezegde
+Bijgewerkt op 25 december 2026, met **v1.4.4** als uitgangspunt. Er zijn geen toegezegde
 datums en de volgorde kan veranderen.
 
 ## In één oogopslag
@@ -19,7 +19,8 @@ datums en de volgorde kan veranderen.
 | [Auditregels naar een ander systeem sturen](#versie-15-aansluiten-op-je-organisatie) | Als volgende |
 | [Beveiligde HA](#beveiligde-ha) | Experimenteel |
 | [Geplande back-ups en meer instellingen in de console](#back-ups-en-instellingen) | Gepland |
-| [Abonneren op filterlijsten](#geabonneerde-filterlijsten) | Ontwerp klaar, wacht op een besluit |
+| [Abonneren op filterlijsten](#geabonneerde-filterlijsten) | Gebouwd, gepland voor 1.5 |
+| [Van http:// naar https://](#versie-15-aansluiten-op-je-organisatie) | Gepland voor 1.5 |
 | [Accounts tussen nodes synchroniseren](#later-te-onderzoeken) | In onderzoek |
 
 ## Versie 1.5: aansluiten op je organisatie
@@ -32,6 +33,8 @@ datums en de volgorde kan veranderen.
   Connect ondersteunt. Groepen bepalen wie welke rol krijgt.
 - **RADIUS:** log in via je eigen RADIUS-server, met een tweede server als reserve.
 - **Bewaking:** laat Prometheus de status van de proxy, certificaten en HA uitlezen.
+- **Van http:// naar https://:** stuur bezoekers die een adres zonder `https` intypen door naar het beveiligde adres.
+  Deze optie staat straks standaard uit en moet nog worden gebouwd.
 - **Auditregels elders:** stuur het auditlog naar een centraal logsysteem. Dit onderdeel
   moet nog worden gebouwd.
 
@@ -75,6 +78,8 @@ systemen die je organisatie al gebruikt. Gepland voor versie 1.5, in deze volgor
 - [x] **Aanmelden met je bedrijfsaccount:** [aanmelden via OpenID Connect](beheer.md#aanmelden-met-een-bedrijfsaccount), bijvoorbeeld Microsoft Entra ID, met rollen uit de directory. Een lokaal herstelaccount blijft beschikbaar.
 - [x] **RADIUS:** [aanmelden via een RADIUS-server](beheer.md#aanmelden-via-radius) zoals Microsoft NPS of FreeRADIUS, in te stellen en te testen in de console.
 - [x] **Monitoring:** [alleen-lezen meetwaarden](beheer.md#bewaken-met-prometheus) voor Prometheus en vergelijkbare systemen.
+- [x] **Filterlijsten:** [abonneer je op domeinlijsten](filterlijsten.md) die anderen bijhouden.
+- [ ] **Van http:// naar https://:** een optionele dienst die bezoekers alleen naar het beveiligde adres stuurt.
 - [ ] **Auditlog doorsturen:** auditgebeurtenissen naar een centrale logserver of SIEM sturen.
 
 ## Geabonneerde filterlijsten
@@ -83,12 +88,9 @@ systemen die je organisatie al gebruikt. Gepland voor versie 1.5, in deze volgor
 Home of Pi-hole. ProxyPermit ververst ze, houdt je eigen regels gescheiden en laat je
 domeinen uitsluiten.
 
-Er is nog niets gebouwd. Uit metingen blijkt dat Tinyproxy ongeveer 20.000 geïmporteerde
-domeinen goed aankan; voor veel grotere lijsten is een tweede engine op basis van Squid in
-beeld. Lees het [onderzoek en ontwerp](filterlijsten.md).
-
-Tot die tijd kun je [een lijst importeren](werkinstructie.md#regels-importeren-of-exporteren)
-met één domein per regel.
+Dit is gebouwd en gepland voor 1.5. De [handleiding](filterlijsten.md) legt uit hoe het werkt en wat je beschermt tegen een
+slechte lijst. Tinyproxy kan ongeveer 20.000 domeinen goed aan. Voor veel grotere lijsten is een tweede engine op basis van
+[Squid](filterlijsten.md#squid-als-optionele-engine) in beeld.
 
 ## Later te onderzoeken
 

@@ -2340,5 +2340,7 @@
   "The proxy will allow the added domains.": "De proxy laat de toegevoegde domeinen toe.",
   "The proxy will block the added domains.": "De proxy blokkeert de toegevoegde domeinen.",
   "Removed domains are blocked, unless another rule allows them.": "Verwijderde domeinen worden geblokkeerd, tenzij een andere regel ze toestaat.",
-  "Removed domains can be reached again, unless another rule blocks them.": "Verwijderde domeinen zijn weer bereikbaar, tenzij een andere regel ze blokkeert."
+  "Removed domains can be reached again, unless another rule blocks them.": "Verwijderde domeinen zijn weer bereikbaar, tenzij een andere regel ze blokkeert.",
+  "Manage the filter lists on node A. This node uses the same rules.": "Beheer de filterlijsten op node A. Deze node gebruikt dezelfde regels.",
+  "Rules from the filter lists of another node are still active. Save the options to remove them, or add your own lists.": "Er zijn nog regels uit de filterlijsten van een andere node actief. Sla de opties op om ze te verwijderen, of voeg eigen lijsten toe."
 }

@@ -242,6 +242,22 @@ class ListsWebTests(unittest.TestCase):
             self.later('ads1.example\nads2.example\n')
             self.assertEqual(self.content(), before)
 
+    def test_rules_from_another_node_stay_until_someone_decides(self):
+        self.rules.write_text(lists.join(OWN, lists.block({'ads.example': 'tree'})), encoding='utf-8', newline='')
+        before = self.content()
+        # B manages the rules while A is off. The lists still belong to A.
+        with patch.dict(os.environ, PROXYPERMIT_HA_NODE='b'), patch('app.web.proxy.managed_ha', return_value=True), \
+                patch('app.web.proxy.policy_obstacle', return_value=None):
+            self.assertEqual((self.get()['locked'], self.get()['problem']), (True, web.NODE_A))
+            self.post('/exclusions', 409, action='add', name='x.example', revision=self.get()['revision'])
+            self.later()
+        self.assertEqual(self.content(), before)
+        # The node continues alone, without lists of its own.
+        self.later()
+        self.assertEqual((self.content(), self.get()['problem']), (before, web.FOREIGN))
+        self.post('/sources', action='options', limit=20000, night=True, revision=self.get()['revision'])
+        self.assertEqual((self.content(), self.get()['problem']), (OWN, None))
+
     def test_a_pending_draft_is_not_overwritten(self):
         self.add()
         before = self.content()

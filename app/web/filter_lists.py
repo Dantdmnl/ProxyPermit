@@ -1,6 +1,7 @@
 """Subscribed filter lists: their page, review and safe application to the proxy."""
 import hashlib
 import json
+import os
 import secrets
 import time
 from urllib.parse import urlsplit
@@ -19,12 +20,17 @@ SAMPLE = 200
 KIND = {'allowlist': 'allow', 'blocklist': 'block'}
 MODE_CHANGE = 'Subscribed lists are active, and their rules would get the opposite meaning. Turn them off under Filter lists first.'
 
+NODE_A = 'Manage the filter lists on node A. This node uses the same rules.'
+FOREIGN = 'Rules from the filter lists of another node are still active. Save the options to remove them, or add your own lists.'
 LEGACY = 'Filter lists need a single node or a cluster with managed synchronization.'
 
 
 def obstacle():
     """Why lists cannot be managed on this node now, or None."""
-    return LEGACY if proxy.ha_enabled() and not proxy.managed_ha() else proxy.policy_obstacle()
+    if proxy.ha_enabled() and not proxy.managed_ha():
+        return LEGACY
+    # Node A has the lists. Also while B manages the rules for a while, applying the lists of B would remove those of A.
+    return proxy.policy_obstacle() or (NODE_A if proxy.managed_ha() and os.getenv('PROXYPERMIT_HA_NODE') == 'b' else None)
 
 
 def mode_conflict(manager, config, proposed):
@@ -191,6 +197,7 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
                 conflicts = sources.combine(kind, settings)[1]['conflicts']
             except ListError as error:
                 limit_error = str(error)
+        foreign = FOREIGN if not sources.settings_path.exists() and lists.generated_part(manager.current_content()) else None
         items = []
         for source in settings['sources']:
             latest = state['sources'].get(source['id'], {})
@@ -199,7 +206,7 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
                               count=len(versions['accepted'] or {}), previous=versions['previous'] is not None, used=source['kind'] == kind,
                               **{key: latest.get(key) for key in ('checked', 'changed', 'error', 'skipped', 'waiting')}))
         return jsonify(sources=items, exclusions=settings['exclusions'], limit=settings['limit'], night=settings['night'], revision=revision(settings), conflicts=conflicts,
-                       mode=mode, problem=obstacle() or problem or limit_error, applied=state['applied'], locked=bool(obstacle()),
+                       mode=mode, problem=obstacle() or problem or limit_error or foreign, applied=state['applied'], locked=bool(obstacle()),
                        admin=permitted('admin'), **extra)
 
     @routes.get('/lists')

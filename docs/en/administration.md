@@ -168,6 +168,7 @@ daily reminder while it lasts, and one when it is over.
 | Subject | You get a message when |
 | --- | --- |
 | Proxy, console and disk space | Tinyproxy does not answer or the console is not running for two checks in a row, or less than 5% of the disk is free |
+| Filter lists (with the subject above) | a new version waits for you, a list could not be refreshed for a day, or the lists could not be applied |
 | High availability | failover protection is incomplete, no standby node is available, or the nodes do not exchange policy |
 | Expiring certificates | the certificate for management HTTPS or internal HA, or the fencing credential, expires soon (weekly reminder) |
 | Blocked sign-ins | sign-in is blocked after repeated failures; at most one message per hour while it continues |
@@ -337,6 +338,7 @@ measurements only, not to rules, logs or settings.
 | `proxypermit_tinyproxy_denied_connections_total` | Requests blocked by the filter or the access list |
 | `proxypermit_tinyproxy_open_connections` | Connections that are open now |
 | `proxypermit_filter_rules`, `proxypermit_filter_changed_timestamp_seconds` | Number of rules and the last change |
+| `proxypermit_filter_list_domains` | Active domains from [filter lists](filter-lists.md) |
 | `proxypermit_certificate_expires_timestamp_seconds` | End of the console certificate and the internal HA certificate |
 | `proxypermit_disk_free_ratio` | Free part of the disk, from 0 to 1 |
 | `proxypermit_virtual_ip_active` | 1 on the node that has the virtual IP address |
@@ -380,6 +382,7 @@ with the configuration of this node:
 | Part | In the file | Restored from the console |
 | --- | --- | --- |
 | Filter rules | The complete list with descriptions | Yes |
+| Filter lists | The addresses, options and exclusions, not the domains. A new list waits for your review again | Yes |
 | Proxy configuration | Limits, access rules, filter mode, upstreams and logging. Proxy passwords only in an encrypted backup | Yes |
 | House style | Name, logo, colour and sign-in text | Yes |
 | Notifications | Encrypted backup only, with the mail password and webhook address | Yes |
@@ -389,7 +392,8 @@ with the configuration of this node:
 **Encrypted with a passphrase** protects the whole file with a passphrase of at least 12
 characters (scrypt and AES-256-GCM). Store the passphrase separately: without it,
 nobody can open the file. **Readable text** never holds accounts or passwords, but
-anyone with the file can read the rest, such as your filter rules and network ranges.
+anyone with the file can read the rest, such as your filter rules and network ranges. If the
+address of a filter list contains a question mark, it may hold a key and needs an encrypted file.
 
 Clear a part under **Contents** to leave it out, for example **Filter rules** when you
 only want to copy the settings to another server. The name of such a file ends in
