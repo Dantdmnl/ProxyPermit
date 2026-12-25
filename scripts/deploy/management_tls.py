@@ -302,6 +302,14 @@ def assets(base):
             f'[Unit]\nRequires={RECOVER}\nAfter={RECOVER}\n')}
 
 
+def missing_services(values, current):
+    """The renewal and recovery files of a certificate in use, when they went with a removed console."""
+    profile = load_profile() if (FOLDER / 'profile.json').is_file() else None
+    if not profile or values.get('MANAGER_CERT') != str(FOLDER / profile['generation'] / 'cert.pem'):
+        return {}
+    return {path: content for path, content in assets(current).items() if not path.exists() and not path.is_symlink()}
+
+
 def audit(event, operation, base):
     uid = operation['actor']
     attribution = ['--requested-by=' + operation['requestedBy'], '--request-id=' + operation['requestId']] if operation.get('requestedBy') else []

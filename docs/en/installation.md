@@ -292,9 +292,12 @@ sudo bash install.sh --uninstall --apply
 ```
 
 This removes the console only. The proxy keeps running with its rules, and your configuration,
-accounts, logs, releases and backups stay. Use the backup name to
-[bring the console back](#restore-from-a-backup). For two servers,
+accounts, logs, releases and backups stay. For two servers,
 [retire the node](#retire-an-ha-node) first.
+
+To use the console again, run `sudo bash install.sh --apply` without other options. It keeps the same
+address, certificate, accounts and settings. You can also use the backup name to
+[bring back the removed version](#restore-from-a-backup).
 
 **Remove all data as well** with `--purge`. Export what you want to keep first:
 
