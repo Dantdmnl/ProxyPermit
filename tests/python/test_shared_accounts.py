@@ -1,5 +1,6 @@
 """Two consoles: node A offers its accounts and node B uses them without losing its own."""
 import json
+import logging
 import os
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ from unittest.mock import patch
 from werkzeug.security import generate_password_hash
 
 from app.core import accounts as store, shared_accounts as sharing
+from app.core.files import LockTimeout
 from app.runtime import ha_reconcile, ha_wsgi
 from app.web import ha_replication as replication, manager as main
 
@@ -189,6 +191,20 @@ class SharedAccountsTests(unittest.TestCase):
         with patch.dict(main.app.extensions, ha_policy_reconcile=lambda: None, receive_accounts=lambda: (_ for _ in ()).throw(OSError('full'))):
             self.assertEqual(ha_reconcile.main(), 0)
         self.assertEqual(order, ['rules', 'accounts'])
+
+    def test_waiting_for_an_upgrade_is_not_a_failure(self):
+        self.addCleanup(logging.disable, logging.root.manager.disable)
+        logging.disable(logging.NOTSET)
+        def refuse(error):
+            def step():
+                raise error
+            return step
+        for error, code, level in ((LockTimeout('busy'), 0, 'INFO'), (TimeoutError('slow'), 1, 'WARNING'), (OSError('down'), 1, 'WARNING')):
+            with self.subTest(error=error), patch.dict(main.app.extensions, ha_policy_reconcile=refuse(error)), \
+                    self.assertLogs(main.app.logger, 'INFO') as log:
+                self.assertEqual(ha_reconcile.reconcile_policy(), code)
+                self.assertEqual(log.records[0].levelname, level)
+                self.assertNotIn(str(error), log.output[0])
 
     def test_records_hold_names_and_never_secrets(self):
         self.save('a', True)
