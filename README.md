@@ -38,17 +38,20 @@ use](https://dantdmnl.github.io/ProxyPermit/en/user-guide/).*
 
 - **Decide who goes where:** choose which networks may use the proxy and which
   destinations they may reach, with an allowlist or a blocklist. Import and export rules,
-  and check whether an address is allowed.
+  subscribe to lists that others maintain, and check whether an address is allowed.
 - **Change settings safely:** prepare a draft, see what changes, then activate it. If
   Tinyproxy does not accept it, the previous configuration returns.
 - **See and undo changes:** the history shows who changed which rules, and brings back an
   earlier version.
 - **Work with several people:** give each person their own account with the role monitor,
-  proxy manager or system administrator, with optional two-factor authentication (2FA).
+  proxy manager or system administrator, with optional two-factor authentication (2FA), or
+  let them sign in with a company account or through RADIUS.
 - **Follow what happens:** search live and stored logs, and see who signed in and from
   which address.
-- **Maintain it from the browser:** install signed updates, back up and restore a node,
-  manage HTTPS, and use your own name, logo and colour.
+- **Connect it to your systems:** receive notifications by e-mail or chat, let Prometheus
+  follow the node, and send the audit log to a central log server.
+- **Maintain it from the browser:** install signed updates, make backups by hand or at a
+  fixed time, manage HTTPS, and use your own name, logo and colour.
 
 Tinyproxy sees the host name of an HTTPS connection, not the page inside it. A rule can
 therefore allow or block a website, but not one page of it. See
@@ -61,8 +64,8 @@ therefore allow or block a website, but not one page of it. See
 | Standalone | One Linux server runs the proxy and the console. |
 | High availability (HA) | Two servers share one proxy address. If one fails, the other takes over. You change the rules on node A; node B receives them automatically over a secure connection. |
 
-Accounts, passwords and 2FA belong to one node and are not copied. After a takeover, sign
-in with your account on the other node.
+Each node has its own accounts, unless you let node B
+[use the accounts of node A](docs/en/high-availability.md#use-the-same-accounts-on-both-nodes).
 
 > [!IMPORTANT]
 > Ordinary HA uses Keepalived. If the network between the two servers fails, both can use
