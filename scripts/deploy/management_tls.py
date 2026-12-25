@@ -4,6 +4,7 @@ Only the management service restarts. Native proxy policy, VIP ownership and the
 internal HA certificate/pin are outside this module's write set.
 """
 import argparse
+from contextlib import ExitStack
 import hashlib
 import http.client
 import ipaddress
@@ -19,7 +20,7 @@ import sys
 import time
 
 from app.core import tls_policy
-from app.core.files import file_lock, sync_directory
+from app.core.files import LockTimeout, file_lock, sync_directory
 from app.core.tinyproxy import ConfigError, atomic_write
 from scripts.deploy import install as deploy
 
@@ -475,7 +476,16 @@ def main(argv=None):
         directory(FOLDER, gid)
         if args.action == 'recover' and not (FOLDER / 'operation.json').exists() and not (FOLDER / 'operation.json').is_symlink():
             return 0
-        with deploy.maintenance_lock(), file_lock(FOLDER / 'maintenance.lock'):
+        with ExitStack() as locks:
+            try:
+                locks.enter_context(deploy.maintenance_lock())
+                locks.enter_context(file_lock(FOLDER / 'maintenance.lock'))
+            except LockTimeout:
+                if args.action != 'renew' or args.force:
+                    raise ConfigError('Other maintenance is still running. Try again when it is finished.') from None
+                # Renewal starts 30 days before the end, so waiting a day does no harm.
+                print('Other maintenance is running, such as an installation. The next daily check looks at the certificate again.')
+                return 0
             if args.action == 'recover':
                 recover(base, args.files_only)
                 return 0

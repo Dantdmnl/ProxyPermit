@@ -1,5 +1,8 @@
 """Management TLS trust, renewal and interrupted activation use isolated root fixtures."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -10,6 +13,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from app.core.files import file_lock
 from app.core.tinyproxy import ConfigError
 from app.core import management_tls as public_tls
 from scripts.deploy import management_tls as tls
@@ -38,6 +42,29 @@ class ManagementNamesTests(unittest.TestCase):
         for bind in ('unix:/run/example.sock', '127.0.0.1:1,127.0.0.1:2', 'localhost:0'):
             with self.assertRaises(ConfigError):
                 tls.endpoint({'APP_BIND': bind})
+
+
+class BusyMaintenanceTests(unittest.TestCase):
+    def test_daily_renewal_steps_aside_for_an_installation(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.multiple(tls.deploy, require_linux_root=lambda _: None, require_trusted_path=lambda *_, **__: None,
+                               manager_values=lambda *_: {}, service_ownership=lambda: (0, 0, 0),
+                               maintenance_lock=lambda: file_lock(Path(folder) / 'install.lock', timeout=0)), \
+                patch.multiple(tls, FOLDER=Path(folder), protected=lambda _: None, endpoint=lambda _: ('127.0.0.1', 1),
+                               directory=lambda *_: None, load_profile=lambda: None):
+            def busy(*arguments):
+                with ThreadPoolExecutor(max_workers=1) as other, file_lock(Path(folder) / 'install.lock'):
+                    return other.submit(tls.main, [*arguments, '--apply']).result()
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(busy('renew'), 0)
+            self.assertIn('next daily check', output.getvalue())
+            with redirect_stderr(io.StringIO()) as output:
+                self.assertEqual(busy('renew', '--force'), 1)
+                self.assertEqual(busy('enable', '--ip', '192.0.2.1'), 1)
+            self.assertEqual(output.getvalue().count('Other maintenance is still running'), 2)
+            # Without other maintenance, a real problem is still reported.
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(tls.main(['renew', '--apply']), 1)
 
 
 @unittest.skipUnless(os.name == 'posix' and getattr(os, 'geteuid', lambda: -1)() == 0, 'Root-owned OpenSSL fixtures')
