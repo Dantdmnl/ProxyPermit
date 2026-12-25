@@ -1,0 +1,71 @@
+<section class="card settings-panel settings-info-panel" id="updates" aria-labelledby="updates-title"
+         data-current="{{ _('Je gebruikt de nieuwste release.') }}" data-newer="{{ _('Versie {0} is beschikbaar. Lees eerst de release notes.') }}"
+         data-disabled="{{ _('The daily check is off. Choose Update server to turn it on.') }}" data-invalid="{{ _('The saved address is not valid, so there is no check. Choose Update server to correct it.') }}"
+         data-unreachable="{{ _('De releasebron was niet bereikbaar. ProxyPermit probeert het over een uur opnieuw.') }}"
+         data-invalid-response="{{ _('De releasebron gaf geen bruikbare release terug.') }}" data-failed="{{ _('Controleren lukte niet. Probeer het later opnieuw.') }}">
+    <header><div><h2 id="updates-title">{{ _('Updates') }}</h2>
+        <p>{{ _('ProxyPermit controleert dagelijks of er een nieuwere release is. Er wordt niets geïnstalleerd totdat jij dat start.') }}</p></div>
+        <div class="settings-header-actions">
+            <button type="button" class="button button-secondary" id="updateSourceButton" aria-haspopup="dialog" disabled>{{ _('Update server') }}</button>
+            <button type="button" class="button button-secondary" id="updateCheckButton">{{ _('Nu controleren') }}</button></div></header>
+    <dl class="settings-facts">
+        <div><dt>{{ _('Geïnstalleerde versie') }}</dt><dd><code>{{ app_version }}</code></dd></div>
+        <div><dt>{{ _('Nieuwste release') }}</dt><dd id="updateLatest">—</dd></div>
+        <div><dt>{{ _('Releasebron') }}</dt><dd id="updateSource">—</dd></div>
+        <div><dt>{{ _('Laatst gecontroleerd') }}</dt><dd id="updateChecked">—</dd></div>
+    </dl>
+    <div class="settings-panel-note"><p id="updateMessage" role="status"></p>
+        <a class="settings-info-link" id="updateNotes" target="_blank" rel="noopener noreferrer" hidden>{{ _('Release notes') }} <span aria-hidden="true">↗</span></a>
+    </div>
+    <dialog id="updateSourceDialog" class="workspace-dialog credential-dialog" aria-labelledby="updateSourceTitle">
+        <form id="updateSourceForm" class="workspace-panel">
+            <header class="workspace-dialog-header"><h3 id="updateSourceTitle">{{ _('Update server') }}</h3></header>
+            <div class="workspace-dialog-body">
+                {% if ha_enabled %}<p>{{ _('This applies to this node only. Set it on the other node as well.') }}</p>{% endif %}
+                <label class="choice-line"><input type="checkbox" name="enabled"> {{ _('Check daily for a new release') }}</label>
+                <fieldset class="choice-cards"><legend>{{ _('Get releases from') }}</legend>
+                    <label><input type="radio" name="kind" value="official"> <span><strong>{{ _('The official project') }}</strong>
+                        <small>{{ _('ProxyPermit on GitHub.') }}</small></span></label>
+                    <label><input type="radio" name="kind" value="other"> <span><strong>{{ _('Another server') }}</strong>
+                        <small>{{ _('GitHub, Gitea or Forgejo, for example a copy in your own network.') }}</small></span></label>
+                </fieldset>
+                <label id="updateSourceAddress">{{ _('Address of the repository') }}
+                    <input type="text" name="source" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" placeholder="https://git.example.com/team/proxypermit" aria-describedby="updateSourceHelp" required></label>
+                <p id="updateSourceHelp" class="help-text">{{ _('The address is tested before it is saved. The console only installs releases that are signed with a key this version trusts.') }}</p>
+                <p id="updateSourceError" role="alert"></p>
+            </div>
+            <footer class="workspace-dialog-footer">
+                <button type="button" id="updateSourceCancel" class="button-secondary">{{ _('Annuleren') }}</button>
+                <button type="submit" class="button button-primary">{{ _('Opslaan') }}</button>
+            </footer>
+        </form>
+    </dialog>
+    <div id="updateInstall" class="update-install" data-version="{{ app_version }}" data-csrf="{{ csrf }}" hidden>
+        <h3>{{ _('Update from the console') }}</h3>
+        <p id="updateInstallMessage" role="status" aria-live="polite"></p>
+        <div class="settings-actions">
+            <button type="button" class="button button-primary" id="updateVerify" hidden>{{ _('Download and verify') }}</button>
+            <button type="button" class="button button-primary" id="updateReview" aria-haspopup="dialog" hidden>{{ _('Review and install') }}</button>
+            <button type="button" class="button button-primary" id="updateReload" hidden>{{ _('Reload page') }}</button>
+        </div>
+        <dialog id="updateDialog" class="workspace-dialog credential-dialog" aria-labelledby="updateDialogTitle">
+            <form id="updateForm" class="workspace-panel">
+                <header class="workspace-dialog-header"><h3 id="updateDialogTitle">{{ _('Install update') }}</h3></header>
+                <div class="workspace-dialog-body">
+                    <p id="updateDialogSummary"></p>
+                    <p>{{ _('The console restarts and is unavailable for a moment. The proxy can also restart briefly. If the installation fails, the installer restores the previous version.') }}</p>
+                    {% if ha_enabled %}<p>{{ _('Only this node is updated. Update the other node separately.') }}</p>{% endif %}
+                    <p>{{ _('Signed with key') }}: <code id="updateSigner"></code></p>
+                    <details><summary>{{ _('Installer plan') }}</summary><ul id="updateSteps" lang="en"></ul></details>
+                    <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+                    {% if accounts.get(actor, {}).get('totp_secret') %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
+                    <p id="updateError" role="alert"></p>
+                </div>
+                <footer class="workspace-dialog-footer">
+                    <button type="button" id="updateCancel" class="button-secondary">{{ _('Annuleren') }}</button>
+                    <button type="submit" class="button button-primary">{{ _('Install update') }}</button>
+                </footer>
+            </form>
+        </dialog>
+    </div>
+</section>

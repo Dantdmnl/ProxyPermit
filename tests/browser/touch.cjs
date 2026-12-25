@@ -140,6 +140,13 @@ async function check([device, engine, locale, theme], hash, state) {
 
         await checkOrder(page, context, engine, app, open, label);
         for (const url of ['/lists', '/proxy', '/settings']) { await open(url); await unfold(); await inspect(url); }
+        for (const link of await page.locator('.settings-menu a').all()) {
+            await link.tap();
+            await page.waitForFunction(() => document.querySelector('.settings-menu [aria-current]').hash === location.hash);
+            for (const button of await page.locator('[data-setup][aria-expanded]:visible').all()) await button.tap();
+            await unfold();
+            await inspect(`/settings${new URL(page.url()).hash}`);
+        }
         assert.deepEqual({ layout, errors }, { layout: [], errors: [] }, label);
     } finally {
         if (shots && browser) await browser.contexts()[0]?.pages()[0]?.screenshot({ path: path.join(shots, `${device}-last.png`.replace(/[^\w.]+/g, '-')) }).catch(() => {});

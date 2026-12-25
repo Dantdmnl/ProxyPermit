@@ -7,6 +7,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { group, openGroup, openForm, press, confirm } = require('./settings-page.cjs');
 const root = path.resolve(__dirname, '../..');
 const python = process.env.PP_TEST_PYTHON || path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 const password = 'isolated HA browser passphrase';
@@ -124,8 +125,8 @@ async function checkPolicyWriter(page, base, setNode) {
 
 // Accounts of node A on node B, with the real settings of both roles.
 async function checkSharedAccounts(page, base, setNode, file) {
-    const card = page.locator('#shared-accounts'), state = page.locator('#sharingState'), save = page.locator('#sharingSave');
-    const field = card.locator('input[name=password]'), row = page.locator('.settings-accounts li', { hasText: 'from-a' });
+    const card = page.locator('#shared-accounts'), state = page.locator('#sharingState'), button = card.locator('[data-setup]');
+    const row = page.locator('.settings-accounts li', { hasText: 'from-a' });
     const accounts = () => JSON.parse(readFileSync(file('accounts.json'), 'utf8'));
     const now = Math.floor(Date.now() / 1000);
     for (const [locale, words] of Object.entries({
@@ -136,12 +137,12 @@ async function checkSharedAccounts(page, base, setNode, file) {
             setNode(node);
             change?.();
             await page.setViewportSize({ width: 1440, height: 900 });
-            await page.goto(`${base}/settings?lang=${locale}`);
+            await openGroup(page, base, locale, 'shared-accounts');
         };
-        const submit = async () => { await field.fill(password); await page.keyboard.press('Enter'); };
+        const submit = async () => { await press(page, 'shared-accounts'); await confirm(page, password); };
         await open('a');
         await state.filter({ hasText: words.off }).waitFor();
-        assert.equal(await save.textContent(), words.start);
+        assert.equal(await button.textContent(), words.start);
         await submit();
         await state.filter({ hasText: words.on }).waitFor();
         assert.equal(await page.locator('#sharingKeep').count(), 0);
@@ -171,9 +172,10 @@ async function checkSharedAccounts(page, base, setNode, file) {
             if (process.env.PP_SHARING_SHOTS) await card.screenshot({ path: `${process.env.PP_SHARING_SHOTS}/s-${locale}-${theme}-${width}.png` });
         }
         const keep = locale === 'nl';
+        await openForm(page, 'shared-accounts');
         if (keep) await page.locator('#sharingKeep').click();
-        assert.equal(await save.textContent(), words.stop);
-        await submit();
+        await page.locator('#sharingSave').filter({ hasText: words.stop }).click();
+        await confirm(page, password);
         await page.waitForURL(url => url.hash === '#shared-accounts');
         await state.filter({ hasText: words.off }).waitFor();
         assert.deepEqual([Boolean(accounts()['from-a']), accounts()['from-a']?.shared], [keep, undefined]);
@@ -290,7 +292,7 @@ async function main() {
                 for (const width of [360, 1440]) {
                     seed();
                     await page.setViewportSize({ width, height: 740 });
-                    await page.goto(base + '/settings?lang=' + language);
+                    await openGroup(page, base, language, 'availability');
                     assert.equal(await page.locator('#ha-management-node').textContent(), 'Node A · Lab West');
                     await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
                     await page.locator('#cluster-preparation > summary').click();
@@ -349,7 +351,7 @@ async function main() {
                         await page.locator('#cluster-plan-feedback[data-error]').waitFor();
                         await link.waitFor({ state: 'hidden' });
                     }
-                    await page.locator('#management-tls-title').filter({ hasText: language === 'en' ? 'Management HTTPS' : 'HTTPS voor beheer' }).waitFor();
+                    assert.equal(await page.locator('#management-tls-title').textContent(), language === 'en' ? 'Management HTTPS' : 'HTTPS voor beheer');
                     assert.equal(await page.locator('.management-tls-fingerprint').first().textContent(), 'c'.repeat(64));
                     const button = page.locator('[data-ha-policy="rotate-key"]');
                     await button.waitFor();
@@ -393,6 +395,7 @@ async function main() {
                     await page.keyboard.press('Escape');
                     await revocation.waitFor({ state: 'hidden' });
                     await page.waitForFunction(() => document.querySelector('#ha-disconnect-form [name="password"]').value === '');
+                    await group(page, 'console');
                     await page.locator('#https-renew').waitFor({ state: 'visible' });
                     await page.locator('#https-renew').click();
                     const httpsDialog = page.locator('#https-dialog');
@@ -413,7 +416,7 @@ async function main() {
         }
         await page.setViewportSize({ width: 1440, height: 900 });
         readinessLifetime = 1;
-        await page.goto(base + '/settings?lang=en');
+        await openGroup(page, base, 'en', 'availability');
         await page.locator('#cluster-preparation > summary').click();
         await page.locator('#cluster-platform').selectOption('proxmox');
         await page.locator('#cluster-readiness-message').filter({ hasText: 'OS prerequisite checks are unavailable or expired.' }).waitFor();
@@ -431,7 +434,7 @@ async function main() {
             ['en', 'Policy synchronization paused for recovery on this node.', 'Policy synchronized.'],
             ['nl', 'Beleidssynchronisatie wacht op herstel op deze node.', 'Beleid gesynchroniseerd.']
         ]) {
-            await page.goto(base + '/settings?lang=' + language);
+            await openGroup(page, base, language, 'availability');
             const status = page.locator('#ha-policy-status');
             await status.filter({ hasText: reason }).waitFor();
             assert.equal(await status.getAttribute('data-state'), 'pending');
@@ -454,7 +457,7 @@ async function main() {
             ['nl', 'Verloopt binnen 30 dagen. Vernieuw het op A.', 'Het interne HA-certificaat is verlopen. Vervang het op A om de synchronisatie te hervatten.']
         ]) {
             validity = { state: 'expiring', expires: now + 86400 };
-            await page.goto(base + '/settings?lang=' + language);
+            await openGroup(page, base, language, 'availability');
             await page.locator('#ha-certificate-note').filter({ hasText: warning }).waitFor();
             assert.equal(await page.locator('#ha-policy-status').getAttribute('data-state'), 'synchronized');
             validity = { state: 'expired', expires: now - 60 };
@@ -468,7 +471,7 @@ async function main() {
         }
         await page.unroute('**/api/proxy/ha-replication/status', withValidity);
         rmSync(syncStatus);
-        await page.goto(base + '/settings?lang=nl');
+        await openGroup(page, base, 'nl', 'console');
         await page.locator('#https-renew').click();
         const httpsForm = page.locator('#https-form');
         await httpsForm.locator('[name="password"]').fill('incorrect');
@@ -478,6 +481,7 @@ async function main() {
         await httpsForm.locator('[type="submit"]').click();
         await page.locator('#https-dialog').waitFor({ state: 'hidden' });
         await page.locator('#https-feedback').filter({ hasText: 'Het HTTPS-onderhoud is afgerond.' }).waitFor();
+        await group(page, 'availability');
         await page.locator('[data-ha-policy="rotate-key"]').click();
         const form = page.locator('#ha-key-form');
         await form.locator('[name="password"]').fill('incorrect');
@@ -528,7 +532,7 @@ async function main() {
             ['en', 'Witness connection not confirmed'],
             ['nl', 'Verbinding met de witness niet bevestigd']
         ]) {
-            await page.goto(base + '/settings?lang=' + language);
+            await openGroup(page, base, language, 'availability');
             const protection = page.locator('#ha-protection-status');
             await protection.filter({ hasText: reason }).waitFor();
             assert.ok((await protection.textContent()).includes(language === 'en'
@@ -537,7 +541,7 @@ async function main() {
                 ? 'Proxy service is running' : 'Proxyservice draait' }).waitFor();
             assert.equal(await page.locator('#ha-protection-checked').getAttribute('datetime'),
                 new Date(checked * 1000).toISOString());
-            assert.ok(await page.locator('#diagnostics-title').isVisible());
+            assert.equal(await page.locator('#diagnostics-title').count(), 1);
             assert.ok(!(await protection.textContent()).includes(language === 'en' ? 'No cluster quorum' : 'Geen quorum in het cluster'));
         }
         await page.unroute('**/api/status');
@@ -549,7 +553,7 @@ async function main() {
             ['en', 'Waiting for both proxy nodes to see each other before quorum can form'],
             ['nl', 'Quorum kan pas ontstaan zodra beide proxynodes elkaar hebben bereikt']
         ]) {
-            await page.goto(base + '/settings?lang=' + language);
+            await openGroup(page, base, language, 'availability');
             await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor();
         }
         const diagnostics = await (await page.request.get(base + '/api/settings/diagnostics')).json();
@@ -560,7 +564,7 @@ async function main() {
             ['en', 'Pacemaker controller status is unavailable'],
             ['nl', 'De status van de Pacemaker-controller is niet beschikbaar']
         ]) {
-            await page.goto(base + '/settings?lang=' + language);
+            await openGroup(page, base, language, 'availability');
             await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor();
             await page.locator('#ha-protection-checked').waitFor();
         }
@@ -574,7 +578,7 @@ async function main() {
             ['en', 'Local Proxmox fencing credential expired'],
             ['nl', 'Lokale Proxmox-fencingtoken verlopen']
         ]) {
-            await page.goto(base + '/settings?lang=' + language);
+            await openGroup(page, base, language, 'availability');
             await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor();
         }
         writeFileSync(file('cluster-status.json'), JSON.stringify({
@@ -585,7 +589,7 @@ async function main() {
             ['en', 'Local Proxmox fencing credential expires within 7 days. Have it renewed.'],
             ['nl', 'Lokale Proxmox-fencingtoken verloopt binnen 7 dagen. Laat hem vernieuwen.']
         ]) {
-            await page.goto(base + '/settings?lang=' + language);
+            await openGroup(page, base, language, 'availability');
             await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor();
         }
         writeFileSync(file('cluster-status.json'), JSON.stringify({
@@ -596,14 +600,14 @@ async function main() {
             ['en', 'No standby available: the other node is offline. Failover is not possible until it rejoins.'],
             ['nl', 'Geen standby beschikbaar: de andere node is offline. Failover is pas weer mogelijk als die terug in het cluster is.']
         ]) {
-            await page.goto(base + '/settings?lang=' + language);
+            await openGroup(page, base, language, 'availability');
             await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor();
         }
         writeFileSync(file('cluster-status.json'), JSON.stringify({
             state: 'protected', validFor: 20, owners: 1, quorate: true, witnessConnected: true,
             fencingConfigured: true, fencingReady: true, policySafe: true, standby: 'available'
         }));
-        await page.goto(base + '/settings?lang=nl');
+        await openGroup(page, base, 'nl', 'availability');
         await page.locator('#ha-protection-status').filter({ hasText: 'Quorum bevestigd; fencing ingesteld' }).waitFor();
         assert.ok(!(await page.locator('#ha-protection-status').textContent()).includes('Geen standby'));
         writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'unsafe', validFor: 20 }));
@@ -716,7 +720,7 @@ async function main() {
         assert.equal((await proxyManager.request.post(base + '/api/settings/https/jobs', { data: { action: 'renew', password } })).status(), 403);
         await proxyManager.close();
         // A stale console keeps its open form in place and sends no further writes.
-        await page.goto(base + '/settings?lang=nl');
+        await openGroup(page, base, 'nl', 'availability');
         await page.locator('.ha-maintenance > summary').click();
         await page.locator('[data-ha-policy="disconnect"]').click();
         const pendingPassword = page.locator('#ha-disconnect-form [name="password"]');
@@ -746,7 +750,7 @@ async function main() {
                 certificate: { caFingerprint: 'c'.repeat(64) } }
         } }));
         await page.route('**/api/settings/https/jobs', route => { activationPosts++; return route.abort(); });
-        await page.goto(base + '/settings?lang=en');
+        await openGroup(page, base, 'en', 'console');
         await page.locator('#https-trusted').check();
         await page.locator('#https-activate').click();
         await page.locator('#https-form [name="password"]').fill(password);
@@ -784,7 +788,7 @@ async function main() {
             await route.fulfill({ status: 202, json: { id } });
         });
         await page.setViewportSize({ width: 360, height: 740 });
-        await page.goto(base + '/settings?lang=nl');
+        await openGroup(page, base, 'nl', 'availability');
         await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
         await page.locator('#cluster-preparation > summary').click();
         await page.locator('#cluster-platform').selectOption('proxmox');
@@ -825,7 +829,7 @@ async function main() {
         }));
         for (const [language, theme, width] of [['en', 'light', 1440], ['nl', 'dark', 360]]) {
             await page.setViewportSize({ width, height: 740 });
-            await page.goto(base + '/settings?lang=' + language);
+            await openGroup(page, base, language, 'availability');
             await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
             const migration = page.locator('#cluster-migration');
             await migration.locator('summary').focus();
@@ -850,7 +854,7 @@ async function main() {
         await page.route('**/api/settings/cluster-readiness', route => route.fulfill({ json: {
             state: 'migration', phase: 'activating', validFor: 1, operation: 'a'.repeat(32), planHash: 'b'.repeat(64)
         } }));
-        await page.goto(base + '/settings?lang=en');
+        await openGroup(page, base, 'en', 'availability');
         await page.locator('#cluster-migration > summary').click();
         const phase = page.locator('#cluster-migration-phase');
         await phase.filter({ hasText: 'Activation requested.' }).waitFor();
@@ -864,7 +868,7 @@ async function main() {
         ] } }));
         for (const [language, theme, width] of [['en', 'light', 1440], ['nl', 'dark', 360]]) {
             await page.setViewportSize({ width, height: 740 });
-            await page.goto(base + '/settings?lang=' + language);
+            await openGroup(page, base, language, 'availability');
             await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
             const setup = page.locator('details').filter({ has: page.locator('#haSetupMode') }).first();
             await setup.locator(':scope > summary').press('Enter');

@@ -6,10 +6,11 @@
     if (!form) return;
     const { t } = I18n;
     const fields = form.elements, message = document.getElementById('radiusMessage'), area = document.getElementById('radiusFields');
-    const saveButton = document.getElementById('radiusSave'), testButton = document.getElementById('radiusTest'), results = document.getElementById('radiusResults');
+    const testButton = document.getElementById('radiusTest'), results = document.getElementById('radiusResults');
     const roles = { admin: t('Systeembeheerder'), manager: t('Proxybeheerder'), monitor: t('Monitor') };
-    let revision = '', saved = null, busy = false;
+    let revision = '', saved = null, last = null, busy = false;
 
+    const feature = settingsFeature(card, { begin() { fields.enabled.checked = true; update(); }, restore() { say(); show(last); } });
     const say = (text = '', state = '') => { message.textContent = text; message.dataset.state = state; };
     const text = name => fields[name].value.trim();
     const lines = name => [...new Set(fields[name].value.split('\n').map(line => line.trim()).filter(Boolean))];
@@ -23,7 +24,7 @@
         }).catch(() => null);
         if (!response) throw new Error(t('No answer from the server. Check the connection and try again.'));
         const data = await response.json().catch(() => null);
-        if (!response.ok || !data) throw new Error(t(data?.error || 'The request failed. Review the system log.'));
+        if (!response.ok || !data) throw Object.assign(new Error(t(data?.error || 'The request failed. Review the system log.')), { status: response.status });
         return data;
     }
 
@@ -45,6 +46,7 @@
     }
 
     function show(data) {
+        last = data;
         saved = data.settings;
         revision = data.revision;
         form.reset();
@@ -57,9 +59,8 @@
             for (const key of ['attribute', 'wait']) fields[key].value = saved[key];
             for (const role of Object.keys(roles)) fields[role].value = saved.roles[role].join('\n');
         }
-        document.getElementById('radiusBadge').hidden = !saved;
         results.replaceChildren();
-        form.hidden = false;
+        feature.show(Boolean(saved));
         update();
     }
 
@@ -101,18 +102,18 @@
             results.replaceChildren(...data.results.map(result));
         });
     });
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
         event.preventDefault();
-        during(saveButton, async () => {
-            say(t('Bezig...'));
-            try {
-                show(await request('', { ...values(), revision, password: fields.password.value, otp: fields.otp?.value || '' }));
-                say(t(saved ? 'Saved. Sign in with a RADIUS user in a private window before you close this one.' : 'Saved. RADIUS is off.'), 'success');
-            } finally {
-                fields.password.value = '';
-                if (fields.otp) fields.otp.value = '';
-            }
-        });
+        if (busy) return;
+        say();
+        try {
+            const data = await withPassword('RADIUS', proof => request('', { ...values(), revision, ...proof }));
+            if (!data) return;
+            show(data);
+            say(t(saved ? 'Saved. Sign in with a RADIUS user in a private window before you close this one.' : 'Saved. RADIUS is off.'), 'success');
+        } catch (error) {
+            say(error.message, 'error');
+        }
     });
     // Enter in a test field runs the test instead of saving.
     for (const name of ['testName', 'testPassword']) fields[name].addEventListener('keydown', event => {

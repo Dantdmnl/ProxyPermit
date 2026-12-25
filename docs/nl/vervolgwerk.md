@@ -65,7 +65,7 @@ als het netwerk ertussen uitvalt.
 
 - [x] **Geplande back-ups:** [maak regelmatig een versleutelde back-up](beheer.md#automatisch-back-ups-maken) en
   bewaar die op een ander systeem. Gebouwd, gepland voor 1.5.
-- [x] **Bewaartermijnen:** [kies in de console](beheer.md#inlogbeveiliging-en-privacy) hoelang logs blijven
+- [x] **Bewaartermijnen:** [kies in de console](beheer.md#inlogbeveiliging-logs-en-privacy) hoelang logs blijven
   staan. Gebouwd, gepland voor 1.5.
 
 Je kunt nu al zelf [een node back-uppen en terugzetten](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).

@@ -62,7 +62,7 @@ blocklist**:
 `*.example.com` om alle subdomeinen mee te nemen. Zie
 [Hoe filterregels werken](werkinstructie.md#hoe-filterregels-werken).
 
-Heb je twee servers? Controleer dan onder **Instellingen → Hoge beschikbaarheid (HA) →
+Heb je twee servers? Controleer dan onder **Instellingen → Hoge beschikbaarheid →
 Beleid synchroniseren** of B de wijziging heeft ontvangen. Dat kan even duren.
 
 Iets fout gedaan? Kies **Geschiedenis** boven de regels om elke wijziging te bekijken

@@ -1,0 +1,47 @@
+{% if management_tls or https_control %}
+<section class="card settings-panel" aria-labelledby="management-tls-title">
+    <header><div><h2 id="management-tls-title">{{ _('Management HTTPS') }}</h2>
+        <p>{{ _('System administrators manage HTTPS on this node. HA pairing uses a separate certificate.') }}</p></div>
+        {% if management_tls %}<span class="settings-badge" data-enabled="{{ 'true' if management_tls.state == 'valid' else 'false' }}">
+            {{ _('Certificate valid') if management_tls.state == 'valid' else _('Certificate expires soon') if management_tls.state == 'due' else _('Certificate expired') if management_tls.state == 'expired' else _('Certificate status unavailable') }}
+        </span>{% endif %}
+    </header>
+    {% if management_tls and management_tls.state != 'unknown' %}
+    <dl class="settings-facts"><div><dt>{{ _('Expires at') }}</dt><dd>{{ management_tls.expires }}</dd></div></dl>
+    <details class="ha-settings"><summary>{{ _('Certificate fingerprint (SHA-256)') }}</summary><code class="management-tls-fingerprint">{{ management_tls.fingerprint }}</code></details>
+    {% endif %}
+    {% if https_control %}
+    <div id="https-control" data-csrf="{{ csrf }}">
+        <p id="https-node" class="muted"></p>
+        <div class="settings-actions">
+            <button type="button" id="https-prepare" hidden>{{ _('Prepare HTTPS') }}</button>
+            <button type="button" id="https-renew" hidden>{{ _('Renew certificate') }}</button>
+            <a id="https-ca" class="button button-secondary" href="/api/settings/https/ca" download hidden>{{ _('Download node CA') }}</a>
+        </div>
+        <div id="https-plan" hidden>
+            <p>{{ _('Trust the node CA before activating HTTPS. The management interface will briefly restart; proxy traffic continues.') }}</p>
+            <p>{{ _('CA fingerprint (SHA-256)') }} <code id="https-ca-fingerprint" class="management-tls-fingerprint"></code></p>
+            <label class="ha-confirm"><input id="https-trusted" type="checkbox"> {{ _('I have verified and trusted this node CA.') }}</label>
+            <div class="settings-actions"><button type="button" id="https-activate" disabled>{{ _('Activate HTTPS') }}</button></div>
+        </div>
+        <details class="ha-settings"><summary>{{ _('OS-approved management names') }}</summary><ul id="https-names"></ul></details>
+        <p id="https-feedback" role="status" aria-live="polite"></p>
+        <dialog id="https-dialog" class="workspace-dialog credential-dialog" aria-labelledby="https-dialog-title">
+            <form id="https-form" class="workspace-panel">
+                <header class="workspace-dialog-header"><h3 id="https-dialog-title">{{ _('Confirm HTTPS maintenance') }}</h3></header>
+                <div class="workspace-dialog-body">
+                    <p>{{ _('This changes HTTPS only on the node shown above. Review the node before continuing through a virtual IP.') }}</p>
+                    <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+                    {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
+                    <p id="https-error" role="alert"></p>
+                </div>
+                <footer class="workspace-dialog-footer">
+                    <button type="button" id="https-cancel" class="button-secondary">{{ _('Annuleren') }}</button>
+                    <button type="submit">{{ _('Doorgaan') }}</button>
+                </footer>
+            </form>
+        </dialog>
+    </div>
+    {% endif %}
+</section>
+{% endif %}

@@ -40,7 +40,7 @@ now. Plan a maintenance window for the last part, the activation.
 **In the console:**
 
 1. Open the address of node A itself, not the shared address. Go to **Settings → High
-   availability (HA) → Prepare split-brain protection** and choose **Proxmox VE**.
+   availability → Prepare split-brain protection** and choose **Proxmox VE**.
    **Required network connections** lists the ports to open.
 2. Fill in the Proxmox VM IDs, the IPv4 addresses of the witness and the Proxmox API, and the
    hostname of the other node. Choose **Validate Proxmox plan**.
@@ -265,7 +265,7 @@ why before you continue.
 
 ### Activate the cluster
 
-Each node reports which step comes next. You see this under **Settings → Protected HA migration
+Each node reports which step comes next. You see this under **Settings → High availability → Protected HA migration
 and recovery**, on the address of the node itself, or on the command line. The operation ID and
 the plan fingerprint must be the same on both nodes; the phases may differ. If an ID differs, is
 missing or has expired, stop and check both hosts over SSH.
@@ -461,7 +461,7 @@ page shows whether that is A or B.
 Update one node at a time. The installer moves the VIP to the other node first, so clients notice
 one short interruption at most.
 
-1. Check under **Settings → Failover protection** that the cluster is healthy.
+1. Check under **Settings → High availability → Failover protection** that the cluster is healthy.
 2. Extract the new release on the node and run its installer. Add `--install-dir /your/path` if
    you use another folder:
 

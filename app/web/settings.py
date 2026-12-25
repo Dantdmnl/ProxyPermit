@@ -29,6 +29,7 @@ from ..core.tinyproxy import ConfigError, atomic_write
 from .proxy import activation_supported, ha_enabled, has_pending_changes, managed_ha
 from . import ha_replication
 from .ha_network import discover_network
+from .settings_overview import recommended_steps
 
 HA_RETIRE_COMMAND = ('/usr/bin/sudo', '-n', '/usr/bin/systemctl', 'start', 'proxypermit-ha-retire.service')
 HA_SETUP_COMMAND = ('/usr/bin/sudo', '-n', '/usr/bin/systemctl', 'start', '--no-block', 'proxypermit-ha-setup.service')
@@ -256,7 +257,7 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
 
     @settings.get('/settings')
     def page():
-        path, _ = paths()
+        path, session_state = paths()
         actor = session.get('user')
         if not authenticated():
             return render_template('signin.html', destination='/settings'), 403
@@ -266,10 +267,12 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
         can_admin = app.extensions['has_permission']('admin')
         if not can_admin:
             accounts = {actor: accounts[actor]} if actor in accounts else {}
-        return render_template('settings.html', access_safety=read_profile(), actor=actor, accounts=accounts, account_roles={name: account_role(account) for name, account in accounts.items()},
+        access_safety, editable = read_profile(), bool(path and secure_access() and os.access(path.parent, os.W_OK))
+        overview = recommended_steps(session_state, accounts, actor, editable=editable, access_safety=access_safety) if can_admin else {}
+        return render_template('settings.html', access_safety=access_safety, overview=overview, actor=actor, accounts=accounts, account_roles={name: account_role(account) for name, account in accounts.items()},
                                management_tls=management_tls_status(),
                                https_control=bool(can_admin and secure_access() and https_control_available()),
-                               editable=bool(path and secure_access() and os.access(path.parent, os.W_OK)),
+                               editable=editable,
                                ha_enabled=ha_enabled(), managed_ha=managed_ha(),
                                cluster_reserved=cluster.reserved(),
                                cluster_web_available=bool(can_admin and cluster_web_available()),

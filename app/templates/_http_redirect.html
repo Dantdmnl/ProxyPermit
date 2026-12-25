@@ -2,14 +2,8 @@
 <section class="card settings-panel" id="http-redirect" aria-labelledby="http-redirect-title" data-csrf="{{ csrf }}">
     <header><div><h2 id="http-redirect-title">{{ _('From http:// to https://') }}</h2>
         <p>{{ _('Send visitors who type the address without https to the secure address. For this, the node listens on port 80 as well.') }}</p></div>
-        <span class="settings-badge" id="redirectBadge" data-enabled="true" hidden>{{ _('Aan') }}</span></header>
-    <form id="redirectForm" autocomplete="off" hidden>
-        <p id="redirectState" class="settings-source-help"></p>
-        <div class="notify-fields company-proof">
-            <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
-            {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
-        </div>
-        <div class="settings-actions"><button type="submit" class="button button-primary" id="redirectSave"></button></div>
-    </form>
+        <div class="settings-header-actions"><span class="settings-badge" id="redirectBadge" hidden></span>
+            <button type="button" class="button button-secondary" data-setup aria-describedby="http-redirect-title" hidden></button></div></header>
+    <p id="redirectState" class="settings-source-help"></p>
     <p id="redirectMessage" role="status">{{ _('Laden...') }}</p>
 </section>

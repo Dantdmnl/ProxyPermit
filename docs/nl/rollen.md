@@ -37,11 +37,11 @@ Een proxybeheerder kan geen servicegebruiker, luisteradressen of bestandspaden w
 
 ## Een account toevoegen
 
-1. Log in als **Systeembeheerder** en open **Instellingen → Gebruikers en rollen**.
+1. Log in als **Systeembeheerder** en open **Instellingen → Gebruikers en inloggen → Gebruikers en rollen**.
 2. Kies **Account toevoegen**, vul een persoonlijke gebruikersnaam in en kies
    de gewenste rol. Standaard is dat **Monitor**.
-3. Stel het eerste wachtwoord voor de nieuwe gebruiker in. Bevestig met je eigen
-   huidige wachtwoord en, als je 2FA gebruikt, een nieuwe authenticatorcode.
+3. Stel het eerste wachtwoord voor de nieuwe gebruiker in en sla op. Bevestig met je
+   eigen wachtwoord en, als je 2FA gebruikt, een nieuwe authenticatorcode.
 4. Geef het beheeradres en de inloggegevens door via het afgesproken veilige kanaal.
    Vraag de gebruiker het eerste wachtwoord te wijzigen. Die kan zelf 2FA inschakelen.
 

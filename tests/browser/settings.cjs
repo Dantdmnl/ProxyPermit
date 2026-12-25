@@ -6,6 +6,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { group, openGroup, openForm, press, confirm } = require('./settings-page.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const python = process.env.PP_TEST_PYTHON || path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -224,6 +225,13 @@ async function captureFeatures(page, base, locale) {
         signIn(at(14, 8, 54), 'j.visser', true, '192.0.2.24', 'Firefox · Windows'), signIn(at(14, 8, 53), 'j.visser', false, '192.0.2.24', 'Firefox · Windows'),
         signIn(at(13, 13, 30), 's.bakker', true, '198.51.100.7', 'Edge · Windows', true), signIn(at(12, 7, 48), 's.bakker', true, '192.0.2.31', 'Edge · Windows')] });
     await open('/settings?lang=' + locale);
+    await page.setViewportSize({ width: 1360, height: 1300 });
+    await group(page, 'start');
+    // A node that is almost ready.
+    await page.evaluate(() => { for (const name of ['https', 'factor', 'lockout', 'notifications', 'updates']) settingsStep(name, true); });
+    await shot(page.locator('#settingsSections'), 'settings-start.png');
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await group(page, 'users');
     await page.locator('#signInList li').first().waitFor();
     await shot(page.locator('#sign-ins'), 'sign-ins.png');
     await answer('/api/settings/notifications', { revision: 'example', problems: [], waiting: 0, scheduled: true, checked: Date.UTC(2026, 11, 14, 9, 30) / 1000,
@@ -233,6 +241,8 @@ async function captureFeatures(page, base, locale) {
     await page.reload();
     await page.addStyleTag({ content: '#demoBanner { display: none !important; }' });
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    await group(page, 'messages');
+    await openForm(page, 'notifications');
     await page.locator('#notifyForm [name=useEmail]:checked').waitFor();
     await shot(page.locator('#notifications'), 'notifications.png');
     await answer('/api/settings/backup/inspect', { review: 'example', version: '1.4.4', node: 'proxy-01', created: at(12, 7, 0), parts: {
@@ -243,10 +253,14 @@ async function captureFeatures(page, base, locale) {
         notifications: { changed: true, channels: ['email'] },
         settings: { changed: false, manual: true, lines: [] } } });
     await page.setViewportSize({ width: 1360, height: 1100 });
-    await page.locator('#serverSettingsOpen').click();
-    await page.evaluate(() => document.activeElement.blur());
-    await shot(page.locator('#serverSettingsDialog'), 'server-settings.png');
-    await page.keyboard.press('Escape');
+    for (const [name, card, file] of [['users', 'server-settings', 'server-settings.png'], ['messages', 'privacy-retention', 'privacy-settings.png']]) {
+        await group(page, name);
+        await page.locator(`#${card} [data-server-settings]`).click();
+        await page.evaluate(() => document.activeElement.blur());
+        await shot(page.locator('#serverSettingsDialog'), file);
+        await page.keyboard.press('Escape');
+    }
+    await group(page, 'maintenance');
     await page.locator('#updateSourceButton').click();
     await page.locator('#updateSourceForm [name=enabled]').check();
     await page.locator('#updateSourceForm [value=other]').check();
@@ -655,7 +669,7 @@ async function checkHouseStyle(page, base) {
     const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
     for (const [locale, title, invalid] of [['en', 'House style', 'This image could not be read.'], ['nl', 'Huisstijl', 'Deze afbeelding kon niet worden gelezen.']]) {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(base + '/settings?lang=' + locale);
+        await openGroup(page, base, locale, 'console');
         await page.locator('#brandingTitle').filter({ hasText: title }).waitFor();
         const original = await accent();
         // The browser decodes the file, whatever its name says; the server checks the result again.
@@ -773,16 +787,16 @@ async function checkNodeBackup(page, base, filterPath) {
     for (const [locale, words] of [['en', { wrong: /incorrect/, same: /same as on this node/, done: /was restored/, plain: /Not in this backup: Filter rules, Notifications, Connections, Users and roles\./ }],
         ['nl', { wrong: /onjuist/, same: /Gelijk aan deze node/, done: /is teruggezet/, plain: /Niet in deze back-up: Filterregels, Meldingen, Koppelingen, Gebruikers en rollen\./ }]]) {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(base + '/settings?lang=' + locale);
+        await openGroup(page, base, locale, 'maintenance');
         await page.locator('#backupOpen').click();
         const form = page.locator('#backupForm');
         await form.locator('[name=passphrase]').fill(passphrase);
         await form.locator('[name=repeat]').fill('something else');
-        await form.locator('[name=password]').fill(password);
         await page.keyboard.press('Enter');
         assert.equal(await form.locator('[name=repeat]').evaluate(input => input.validity.customError), true);
         await form.locator('[name=repeat]').fill(passphrase);
-        const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+        await page.keyboard.press('Enter');
+        const [download] = await Promise.all([page.waitForEvent('download'), confirm(page, password)]);
         assert.match(download.suggestedFilename(), /^proxypermit-.+\.json$/);
         const encrypted = readFileSync(await download.path(), 'utf8');
         assert.equal(/\.example|"admin"|scrypt:/.test(encrypted), false);
@@ -856,11 +870,12 @@ async function checkNodeBackup(page, base, filterPath) {
         // A change after the review stops the restore, and the choices stay as they were.
         await box('rules').uncheck();
         writeFileSync(filterPath, '^four\\.example$\n');
-        await restore.locator('[name=password]').fill(password);
-        await page.keyboard.press('Enter');
+        await page.locator('#restoreSubmit').click();
+        await confirm(page, password);
         await page.locator('#restoreError').filter({ hasText: /\S/ }).waitFor();
         assert.deepEqual([await box('rules').isChecked(), await box('branding').isChecked()], [false, true]);
-        await Promise.all([page.waitForEvent('load'), page.keyboard.press('Enter')]);
+        await page.locator('#restoreSubmit').click();
+        await Promise.all([page.waitForEvent('load'), confirm(page, password)]);
         await page.locator('#backupMessage').filter({ hasText: words.done }).waitFor();
         assert.equal(await page.locator('.shell-brand-name').textContent(), 'ProxyPermit');
         assert.equal(readFileSync(filterPath, 'utf8'), '^four\\.example$\n');
@@ -891,10 +906,14 @@ async function checkNotifications(page, base) {
         for (const [locale, words] of [['en', { saved: /^Saved\. Send/, sent: 'E-mail: sent.', subject: 'Test message from ProxyPermit', off: /are off/ }],
             ['nl', { saved: /^Opgeslagen\. Verstuur/, sent: 'E-mail: verstuurd.', subject: 'Testbericht van ProxyPermit', off: /staan uit/ }]]) {
             await page.setViewportSize({ width: 1440, height: 900 });
-            await page.goto(base + '/settings?lang=' + locale);
+            // The recommended step opens the form at once, and is done after saving.
+            await openGroup(page, base, locale, 'start');
+            const step = page.locator('[data-step=notifications]');
+            assert.equal(await step.getAttribute('data-done'), 'false');
+            await step.locator('a').click();
             await form.waitFor();
             assert.equal(await page.locator('#notifyEmail').isVisible(), false);
-            assert.equal(await page.locator('#notifyTest').isDisabled(), true);
+            assert.equal(await page.locator('#notifyTest').isVisible(), false);
             await form.locator('[name=useEmail]').check();
             await form.locator('[name=security]').selectOption('tls');
             assert.equal(await form.locator('[name=port]').inputValue(), '465');
@@ -906,7 +925,10 @@ async function checkNotifications(page, base) {
             await form.locator('[value=updates]').uncheck();
             await page.locator('#notifySave').click();
             await message.filter({ hasText: words.saved }).waitFor();
+            assert.equal(await step.getAttribute('data-done'), 'true');
+            assert.equal(await page.locator('#notifications [data-setup]').evaluate(button => button === document.activeElement), true);
             await page.reload();
+            await openForm(page, 'notifications');
             await form.locator('[name=useEmail]:checked').waitFor();
             assert.equal(await form.locator('[name=recipients]').inputValue(), 'one@example.com, two@example.com');
             assert.equal(await form.locator('[value=updates]').isChecked(), false);
@@ -923,6 +945,7 @@ async function checkNotifications(page, base) {
             await form.locator('[name=url]').fill('https://hooks.example.com/services/secret-part');
             await page.locator('#notifySave').click();
             await message.filter({ hasText: words.saved }).waitFor();
+            await openForm(page, 'notifications');
             assert.match(await form.locator('[name=url]').getAttribute('placeholder'), /hooks\.example\.com$/);
             assert.equal((await page.content()).includes('secret-part'), false);
             for (const theme of ['light', 'dark']) for (const width of [320, 1440]) {
@@ -951,11 +974,17 @@ async function checkAuditForward(page, base) {
         for (const [locale, words] of [['en', { arrived: /accepted the connection/, down: /could not be reached/, saved: /^Saved\. New/, waiting: /Nothing has been sent yet/, off: /stays on this node/ }],
             ['nl', { arrived: /accepteerde de verbinding/, down: /niet bereikbaar/, saved: /^Opgeslagen\. Nieuwe/, waiting: /nog niets verstuurd/, off: /blijft op deze node/ }]]) {
             await page.setViewportSize({ width: 1440, height: 900 });
-            await page.goto(base + '/settings?lang=' + locale);
-            await form.waitFor();
+            await openGroup(page, base, locale, 'audit-forward');
+            const setup = page.locator('#audit-forward [data-setup]');
+            await setup.focus();
             assert.equal(await field('host').isVisible(), false);
-            await field('enabled').focus();
             await page.keyboard.press('Space');
+            await field('host').fill('left.example.com');
+            // Cancel forgets what was typed.
+            await setup.press('Enter');
+            assert.equal(await form.isVisible(), false);
+            await setup.press('Enter');
+            assert.deepEqual([await field('host').inputValue(), await field('enabled').isChecked()], ['', true]);
             assert.equal(await field('port').inputValue(), '6514');
             assert.equal(await field('ca').isVisible(), true);
             await field('protocol').selectOption('udp');
@@ -977,15 +1006,16 @@ async function checkAuditForward(page, base) {
             await page.locator('#forwardTest').click();
             await message.filter({ hasText: words.arrived }).waitFor();
             assert.match(received.at(-1), /^\d+ <110>1 \S+ \S+ proxypermit - audit_forward_test - \{/);
-            await field('password').fill(password);
-            await page.keyboard.press('Enter');
+            await field('host').press('Enter');
+            await confirm(page, password);
             await message.filter({ hasText: words.saved }).waitFor();
             await page.reload();
             await page.locator('#forwardState').filter({ hasText: words.waiting }).waitFor();
             assert.deepEqual([await field('host').inputValue(), await field('protocol').inputValue(), await page.locator('#forwardBadge').isVisible()], ['127.0.0.1', 'tcp', true]);
+            await openForm(page, 'audit-forward');
             await field('enabled').uncheck();
-            await field('password').fill(password);
             await page.locator('#forwardSave').click();
+            await confirm(page, password);
             await message.filter({ hasText: words.off }).waitFor();
             assert.match(received.join(''), /audit_forward_changed/);
             received.length = 0;
@@ -1001,10 +1031,8 @@ async function checkBackupSchedule(page, base) {
     for (const [locale, words] of [['en', { monday: 'Monday', saved: /^Saved\. Choose/, made: 'The backup was made.', none: /No backup has been made/, last: /Last backup: /, files: 'Backups on this server: 1', off: /backup is off/ }],
         ['nl', { monday: 'maandag', saved: /^Opgeslagen\. Kies/, made: 'De back-up is gemaakt.', none: /nog geen back-up/, last: /Laatste back-up: /, files: 'Back-ups op deze server: 2', off: /staat uit/ }]]) {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(base + '/settings?lang=' + locale);
-        await form.waitFor();
-        await field('enabled').focus();
-        await page.keyboard.press('Space');
+        await openGroup(page, base, locale, 'backup-schedule');
+        await openForm(page, 'backup-schedule');
         assert.equal(await field('weekday').isVisible(), false);
         await field('every').selectOption('week');
         assert.equal(await field('weekday').locator('option').first().textContent(), words.monday);
@@ -1033,8 +1061,8 @@ async function checkBackupSchedule(page, base) {
         await field('repeat').fill('another passphrase');
         assert.equal(await field('repeat').evaluate(input => input.validity.customError), true);
         await field('repeat').fill(passphrase);
-        await field('password').fill(password);
         await page.keyboard.press('Enter');
+        await confirm(page, password);
         await message.filter({ hasText: words.saved }).waitFor();
         if (locale === 'en') await page.locator('#scheduleState').filter({ hasText: words.none }).waitFor();
         await page.locator('#scheduleRun').click();
@@ -1046,22 +1074,23 @@ async function checkBackupSchedule(page, base) {
         const [download] = await Promise.all([page.waitForEvent('download'), files.locator('a').first().click()]);
         assert.match(readFileSync(await download.path(), 'utf8'), /"encrypted"/);
         await page.unroute('**/api/settings/backup-schedule/server');
+        await openForm(page, 'backup-schedule');
         await field('enabled').uncheck();
-        await field('password').fill(password);
         await page.locator('#scheduleSave').click();
+        await confirm(page, password);
         await message.filter({ hasText: words.off }).waitFor();
     }
 }
 
 async function checkHttpRedirect(page, base) {
     // The fixture has no HTTPS of its own, so the answers of the server are simulated.
-    const state = page.locator('#redirectState'), save = page.locator('#redirectSave'), field = page.locator('#redirectForm [name=password]');
+    const state = page.locator('#redirectState'), button = page.locator('#http-redirect [data-setup]');
     for (const [locale, words] of [['en', { first: /First let the console use HTTPS/, off: /^Off\./, active: /^Active: http:\/\/127\.0\.0\.1 leads to https:\/\/127\.0\.0\.1:8444\./, busy: /already uses port 80/, on: 'Turn on', stop: 'Turn off' }],
         ['nl', { first: /Laat de console eerst HTTPS gebruiken/, off: /^Uit\./, active: /^Actief: http:\/\/127\.0\.0\.1 leidt naar https:\/\/127\.0\.0\.1:8444\./, busy: /gebruikt poort 80 al/, on: 'Aanzetten', stop: 'Uitzetten' }]]) {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(base + '/settings?lang=' + locale);
+        await openGroup(page, base, locale, 'http-redirect');
         await state.filter({ hasText: words.first }).waitFor();
-        assert.deepEqual([await save.isVisible(), await field.isVisible()], [false, false]);
+        assert.equal(await button.isVisible(), false);
         const answer = { enabled: false, obstacle: null, port: 8444, listening: false, error: null };
         let asked = 0;
         await page.route('**/api/settings/http-redirect', route => {
@@ -1072,11 +1101,12 @@ async function checkHttpRedirect(page, base) {
         });
         await page.reload();
         await state.filter({ hasText: words.off }).waitFor();
-        assert.equal(await save.textContent(), words.on);
-        await field.fill(password);
+        assert.equal(await button.textContent(), words.on);
+        await button.focus();
         await page.keyboard.press('Enter');
+        await confirm(page, password);
         await state.filter({ hasText: words.active }).waitFor();
-        assert.equal(await save.textContent(), words.stop);
+        assert.equal(await button.textContent(), words.stop);
         for (const theme of ['light', 'dark']) for (const width of [320, 1440]) {
             await page.setViewportSize({ width, height: 900 });
             await page.evaluate(name => { document.documentElement.dataset.theme = name; }, theme);
@@ -1087,24 +1117,24 @@ async function checkHttpRedirect(page, base) {
         await page.reload();
         await state.filter({ hasText: words.busy }).waitFor();
         assert.equal(await state.getAttribute('data-state'), 'error');
-        await field.fill(password);
         answer.error = null;
-        await save.click();
+        await press(page, 'http-redirect');
+        await confirm(page, password);
         await state.filter({ hasText: words.off }).waitFor();
         await page.unroute('**/api/settings/http-redirect');
     }
 }
 
 async function checkMonitoring(page, base) {
-    const form = page.locator('#metricsForm'), message = page.locator('#metricsMessage'), token = page.locator('#metricsToken input');
+    const message = page.locator('#metricsMessage'), token = page.locator('#metricsToken input');
     for (const [locale, words] of [['en', { off: /^Off\./, ready: /token is ready/, replace: 'Replace token', stopped: 'Monitoring is off.' }],
         ['nl', { off: /^Uit\./, ready: /token is klaar/, replace: 'Token vervangen', stopped: 'Monitoring staat uit.' }]]) {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(base + '/settings?lang=' + locale);
+        await openGroup(page, base, locale, 'metrics');
         await page.locator('#metricsState').filter({ hasText: words.off }).waitFor();
         assert.equal((await page.request.get(base + '/metrics')).status(), 404);
-        await form.locator('[name=password]').fill(password);
-        await page.keyboard.press('Enter');
+        await press(page, 'metrics');
+        await confirm(page, password);
         await message.filter({ hasText: words.ready }).waitFor();
         const value = await token.inputValue();
         assert.match(value, /^ppm_/);
@@ -1119,10 +1149,11 @@ async function checkMonitoring(page, base) {
             if (process.env.PP_METRICS_SHOTS) await page.locator('#metrics').screenshot({ path: `${process.env.PP_METRICS_SHOTS}/${locale}-${theme}-${width}.png` });
         }
         await page.reload();
+        await openForm(page, 'metrics');
         await page.locator('#metricsCreate').filter({ hasText: words.replace }).waitFor();
         assert.equal(await page.locator('#metricsToken').isVisible(), false);
-        await form.locator('[name=password]').fill(password);
         await page.locator('#metricsRemove').click();
+        await confirm(page, password);
         await message.filter({ hasText: words.stopped }).waitFor();
         assert.equal((await page.request.get(base + '/metrics', { headers: { Authorization: 'Bearer ' + value } })).status(), 404);
     }
@@ -1134,12 +1165,12 @@ async function checkSignIns(page, base) {
     assert.equal(failed.status(), 401);
     await attempt.close();
     for (const language of ['nl', 'en']) {
-        await page.goto(base + '/settings?lang=' + language);
+        await openGroup(page, base, language, 'sign-ins');
         const rows = page.locator('#signInList li');
         await rows.first().waitFor();
         assert.match(await rows.first().textContent(), /127\.0\.0\.0\/24Firefox · Linux/);
         assert.equal(await page.locator('#sign-ins').getByText('typed-secret').count(), 0);
-        assert.match(await page.locator('#signInNote').textContent(), language === 'nl' ? /Inlogbeveiliging en privacy/ : /Sign-in protection and privacy/);
+        assert.match(await page.locator('#signInNote').textContent(), language === 'nl' ? /Logs en privacy/ : /Logs and privacy/);
         const item = { time: '2026-12-05T22:03:57Z', success: true, event: 'login_success', user: 'former', removed: true, address: '10.0.0.0/24', name: '', client: '', method: 'local', newAddress: false };
         await page.route('**/api/sign-ins', route => route.fulfill({ json: { items: [item], everyone: true, days: 30, addressMode: 'full', partial: false } }));
         await page.reload();
@@ -1327,15 +1358,17 @@ async function checkRuleSelection(page, base, filterPath) {
     await page.goto(base + '/?lang=en');
 }
 
-// Sign-in protection and privacy: dependent fields, a refusal, a change that works at once and the layout.
+// Sign-in protection, and logs and privacy: dependent fields, a refusal, a change that works at once and the layout.
 async function checkServerSettings(page, base) {
     const card = page.locator('#server-settings'), dialog = page.locator('#serverSettingsDialog'), form = page.locator('#serverSettingsForm');
+    const privacy = page.locator('#privacy-retention'), protection = card.locator('[data-server-settings]');
     const field = name => form.locator(`[name=${name}]`);
     for (const [locale, words] of [['en', { attempts: 'After 7 failed attempts in 5 minutes', wrong: /incorrect/, saved: /were saved/, short: /longest lockout/, full: 'Full address' }],
         ['nl', { attempts: 'Na 7 mislukte pogingen in 5 minuten', wrong: /klopt niet/, saved: /zijn opgeslagen/, short: /langste blokkering/, full: 'Volledig adres' }]]) {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(base + '/settings?lang=' + locale);
-        await page.locator('#serverSettingsOpen').click();
+        await openGroup(page, base, locale, 'server-settings');
+        await protection.click();
+        assert.deepEqual([await field('AUTH_LOGIN_MAX_ATTEMPTS').isVisible(), await field('LOG_IP_MODE').isVisible()], [true, false]);
         assert.equal(await field('AUTH_LOGIN_MAX_LOCKOUT_SECONDS').isDisabled(), true);
         await field('AUTH_LOGIN_RATE_LIMIT_ENABLED').uncheck();
         assert.equal(await field('AUTH_LOGIN_MAX_ATTEMPTS').isDisabled(), true);
@@ -1356,34 +1389,131 @@ async function checkServerSettings(page, base) {
         }
         await field('AUTH_LOGIN_MAX_ATTEMPTS').fill('7');
         await field('AUTH_LOGIN_MAX_LOCKOUT_SECONDS').fill('1');
-        await field('LOG_IP_MODE').selectOption('full');
-        await field('LOG_RETENTION_DAYS').fill('60');
-        await field('password').fill(password);
-        await page.keyboard.press('Enter');
+        await form.locator('[type=submit]').click();
+        await confirm(page, password);
         await page.locator('#serverSettingsError').filter({ hasText: words.short }).waitFor();
         await field('AUTH_LOGIN_DYNAMIC_LOCKOUT_ENABLED').uncheck();
         await field('AUTH_LOGIN_MAX_LOCKOUT_SECONDS').evaluate(input => { input.value = '15'; });
-        await field('password').fill('not the password');
-        await page.keyboard.press('Enter');
-        await page.locator('#serverSettingsError').filter({ hasText: words.wrong }).waitFor();
-        await field('password').fill(password);
-        await page.keyboard.press('Enter');
-        await page.locator('#serverSettingsMessage').filter({ hasText: words.saved }).waitFor();
-        assert.deepEqual((await card.locator('dd').allTextContents()).slice(0, 2), [words.attempts, words.full]);
+        // A wrong password keeps the window open, and Cancel returns to the form as it was.
+        const asked = page.locator('#confirmPassword');
+        await form.locator('[type=submit]').click();
+        await confirm(page, 'not the password');
+        await page.locator('#confirmPasswordError').filter({ hasText: words.wrong }).waitFor();
+        assert.equal(await page.evaluate(() => document.activeElement.name), 'password');
+        for (const [theme, width] of [['light', 320], ['dark', 390], ['light', 1440], ['dark', 1440]]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            const area = await asked.boundingBox();
+            assert.ok(area.x >= 0 && area.x + area.width <= width, JSON.stringify(area));
+            assert.equal(await asked.locator('.workspace-dialog-body').evaluate(node => node.scrollWidth <= node.clientWidth), true, `password window at ${width}`);
+            if (process.env.PP_SERVER_SHOT) await page.waitForTimeout(400), await page.screenshot({ path: `${process.env.PP_SERVER_SHOT}-password-${locale}-${theme}-${width}.png` });
+        }
+        await page.locator('#confirmPasswordCancel').click();
+        await asked.waitFor({ state: 'hidden' });
+        // The form listens again after the close event, which follows a moment later.
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done))));
+        assert.deepEqual([await dialog.isVisible(), await field('AUTH_LOGIN_MAX_ATTEMPTS').inputValue()], [true, '7']);
+        await field('AUTH_LOGIN_MAX_ATTEMPTS').press('Enter');
+        await asked.waitFor();
+        await page.keyboard.press('Escape');
+        await asked.waitFor({ state: 'hidden' });
+        assert.equal(await dialog.isVisible(), true);
+        await field('AUTH_LOGIN_MAX_ATTEMPTS').focus();
+        await form.locator('[type=submit]').click();
+        await confirm(page, password);
+        await card.locator('[data-server-settings-message]').filter({ hasText: words.saved }).waitFor();
+        assert.equal(await card.locator('dd').first().textContent(), words.attempts);
+        // The other card opens the privacy part of the same settings.
+        await group(page, 'messages');
+        await privacy.locator('[data-server-settings]').click();
+        assert.deepEqual([await field('AUTH_LOGIN_MAX_ATTEMPTS').isVisible(), await field('LOG_IP_MODE').isVisible()], [false, true]);
+        for (const width of [320, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            assert.equal(await form.locator('.workspace-dialog-body').evaluate(node => node.scrollWidth <= node.clientWidth), true, `privacy settings at ${width}`);
+        }
+        await field('LOG_IP_MODE').selectOption('full');
+        await field('LOG_RETENTION_DAYS').fill('60');
+        await form.locator('[type=submit]').click();
+        await confirm(page, password);
+        await privacy.locator('[data-server-settings-message]').filter({ hasText: words.saved }).waitFor();
+        assert.deepEqual([await privacy.locator('dd strong').nth(1).textContent(), await privacy.locator('dd').nth(3).textContent()], ['60', words.full]);
         if (process.env.PP_SERVER_SHOT) await card.screenshot({ path: `${process.env.PP_SERVER_SHOT}-card-${locale}.png` });
         // Back to the starting values; an untouched form then closes without a question.
-        await page.locator('#serverSettingsOpen').click();
+        await privacy.locator('[data-server-settings]').click();
         assert.equal(await field('LOG_RETENTION_DAYS').inputValue(), '60');
-        await field('AUTH_LOGIN_MAX_ATTEMPTS').fill('5');
         await field('LOG_RETENTION_DAYS').fill('30');
         await field('LOG_IP_MODE').selectOption('masked');
-        await field('password').fill(password);
-        await page.keyboard.press('Enter');
+        await form.locator('[type=submit]').click();
+        await confirm(page, password);
+        await privacy.locator('dd strong').nth(1).filter({ hasText: '30' }).waitFor();
+        await group(page, 'users');
+        await protection.click();
+        await field('AUTH_LOGIN_MAX_ATTEMPTS').fill('5');
+        await form.locator('[type=submit]').click();
+        await confirm(page, password);
         await card.locator('dd').first().filter({ hasText: words.attempts.replace('7', '5') }).waitFor();
-        await page.locator('#serverSettingsOpen').click();
+        await protection.click();
         await page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'hidden' });
     }
+}
+
+// One group at a time: the menu, links to a card, Back, another language, the search and every width.
+async function checkSettingsGroups(page, base) {
+    const names = ['start', 'account', 'users', 'console', 'availability', 'messages', 'maintenance'];
+    const visible = () => page.locator('.settings-group:visible').evaluateAll(groups => groups.map(item => item.dataset.group));
+    const current = () => page.locator('.settings-menu [aria-current]').evaluateAll(links => links.map(link => link.hash));
+    for (const [locale, words] of [['en', { users: 'Users and sign-in', radius: 'RADIUS', other: 'nl' }], ['nl', { users: 'Gebruikers en inloggen', radius: 'RADIUS', other: 'en' }]]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/settings?lang=' + locale);
+        assert.deepEqual([await visible(), await current()], [['start'], ['#start']]);
+        // The number in the menu, the text and the list agree.
+        const open = await page.locator('.steps-list [data-done=false]').count(), all = await page.locator('.steps-list li').count();
+        assert.equal(all, 7);
+        assert.equal(await page.locator('#stepsOpen').textContent(), String(open));
+        assert.match(await page.locator('#stepsProgress').textContent(), new RegExp(`^${all - open} (of|van) ${all} `));
+        await page.locator('.settings-menu a[href="#users"]').focus();
+        await page.keyboard.press('Enter');
+        await page.locator('#users-group-title').filter({ hasText: words.users }).waitFor();
+        assert.deepEqual([await visible(), await current()], [['users'], ['#users']]);
+        await page.reload();
+        assert.deepEqual(await visible(), ['users']);
+        await page.goBack();
+        await page.waitForFunction(() => document.querySelector('.settings-group:not([hidden])').dataset.group === 'start');
+        // A step leads to its card, and the keyboard continues there.
+        await page.locator('[data-step=admins] a').click();
+        await page.waitForFunction(() => document.activeElement.id === 'accounts-title');
+        assert.deepEqual(await visible(), ['users']);
+        // Search leads to a card in another group, and another language stays there.
+        await page.keyboard.press('Control+k');
+        await page.locator('#commandInput').fill('prometheus');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => location.hash === '#metrics');
+        assert.deepEqual(await visible(), ['messages']);
+        assert.equal(await page.locator('#metrics').evaluate(card => card.getBoundingClientRect().top < innerHeight), true);
+        await page.locator(`.locale-switch a[lang=${words.other}]`).click();
+        await page.waitForFunction(value => document.documentElement.lang === value && location.hash === '#metrics', words.other);
+        await page.locator('.settings-menu [aria-current]').waitFor();
+        assert.deepEqual(await visible(), ['messages']);
+        await page.goto(base + '/settings?lang=' + locale);
+        for (const theme of ['light', 'dark']) for (const width of [320, 768, 1000, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            for (const name of names) {
+                await group(page, name);
+                await page.waitForFunction(value => document.querySelector('.settings-group:not([hidden])').dataset.group === value, name);
+                assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${name} at ${width}`);
+                const box = await page.locator('.settings-menu [aria-current]').evaluate(link => {
+                    const [own, menu] = [link.getBoundingClientRect(), link.parentElement.getBoundingClientRect()];
+                    return own.left >= menu.left - 1 && own.right <= menu.right + 1;
+                });
+                assert.ok(box, `the menu shows ${name} at ${width}`);
+                if (process.env.PP_GROUP_SHOTS) await page.screenshot({ path: `${process.env.PP_GROUP_SHOTS}/${name}-${locale}-${theme}-${width}.png`, fullPage: true });
+            }
+        }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(base + '/?lang=en');
 }
 
 // The update server: the choices, a refusal, a saved change and the layout of the dialog.
@@ -1392,7 +1522,7 @@ async function checkUpdateServer(page, base) {
     const address = form.locator('[name=source]');
     for (const [locale, words] of [['en', { off: /check is off/, wrong: /incorrect/ }], ['nl', { off: /staat uit/, wrong: /klopt niet/ }]]) {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(base + '/settings?lang=' + locale);
+        await openGroup(page, base, locale, 'updates');
         await page.locator('#updateSourceButton').click();
         assert.equal(await form.locator('[value=official]').isChecked(), true);
         assert.equal(await address.isVisible(), false);
@@ -1410,11 +1540,10 @@ async function checkUpdateServer(page, base) {
         // Without the daily check nothing is contacted, so this really saves.
         await form.locator('[name=enabled]').uncheck();
         await form.locator('[value=official]').check();
-        await form.locator('[name=password]').fill('not the password');
-        await page.keyboard.press('Enter');
-        await page.locator('#updateSourceError').filter({ hasText: words.wrong }).waitFor();
-        await form.locator('[name=password]').fill(password);
-        await page.keyboard.press('Enter');
+        await form.locator('[type=submit]').click();
+        await confirm(page, 'not the password');
+        await page.locator('#confirmPasswordError').filter({ hasText: words.wrong }).waitFor();
+        await confirm(page, password);
         await dialog.waitFor({ state: 'hidden' });
         await page.locator('#updateMessage').filter({ hasText: words.off }).waitFor();
     }
@@ -1426,8 +1555,8 @@ async function checkUpdateServer(page, base) {
     await form.locator('[name=enabled]').check();
     await form.locator('[value=other]').check();
     await address.fill('git.example.com/team/proxypermit');
-    await form.locator('[name=password]').fill(password);
     await page.keyboard.press('Enter');
+    await confirm(page, password);
     await dialog.waitFor({ state: 'hidden' });
     assert.deepEqual([sent.enabled, sent.source], [true, 'git.example.com/team/proxypermit']);
     assert.equal(await page.locator('#updateSource').textContent(), 'git.example.com');
@@ -1461,7 +1590,7 @@ async function checkConsoleUpdate(page, base) {
     const message = page.locator('#updateInstallMessage');
     const shows = text => page.waitForFunction(value => document.getElementById('updateInstallMessage').textContent.includes(value), text);
     release.signed = false;
-    await page.goto(base + '/settings?lang=en');
+    await openGroup(page, base, 'en', 'updates');
     await shows('has not been signed');
     assert.equal(await page.locator('#updateVerify').isVisible(), false);
     release.signed = true; obstacle = 'protected-cluster';
@@ -1586,9 +1715,10 @@ async function main() {
             assert.match((await page.request.get(await page.locator('link[rel="icon"]').evaluate(link => link.href)))
                 .headers()['content-type'], /image\/svg\+xml/);
         }
-        const openSettings = async () => {
-            await page.getByRole('link', { name: 'Settings' }).click();
-            await page.getByRole('heading', { name: 'Users and roles' }).waitFor();
+        const openSettings = async name => {
+            await page.getByRole('link', { name: 'Settings', exact: true }).click();
+            await page.locator('.settings-menu').getByRole('link', { name }).click();
+            await page.getByRole('heading', { name, level: 2 }).first().waitFor();
         };
         await page.goto(base + '/?lang=en');
         for (const route of ['/', '/lists', '/proxy', '/settings']) {
@@ -1702,7 +1832,7 @@ async function main() {
         // console, workspace, or workspace-1, workspace-2 and workspace-3 for a third of the workspace each.
         const part = process.env.PP_BROWSER_PART || 'all';
         const thirds = [
-            [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings],
+            [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings, checkSettingsGroups],
             [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkBackupSchedule],
             [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkNodeBackup, checkHouseStyle],
         ];
@@ -1806,7 +1936,7 @@ async function main() {
                 return box.width === 40 && box.height === 40 && Math.abs(box.left + box.width / 2 - rail.left - rail.width / 2) < 1;
             });
         }), true);
-        await openSettings();
+        await openSettings('High availability');
         await page.route('**/api/settings/ha/network', route => route.fulfill({json:{networks:[
             {interface:'ens18',address:'192.0.2.11',prefix:24,network:'192.0.2.0/24',dynamic:false,suggestedVip:'192.0.2.10/24'},
             {interface:'ens19',address:'198.51.100.11',prefix:24,network:'198.51.100.0/24',dynamic:false,suggestedVip:'198.51.100.10/24'},
@@ -1850,6 +1980,7 @@ async function main() {
         assert.match(firewall, /allow in on ens18 from 192\.0\.2\.11 to 192\.0\.2\.12 proto vrrp comment 'ProxyPermit HA IN/);
         assert.match(firewall, /allow out on ens18 from 192\.0\.2\.12 to 192\.0\.2\.11 proto vrrp comment 'ProxyPermit HA OUT/);
         assert.equal(await page.locator('.shell-toggle').getAttribute('aria-expanded'), 'false');
+        await group(page, 'account');
         const theme = page.getByRole('combobox', { name: 'Theme' });
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
@@ -1871,6 +2002,7 @@ async function main() {
         });
         await page.reload();
         await page.locator('.shell-nav a[href="/settings"][data-update]').waitFor();
+        await group(page, 'updates');
         assert.equal(await page.locator('#updateNotice').isHidden(), true, 'the footer stays hidden in a collapsed sidebar');
         assert.equal(await page.locator('.shell-nav a[data-update]').getAttribute('title'), 'Settings: Version 9.9.9 available');
         await page.locator('.shell-toggle').click();
@@ -2388,7 +2520,7 @@ async function main() {
         await page.keyboard.press('Escape');
         await importDialog.waitFor({ state: 'hidden' });
         await page.setViewportSize({ width: 1440, height: 900 });
-        await openSettings();
+        await openSettings('Users and sign-in');
         await checkBrand();
         // The choice is filled in when the page has finished loading.
         await page.waitForFunction(() => document.getElementById('themePreference').value === 'dark');
@@ -2402,8 +2534,8 @@ async function main() {
         assert.ok(await accountActions.locator('button').evaluateAll(buttons => buttons.every(button => button.offsetHeight >= 40)));
         await page.locator('#accountName').fill('reviewer');
         await page.locator('#newAccountPassword').fill(secondPassword);
-        await page.locator('#currentAccountPassword').fill(password);
         await page.locator('#accountSubmit').click();
+        await confirm(page, password);
         await page.getByText('reviewer', { exact: true }).waitFor();
         await page.setViewportSize({ width: 1440, height: 900 });
         const other = await browser.newContext();
@@ -2446,8 +2578,8 @@ async function main() {
         }
         await page.getByRole('button', { name: 'Change role reviewer' }).click();
         await page.locator('#accountRole').selectOption('manager');
-        await page.locator('#currentAccountPassword').fill(password);
         await page.locator('#accountSubmit').click();
+        await confirm(page, password);
         await page.locator('[data-action=role][data-username=reviewer][data-role=manager]').waitFor();
         assert.equal((await other.request.get(base + '/api/config')).status(), 401);
         assert.equal((await other.request.post(base + '/api/auth/login', { data: { username: 'reviewer', password: secondPassword } })).status(), 200);
@@ -2476,6 +2608,7 @@ async function main() {
         assert.equal(await mobileNav.locator('.locale-switch').isVisible(), true);
         await mobileNavToggle.click();
         assert.equal((await mobileNav.boundingBox()).height, collapsedHeight);
+        await group(page, 'account');
         await page.getByRole('button', { name: 'Set up 2FA' }).click();
         await page.locator('#currentAccountPassword').fill(password);
         await page.locator('#accountSubmit').click();
@@ -2490,6 +2623,24 @@ async function main() {
         await page.locator('#accountOtp').fill(code);
         await page.locator('#accountSubmit').click();
         await page.getByRole('button', { name: 'Disable 2FA' }).waitFor();
+        // With 2FA, saving also asks for a code.
+        const proofs = [];
+        await page.route('**/api/settings/metrics', route => {
+            const body = route.request().postDataJSON();
+            if (!body) return route.continue();
+            proofs.push([body.password, body.otp]);
+            return route.fulfill({ status: 401, json: { error: 'The password or authenticator code is incorrect.' } });
+        });
+        await group(page, 'metrics');
+        await press(page, 'metrics');
+        await page.locator('#confirmPassword [name=otp]').fill('123456');
+        await page.locator('#confirmPassword [name=password]').fill(password);
+        await page.keyboard.press('Enter');
+        await page.locator('#confirmPasswordError').filter({ hasText: /incorrect/ }).waitFor();
+        assert.deepEqual([proofs, await page.locator('#confirmPassword [name=otp]').inputValue()], [[[password, '123456']], '']);
+        await page.locator('#confirmPasswordCancel').click();
+        await page.unroute('**/api/settings/metrics');
+        await group(page, 'account');
         const signin = await other.newPage();
         await signin.goto(base + '/proxy?lang=en');
         await signin.locator('#loginUsername').fill('admin');

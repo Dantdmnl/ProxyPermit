@@ -22,7 +22,7 @@ je hier iets wijzigt.
 Je hebt de rol systeembeheerder nodig. Open de console de eerste keer via een [SSH-tunnel](installatie.md#beheerconsole-openen): op een gewone
 HTTP-verbinding kan iemand meelezen, dus dan weigert de console dit.
 
-1. Open **Instellingen → HTTPS voor beheer** en kies **HTTPS voorbereiden**. Bevestig met je wachtwoord en, als je 2FA gebruikt, je code. Er herstart
+1. Open **Instellingen → Console → HTTPS voor beheer** en kies **HTTPS voorbereiden**. Bevestig met je wachtwoord en, als je 2FA gebruikt, je code. Er herstart
    nog niets.
 2. Download de CA en vergelijk de vingerafdruk met de getoonde. [Vertrouw de CA](#de-node-ca-vertrouwen) op je computer.
 3. Vink **Ik heb deze node-CA gecontroleerd en vertrouwd** aan en kies **HTTPS activeren**.
@@ -41,7 +41,7 @@ dan de opdrachtregel hieronder.
 Wie alleen de naam van de console intypt, zonder `https://`, krijgt geen antwoord. Als je wilt, stuurt de node die bezoekers
 door naar het beveiligde adres. Dit staat standaard uit, omdat er een extra poort voor opengaat.
 
-1. Open **Instellingen → Van http:// naar https://**, vul je wachtwoord in en kies **Aanzetten**. De kaart toont welk adres waarheen leidt.
+1. Open **Instellingen → Console → Van http:// naar https://**, kies **Aanzetten** en bevestig met je wachtwoord. De kaart toont welk adres waarheen leidt.
 2. Heeft de server een firewall, sta dan TCP-poort 80 toe voor dezelfde netwerken als de console, bijvoorbeeld:
 
    ```bash

@@ -4,6 +4,11 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Find settings more easily. **Settings** is divided into groups, such as **Users and sign-in** and **Backup and updates**, and shows one group at a time. Links, the Back button and Search lead to the right group.
+- Start with the steps that matter. **Get started** lists what we recommend for the node, such as HTTPS, 2FA, a second administrator and automatic backups. It shows what is done and opens the right form.
+- Set up a function step by step. A function that is off shows only what it does and a **Set up** button. The form opens in numbered steps, and nothing changes until you save.
+- Enter your password only when you save. The forms no longer contain password fields. A small window asks for the password and, with 2FA, the code; after a wrong password, everything you filled in stays.
+- Show sign-in protection and log settings as two parts: **Users and sign-in → Sign-in protection** and **Notifications and logs → Logs and privacy**.
 - Never offer or install a test version from the console on a stable installation. The console relied on the **Pre-release** mark of the release source; it now also looks at `-dev` in the version, and the update job with root rights checks both again.
 
 ## [1.5.0-dev.1] - 2026-12-25

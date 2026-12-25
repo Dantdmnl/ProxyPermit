@@ -13,8 +13,9 @@
         tcp: 'Not encrypted: anyone on the network in between can read the audit log.',
         udp: 'Not encrypted, and nobody notices when a message is lost. Use this only when the server supports nothing else.',
     };
-    let revision = '', busy = false;
+    let revision = '', last = null, busy = false;
 
+    const feature = settingsFeature(card, { begin() { fields.enabled.checked = true; update(); }, restore() { say(); show(last); } });
     const say = (text = '', state = '') => { message.textContent = text; message.dataset.state = state; };
     const moment = seconds => new Date(seconds * 1000).toLocaleString(I18n.tag, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -26,7 +27,7 @@
         }).catch(() => null);
         if (!response) throw new Error(t('No answer from the server. Check the connection and try again.'));
         const data = await response.json().catch(() => null);
-        if (!response.ok || !data) throw new Error(t(data?.error || 'The request failed. Review the system log.'));
+        if (!response.ok || !data) throw Object.assign(new Error(t(data?.error || 'The request failed. Review the system log.')), { status: response.status });
         return data;
     }
 
@@ -42,6 +43,7 @@
     }
 
     function show({ settings, state, ...data }) {
+        last = { settings, state, ...data };
         revision = data.revision;
         form.reset();
         fields.enabled.checked = Boolean(settings);
@@ -49,7 +51,6 @@
             for (const key of ['host', 'port', 'protocol', 'ca']) fields[key].value = settings[key];
             fields.newline.checked = settings.newline;
         }
-        find('forwardBadge').hidden = !settings;
         const facts = [];
         if (settings) {
             if (state.error) facts.push(t(state.error));
@@ -60,7 +61,7 @@
         find('forwardState').textContent = facts.join(' ');
         find('forwardState').dataset.state = settings && state.error ? 'error' : '';
         find('forwardState').hidden = !settings;
-        form.hidden = false;
+        feature.show(Boolean(settings));
         update();
     }
 
@@ -91,18 +92,18 @@
                 : 'The server accepted the connection. Check whether the message "audit_forward_test" arrived.'), 'success');
         });
     });
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
         event.preventDefault();
-        during(find('forwardSave'), 'Bezig...', async () => {
-            try {
-                const data = await request('', { settings: fields.enabled.checked ? values() : null, revision, password: fields.password.value, otp: fields.otp?.value || '' });
-                show(data);
-                say(t(data.settings ? 'Saved. New audit records are sent every minute.' : 'Saved. The audit log stays on this node.'), 'success');
-            } finally {
-                fields.password.value = '';
-                if (fields.otp) fields.otp.value = '';
-            }
-        });
+        if (busy) return;
+        say();
+        try {
+            const data = await withPassword(t('Central log server'), proof => request('', { settings: fields.enabled.checked ? values() : null, revision, ...proof }));
+            if (!data) return;
+            show(data);
+            say(t(data.settings ? 'Saved. New audit records are sent every minute.' : 'Saved. The audit log stays on this node.'), 'success');
+        } catch (error) {
+            say(error.message, 'error');
+        }
     });
     request().then(data => { say(); show(data); }, error => say(error.message, 'error'));
 })();

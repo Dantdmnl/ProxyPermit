@@ -157,7 +157,7 @@ sudo bash install.sh "${cluster[@]}" --apply
 Daarna:
 
 1. Open de console van elke node op het eigen adres.
-2. Kies op A **Instellingen → Hoge beschikbaarheid (HA) → Node toevoegen** en gebruik de code op B.
+2. Kies op A **Instellingen → Hoge beschikbaarheid → Node toevoegen** en gebruik de code op B.
 3. Publiceer je regels op A en controleer op B of ze zijn aangekomen.
 4. Stel je apparaten in op het gedeelde adres, poort 3128.
 
@@ -178,7 +178,7 @@ stoppen.
 
 1. Plan een onderhoudsvenster. Controleer dat de **andere** node het gedeelde adres heeft en dat apparaten
    via dat adres de proxy kunnen gebruiken.
-2. Open op de vertrekkende node **Instellingen → Hoge beschikbaarheid (HA) → HA-beheeracties → Deze
+2. Open op de vertrekkende node **Instellingen → Hoge beschikbaarheid → HA-beheeracties → Deze
    HA-node uit bedrijf nemen**. Bevestig de overname en vul je wachtwoord in en, als je 2FA gebruikt, je
    code.
 3. Test de proxy opnieuw via het gedeelde adres.

@@ -9,7 +9,8 @@ backups and install updates. For the daily work with rules, see the
 | What do you want to do? | Go to |
 | --- | --- |
 | Check a new installation | [Before you put it into use](#before-you-put-it-into-use) |
-| Decide when someone is locked out | [Sign-in protection and privacy](#sign-in-protection-and-privacy) |
+| Find a setting | [Find your way in Settings](#find-your-way-in-settings) |
+| Decide when someone is locked out, and how long logs stay | [Sign-in protection, logs and privacy](#sign-in-protection-logs-and-privacy) |
 | Let people sign in with their work account | [Company account](#sign-in-with-a-company-account) |
 | Let people sign in through a RADIUS server | [RADIUS](#sign-in-through-radius) |
 | Use your own name and logo | [House style](#use-your-own-house-style) |
@@ -46,7 +47,7 @@ addresses and ports, the client network and the name of the installation backup.
    outside those networks is refused.
 5. **Make a small change** and look it up in **Live logs**: you should see who made it. With
    two servers, make it on A and check that B received it.
-6. **Download a backup** under **Settings → Backup and restore**.
+6. **Download a backup** under **Settings → Backup and updates → Backup and restore**.
 
 This tests the proxy with two addresses of your own; replace the examples:
 
@@ -98,10 +99,37 @@ The installer then lets Tinyproxy read its configuration and filter file. If you
 own file permissions (ACLs) or another account for Tinyproxy, check that it can read them.
 To always restart instead, set the option to `false` and restart the console.
 
-## Sign-in protection and privacy
+## Find your way in Settings
 
-Under **Settings → Sign-in protection and privacy**, a system administrator changes
-these settings without access to the server:
+**Settings** opens with **Get started**: the steps we recommend for this node, which of them are
+done, and a button that opens the right place for each. The number in the menu shows how many are
+left. The steps are advice: ProxyPermit also works without them.
+
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Get started with the recommended steps and the groups](../assets/en/settings-start.png){ loading=lazy width="1078" height="1048" }
+<figcaption>Each step says why it matters. The menu on the left holds everything else.</figcaption>
+</figure>
+
+| Group | What you find there |
+| --- | --- |
+| **My account** | Your password, 2FA and theme |
+| **Users and sign-in** | Accounts and roles, sign-in protection, company account, RADIUS and recent sign-ins |
+| **Console** | HTTPS, the redirect from `http://`, the anti-lockout profile and the house style |
+| **High availability** | The second node, policy synchronization and failover protection |
+| **Notifications and logs** | Messages, monitoring, the central log server, and how long logs stay |
+| **Backup and updates** | Backups, new versions and diagnostics |
+
+You see only the groups that belong to your role. **Search** (Ctrl+K) finds every setting by name.
+
+A function that is off shows **Set up**. Its form opens with everything it needs, in steps, and
+nothing changes until you save. Only then does the console ask for your password and, if you use
+2FA, your code. After a wrong password you can try again; what you filled in stays.
+
+## Sign-in protection, logs and privacy
+
+A system administrator changes these settings without access to the server. The first six are
+under **Settings → Users and sign-in → Sign-in protection**, the others under
+**Settings → Notifications and logs → Logs and privacy**:
 
 | Setting | Name in `.env` | Default |
 | --- | --- | --- |
@@ -117,12 +145,16 @@ these settings without access to the server:
 | Audit log, management logs, proxy traffic (days) | `AUDIT_LOG_RETENTION_DAYS`, `LOG_RETENTION_DAYS`, `PROXY_TRAFFIC_RETENTION_DAYS` | 30, 30 and 7 days |
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Changing sign-in protection and privacy](../assets/en/server-settings.png){ loading=lazy width="496" height="1076" }
+![Changing the sign-in protection](../assets/en/server-settings.png){ loading=lazy width="496" height="358" }
 <figcaption>The form starts with the values that are in use.</figcaption>
 </figure>
 
-A change works at once, needs your password and optional 2FA, and is recorded in the
-audit log. Existing log records stay as they are, except when you shorten how long logs stay: an
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Changing how long logs stay and what they record](../assets/en/privacy-settings.png){ loading=lazy width="496" height="764" }
+<figcaption>How long logs stay and what they record about people.</figcaption>
+</figure>
+
+A change works at once and is recorded in the audit log. Existing log records stay as they are, except when you shorten how long logs stay: an
 hourly cleanup then deletes the older ones for good.
 
 A setting changed here goes before the same name in `/etc/proxypermit/.env`; the
@@ -133,7 +165,7 @@ system administrator removes that file. This also resets the
 
 ## Use your own house style
 
-Under **Settings → Appearance → House style**, a system administrator sets a name, an accent
+Under **Settings → Console → House style**, a system administrator sets a name, an accent
 colour, a logo and a text for the sign-in page. Everyone sees them, before and after
 signing in. "ProxyPermit" stays visible in small text.
 
@@ -162,7 +194,7 @@ the audit log as `branding_changed`. The house style is stored on this node in
 
 ## Receive notifications
 
-Under **Settings → Notifications**, a system administrator sets up messages by
+Under **Settings → Notifications and logs → Notifications**, a system administrator sets up messages by
 e-mail, by webhook, or both. The node sends one message when a problem starts, a
 daily reminder while it lasts, and one when it is over.
 
@@ -206,13 +238,12 @@ still get in when the identity provider does not answer.
 You need HTTPS for the console, and the server must reach the identity provider
 over HTTPS.
 
-1. Open **Settings → Company account** and select **Sign in with a company account**.
-   Copy the redirect address.
+1. Open **Settings → Users and sign-in → Company account** and choose **Set up**. Copy the redirect address.
 2. Register ProxyPermit as a web application with the identity provider. Enter the
    redirect address there, for every address that people use to open the console.
 3. Create a client secret and roles, and give people or groups a role.
 4. Enter the issuer address, client ID, client secret and the values per role.
-   Confirm with your password. ProxyPermit checks the identity provider first.
+   Save and confirm with your password. ProxyPermit checks the identity provider first.
 5. Test the button on the sign-in page in a private window.
 
 For **Microsoft Entra ID**:
@@ -263,12 +294,12 @@ a trusted management network or through a VPN.
    random shared secret of at least 16 characters.
 2. Let the server return the role in `Filter-Id` or `Class`, for example
    `ProxyPermit-Admin` for the members of a group.
-3. Open **Settings → RADIUS** and select **Sign in through RADIUS**. Enter the server,
+3. Open **Settings → Users and sign-in → RADIUS** and choose **Set up**. Enter the server,
    the shared secret, the attribute and the values per role. Add a backup server if
    you have one.
 4. Test with the name and password of a user. The result shows per server whether the
    sign-in was accepted, and which values and role came back. Nothing is saved.
-5. Confirm with your password and save. Then sign in with a RADIUS user in a private window.
+5. Save and confirm with your password. Then sign in with a RADIUS user in a private window.
 
 For **Microsoft NPS** (not tested by us; use the test in step 4):
 
@@ -326,7 +357,7 @@ ProxyPermit can give measurements to Prometheus or another system that reads its
 format. This is off until you create a token. The token gives access to the
 measurements only, not to rules, logs or settings.
 
-1. Open **Settings → Monitoring**, enter your password and choose **Create token**.
+1. Open **Settings → Notifications and logs → Monitoring**, choose **Create token** and confirm with your password.
    Copy the token; the console shows it once.
 2. Save the token on the monitoring server in a file that only Prometheus can read.
    With the local CA of the installer, also copy `/etc/proxypermit/management-tls/ca.pem`.
@@ -378,7 +409,7 @@ holds what belongs to that one machine, such as keys and certificates.
 
 ### Back up and restore from the console
 
-Under **Settings → Backup and restore**, a system administrator downloads one file
+Under **Settings → Backup and updates → Backup and restore**, a system administrator downloads one file
 with the configuration of this node:
 
 | Part | In the file | Restored from the console |
@@ -421,11 +452,11 @@ and test sign-in and proxy traffic. Downloads and restores are in the audit log 
 
 ### Make backups automatically
 
-Under **Settings → Automatic backup**, a system administrator lets ProxyPermit make an
+Under **Settings → Backup and updates → Automatic backup**, a system administrator lets ProxyPermit make an
 encrypted backup with every part, every day or every week. Choose the time in the time zone
 of the server, and how many backups stay on the server.
 
-1. Turn on **Make backups automatically**, and choose the moment and the number.
+1. Choose **Set up**, and then the moment and the number.
 2. Enter a passphrase and keep it in a password manager. You need it to restore, and nobody can recover it: ProxyPermit stores a key made from it, not the passphrase itself.
 3. Choose where a copy goes. A backup on the same server does not help when that server is lost.
 4. Save, and choose **Back up now**. The console shows whether the file was made and sent.
@@ -471,7 +502,7 @@ The console tells you when there is a new version, and can install it for you.
 ### Update notice
 
 Once a day the console looks for a new version. System administrators then see a notice in the sidebar and under
-**Settings → Updates**, where you can also check at once. Nothing is installed by itself.
+**Settings → Backup and updates → Updates**, where you can also check at once. Nothing is installed by itself.
 
 Only the version number is sent. If a check fails, the console tries again after an hour. A stable installation
 hears only about stable releases and cannot install a test version (with `-dev` in its number) from the console. A test
@@ -486,7 +517,7 @@ offline network, or to get releases from another server:
    reads the releases first and saves nothing when that fails.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Choosing another update server](../assets/en/update-server.png){ loading=lazy width="496" height="566" }
+![Choosing another update server](../assets/en/update-server.png){ loading=lazy width="496" height="486" }
 <figcaption>The address of the repository is enough; the console finds the releases.</figcaption>
 </figure>
 
@@ -506,7 +537,7 @@ applies to one node and is in the audit log as `update_source_changed`.
 
 A system administrator can install a release that the maintainer has signed:
 
-1. Open **Settings → Updates** and read the release notes.
+1. Open **Settings → Backup and updates → Updates** and read the release notes.
 2. Choose **Download and verify**. The node downloads the archive, checks the
    signature against the keys of the installed version, and shows the plan of the
    installer. Nothing is installed yet.
@@ -600,11 +631,11 @@ sudo journalctl --namespace=proxypermit -u keepalived.service -n 100 --no-pager
 
 | Problem | Check |
 | --- | --- |
-| Signing in is temporarily blocked | Wait until the lockout ends. Set the limits under **Settings → Sign-in protection and privacy**. |
+| Signing in is temporarily blocked | Wait until the lockout ends. Set the limits under **Settings → Users and sign-in → Sign-in protection**. |
 | The console cannot be reached | The service `proxypermit.service`, its port, and the SSH tunnel or reverse proxy. |
 | The proxy unexpectedly answers `HTTP 403` | The allowed client networks, the filter mode, the rule itself, and whether the change is active. |
 | The shared address does not move | Which node has it (`ip -br -4 address`), the Keepalived messages, and whether the nodes can reach each other. |
-| The nodes have different rules | **Settings → High availability (HA) → Policy synchronization** on both nodes. |
+| The nodes have different rules | **Settings → High availability → Policy synchronization** on both nodes. |
 | The console reports that quorum and fencing are not configured | Normal for ordinary HA; see [what it protects against](high-availability.md#understand-failover-protection). |
 
 ## When the console loses its connection

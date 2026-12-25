@@ -86,10 +86,10 @@ Graylog, Splunk or Microsoft Sentinel with its log forwarder. The copy stays ava
 takes over the node cannot erase it. This is off by default. Only a system administrator can change it.
 
 1. On the log server, open an input for syslog over TLS. The usual port is 6514.
-2. Open **Settings → Central log server** and choose **Send the audit log**.
+2. Open **Settings → Notifications and logs → Central log server** and choose **Set up**.
 3. Enter the server and port. If its certificate comes from your own CA, paste the CA certificate.
 4. Choose **Send test message** and check on the server that `audit_forward_test` arrived.
-5. Enter your password and save.
+5. Save and confirm with your password.
 
 New records follow within a minute. What was recorded earlier is not sent. The last record that a server receives tells who
 turned this off or chose another server.
@@ -143,7 +143,7 @@ with care and delete it in time.
 
 **Tell people about it.** A short notice appears when signing in and in the log window. The page `/privacy`
 explains what is recorded and for how long, without showing names or addresses. Add your own contact and policy
-under **Settings → Sign-in protection and privacy**.
+under **Settings → Notifications and logs → Logs and privacy**.
 
 **Before you put it into use**, arrange what the law requires in your organization. ProxyPermit helps with
 limited storage and shortened addresses, but does not make an installation GDPR compliant by itself.
@@ -160,7 +160,7 @@ limited storage and shortened addresses, but does not make an installation GDPR 
 
 ## Sign-ins and IP addresses
 
-**Settings → Sign-ins** lists successful and failed sign-ins on this node: the
+**Settings → Users and sign-in → Sign-ins** lists successful and failed sign-ins on this node: the
 user, time, IP address, browser and operating system family, and whether 2FA or
 RADIUS was used. System administrators see every account; other users see only
 their own. The list comes from the audit log and follows its retention period.
@@ -185,7 +185,7 @@ events:
 | `hash` | A code; the same address always gives the same code. |
 | empty | Follows `LOG_IP_MODE`. Upgraded installations keep this. |
 
-Change it under **Settings → Sign-in protection and privacy**; it works at once. You can
+Change it under **Settings → Notifications and logs → Logs and privacy**; it works at once. You can
 also edit `/etc/proxypermit/.env` and restart `proxypermit.service`, but a choice made
 in the console goes first. Only new sign-ins change. With `LOG_IP_MODE=masked`, the general logs keep showing
 shortened addresses, also for sign-ins. The full address is then visible only in
@@ -196,7 +196,7 @@ mentions it automatically.
 ## Configure and verify
 
 You change how addresses and rules are recorded, and how long logs stay,
-[in the console](administration.md#sign-in-protection-and-privacy). An hourly cleanup applies the periods.
+[in the console](administration.md#sign-in-protection-logs-and-privacy). An hourly cleanup applies the periods.
 
 Logs also have a size limit, so on a busy proxy older lines can disappear before the period ends: 100 MB for
 the management logs, 32 MB for the proxy traffic, and about 12 MB for the audit log. To keep a longer audit log,

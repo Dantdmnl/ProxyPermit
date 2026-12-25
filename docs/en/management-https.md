@@ -22,7 +22,7 @@ keep running when you change something here.
 You need the role system administrator. For the first time, open the console through an [SSH tunnel](installation.md#open-the-console): over an
 ordinary HTTP connection someone could read along, so the console refuses it.
 
-1. Open **Settings → Management HTTPS** and choose **Prepare HTTPS**. Confirm with your password and, if you use 2FA, your code. Nothing restarts
+1. Open **Settings → Console → Management HTTPS** and choose **Prepare HTTPS**. Confirm with your password and, if you use 2FA, your code. Nothing restarts
    yet.
 2. Download the CA and compare its fingerprint with the one shown. [Trust it](#trust-the-node-ca) on your computer.
 3. Tick **I have verified and trusted this node CA** and choose **Activate HTTPS**.
@@ -41,7 +41,7 @@ command line below.
 Someone who types only the name of the console, without `https://`, gets no answer. If you want, the node can send those
 visitors to the secure address. This is off by default, because it opens an extra port.
 
-1. Open **Settings → From http:// to https://**, enter your password and choose **Turn on**. The card shows which address leads where.
+1. Open **Settings → Console → From http:// to https://**, choose **Turn on** and confirm with your password. The card shows which address leads where.
 2. If the server has a firewall, allow TCP port 80 for the same networks as the console, for example:
 
    ```bash

@@ -264,23 +264,22 @@
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        const fields = new FormData(form);
-        const data = { password: fields.get('password'), otp: fields.get('otp') || '', confirmed: fields.has('confirmed') };
-        form.reset();
-        button.disabled = true;
-        feedback.textContent = I18n.t('HA-node wordt uit bedrijf genomen…');
+        feedback.textContent = '';
         try {
-            const response = await fetch('/api/settings/ha/retire', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-                body: JSON.stringify(data)
+            const done = await withPassword(button.textContent, async proof => {
+                const response = await fetch('/api/settings/ha/retire', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ ...proof, confirmed: true })
+                });
+                const result = await response.json();
+                if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
+                return true;
             });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error);
+            if (!done) return;
             form.hidden = true;
             feedback.textContent = I18n.t('De HA-node is uit bedrijf genomen.');
         } catch (error) {
-            button.disabled = false;
             feedback.textContent = error.message || I18n.t('De HA-node kon niet uit bedrijf worden genomen.');
         }
     });

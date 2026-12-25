@@ -62,8 +62,8 @@
             if (!data) throw new Error('Unavailable');
             items = data.items;
             note.textContent = [I18n.msg`Kept for up to ${data.days} days.`,
-                data.addressMode === 'masked' ? I18n.t('IP addresses are shortened to their network. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy.')
-                    : data.addressMode === 'hash' ? I18n.t('IP addresses are replaced by a code. A system administrator can record the full address of new sign-ins under Sign-in protection and privacy.')
+                data.addressMode === 'masked' ? I18n.t('IP addresses are shortened to their network. A system administrator can record the full address of new sign-ins under Logs and privacy.')
+                    : data.addressMode === 'hash' ? I18n.t('IP addresses are replaced by a code. A system administrator can record the full address of new sign-ins under Logs and privacy.')
                     : items.some(item => item.address?.includes('/')) ? I18n.t('Full addresses are recorded now. Older sign-ins show only the network, because the rest was never stored.') : '',
                 data.partial ? I18n.t('Older sign-ins are in the live logs.') : ''].filter(Boolean).join(' ');
             render();

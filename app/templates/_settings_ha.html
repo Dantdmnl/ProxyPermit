@@ -1,0 +1,304 @@
+<section class="card settings-panel" aria-labelledby="ha-title">
+    <header>
+        <div><h2 id="ha-title">{{ _('Hoge beschikbaarheid (HA)') }}</h2>
+            {% if not ha_enabled %}<p>{{ _('Maak van twee zelfstandige nodes een HA-cluster.') if ha_setup_available else _('Controleer het netwerkplan voor twee nodes voordat je de installatie uitvoert.') }}</p>{% endif %}</div>
+        <span class="settings-badge">{{ _('Beheerde HA') if managed_ha else _('Bestaande HA') if ha_enabled else _('Zelfstandige node') }}</span>
+    </header>
+    {% if ha_policy_role in ('a', 'b') %}
+    {% if permissions.admin and not cluster_reserved %}
+    <details id="cluster-preparation" class="ha-settings" data-node="{{ cluster_local_role }}">
+        <summary>{{ _('Prepare split-brain protection') }}</summary>
+        <p>{{ _('A third host helps decide which node may keep the virtual IP. Fencing turns off an unreachable peer before the other node takes over.') }}</p>
+        <div class="cluster-platform-picker">
+            <label for="cluster-platform">{{ _('Where do these nodes run?') }}</label>
+            <select id="cluster-platform">
+                <option value="">{{ _('Choose a platform') }}</option>
+                <option value="proxmox">Proxmox VE</option>
+                <option value="workstation">VMware Workstation</option>
+                <option value="external">{{ _('VMware vSphere, KVM or physical servers') }}</option>
+            </select>
+        </div>
+        <div id="cluster-platform-external" class="settings-panel-note" hidden>
+            <p id="cluster-platform-help"></p>
+            <a href="{{ 'https://dantdmnl.github.io/ProxyPermit/nl/beveiligde-ha/#fencingplatformen' if locale == 'nl' else 'https://dantdmnl.github.io/ProxyPermit/en/protected-ha/#fencing-platforms' }}">{{ _('See the supported fencing platforms') }}</a>
+        </div>
+        <div id="cluster-proxmox-setup" hidden>
+            <div class="cluster-next">
+                <strong>{{ _('Next on this node') }}</strong>
+                <p id="cluster-readiness-message" role="status">{{ _('Waiting for OS prerequisite checks.') }}</p>
+            </div>
+            <section class="cluster-step" aria-labelledby="cluster-plan-title">
+                <h3 id="cluster-plan-title">{{ _('1. Create or import the cluster plan') }}</h3>
+                <p>{{ _('On A, create the plan and download it. On B, import that same file.') if cluster_local_role == 'a' else _('Import the plan downloaded on A. This fills in the form and checks that it belongs to this pair.') }}</p>
+                <div class="cluster-plan-import">
+                    <label for="cluster-plan-file">{{ _('Import the plan from node A') }}</label>
+                    <input type="file" id="cluster-plan-file" accept=".json,application/json">
+                </div>
+                <details id="cluster-plan-manual" {% if cluster_local_role == 'a' %}open{% endif %}>
+                    <summary>{{ _('Enter the plan manually') }}</summary>
+                    <form id="cluster-plan-form" class="ha-fields" data-csrf="{{ csrf }}">
+                        <p class="cluster-plan-context">{{ _('Use the hostnames shown by Linux and the numeric VM IDs shown in Proxmox.') }}</p>
+                        {% for node, address in [('A', cluster_plan_addresses[0]), ('B', cluster_plan_addresses[1])] %}
+                        <fieldset>
+                            <legend>{{ _('Node A') if node == 'A' else _('Node B') }} · {{ address }}</legend>
+                            <label>{{ _('OS hostname') }}<input name="node{{ node }}Name" maxlength="63" value="{{ cluster_local_name if cluster_local_role == node|lower else '' }}" required></label>
+                            <label>{{ _('Proxmox VM ID') }}<input name="node{{ node }}Target" inputmode="numeric" maxlength="9" pattern="[1-9][0-9]{2,8}" required></label>
+                        </fieldset>
+                        {% endfor %}
+                        <label>{{ _('Witness IPv4 address') }}<input name="witness" maxlength="15" required>
+                            <small class="hint">{{ _('Use a third host that can stay online if either proxy node loses its host or network.') }}</small></label>
+                        <label>{{ _('Proxmox API IPv4 address') }}<input name="fenceAddress" maxlength="15" required>
+                            <small class="hint">{{ _('Use the management address of Proxmox VE, where you open its web interface.') }}</small></label>
+                        <div class="ha-plan-actions"><button type="submit">{{ _('Validate Proxmox plan') }}</button></div>
+                    </form>
+                </details>
+                <p id="cluster-plan-feedback" role="status"></p>
+                <div id="cluster-plan-result" hidden>
+                    <p>{{ _('Save the reviewed plan on this node. Download the same plan for the other node and the witness.') if cluster_web_available else _('Download the plan and give the same file to the OS administrator for both nodes and the witness. OS review and activation are separate steps.') }}</p>
+                    <div>{{ _('Plan fingerprint') }} <code id="cluster-plan-fingerprint"></code></div>
+                    <details id="cluster-plan-firewall" hidden>
+                        <summary>{{ _('Firewall rules at activation') }}</summary>
+                        <pre><code></code></pre>
+                    </details>
+                    <div class="settings-actions">
+                        {% if cluster_web_available %}<button type="button" id="cluster-plan-stage" disabled>{{ _('Save plan on this node') }}</button>{% endif %}
+                        <a id="cluster-plan-download" download="cluster-plan.json">{{ _('Download cluster plan') }}</a>
+                    </div>
+                </div>
+            </section>
+            {% if cluster_web_available %}
+            <section class="cluster-step cluster-local-preparation" aria-labelledby="cluster-local-title">
+                <h3 id="cluster-local-title">{{ _('2. Prepare this node') }}</h3>
+                <p id="cluster-local-saved" hidden>{{ _('Saved plan fingerprint') }} <code></code></p>
+                <p>{{ _('Save the same plan on both nodes, then prepare the packages on each. The current HA pair continues serving traffic.') }}</p>
+                <div class="settings-actions">
+                    <button type="button" id="cluster-plan-prepare" class="button-secondary" disabled>{{ _('Prepare cluster packages') }}</button>
+                    <button type="button" id="cluster-plan-load" class="button-secondary" hidden>{{ _('Load saved plan') }}</button>
+                </div>
+                <p id="cluster-plan-job-status" role="status"></p>
+            </section>
+            <dialog id="cluster-plan-dialog" class="workspace-dialog credential-dialog" aria-labelledby="cluster-job-title">
+                <form id="cluster-plan-job-form" class="workspace-panel">
+                    <header class="workspace-dialog-header"><h3 id="cluster-job-title"></h3></header>
+                    <div class="workspace-dialog-body">
+                        <p id="cluster-job-summary"></p>
+                        <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+                        {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="cluster-job-otp-hint" required></label>
+                        <p id="cluster-job-otp-hint" class="hint">{{ _('Use a new authenticator code for each confirmation.') }}</p>{% endif %}
+                        <p id="cluster-job-error" role="alert"></p>
+                    </div>
+                    <footer class="workspace-dialog-footer">
+                        <button type="button" id="cluster-plan-job-cancel" class="button-secondary">{{ _('Annuleren') }}</button>
+                        <button type="submit" id="cluster-plan-job-confirm"></button>
+                    </footer>
+                </form>
+            </dialog>
+            {% else %}
+            <section class="cluster-step" aria-labelledby="cluster-local-title">
+                <h3 id="cluster-local-title">{{ _('2. Prepare this node') }}</h3>
+                <p>{{ _('Review and download the plan, then give it to the system administrator to apply on the hosts.') }}</p>
+            </section>
+            {% endif %}
+            <section class="cluster-step" aria-labelledby="cluster-handoff-title">
+                <h3 id="cluster-handoff-title">{{ _('3. Finish the setup on the servers') }}</h3>
+                {% include '_cluster_enrollment.html' %}
+            </section>
+            <details id="cluster-network-details" class="cluster-plan-guide">
+                <summary>{{ _('Required network connections') }}</summary>
+                <ul>
+                    <li>{{ _('Between A and B: UDP 5405.') }}</li>
+                    <li>{{ _('From A and B to the witness: TCP 5403.') }}</li>
+                    <li>{{ _('From A and B to the Proxmox API: TCP 8006.') }}</li>
+                </ul>
+                <p>{{ _('Use static addresses, synchronize time on all three hosts and keep direct SSH access available.') }}</p>
+            </details>
+        </div>
+        <details id="cluster-technical-checks" class="cluster-plan-guide">
+            <summary>{{ _('Technical checks on this node') }}</summary>
+            <dl class="settings-facts cluster-prerequisites">
+                {% for key, label in [('managedHa', 'Managed two-node HA'), ('time', 'OS reports synchronized network time'), ('packages', 'Cluster packages installed'), ('plan', 'OS-approved cluster and witness plan'), ('enrollment', 'Local witness enrollment and Corosync key recorded'), ('agent', 'Supported fencing agent installed'), ('authentication', 'Fencing authentication and TLS verified'), ('powerTest', 'Real power-off and recovery test')] %}
+                <div><dt>{{ _(label) }}</dt><dd data-cluster-check="{{ key }}">{{ _('Not confirmed') }}</dd></div>
+                {% endfor %}
+            </dl>
+        </details>
+    </details>
+    {% endif %}
+    {% if permissions.admin and cluster_reserved %}
+    <details id="cluster-migration" class="ha-settings">
+        <summary>{{ _('Protected HA migration and recovery') }}</summary>
+        <p id="cluster-migration-phase" role="status">{{ _('The local migration phase could not be confirmed.') }}</p>
+        <dl id="cluster-migration-reference" class="settings-facts cluster-migration-reference" hidden>
+            <div><dt>{{ _('Operation ID') }}</dt><dd><code id="cluster-migration-operation"></code></dd></div>
+            <div><dt>{{ _('Plan fingerprint') }}</dt><dd><code id="cluster-migration-fingerprint"></code></dd></div>
+        </dl>
+        <p>{{ _('Run this command over SSH on each node. It continues an interrupted setup, and shows the state when the setup is finished.') }}</p>
+        <pre><code>cd /opt/proxypermit/current
+sudo .venv/bin/python -m scripts.deploy.cluster_guide</code></pre>
+        <p class="hint">{{ _('The operation ID and the plan fingerprint must be the same on both nodes. Stop if one differs, and do not start Keepalived yourself.') }}</p>
+    </details>
+    {% endif %}
+    <div class="ha-settings" id="ha-policy" data-csrf="{{ ha_policy_csrf }}" data-role="{{ ha_policy_role }}">
+        <p>{{ _('Koppel de nodes eenmalig. Publiceer op A om de actieve filterregels en gedeelde Tinyproxy-instellingen automatisch naar B te sturen.') }}</p>
+        <dl class="ha-status-grid">
+            <div><dt>{{ _('Management node') }}</dt><dd id="ha-management-node">{{ _('Node A') if management_node_role == 'a' else _('Node B') }}{% if public_node_label %} · {{ public_node_label }}{% endif %}</dd></div>
+            <div><dt>{{ _('Beleid synchroniseren') }}</dt><dd id="ha-policy-status" role="status">—</dd></div>
+            <div><dt>{{ _('Virtueel IP') }}</dt><dd id="ha-policy-vip">—</dd></div>
+            <div><dt>Tinyproxy</dt><dd id="ha-policy-proxy">—</dd></div>
+            <div><dt>{{ _('Failover protection') }}</dt><dd id="ha-protection-status" role="status">—</dd></div>
+            <div id="ha-protection-checked-row" hidden><dt>{{ _('Cluster status checked') }}</dt><dd><time id="ha-protection-checked"></time></dd></div>
+            <div id="ha-policy-published-row" hidden><dt>{{ _('Laatst opgehaalde revisie van A') if ha_policy_role == 'b' else _('Gepubliceerde revisie') }}</dt><dd><code id="ha-policy-published"></code></dd></div>
+            <div id="ha-policy-applied-row" hidden><dt>{{ _('Toegepaste revisie op B') }}</dt><dd><code id="ha-policy-applied"></code></dd></div>
+            <div id="ha-policy-checked-row" hidden><dt>{{ _('Laatste succesvolle contact') }}</dt><dd><time id="ha-policy-checked"></time></dd></div>
+            <div id="ha-key-state-row" hidden><dt>{{ _('Peer key') }}</dt><dd id="ha-key-state" role="status">—</dd></div>
+            <div id="ha-certificate-row" hidden><dt>{{ _('Internal HA certificate valid until') }}</dt><dd><time id="ha-certificate-expires"></time> <span id="ha-certificate-note" role="status" hidden></span></dd></div>
+        </dl>
+        {% if ha_policy_role == 'a' and permissions.admin %}
+        <div class="settings-actions">
+            <button type="button" data-ha-policy="invite">{{ _('Node toevoegen') }}</button>
+            <button type="button" class="button-secondary" data-ha-policy="rotate-key" hidden>{{ _('Rotate peer key') }}</button>
+        </div>
+        <dialog id="ha-key-dialog" class="workspace-dialog credential-dialog" aria-labelledby="ha-key-title">
+            <form id="ha-key-form" class="workspace-panel">
+                <header class="workspace-dialog-header"><h3 id="ha-key-title">{{ _('Rotate peer key') }}</h3></header>
+                <div class="workspace-dialog-body">
+                    <p>{{ _('B receives and verifies the new key automatically. The current key expires after ten minutes if the transition cannot finish. Re-pair the nodes if the transition expires.') }}</p>
+                    <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+                    {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
+                    <p id="ha-key-error" role="alert"></p>
+                </div>
+                <footer class="workspace-dialog-footer">
+                    <button type="button" id="ha-key-cancel" class="button-secondary">{{ _('Annuleren') }}</button>
+                    <button type="submit">{{ _('Rotate peer key') }}</button>
+                </footer>
+            </form>
+        </dialog>
+        <div id="ha-policy-result" hidden>
+            <label for="ha-policy-code">{{ _('Kopieer deze code') }}</label>
+            <textarea id="ha-policy-code" readonly spellcheck="false" autocomplete="off"></textarea>
+        </div>
+        {% elif ha_policy_role == 'b' and permissions.admin %}
+        <div id="ha-policy-join">
+            <label for="ha-policy-code">{{ _('Koppelcode van node A') }}</label>
+            <textarea id="ha-policy-code" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+            <button type="button" data-ha-policy="join">{{ _('Deelnemen aan cluster') }}</button>
+        </div>
+        {% endif %}
+        <p id="ha-policy-feedback" class="notice" role="status"></p>
+    </div>
+    {% endif %}
+    {% if not ha_enabled and permissions.admin %}
+    <details class="ha-settings">
+        <summary>{{ _('HA instellen') if ha_setup_available else _('HA-instellingen controleren') }}</summary>
+        {% if ha_setup_available %}
+        <p>{{ _('Maak hier een cluster aan of sluit deze node met een koppelcode aan bij een bestaande primaire node.') }}</p>
+        <p class="hint">{{ _('UFW moet actief zijn met inkomend verkeer standaard geweigerd. Laat je bestaande beheertoegang toe voordat je doorgaat.') }}</p>
+        <details class="cluster-plan-guide">
+            <summary>{{ _('Hosts, network and permissions') }}</summary>
+            <ol>
+                <li>{{ _('Use two standalone hosts with static IPv4 addresses on the same network, and reserve a free virtual IP outside DHCP.') }}</li>
+                <li>{{ _('Verify direct HTTPS and SSH access to both hosts. Sign in as a system administrator on each host and keep both sessions available.') }}</li>
+                <li>{{ _('Create the cluster on A first. Open Settings on A to generate the pairing code, then enter it on B. Keep the code private.') }}</li>
+                <li>{{ _('Confirm policy synchronization on B. For quorum and fencing, then open Prepare split-brain protection on the paired nodes.') }}</li>
+            </ol>
+        </details>
+        <div class="ha-setup-intent"><label for="haSetupMode">{{ _('Wat wil je doen?') }}</label>
+        <select id="haSetupMode" aria-describedby="haSetupCreateHint"><option value="create">{{ _('Nieuw HA-cluster maken') }}</option><option value="join">{{ _('Aansluiten met koppelcode') }}</option></select></div>
+        <p class="hint" id="haSetupCreateHint">{{ _('Use this option on node A. Keep B standalone until you have checked A and generated its pairing code in Settings.') }}</p>
+        <p class="hint" id="haSetupJoinHint" hidden>{{ _('Use this option on node B. Paste the pairing code from A and select B’s local interface with the expected static address.') }}</p>
+        {% endif %}
+        <form id="haPreviewForm" class="ha-fields" data-can-setup="{{ 'true' if ha_setup_available else 'false' }}">
+            <div class="ha-network-picker">
+                <label for="haDetectedNetwork">{{ _('Netwerk op deze node') }}</label>
+                <select id="haDetectedNetwork" aria-describedby="haNetworkHelp"><option value="">{{ _('Kies een gedetecteerd netwerk') }}</option></select>
+                <p id="haNetworkHelp" class="hint" role="status">{{ _('Interfaces en IPv4-adressen worden opgehaald zodra je HA instelt.') }}</p>
+                <button type="button" class="button button-secondary" id="haRefreshNetworks">{{ _('Netwerken vernieuwen') }}</button>
+            </div>
+            {% if ha_setup_available %}
+            <label id="haJoinCodeLabel" hidden>{{ _('Koppelcode van node A') }}<textarea name="joinCode" id="haJoinCode" spellcheck="false" autocomplete="off" disabled></textarea></label>
+            <input type="hidden" name="node" value="a">
+            {% else %}
+            <div><label for="haNode">{{ _('Node') }}</label>
+                <select id="haNode" name="node"><option value="a">A</option><option value="b">B</option></select></div>
+            {% endif %}
+            <label>{{ _('Netwerkinterface') }}<input name="interface" list="haInterfaceOptions" placeholder="ens18" maxlength="15" required></label>
+            <datalist id="haInterfaceOptions"></datalist>
+            <label>{{ _('IPv4-adres van node A') }}<input name="nodeA" placeholder="192.0.2.11" maxlength="15" required></label>
+            <label>{{ _('IPv4-adres van node B') }}<input name="nodeB" placeholder="192.0.2.12" maxlength="15" required><small class="hint">{{ _('Neem het vaste IPv4-adres over van de tweede node.') }}</small></label>
+            <label>{{ _('Virtueel IPv4-adres met prefix') }}<input name="vip" placeholder="192.0.2.10/24" maxlength="18" required><small class="hint">{{ _('Een voorstel is geen reservering. Reserveer het virtuele IP buiten DHCP.') }}</small></label>
+            <label>{{ _('Toegestaan clientnetwerk met prefix') }}<input name="clients" placeholder="192.0.2.0/24" maxlength="18" required></label>
+            <label>{{ _('VRRP-ID') }}<input name="vrid" type="number" min="1" max="255" value="51" required></label>
+            <div class="ha-plan-actions"><button type="submit" class="button button-primary">{{ _('HA-plan controleren') }}</button></div>
+        </form>
+        <p id="haPreviewFeedback" role="status"></p>
+        <pre id="haPreviewResult" hidden></pre>
+        <details id="haFirewallPreview" class="ha-settings" hidden>
+            <summary>{{ _('UFW-regels voor deze node') }}</summary>
+            <pre id="haFirewallRules"></pre>
+        </details>
+        {% if ha_setup_available %}
+        <button type="button" class="button button-primary" id="haSetupConfirm" hidden>{{ _('HA instellen') }}</button>
+        <dialog id="haSetupDialog" class="workspace-dialog credential-dialog" aria-labelledby="haSetupTitle" aria-describedby="haSetupDescription">
+            <form method="dialog" id="haSetupApplyForm" class="workspace-panel">
+                <header class="workspace-dialog-header"><h3 id="haSetupTitle">{{ _('HA instellen bevestigen') }}</h3></header>
+                <div class="workspace-dialog-body">
+                    <p id="haSetupDescription">{{ _('De proxy wordt herstart en de interface krijgt het gekozen HA-profiel. Daarna log je opnieuw in. De huidige instellingen worden geback-upt.') }}</p>
+                    <label>{{ _('Je huidige wachtwoord') }}<input type="password" id="haSetupPassword" autocomplete="current-password" required maxlength="256"></label>
+                    {% if mfa %}<label>{{ _('Authenticatorcode') }}<input id="haSetupOtp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></label>{% endif %}
+                    <label class="ha-confirm"><input type="checkbox" id="haSetupApproved" required> {{ _('Ik heb het netwerkplan en mijn beheertoegang gecontroleerd.') }}</label>
+                    <p id="haSetupError" role="alert"></p>
+                </div>
+                <footer class="workspace-dialog-footer">
+                    <button type="button" id="haSetupCancel" class="button button-secondary" autofocus>{{ _('Annuleren') }}</button>
+                    <button class="button button-primary" value="apply">{{ _('HA activeren') }}</button>
+                </footer>
+            </form>
+        </dialog>
+        {% endif %}
+    </details>
+    {% endif %}
+    {% if ha_enabled and permissions.admin %}
+    <details class="ha-settings ha-maintenance">
+        <summary>{{ _('HA-beheeracties') }}</summary>
+        {% if cluster_reserved %}
+        <p>{{ _('For an interrupted protected upgrade or rollback, check the local reservation from the installed application directory:') }}</p>
+        <pre><code>sudo .venv/bin/python -m scripts.deploy.cluster_maintenance --status</code></pre>
+        <p><a href="{{ 'https://dantdmnl.github.io/ProxyPermit/nl/noodprocedures/' if locale == 'nl' else 'https://dantdmnl.github.io/ProxyPermit/en/recovery/' }}">{{ _('Command-line recovery guide') }}</a></p>
+        {% endif %}
+        {% if ha_policy_role in ('a', 'b') %}
+        <button type="button" class="button button-danger" data-ha-policy="disconnect" aria-haspopup="dialog" hidden>{{ _('Koppeling intrekken') }}</button>
+        <dialog id="ha-disconnect-dialog" class="workspace-dialog credential-dialog" aria-labelledby="ha-disconnect-title" aria-describedby="ha-disconnect-description">
+            <form id="ha-disconnect-form" class="workspace-panel">
+                <header class="workspace-dialog-header"><h3 id="ha-disconnect-title">{{ _('HA-koppeling intrekken?') }}</h3></header>
+                <div class="workspace-dialog-body">
+                    <p id="ha-disconnect-description">{{ _('Automatische synchronisatie stopt. Beide nodes behouden hun laatst actieve proxybeleid. Voor synchronisatie moet je de nodes opnieuw koppelen.') }}</p>
+                    <label>{{ _('Je huidige wachtwoord') }}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+                    {% if mfa %}<label>{{ _('Authenticatorcode') }}<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
+                    <p id="ha-disconnect-error" role="alert"></p>
+                </div>
+                <footer class="workspace-dialog-footer">
+                    <button type="button" id="ha-disconnect-cancel" class="button button-secondary">{{ _('Annuleren') }}</button>
+                    <button type="submit" class="button button-danger">{{ _('Koppeling intrekken') }}</button>
+                </footer>
+            </form>
+        </dialog>
+        {% endif %}
+        <details class="ha-settings">
+        <summary>{{ _('Deze HA-node uit bedrijf nemen') }}</summary>
+        {% if ha_retire_available %}
+        <p>{{ _('Deze actie stopt Keepalived en Tinyproxy op deze node. De beheerconsole blijft beschikbaar.') }}</p>
+        <form id="haRetireForm" class="ha-fields">
+            <label class="ha-confirm"><input name="confirmed" type="checkbox" required> {{ _('De peer verwerkt het verkeer via het virtuele IP.') }}</label>
+            <div class="ha-plan-actions"><button type="submit" class="button button-danger">{{ _('Deze HA-node uit bedrijf nemen') }}</button></div>
+        </form>
+        <p id="haRetireFeedback" role="status"></p>
+        {% elif cluster_reserved %}
+        <p>{{ _('Keep direct SSH access to both nodes. Verify that the peer can keep quorum and serve the virtual IP, then have the OS administrator detach this node.') }}</p>
+        <p>{{ _('After detaching a native Proxmox HA node, review its services and firewall rules from the unpacked release directory:') }}</p>
+        <pre><code>sudo bash install.sh --retire-ha --detached-ha --plan</code></pre>
+        {% else %}
+        <p>{{ _('Voor het verwijderen van HA is een afzonderlijke migratie op de hosts nodig.') }}</p>
+        {% endif %}
+        </details>
+    </details>
+    {% endif %}
+</section>

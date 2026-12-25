@@ -39,7 +39,7 @@ Instellingen van de server zelf worden niet gekopieerd, en accounts alleen als j
 Standaard heeft elke node eigen accounts. Wil je dat iedereen zich op beide nodes met hetzelfde wachtwoord, dezelfde 2FA en
 dezelfde rol aanmeldt?
 
-1. Open op **node A** **Instellingen → Accounts synchroniseren tussen nodes** en kies **Aanzetten**.
+1. Open op **node A** **Instellingen → Gebruikers en inloggen → Accounts synchroniseren tussen nodes** en kies **Aanzetten**.
 2. Doe op **node B** hetzelfde, met een beheerdersaccount van node B zelf. De ontvangen accounts verschijnen meteen, met de
    aanduiding **Van node A**.
 
@@ -153,7 +153,7 @@ Er zijn twee verschillende acties. Voor allebei heb je je wachtwoord nodig en, a
 | **Koppeling intrekken** | Stopt het kopiëren van de regels. Beide proxy's werken door met hun laatste regels. | De nodes opnieuw te koppelen |
 | **Deze HA-node uit bedrijf nemen** | Stopt de proxy en de HA-diensten op deze node | Een server uit het paar te halen |
 
-**Opnieuw koppelen:** kies op beide nodes **Instellingen → Hoge beschikbaarheid (HA) → HA-beheeracties → Koppeling
+**Opnieuw koppelen:** kies op beide nodes **Instellingen → Hoge beschikbaarheid → HA-beheeracties → Koppeling
 intrekken**. Maak daarna op A een nieuwe code en gebruik die op B. Een nieuwe code vervangt een eerdere die niet is
 gebruikt, en een code werkt één keer. De klokken van beide nodes moeten goed staan.
 
@@ -176,7 +176,7 @@ hersteld. De regels blijven kloppen, omdat alleen A ze kan wijzigen.
 | Quorum met een derde server | Bepaalt welke node verder mag | Nee | Ja |
 | Fencing | Schakelt een node uit voordat de andere overneemt | Nee | Ja |
 
-**Instellingen → Bescherming bij overname** toont bij gewone HA daarom **Quorum en fencing zijn
+**Instellingen → Hoge beschikbaarheid → Bescherming bij overname** toont bij gewone HA daarom **Quorum en fencing zijn
 niet ingesteld**. Dat is geen fout en zegt niets over de synchronisatie van regels.
 
 Verklein de kans op split-brain met twee gescheiden netwerkverbindingen tussen de nodes. Moet
@@ -189,7 +189,7 @@ Met deze sleutel haalt B de regels op bij A. Vernieuw hem als iemand anders hem 
 beleid dat vraagt. De proxy en de regels blijven werken.
 
 1. Controleer of beide nodes dezelfde versie hebben en of de synchronisatie werkt.
-2. Kies op A **Instellingen → Hoge beschikbaarheid (HA) → Peersleutel vernieuwen** en bevestig met je wachtwoord en,
+2. Kies op A **Instellingen → Hoge beschikbaarheid → Peersleutel vernieuwen** en bevestig met je wachtwoord en,
    als je 2FA gebruikt, je code.
 3. Wacht tot de console meldt dat het klaar is. B ontvangt de nieuwe sleutel vanzelf.
 

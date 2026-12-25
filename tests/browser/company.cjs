@@ -9,6 +9,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { group, openForm, confirm } = require('./settings-page.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const python = process.env.PP_TEST_PYTHON || path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -128,19 +129,24 @@ async function main() {
         await admin.locator('#loginPassword').fill(password);
         await admin.locator('#loginButton').click();
         const form = admin.locator('#companyForm'), message = admin.locator('#companyMessage');
-        await form.waitFor();
+        await admin.locator('#workspace').waitFor();
+        await group(admin, 'company');
+        await openForm(admin, 'company');
         const fill = async values => { for (const [name, value] of Object.entries(values)) await form.locator(`[name=${name}]`).fill(value); };
         const save = async pattern => {
-            await fill({ password });
             await admin.locator('#companySave').click();
+            await confirm(admin, password);
             await message.filter({ hasText: pattern }).waitFor();
         };
-        await form.locator('[name=enabled]').check();
+        assert.equal(await form.locator('[name=enabled]').isChecked(), true);
         assert.equal(await form.locator('[name=redirect]').inputValue(), base + '/auth/company/callback');
         await fill({ issuer: state.issuer + '/wrong', clientId: client.id, clientSecret: client.secret, label: 'Example', admin: 'PP.Admin', monitor: 'PP.Monitor' });
         await save(/another issuer address/);
         await fill({ issuer: state.issuer });
         await save(/^Saved\. Test it/);
+        assert.equal(await form.isVisible(), false);
+        assert.equal(await admin.locator('#companyBadge').textContent(), 'On');
+        await openForm(admin, 'company');
         assert.equal(await form.locator('[name=clientSecret]').getAttribute('placeholder'), 'Saved');
         assert.equal((await admin.content()).includes(client.secret), false);
         await sizes(admin, '#company', 'settings');
@@ -161,18 +167,23 @@ async function main() {
             state.roles = ['PP.Admin'];
             await page.locator('#companyLogin').click();
             await page.locator('#continue').click();
-            await page.locator('#accounts-title').waitFor();
+            await page.locator('#steps-title').waitFor();
             assert.equal(new URL(page.url()).pathname + new URL(page.url()).search, '/settings');
             assert.equal(await page.locator('[data-action=password], [data-action^=totp]').count(), 0);
+            await group(page, 'account');
             await sizes(page, '.settings-panel:has(#profile-title)', 'account-' + locale);
+            await group(page, 'users');
 
             // A sensitive change opens the provider in a small window and then continues by itself.
             const name = 'colleague-' + locale;
             await page.locator('[data-action=create]').click();
             await page.locator('#accountName').fill(name);
             await page.locator('#newAccountPassword').fill('a long new passphrase');
-            assert.equal(await page.locator('#currentAccountPassword').isVisible(), false);
-            await shot(page.locator('#accountDialog'), 'confirm-' + locale);
+            await page.locator('#accountSubmit').click();
+            const asked = page.locator('#confirmPassword');
+            await asked.waitFor();
+            assert.equal(await asked.locator('[name=password]').isVisible(), false);
+            await shot(asked, 'confirm-' + locale);
             const window = async (action, person) => {
                 state.person = person;
                 const [popup] = await Promise.all([page.waitForEvent('popup'), action()]);
@@ -182,12 +193,12 @@ async function main() {
                 else await popup.locator('[data-result=failed]').waitFor();
                 return popup;
             };
-            const refused = await window(() => page.locator('#accountSubmit').click(), 'eve');
-            await page.locator('#accountDialog .company-confirm-note[data-state=error]').waitFor();
+            const refused = await window(() => asked.locator('[type=submit]').click(), 'eve');
+            await page.locator('#confirmPassword .company-confirm-note[data-state=error]').waitFor();
             await refused.close(); // Only after its message arrived.
             assert.equal(readFileSync(file('accounts.json'), 'utf8').includes(name), false);
             const reloaded = page.waitForEvent('load');
-            await window(() => page.locator('#accountSubmit').click(), 'ada');
+            await window(() => asked.locator('[type=submit]').click(), 'ada');
             await reloaded;
             await page.locator('.settings-accounts').getByText(name).waitFor();
             assert.equal(state.prompts.at(-1), 'login');
@@ -196,6 +207,7 @@ async function main() {
 
         // Turning it off ends the company sessions and removes the button.
         await admin.reload();
+        await openForm(admin, 'company');
         await form.locator('[name=enabled]:checked').uncheck();
         await save(/Company sign-in is off/);
         assert.equal(readFileSync(file('accounts.json'), 'utf8').includes('@example.com'), false);

@@ -2,8 +2,11 @@
 <section class="card settings-panel" id="notifications" aria-labelledby="notifications-title" data-csrf="{{ csrf }}">
     <header><div><h2 id="notifications-title">{{ _('Notifications') }}</h2>
         <p>{{ _('Get a message when this node needs attention, and when the problem is over.') }}</p></div>
-        <span class="settings-badge" id="notifyBadge" hidden></span></header>
+        <div class="settings-header-actions"><span class="settings-badge" id="notifyBadge" hidden></span>
+            <button type="button" class="button button-secondary" data-setup aria-expanded="false" aria-controls="notifyForm" aria-describedby="notifications-title" hidden></button></div></header>
     <form id="notifyForm" autocomplete="off" hidden>
+        <div class="setup-step"><h3>{{ _('Choose where the messages arrive') }}</h3>
+        <p>{{ _('Choose e-mail, a webhook or both.') }} <a class="settings-info-link" href="{{ 'https://dantdmnl.github.io/ProxyPermit/nl/beheer/#meldingen-ontvangen' if locale == 'nl' else 'https://dantdmnl.github.io/ProxyPermit/en/administration/#receive-notifications' }}" target="_blank" rel="noopener">{{ _('Open the guide') }} <span aria-hidden="true">↗</span></a></p>
         <div class="notify-channel">
             <label class="branding-check"><input type="checkbox" name="useEmail" aria-controls="notifyEmail"> <strong>{{ _('E-mail') }}</strong></label>
             <fieldset id="notifyEmail" class="notify-fields"><legend class="sr-only">{{ _('E-mail') }}</legend>
@@ -27,19 +30,21 @@
                     <small id="notifyUrlHelp">{{ _('Treat this address as a password. It is not shown again after saving.') }}</small></label>
             </fieldset>
         </div>
-        <fieldset class="notify-topics"><legend>{{ _('Notify me about') }}</legend>
+        </div>
+        <div class="setup-step"><h3 id="notifyTopicsTitle">{{ _('Choose what you want to hear about') }}</h3>
+        <fieldset class="notify-topics" aria-labelledby="notifyTopicsTitle">
             <label class="branding-check"><input type="checkbox" name="topic" value="service"> {{ _('Proxy, console and disk space') }}</label>
             <label class="branding-check"><input type="checkbox" name="topic" value="ha"> {{ _('High availability') }}</label>
             <label class="branding-check"><input type="checkbox" name="topic" value="certificates"> {{ _('Expiring certificates') }}</label>
             <label class="branding-check"><input type="checkbox" name="topic" value="security"> {{ _('Blocked sign-ins') }}</label>
             <label class="branding-check"><input type="checkbox" name="topic" value="updates"> {{ _('New versions') }}</label>
         </fieldset>
-        <label class="notify-language">{{ _('Language of the messages') }}<select name="language"><option value="nl">Nederlands</option><option value="en">English</option></select></label>
+        <label class="notify-language">{{ _('Language of the messages') }}<select name="language"><option value="nl">Nederlands</option><option value="en">English</option></select></label></div>
         <div class="settings-actions">
             <button type="submit" class="button button-primary" id="notifySave">{{ _('Save notifications') }}</button>
-            <button type="button" class="button-secondary" id="notifyTest" disabled>{{ _('Send test message') }}</button>
         </div>
     </form>
     <p id="notifyMessage" role="status">{{ _('Laden...') }}</p>
     <p class="settings-source-help" id="notifyStatus"></p>
+    <div class="settings-actions" id="notifyActions" hidden><button type="button" class="button-secondary" id="notifyTest" disabled>{{ _('Send test message') }}</button></div>
 </section>

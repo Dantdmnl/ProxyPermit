@@ -146,7 +146,7 @@ nodes before replacing either peer or changing the TLS certificate.
    also want to test complete VM failure.
 4. Test retirement separately. Keep A running with Keepalived stopped and B
    serving traffic. Open A’s console through an SSH tunnel to its physical IP.
-   Use **Settings → High availability (HA)** to retire A.
+   Use **Settings → High availability** to retire A.
 5. Verify that Keepalived and Tinyproxy are stopped on A and the recorded HA
    rules are absent from `sudo ufw show added`. Repeat the client test with
    `proxy-b`. Use the backup name in the retirement journal to restore A, or

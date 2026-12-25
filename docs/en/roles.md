@@ -36,11 +36,11 @@ system administrators. These are web-console roles, not Linux user accounts.
 
 ## Create an account
 
-1. Sign in as a **System administrator** and open **Settings → Users and roles**.
+1. Sign in as a **System administrator** and open **Settings → Users and sign-in → Users and roles**.
 2. Choose **Add account**, enter a personal username and set the intended role.
    The default is **Monitor**.
-3. Enter the new user's initial password and confirm with your own current
-   password and a fresh authenticator code if your account uses 2FA.
+3. Enter the new user's initial password and save. Confirm with your own password
+   and a fresh authenticator code if your account uses 2FA.
 4. Give the user the console address and credentials through your approved channel.
    Ask them to change their initial password. They may enable their own 2FA.
 

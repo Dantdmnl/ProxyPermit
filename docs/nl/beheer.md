@@ -9,7 +9,8 @@ maken en updates installeren. Voor het dagelijkse werk met regels is er de
 | Wat wil je doen? | Ga naar |
 | --- | --- |
 | Een nieuwe installatie controleren | [Voordat je begint](#voordat-je-begint) |
-| Bepalen wanneer iemand wordt geblokkeerd | [Inlogbeveiliging en privacy](#inlogbeveiliging-en-privacy) |
+| Een instelling vinden | [De weg vinden in Instellingen](#de-weg-vinden-in-instellingen) |
+| Bepalen wanneer iemand wordt geblokkeerd en hoelang logs blijven | [Inlogbeveiliging, logs en privacy](#inlogbeveiliging-logs-en-privacy) |
 | Mensen met hun werkaccount laten inloggen | [Bedrijfsaccount](#aanmelden-met-een-bedrijfsaccount) |
 | Mensen via een RADIUS-server laten inloggen | [RADIUS](#aanmelden-via-radius) |
 | Je eigen naam en logo gebruiken | [Huisstijl](#je-eigen-huisstijl-gebruiken) |
@@ -47,7 +48,7 @@ en poorten, het clientnetwerk en de naam van de installatieback-up.
    een apparaat buiten die netwerken wordt geweigerd.
 5. **Maak een kleine wijziging** en zoek die op in **Live logs**: je hoort te zien wie dat
    deed. Heb je twee servers, wijzig dan op A en controleer of B het heeft ontvangen.
-6. **Download een back-up** onder **Instellingen → Back-up en herstel**.
+6. **Download een back-up** onder **Instellingen → Back-up en updates → Back-up en herstel**.
 
 Zo test je de proxy met twee eigen adressen; vervang de voorbeelden:
 
@@ -100,10 +101,38 @@ eigen bestandsrechten (ACL's) of een ander account voor Tinyproxy, controleer da
 bestanden kan lezen. Wil je altijd een herstart, zet de optie dan op `false` en herstart de
 console.
 
-## Inlogbeveiliging en privacy
+## De weg vinden in Instellingen
 
-Onder **Instellingen → Inlogbeveiliging en privacy** wijzigt een systeembeheerder deze
-instellingen zonder toegang tot de server:
+**Instellingen** opent met **Aan de slag**: de stappen die we voor deze node aanraden, welke al
+klaar zijn, en per stap een knop naar de juiste plek. Het getal in het menu toont hoeveel er nog
+over zijn. De stappen zijn advies: ProxyPermit werkt ook zonder.
+
+<figure class="docs-figure docs-figure--wide" markdown="span">
+![Aan de slag met de aanbevolen stappen en de groepen](../assets/nl/settings-start.png){ loading=lazy width="1078" height="1068" }
+<figcaption>Bij elke stap staat waarom hij helpt. In het menu links staat al het andere.</figcaption>
+</figure>
+
+| Groep | Wat je er vindt |
+| --- | --- |
+| **Mijn account** | Je wachtwoord, 2FA en thema |
+| **Gebruikers en inloggen** | Accounts en rollen, inlogbeveiliging, bedrijfsaccount, RADIUS en recente aanmeldingen |
+| **Console** | HTTPS, het doorsturen van `http://`, het anti-lockoutprofiel en de huisstijl |
+| **Hoge beschikbaarheid** | De tweede node, het synchroniseren van beleid en bescherming bij overname |
+| **Meldingen en logs** | Berichten, monitoring, de centrale logserver en hoelang logs blijven |
+| **Back-up en updates** | Back-ups, nieuwe versies en diagnose |
+
+Je ziet alleen de groepen die bij je rol horen. Met **Zoeken** (Ctrl+K) vind je elke instelling op naam.
+
+Bij een functie die uit staat, zie je **Instellen**. Het formulier opent met alles wat nodig is, in
+stappen, en er wijzigt niets totdat je opslaat. Pas dan vraagt de console om je wachtwoord en, als
+je 2FA gebruikt, je code. Na een verkeerd wachtwoord probeer je het opnieuw; wat je hebt ingevuld
+blijft staan.
+
+## Inlogbeveiliging, logs en privacy
+
+Een systeembeheerder wijzigt deze instellingen zonder toegang tot de server. De eerste zes staan
+onder **Instellingen → Gebruikers en inloggen → Inlogbeveiliging**, de andere onder
+**Instellingen → Meldingen en logs → Logs en privacy**:
 
 | Instelling | Naam in `.env` | Standaard |
 | --- | --- | --- |
@@ -119,12 +148,16 @@ instellingen zonder toegang tot de server:
 | Auditlog, beheerlogs, proxyverkeer (dagen) | `AUDIT_LOG_RETENTION_DAYS`, `LOG_RETENTION_DAYS`, `PROXY_TRAFFIC_RETENTION_DAYS` | 30, 30 en 7 dagen |
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Inlogbeveiliging en privacy wijzigen](../assets/nl/server-settings.png){ loading=lazy width="496" height="1076" }
+![De inlogbeveiliging wijzigen](../assets/nl/server-settings.png){ loading=lazy width="496" height="358" }
 <figcaption>Het formulier begint met de waarden die nu gelden.</figcaption>
 </figure>
 
-Een wijziging werkt direct, vraagt om je wachtwoord en eventueel 2FA, en komt in het
-auditlogboek. Bestaande logregels blijven zoals ze zijn, behalve als je de
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Wijzigen hoelang logs blijven en wat ze vastleggen](../assets/nl/privacy-settings.png){ loading=lazy width="496" height="764" }
+<figcaption>Hoelang logs blijven en wat ze over mensen vastleggen.</figcaption>
+</figure>
+
+Een wijziging werkt direct en komt in het auditlogboek. Bestaande logregels blijven zoals ze zijn, behalve als je de
 bewaartermijn verkort: de opschoning verwijdert de oudere dan binnen een uur definitief.
 
 Een instelling die je hier wijzigt, gaat vóór dezelfde naam in `/etc/proxypermit/.env`; de
@@ -135,7 +168,7 @@ elke node zijn eigen instellingen.
 
 ## Je eigen huisstijl gebruiken
 
-Onder **Instellingen → Weergave → Huisstijl** stelt een systeembeheerder een naam,
+Onder **Instellingen → Console → Huisstijl** stelt een systeembeheerder een naam,
 accentkleur, logo en tekst voor de aanmeldpagina in. Iedereen ziet ze, voor en na het
 inloggen. "ProxyPermit" blijft klein zichtbaar.
 
@@ -165,7 +198,7 @@ in. `MANAGER_LOGO_URL` blijft werken en toont een apart logo in de paginakop.
 
 ## Meldingen ontvangen
 
-Onder **Instellingen → Meldingen** stelt een systeembeheerder berichten in via
+Onder **Instellingen → Meldingen en logs → Meldingen** stelt een systeembeheerder berichten in via
 e-mail, een webhook of allebei. De node stuurt één bericht als een probleem begint,
 een dagelijkse herinnering zolang het duurt, en een bericht als het voorbij is.
 
@@ -210,13 +243,13 @@ als de identiteitsprovider niet antwoordt.
 De console moet via HTTPS bereikbaar zijn, en de server moet de identiteitsprovider
 via HTTPS kunnen bereiken.
 
-1. Open **Instellingen → Bedrijfsaccount** en kies **Aanmelden met een
-   bedrijfsaccount**. Kopieer het omleidingsadres.
+1. Open **Instellingen → Gebruikers en inloggen → Bedrijfsaccount** en kies **Instellen**. Kopieer het
+   omleidingsadres.
 2. Registreer ProxyPermit als webapplicatie bij de identiteitsprovider. Vul daar het
    omleidingsadres in, voor elk adres waarmee mensen de console openen.
 3. Maak een clientgeheim en rollen aan, en geef mensen of groepen een rol.
 4. Vul het adres van de uitgever, de client-ID, het clientgeheim en de waarden per
-   rol in. Bevestig met je wachtwoord. ProxyPermit controleert eerst de identiteitsprovider.
+   rol in. Sla op en bevestig met je wachtwoord. ProxyPermit controleert eerst de identiteitsprovider.
 5. Test de knop op de aanmeldpagina in een privévenster.
 
 Voor **Microsoft Entra ID**:
@@ -267,13 +300,13 @@ Gebruik het daarom op een vertrouwd beheernetwerk of via een VPN.
    willekeurig gedeeld geheim van minstens 16 tekens.
 2. Laat de server de rol teruggeven in `Filter-Id` of `Class`, bijvoorbeeld
    `ProxyPermit-Admin` voor de leden van een groep.
-3. Open **Instellingen → RADIUS** en kies **Inloggen via RADIUS**. Vul de server, het
+3. Open **Instellingen → Gebruikers en inloggen → RADIUS** en kies **Instellen**. Vul de server, het
    gedeelde geheim, het attribuut en de waarden per rol in. Voeg een reserveserver toe
    als je die hebt.
 4. Test met de naam en het wachtwoord van een gebruiker. Het resultaat toont per server
    of het inloggen is geaccepteerd, en welke waarden en rol terugkwamen. Er wordt niets
    opgeslagen.
-5. Bevestig met je wachtwoord en sla op. Log daarna in een privévenster in met een
+5. Sla op en bevestig met je wachtwoord. Log daarna in een privévenster in met een
    RADIUS-gebruiker.
 
 Voor **Microsoft NPS** (niet door ons getest; gebruik de test uit stap 4):
@@ -334,7 +367,7 @@ ProxyPermit kan meetwaarden geven aan Prometheus of een ander systeem dat dat
 tekstformaat leest. Dit staat uit totdat je een token maakt. Het token geeft alleen
 toegang tot de meetwaarden, niet tot regels, logs of instellingen.
 
-1. Open **Instellingen → Monitoring**, vul je wachtwoord in en kies **Token maken**.
+1. Open **Instellingen → Meldingen en logs → Monitoring**, kies **Token maken** en bevestig met je wachtwoord.
    Kopieer het token; de console toont het één keer.
 2. Bewaar het token op de monitoringserver in een bestand dat alleen Prometheus kan
    lezen. Kopieer bij de lokale CA van de installer ook
@@ -387,7 +420,7 @@ server bevat ook wat bij die ene machine hoort, zoals sleutels en certificaten.
 
 ### Back-uppen en terugzetten vanuit de console
 
-Onder **Instellingen → Back-up en herstel** downloadt een systeembeheerder één
+Onder **Instellingen → Back-up en updates → Back-up en herstel** downloadt een systeembeheerder één
 bestand met de configuratie van deze node:
 
 | Onderdeel | In het bestand | Terug te zetten vanuit de console |
@@ -432,11 +465,11 @@ in het auditlog als `backup_created` en `backup_restored`.
 
 ### Automatisch back-ups maken
 
-Onder **Instellingen → Automatische back-up** laat een systeembeheerder ProxyPermit elke
+Onder **Instellingen → Back-up en updates → Automatische back-up** laat een systeembeheerder ProxyPermit elke
 dag of elke week een versleutelde back-up met alle onderdelen maken. Je kiest de tijd, in de
 tijdzone van de server, en hoeveel back-ups op de server blijven staan.
 
-1. Zet **Automatisch back-ups maken** aan en kies het moment en het aantal.
+1. Kies **Instellen** en daarna het moment en het aantal.
 2. Voer een wachtwoordzin in en bewaar die in een wachtwoordbeheerder. Je hebt hem nodig om een back-up terug te zetten en niemand kan hem herstellen: ProxyPermit bewaart een sleutel die ervan is gemaakt, niet de wachtwoordzin zelf.
 3. Kies waar een kopie naartoe gaat. Een back-up op dezelfde server helpt niet als je die server kwijtraakt.
 4. Sla op en kies **Nu een back-up maken**. De console toont of het bestand is gemaakt en verzonden.
@@ -482,7 +515,7 @@ De console meldt wanneer er een nieuwe versie is en kan die voor je installeren.
 ### Updatemelding
 
 Eén keer per dag kijkt de console of er een nieuwe versie is. Systeembeheerders zien dan een melding in de zijbalk en onder
-**Instellingen → Updates**, waar je ook meteen kunt controleren. Er wordt niets vanzelf geïnstalleerd.
+**Instellingen → Back-up en updates → Updates**, waar je ook meteen kunt controleren. Er wordt niets vanzelf geïnstalleerd.
 
 Alleen het versienummer wordt meegestuurd. Mislukt een controle, dan probeert de console het na een uur opnieuw. Een stabiele
 installatie hoort alleen over stabiele releases en kan een testversie (met `-dev` in het nummer) niet vanuit de console
@@ -497,7 +530,7 @@ een offline netwerk, of om releases bij een andere server op te halen:
    leest eerst de releases en slaat niets op als dat mislukt.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Een andere updateserver kiezen](../assets/nl/update-server.png){ loading=lazy width="496" height="586" }
+![Een andere updateserver kiezen](../assets/nl/update-server.png){ loading=lazy width="496" height="506" }
 <figcaption>Het adres van de repository is genoeg; de console zoekt de releases zelf.</figcaption>
 </figure>
 
@@ -518,7 +551,7 @@ als `update_source_changed`.
 
 Een systeembeheerder kan een release installeren die de maker heeft ondertekend:
 
-1. Open **Instellingen → Updates** en lees de release notes.
+1. Open **Instellingen → Back-up en updates → Updates** en lees de release notes.
 2. Kies **Downloaden en controleren**. De node downloadt het archief, controleert
    de handtekening met de sleutels van de geïnstalleerde versie en toont het plan
    van de installer. Er wordt nog niets geïnstalleerd.
@@ -615,11 +648,11 @@ sudo journalctl --namespace=proxypermit -u keepalived.service -n 100 --no-pager
 
 | Probleem | Controleer |
 | --- | --- |
-| Inloggen is tijdelijk geblokkeerd | Wacht tot de blokkade voorbij is. De grenzen stel je in onder **Instellingen → Inlogbeveiliging en privacy**. |
+| Inloggen is tijdelijk geblokkeerd | Wacht tot de blokkade voorbij is. De grenzen stel je in onder **Instellingen → Gebruikers en inloggen → Inlogbeveiliging**. |
 | De console is niet bereikbaar | De dienst `proxypermit.service`, de poort en de SSH-tunnel of reverse proxy. |
 | De proxy antwoordt onverwacht met `HTTP 403` | De toegestane clientnetwerken, de filtermodus, de regel zelf en of de wijziging actief is. |
 | Het gedeelde adres verhuist niet | Welke node het heeft (`ip -br -4 address`), de meldingen van Keepalived en of de nodes elkaar bereiken. |
-| De nodes hebben verschillende regels | **Instellingen → Hoge beschikbaarheid (HA) → Beleid synchroniseren** op beide nodes. |
+| De nodes hebben verschillende regels | **Instellingen → Hoge beschikbaarheid → Beleid synchroniseren** op beide nodes. |
 | De console meldt dat quorum en fencing niet zijn ingesteld | Normaal bij gewone HA; zie [wat die wel en niet voorkomt](hoge-beschikbaarheid.md#begrijp-de-bescherming-bij-overname). |
 
 ## Als de console geen verbinding heeft

@@ -86,10 +86,10 @@ Splunk of Microsoft Sentinel met zijn log forwarder. De kopie blijft beschikbaar
 overneemt kan die niet wissen. Dit staat standaard uit. Alleen een systeembeheerder kan het wijzigen.
 
 1. Open op de logserver een invoer voor syslog via TLS. De gebruikelijke poort is 6514.
-2. Open **Instellingen → Centrale logserver** en kies **Auditlog doorsturen**.
+2. Open **Instellingen → Meldingen en logs → Centrale logserver** en kies **Instellen**.
 3. Vul de server en poort in. Komt het certificaat van je eigen CA, plak dan het CA-certificaat.
 4. Kies **Testbericht versturen** en controleer op de server of `audit_forward_test` is aangekomen.
-5. Vul je wachtwoord in en sla op.
+5. Sla op en bevestig met je wachtwoord.
 
 Nieuwe regels volgen binnen een minuut. Wat eerder is vastgelegd, wordt niet verstuurd. De laatste regel die een server
 ontvangt, vertelt wie dit heeft uitgezet of een andere server heeft gekozen.
@@ -142,7 +142,7 @@ het zorgvuldig en verwijder het op tijd.
 
 **Vertel mensen erover.** Bij het inloggen en in het logvenster staat een korte melding. De pagina `/privacy` legt uit wat
 er wordt vastgelegd en hoelang, zonder namen of adressen te tonen. Voeg je eigen contact en beleid toe onder
-**Instellingen → Inlogbeveiliging en privacy**.
+**Instellingen → Meldingen en logs → Logs en privacy**.
 
 **Regel vóór ingebruikname** wat de wet van je organisatie vraagt. ProxyPermit helpt met beperkte opslag en ingekorte
 adressen, maar maakt een installatie niet vanzelf AVG-conform.
@@ -158,7 +158,7 @@ adressen, maar maakt een installatie niet vanzelf AVG-conform.
 
 ## Aanmeldingen en IP-adressen
 
-**Instellingen → Aanmeldingen** toont geslaagde en mislukte aanmeldingen op deze
+**Instellingen → Gebruikers en inloggen → Aanmeldingen** toont geslaagde en mislukte aanmeldingen op deze
 node: de gebruiker, het tijdstip, het IP-adres, het soort browser en
 besturingssysteem, en of 2FA of RADIUS is gebruikt. Systeembeheerders zien alle
 accounts, andere gebruikers alleen hun eigen account. De lijst komt uit het
@@ -183,7 +183,7 @@ auditlogboek en volgt de bewaartermijn daarvan.
 | `hash` | Een code; hetzelfde adres geeft steeds dezelfde code. |
 | leeg | Volgt `LOG_IP_MODE`. Zo blijft het bij bijgewerkte installaties. |
 
-Wijzigen doe je onder **Instellingen → Inlogbeveiliging en privacy**; dat werkt direct.
+Wijzigen doe je onder **Instellingen → Meldingen en logs → Logs en privacy**; dat werkt direct.
 Het kan ook in `/etc/proxypermit/.env`, gevolgd door een herstart van
 `proxypermit.service`, maar een keuze in de console gaat voor.
 Alleen nieuwe aanmeldingen veranderen. Met `LOG_IP_MODE=masked` blijven de gewone
@@ -195,7 +195,7 @@ privacybeleid. `/privacy` vermeldt het automatisch.
 ## Instellen en controleren
 
 Hoe adressen en regels worden vastgelegd en hoelang logs blijven staan, wijzig je
-[in de console](beheer.md#inlogbeveiliging-en-privacy). Een opschoning past de termijnen elk uur toe.
+[in de console](beheer.md#inlogbeveiliging-logs-en-privacy). Een opschoning past de termijnen elk uur toe.
 
 Logs hebben ook een maximale grootte. Op een drukke proxy kunnen oudere regels dus verdwijnen voordat de termijn
 om is: 100 MB voor de beheerlogs, 32 MB voor het proxyverkeer en ongeveer 12 MB voor het auditlog. Wil je een langer
