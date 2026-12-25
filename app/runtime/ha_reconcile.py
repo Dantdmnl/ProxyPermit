@@ -1,6 +1,7 @@
 """Run one standby policy reconciliation from a systemd timer."""
 import sys
 
+from ..core.files import LockTimeout
 from ..core.tinyproxy import PolicyCheckpointError
 from ..web.manager import app
 
@@ -12,8 +13,11 @@ def reconcile_policy():
     except PolicyCheckpointError:
         app.logger.warning('HA policy reconciliation is waiting for local policy recovery; the timer will retry.')
         return 1
-    except (OSError, ValueError, KeyError, EOFError, TimeoutError):
-        app.logger.warning('HA policy reconciliation failed; the timer will retry.')
+    except LockTimeout:
+        # An upgrade keeps the rules unchanged until the new version runs. That is not a failure.
+        app.logger.info('HA policy reconciliation waits for an upgrade or another change on this node; the timer will retry.')
+    except (OSError, ValueError, KeyError, EOFError, TimeoutError) as error:
+        app.logger.warning('HA policy reconciliation failed (%s); the timer will retry.', type(error).__name__)
         return 1
     return 0
 

@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-from app.core.files import file_lock
+from app.core.files import LockTimeout, file_lock
 from app.web import ha_replication as replication, manager as main
 from app.core.tinyproxy import PolicyCheckpointError, TinyproxyConfigStore, atomic_write
 
@@ -504,6 +504,16 @@ class ProxyApiTests(unittest.TestCase):
             with patch.object(replication, 'fetch_primary', return_value=published), main.app.app_context():
                 with self.assertRaises(PolicyCheckpointError):
                     main.app.extensions['ha_policy_reconcile']()
+                # An upgrade holds the rules: the last answer of node A stays what it was.
+                known = replication.read_state('replication-status')
+                with patch('app.web.proxy.file_lock', side_effect=lambda path, **options: file_lock(path, timeout=0)), \
+                        ThreadPoolExecutor(max_workers=1) as worker, file_lock(str(self.filter) + '.lock'):
+                    def attempt():
+                        with main.app.app_context():
+                            main.app.extensions['ha_policy_reconcile']()
+                    with self.assertRaises(LockTimeout):
+                        worker.submit(attempt).result(timeout=5)
+                self.assertEqual(replication.read_state('replication-status'), known)
             self.assertEqual(replication.read_state('applied-policy'), prior)
             self.assertEqual(store.pending_path.read_bytes(), checkpoint)
             self.assertEqual(self.config.read_text(), before + 'Timeout 45\n')

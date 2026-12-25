@@ -407,6 +407,8 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                         replication.write_state('applied-policy', applied)
                 replication.write_state('replication-status', dict(state='synchronized', revision=policy['revision'],
                     checked=int(time.time()), **primary))
+            except LockTimeout:
+                raise  # An upgrade of this node holds the rules; node A did not fail to answer.
             except (OSError, ValueError, KeyError, TimeoutError, EOFError) as error:
                 replication.write_state('replication-status', dict(state='pending',
                     revision=previous['revision'] if previous else None, checked=int(time.time()),
