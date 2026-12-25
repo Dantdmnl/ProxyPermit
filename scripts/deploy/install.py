@@ -463,11 +463,14 @@ def service_state(unit):
             for key in ('active', 'enabled')}
 
 
+def unit_exists(unit):
+    return subprocess.run(['systemctl', 'cat', unit], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0
+
+
 def restore_auxiliary_services(services):
     for unit, state in services.items():
         # An absent package has no unit to restore.
-        if subprocess.run(['systemctl', 'cat', unit], stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL, check=False).returncode:
+        if not unit_exists(unit):
             continue
         # systemctl explains static units at length; show its output only on failure.
         run_captured('systemctl', 'enable' if state['enabled'] else 'disable', unit)
@@ -1022,7 +1025,8 @@ def _apply_locked(plan, args, frozen=False, source=None):
                                 'proxypermit-vip-return.timer', 'proxypermit-vip-return.service',
                                 'proxypermit-survivor.timer', 'proxypermit-survivor.service', VIP_RELEASE,
                                 'proxypermit-policy-handback.path'))
-    if getattr(args, 'manager_tls', None) == 'local-ca':
+    tls_services = management_tls.missing_services(legacy_values, current) if managed and plan['action'] == 'upgrade' and not release_rollback else {}
+    if getattr(args, 'manager_tls', None) == 'local-ca' or tls_services:
         auxiliary_units.extend((management_tls.RENEW + '.timer', management_tls.RECOVER))
     auxiliary = {unit: service_state(unit) for unit in auxiliary_units}
     service_snapshot: dict[str, Any] = dict(**previous, auxiliary=auxiliary, ufw=False)
@@ -1207,7 +1211,8 @@ def _apply_locked(plan, args, frozen=False, source=None):
             from scripts.deploy import access_safety
             if access_safety.requested(args) or access_safety.PROFILE.exists():
                 touched_service = True
-                if plan['action'] == 'upgrade':
+                # Settings that were kept when the console was removed count as an upgrade, without a service.
+                if plan['action'] == 'upgrade' and unit_exists('proxypermit.service'):
                     run('systemctl', 'stop', 'proxypermit.service')
                 if plan.get('managedHa') and auxiliary.get('proxypermit-ha-policy.timer', {}).get('active'):
                     run('systemctl', 'stop', 'proxypermit-ha-policy.timer')
@@ -1280,6 +1285,9 @@ def _apply_locked(plan, args, frozen=False, source=None):
                         raise ValueError(f'An existing web control asset requires OS review: {path}')
                     atomic_write(path, content, 0o440 if path == helper.SUDOERS else 0o644)
                 run_captured('visudo', '-cf', str(helper.SUDOERS))
+            for path, content in tls_services.items():
+                transaction.track_new(path)
+                write_logging_asset(path, content)
         # Load all migrated values via the same dotenv parser as the application,
         # and import as the service user before changing the running service.
         smoke = 'from dotenv import load_dotenv; load_dotenv("/etc/proxypermit/.env", override=True); import wsgi; import os; from app.runtime.server import build_command; build_command(os.getenv("APP_SERVER", "gunicorn"), os.environ)'
@@ -1343,7 +1351,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             return probe_manager(effective_values, fingerprint) if fingerprint else probe_manager(effective_values)
         if not wait_manager(check_manager):
             raise RuntimeError('The web service did not become available. Restoring the previous configuration.')
-        if tls_profile:
+        if tls_profile or tls_services:
             run_captured('systemctl', 'enable', '--now', 'proxypermit-management-tls-renew.timer')
         if managed:
             for timer in ('proxypermit-audit-retention.timer', 'proxypermit-journal-retention.timer', 'proxypermit-cluster-status.timer',

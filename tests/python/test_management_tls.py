@@ -44,6 +44,21 @@ class ManagementNamesTests(unittest.TestCase):
                 tls.endpoint({'APP_BIND': bind})
 
 
+class ReinstallTests(unittest.TestCase):
+    def test_only_missing_files_of_the_certificate_in_use_return(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, generation = Path(folder), 'a' * 32
+            timer, recovery = root / 'renew.timer', root / 'recover.service'
+            values = dict(MANAGER_CERT=str(root / generation / 'cert.pem'))
+            with patch.multiple(tls, FOLDER=root, assets=lambda _: {timer: 'timer', recovery: 'recover'}, load_profile=lambda: dict(generation=generation)):
+                self.assertEqual(tls.missing_services(values, root), {})  # No certificate of its own.
+                (root / 'profile.json').write_text('{}')
+                self.assertEqual(tls.missing_services(values, root), {timer: 'timer', recovery: 'recover'})
+                self.assertEqual(tls.missing_services(dict(MANAGER_CERT='/etc/ssl/own.pem'), root), {})
+                recovery.write_text('changed by an administrator')
+                self.assertEqual(tls.missing_services(values, root), {timer: 'timer'})
+
+
 class BusyMaintenanceTests(unittest.TestCase):
     def test_daily_renewal_steps_aside_for_an_installation(self):
         with tempfile.TemporaryDirectory() as folder, \
