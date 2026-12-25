@@ -4,7 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
-## [1.4.4] - 2026-12-24
+## [1.4.4] - 2026-12-25
 
 This release makes a node easier to manage from the console: install updates, make and
 restore backups, see and undo rule changes, and see who signed in. Upgrade to this
