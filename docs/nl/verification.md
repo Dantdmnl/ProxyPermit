@@ -7,7 +7,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 
 | Onderdeel | Getest op | Resultaat |
 | --- | --- | --- |
-| Installeren, bijwerken, teruggaan en verwijderen | Een schone server met Ubuntu 24.04 | [Geslaagd](#24-december-2026-het-releasearchief-van-144-op-een-zelfstandige-server) |
+| Installeren, bijwerken, teruggaan en verwijderen | Een schone server met Ubuntu 24.04 | [Geslaagd](#25-december-2026-het-releasearchief-van-144-op-een-zelfstandige-server) |
 | Instellingen, updateserver en adrescontrole | Ubuntu-server met twee webworkers | [Geslaagd](#24-december-2026-instellingen-en-adrescontrole-op-een-zelfstandige-server) |
 | Back-up en terugzetten | Ubuntu-server | [Geslaagd](#23-december-2026-een-node-back-uppen-en-terugzetten) |
 | Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
@@ -17,7 +17,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 **Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
 
-## 24 december 2026: het releasearchief van 1.4.4 op een zelfstandige server
+## 25 december 2026: het releasearchief van 1.4.4 op een zelfstandige server
 
 Een wegwerpserver met Ubuntu 24.04 draaide het gepubliceerde archief van 1.4.3 en een lokaal
 gebouwd archief van 1.4.4, met HTTPS en een allowlist. Elke stap eindigde met een aanmelding
@@ -28,22 +28,24 @@ in de console en een toegestaan en een geblokkeerd verzoek via Tinyproxy.
 | Schone installatie van 1.4.3 met drie regels | Geslaagd |
 | Bijwerken naar 1.4.4 | Regels en Tinyproxy-configuratie ongewijzigd; adrescontrole, twee regels tegelijk verwijderen en dat ongedaan maken werkten |
 | Terugdraaien naar 1.4.3 | Geslaagd; dezelfde configuratie en regels |
-| Verwijderen met `--purge` | Geen mislukte of achtergebleven diensten; SSH en de firewallregel daarvoor bleven |
+| Verwijderen met `--purge` na het terugdraaien | Geen mislukte of achtergebleven diensten; SSH en de firewallregel daarvoor bleven |
 | Schone installatie van 1.4.4 | Geslaagd, met de nieuwe functies |
 | Verwijderen en direct opnieuw installeren | Geslaagd |
 | Acht regelwijzigingen binnen een seconde | Twee herstarts; de proxy bleef draaien |
 | Acht regelwijzigingen, elke 0,8 seconde één | Acht herstarts; de proxy bleef draaien |
 
-De eerste ronde vond twee fouten die deze release oplost. Na snelle regelwijzigingen
+Deze rondes vonden vier fouten die deze release oplost. Na snelle regelwijzigingen
 weigerde systemd om Tinyproxy opnieuw te starten (`start-limit-hit`), waardoor de proxy
 gestopt bleef; 1.4.3 heeft deze fout ook. Een nieuwe installatie direct na het verwijderen
-meldde dat de consolepoort in gebruik was.
+meldde dat de consolepoort in gebruik was. Verwijderen na het terugdraaien liet twee
+dienstbestanden achter. De dagelijkse certificaatcontrole mislukte als die tijdens een
+installatie startte.
 
-Het geteste archief heeft de SHA-256-controlesom hieronder. Twee latere wijzigingen zitten er niet in: clustercontroles draaien
-niet meer op servers zonder HA, en vensters sluiten met een klik ernaast. Beide zijn apart getest.
+Het geteste archief heeft de SHA-256-controlesom hieronder. Eén latere wijziging zit er niet in: de
+dagelijkse certificaatcontrole wacht nu tot de volgende dag als er een installatie bezig is. Automatische tests dekken dit.
 
 ```text
-8f86e9e3c9a2a7587acdacf78e184ba66a5546ad10cf8c914bf503041f9d7eff
+7beaae5fe042f827eed6c35c3b32777229df1dd287980e6da5cf6efe76284b01
 ```
 
 ## 24 december 2026: de console op telefoons en tablets
