@@ -93,9 +93,11 @@ def main(argv=None):
         result = execute(job, user.pw_uid, base)
         publish(job, 'complete', gid, planHash=result)
         return 0
-    except (OSError, ValueError, KeyError, TypeError, RecursionError, subprocess.SubprocessError):
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, subprocess.SubprocessError) as exc:
         if job:
             publish(job, 'failed', gid)
+        if type(exc) is ValueError:  # pylint: disable=unidiomatic-typecheck
+            print(f'Reason: {exc}')
         print('Local cluster preparation stopped. Review the staged plan, retained OS preparation state and this private service log.')
         return 1
 

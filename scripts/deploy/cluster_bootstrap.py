@@ -112,7 +112,10 @@ def prepare(role, *, expected_hash=None):
         run('/usr/bin/systemctl', 'daemon-reload')
         current['phase'] = 'installing'
         save(current)
-        run('/usr/bin/apt-get', 'install', '-y', '--no-install-recommends', *proposed['packages'], timeout=600)
+        result = run('/usr/bin/apt-get', 'install', '-y', '--no-install-recommends', *proposed['packages'], check=False, timeout=600)
+        if result.returncode:
+            reason = next((line for line in result.stderr.splitlines() if line.startswith('E: ')), 'E: see /var/log/apt/term.log')
+            raise ValueError('The packages could not be installed. apt-get says: ' + reason[3:][:300])
         # Disable boot activation while still masked, then remove only the
         # exact masks created by this recorded initial preparation.
         for unit in proposed['units']:
@@ -143,7 +146,9 @@ def main(argv=None):
         print(json.dumps(dict(role=result['role'], phase=result.get('phase', 'plan'), packages=result['packages'],
               clusterActivated=False, servicesStarted=False), indent=2))
         return 0
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        if type(exc) is ValueError:  # pylint: disable=unidiomatic-typecheck
+            print(f'Reason: {exc}')
         print('Cluster dependency preparation stopped. Review the retained root checkpoint and unit masks; do not start the cluster manually.')
         return 1
 

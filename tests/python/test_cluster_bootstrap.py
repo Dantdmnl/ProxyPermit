@@ -41,7 +41,7 @@ class ClusterBootstrapTests(unittest.TestCase):
             if args[0] == '/usr/bin/timedatectl':
                 return subprocess.CompletedProcess(args,0,'NTP=yes\nNTPSynchronized='+self.clock+'\n','')
             if 'is-active' in args:return subprocess.CompletedProcess(args,3,'','')
-            if args[0] == '/usr/bin/apt-get' and self.fail_packages:raise ValueError('Simulated package outage')
+            if args[0] == '/usr/bin/apt-get' and self.fail_packages:return subprocess.CompletedProcess(args, 100, '', 'W: warning\nE: Simulated package outage\n')
             return subprocess.CompletedProcess(args,0,'','')
         mock = patch.object(bootstrap, 'run', side_effect=run);mock.start();self.addCleanup(mock.stop)
 
@@ -58,7 +58,7 @@ class ClusterBootstrapTests(unittest.TestCase):
 
     def test_interruption_keeps_masks_and_resumes_without_starting_cluster_services(self):
         self.fail_packages = True
-        with self.assertRaises(ValueError):bootstrap.prepare('node')
+        with self.assertRaisesRegex(ValueError, 'apt-get says: Simulated package outage'):bootstrap.prepare('node')
         self.assertEqual(json.loads(bootstrap.JOURNAL.read_text())['phase'],'installing')
         self.assertTrue(all((self.units / unit).is_symlink() for unit in bootstrap.UNITS['node']))
         self.fail_packages = False
