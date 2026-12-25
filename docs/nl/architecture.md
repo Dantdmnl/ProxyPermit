@@ -48,6 +48,8 @@ Prometheus werkt andersom: dat [haalt de meetwaarden op](beheer.md#bewaken-met-p
 Twee taken blijven gescheiden: **wie de regels wijzigt** en **wie het verkeer afhandelt**.
 
 - Alleen node A wijzigt gedeelde regels. B haalt ze op via een versleutelde verbinding en past ze zelf toe.
+  B accepteert alleen het certificaat waarmee het is gekoppeld, en nooit een oudere versie van de regels. Een extra
+  handtekening zou van dezelfde server A komen en dus niets toevoegen.
 - Keepalived bepaalt welke node het gedeelde adres heeft. Dat kan B zijn, zonder dat B regels mag wijzigen.
 
 Met maar twee nodes kan geen van beide zien of de ander is uitgevallen of alleen de verbinding ertussen. Daarom zijn er twee
