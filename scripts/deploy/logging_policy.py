@@ -108,6 +108,19 @@ def assets(release, values):
         '[Unit]\nDescription=Look for ProxyPermit filter lists to refresh\n'
         '[Timer]\nOnCalendar=*:0/10\nRandomizedDelaySec=2min\n'
         '[Install]\nWantedBy=timers.target\n')
+    # Only runs after an administrator has entered a central log server.
+    result[Path('/etc/systemd/system/proxypermit-audit-forward.service')] = MARKER + (
+        '[Unit]\nDescription=Send ProxyPermit audit records to the central log server\n'
+        'After=network-online.target\nConditionPathExists=/var/lib/proxypermit/audit-forward.json\n'
+        '[Service]\nType=oneshot\nUser=proxypermit\nGroup=proxypermit\n'
+        'EnvironmentFile=/etc/proxypermit/.env\n'
+        f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m app.runtime.audit_forward\n'
+        'LogNamespace=proxypermit\nUMask=0027\nPrivateTmp=true\nProtectHome=true\nProtectSystem=strict\n'
+        'ReadWritePaths=/var/lib/proxypermit /var/log/proxypermit\nNoNewPrivileges=true\nTimeoutStartSec=120\n')
+    result[Path('/etc/systemd/system/proxypermit-audit-forward.timer')] = MARKER + (
+        '[Unit]\nDescription=Send new ProxyPermit audit records every minute\n'
+        '[Timer]\nOnCalendar=minutely\nAccuracySec=5s\n'
+        '[Install]\nWantedBy=timers.target\n')
     for name in ('audit', 'journal'):
         result[Path(f'/etc/systemd/system/proxypermit-{name}-retention.timer')] = MARKER + (
             f'[Unit]\nDescription=Hourly ProxyPermit {name} retention\n'

@@ -16,7 +16,7 @@ dates, and the order can change.
 | [Notifications by email and chat](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Sign in with a company account or RADIUS](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Monitoring with Prometheus](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
-| [Send audit records to another system](#version-15-connect-to-your-organization) | Next |
+| [Send audit records to another system](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Protected HA](#protected-ha) | Experimental |
 | [Scheduled backups and more settings in the console](#backups-and-settings) | Planned |
 | [Subscribe to filter lists](#subscribed-filter-lists) | Built, planned for 1.5 |
@@ -35,8 +35,7 @@ dates, and the order can change.
 - **Monitoring:** let Prometheus read the state of the proxy, certificates and HA.
 - **From http:// to https://:** let the console send visitors who type an address without `https` to the secure
   address. This option will be off by default and still has to be built.
-- **Audit records elsewhere:** send the audit log to a central log system. This part still
-  has to be built.
+- **Audit records elsewhere:** send the audit log to a central log server or SIEM.
 
 Local accounts always keep working, so you can still sign in when another system is down.
 
@@ -80,7 +79,7 @@ your organization already uses. Planned for version 1.5, in this order.
 - [x] **Monitoring:** [read-only measurements](administration.md#monitor-with-prometheus) for Prometheus and similar systems.
 - [x] **Filter lists:** [subscribe to lists of domains](filter-lists.md) that others keep up to date.
 - [ ] **From http:// to https://:** an optional service that only sends visitors to the secure address.
-- [ ] **Audit forwarding:** send audit events to a central log server or SIEM.
+- [x] **Audit forwarding:** [send the audit log](logging.md#send-the-audit-log-to-a-log-server) to a central log server or SIEM.
 
 ## Subscribed filter lists
 

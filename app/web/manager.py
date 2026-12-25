@@ -3828,6 +3828,8 @@ register_backup(app, requires_auth, whitelist_manager, _audit_event,
                 lists=lambda: FilterSources(Path(SESSION_STATE_FILE).parent), describe=app.extensions['describe_rule_changes'])
 from .notifications import register_notifications
 register_notifications(app, requires_auth, lambda: Path(SESSION_STATE_FILE).parent, _audit_event)
+from .audit_forward import register_audit_forward
+register_audit_forward(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_audit_event)
 from .metrics import register_metrics
 register_metrics(app, requires_auth, whitelist_manager, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_auth_audit)
 from .company import register_company

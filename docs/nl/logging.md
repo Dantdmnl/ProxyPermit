@@ -8,6 +8,7 @@ Deze pagina legt uit welke logs ProxyPermit bewaart, hoe je ze doorzoekt en wat 
 | --- | --- |
 | Een gebeurtenis opzoeken | [De logs doorzoeken](#zoeken-datums-en-archieven) |
 | Zien wie waarvandaan heeft ingelogd | [Aanmeldingen en IP-adressen](#aanmeldingen-en-ip-adressen) |
+| Een kopie op een logserver of in een SIEM bewaren | [Het auditlog doorsturen](#het-auditlog-naar-een-logserver-sturen) |
 | Weten wat er over mensen wordt vastgelegd | [Persoonsgegevens](#persoonsgegevens-en-de-melding) |
 | Wijzigen hoelang logs bewaard blijven | [De instellingen wijzigen](#instellen-en-controleren) |
 
@@ -77,6 +78,39 @@ Waarschuwingen, fouten en mislukte controles zie je altijd. Een download bevat w
 
 **Logs in een bestand:** de console leest ook `/var/log/tinyproxy/tinyproxy.log` en de archieven daarvan. De logrotatie
 van je systeem bepaalt hoelang dat bestand bewaard blijft. Andere locaties toont de console niet.
+
+## Het auditlog naar een logserver sturen
+
+ProxyPermit kan een kopie van het auditlog naar een centrale logserver of SIEM sturen, zoals rsyslog, syslog-ng, Graylog,
+Splunk of Microsoft Sentinel met zijn log forwarder. De kopie blijft beschikbaar als de node verloren gaat, en wie de node
+overneemt kan die niet wissen. Dit staat standaard uit. Alleen een systeembeheerder kan het wijzigen.
+
+1. Open op de logserver een invoer voor syslog via TLS. De gebruikelijke poort is 6514.
+2. Open **Instellingen → Centrale logserver** en kies **Auditlog doorsturen**.
+3. Vul de server en poort in. Komt het certificaat van je eigen CA, plak dan het CA-certificaat.
+4. Kies **Testbericht versturen** en controleer op de server of `audit_forward_test` is aangekomen.
+5. Vul je wachtwoord in en sla op.
+
+Nieuwe regels volgen binnen een minuut. Wat eerder is vastgelegd, wordt niet verstuurd. De laatste regel die een server
+ontvangt, vertelt wie dit heeft uitgezet of een andere server heeft gekozen.
+
+| Instelling | Wanneer gebruik je die? |
+| --- | --- |
+| TLS | Altijd, als de server het ondersteunt. ProxyPermit controleert het certificaat en de naam van de server. |
+| TCP of UDP | Alleen op een netwerk dat je vertrouwt: anderen kunnen de regels lezen. Bij UDP merkt niemand het als een bericht verloren gaat. |
+| Elk bericht afsluiten met een nieuwe regel | Als berichten wegblijven of aan elkaar plakken, bijvoorbeeld in Splunk of Logstash. Zonder deze optie staat de lengte voor elk bericht (RFC 6587). |
+
+**Wat ontvangt de server?** Eén syslogbericht (RFC 5424) per regel, met de programmanaam `proxypermit`, de gebeurtenis als
+berichttype en alle velden als JSON, ook gebruikersnamen en [IP-adressen](#persoonsgegevens-en-de-melding). Alleen het
+auditlog wordt verstuurd, niet het verkeer van Tinyproxy. Op de server bepaal je zelf hoelang de kopie bewaard blijft; vertel
+het je gebruikers als dat langer is dan op de node.
+
+**Is de server niet bereikbaar**, dan wachten de regels op de node en volgen ze later. Na 15 minuten krijg je een
+[melding](beheer.md#meldingen-ontvangen), als je die gebruikt. Op de node verlopen regels nog steeds na de gewone
+bewaartermijn; de console meldt het als dat gebeurde voordat ze waren verstuurd. Een server bevestigt niet dat een bericht is
+opgeslagen. Regels van vlak voor een storing kunnen daardoor ontbreken of dubbel aankomen. Elke regel heeft een eigen `id`.
+
+Stel dit bij een HA-paar op beide nodes in. De instellingen zitten niet in een back-up.
 
 ## Beheeracties op de achtergrond
 

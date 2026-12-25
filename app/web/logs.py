@@ -30,7 +30,7 @@ UNITS = ('proxypermit.service', 'proxypermit-ha-policy.service', 'proxypermit-ha
          'proxypermit-vip-release.service', 'tinyproxy.service', 'keepalived.service')
 UNITS += ('proxypermit-management-tls-renew.service', 'proxypermit-management-tls-recover.service',
           'proxypermit-management-tls-web.service', 'proxypermit-console-update.service',
-          'proxypermit-filter-lists.service', 'proxypermit-policy-writer.service', 'proxypermit-policy-handback.service')
+          'proxypermit-filter-lists.service', 'proxypermit-audit-forward.service', 'proxypermit-policy-writer.service', 'proxypermit-policy-handback.service')
 SOURCE_UNITS = {
     'manager': tuple(unit for unit in UNITS if unit.startswith('proxypermit')),
     'tinyproxy': ('tinyproxy.service',),

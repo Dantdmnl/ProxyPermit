@@ -4,6 +4,7 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Send the audit log to a central log server or SIEM as syslog over TLS, TCP or UDP. Under **Settings → Central log server**, a system administrator enters the server and sends a test message first. Records wait on the node while the server is down.
 - Subscribe to lists of domains that others keep up to date, such as blocklists for advertising or malware. Under **Filter lists**, a system administrator adds the address of a list; ProxyPermit refreshes it and keeps your own rules separate. A new list waits for your review, and so does a change of more than 25 percent. After a failed download the last good version stays active, and when Tinyproxy refuses the new rules, the previous ones return. Exclude domains from every list, and see under **Check an address** which list decides.
 - Read measurements with Prometheus. Under **Settings → Monitoring**, a system administrator creates a token for `/metrics`: health checks, requests and blocked requests, certificate dates, disk space and, on HA nodes, who has the virtual IP address. Without a token, the address does not exist.
 - Sign in through a RADIUS server, such as Microsoft NPS or FreeRADIUS. Under **Settings → RADIUS**, a local system administrator sets one or two servers, which attribute value gives which role, and tests this before saving. Answers without a valid Message-Authenticator are refused (CVE-2024-3596). Local accounts keep working when the server is down.

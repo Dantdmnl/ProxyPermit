@@ -16,7 +16,7 @@ datums en de volgorde kan veranderen.
 | [Meldingen per e-mail en chat](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Inloggen met een bedrijfsaccount of RADIUS](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Bewaking met Prometheus](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
-| [Auditregels naar een ander systeem sturen](#versie-15-aansluiten-op-je-organisatie) | Als volgende |
+| [Auditregels naar een ander systeem sturen](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Beveiligde HA](#beveiligde-ha) | Experimenteel |
 | [Geplande back-ups en meer instellingen in de console](#back-ups-en-instellingen) | Gepland |
 | [Abonneren op filterlijsten](#geabonneerde-filterlijsten) | Gebouwd, gepland voor 1.5 |
@@ -35,8 +35,7 @@ datums en de volgorde kan veranderen.
 - **Bewaking:** laat Prometheus de status van de proxy, certificaten en HA uitlezen.
 - **Van http:// naar https://:** stuur bezoekers die een adres zonder `https` intypen door naar het beveiligde adres.
   Deze optie staat straks standaard uit en moet nog worden gebouwd.
-- **Auditregels elders:** stuur het auditlog naar een centraal logsysteem. Dit onderdeel
-  moet nog worden gebouwd.
+- **Auditregels elders:** stuur het auditlog naar een centrale logserver of SIEM.
 
 Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander systeem niet
 bereikbaar is.
@@ -80,7 +79,7 @@ systemen die je organisatie al gebruikt. Gepland voor versie 1.5, in deze volgor
 - [x] **Monitoring:** [alleen-lezen meetwaarden](beheer.md#bewaken-met-prometheus) voor Prometheus en vergelijkbare systemen.
 - [x] **Filterlijsten:** [abonneer je op domeinlijsten](filterlijsten.md) die anderen bijhouden.
 - [ ] **Van http:// naar https://:** een optionele dienst die bezoekers alleen naar het beveiligde adres stuurt.
-- [ ] **Auditlog doorsturen:** auditgebeurtenissen naar een centrale logserver of SIEM sturen.
+- [x] **Auditlog doorsturen:** [stuur het auditlog](logging.md#het-auditlog-naar-een-logserver-sturen) naar een centrale logserver of SIEM.
 
 ## Geabonneerde filterlijsten
 

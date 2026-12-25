@@ -15,6 +15,7 @@ backups and install updates. For the daily work with rules, see the
 | Use your own name and logo | [House style](#use-your-own-house-style) |
 | Get a message when something is wrong | [Notifications](#receive-notifications) |
 | Follow the node in Prometheus | [Monitoring](#monitor-with-prometheus) |
+| Send the audit log to a log server or SIEM | [Central log server](logging.md#send-the-audit-log-to-a-log-server) |
 | Make or restore a backup | [Backup and restore](#backup-and-restore) |
 | Install a new version | [Updates](#updates) |
 | Keep access to the server and console | [Anti-lockout profile](#anti-lockout-profile) |

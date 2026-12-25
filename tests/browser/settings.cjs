@@ -942,6 +942,59 @@ async function checkNotifications(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+async function checkAuditForward(page, base) {
+    const received = [];
+    const server = net.createServer(socket => socket.on('data', data => received.push(data.toString())).on('error', () => {}));
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const form = page.locator('#forwardForm'), message = page.locator('#forwardMessage'), field = name => form.locator(`[name=${name}]`);
+    try {
+        for (const [locale, words] of [['en', { arrived: /accepted the connection/, down: /could not be reached/, saved: /^Saved\. New/, waiting: /Nothing has been sent yet/, off: /stays on this node/ }],
+            ['nl', { arrived: /accepteerde de verbinding/, down: /niet bereikbaar/, saved: /^Opgeslagen\. Nieuwe/, waiting: /nog niets verstuurd/, off: /blijft op deze node/ }]]) {
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await page.goto(base + '/settings?lang=' + locale);
+            await form.waitFor();
+            assert.equal(await field('host').isVisible(), false);
+            await field('enabled').focus();
+            await page.keyboard.press('Space');
+            assert.equal(await field('port').inputValue(), '6514');
+            assert.equal(await field('ca').isVisible(), true);
+            await field('protocol').selectOption('udp');
+            assert.deepEqual([await field('port').inputValue(), await field('ca').isVisible(), await field('newline').isVisible()], ['514', false, false]);
+            await field('protocol').selectOption('tcp');
+            for (const theme of ['light', 'dark']) for (const width of [320, 768, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                await page.evaluate(name => { document.documentElement.dataset.theme = name; }, theme);
+                assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `log server at ${width}`);
+                if (process.env.PP_FORWARD_SHOTS) await page.locator('#audit-forward').screenshot({ path: `${process.env.PP_FORWARD_SHOTS}/${locale}-${theme}-${width}.png` });
+            }
+            await field('host').fill('127.0.0.1');
+            await field('port').fill('1');
+            await page.waitForTimeout(2100); // The console limits how often someone can test.
+            await page.locator('#forwardTest').click();
+            await message.filter({ hasText: words.down }).waitFor();
+            await field('port').fill(String(server.address().port));
+            await page.waitForTimeout(2100);
+            await page.locator('#forwardTest').click();
+            await message.filter({ hasText: words.arrived }).waitFor();
+            assert.match(received.at(-1), /^\d+ <110>1 \S+ \S+ proxypermit - audit_forward_test - \{/);
+            await field('password').fill(password);
+            await page.keyboard.press('Enter');
+            await message.filter({ hasText: words.saved }).waitFor();
+            await page.reload();
+            await page.locator('#forwardState').filter({ hasText: words.waiting }).waitFor();
+            assert.deepEqual([await field('host').inputValue(), await field('protocol').inputValue(), await page.locator('#forwardBadge').isVisible()], ['127.0.0.1', 'tcp', true]);
+            await field('enabled').uncheck();
+            await field('password').fill(password);
+            await page.locator('#forwardSave').click();
+            await message.filter({ hasText: words.off }).waitFor();
+            assert.match(received.join(''), /audit_forward_changed/);
+            received.length = 0;
+        }
+    } finally {
+        server.close();
+    }
+}
+
 async function checkMonitoring(page, base) {
     const form = page.locator('#metricsForm'), message = page.locator('#metricsMessage'), token = page.locator('#metricsToken input');
     for (const [locale, words] of [['en', { off: /^Off\./, ready: /token is ready/, replace: 'Replace token', stopped: 'Monitoring is off.' }],
@@ -1548,7 +1601,7 @@ async function main() {
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings],
             [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule],
-            [checkSignIns, checkNotifications, checkMonitoring, checkNodeBackup, checkHouseStyle],
+            [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkNodeBackup, checkHouseStyle],
         ];
         if (part !== 'console') {
             for (const check of part.startsWith('workspace-') ? thirds[Number(part.slice(10)) - 1] : thirds.flat()) await check(page, base, filter);
