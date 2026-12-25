@@ -17,6 +17,7 @@ from ..core import cluster, ha_certificates, policy_writer as control
 from ..core.accounts import account_for, account_role
 from ..core.files import file_lock
 from ..core.filter_history import differences
+from ..core.filter_lists import generated_part, own_part
 from ..core.ha_policy import MAX_TRANSFER, baseline
 from ..core.tinyproxy import ConfigError, TinyproxyConfigStore, atomic_write
 from . import ha_replication as replication
@@ -372,9 +373,12 @@ def register_policy_writer(app, requires_auth, manager, accounts_path, audit, de
             if not state or state['owner'] != 'peer':
                 return jsonify(error='Node B no longer manages the filter rules.'), 409
             offered = saved.get('filters') if saved.get('token') == state['token'] and saved.get('state') == 'conflict' else None
+            here = live()[1]
             return jsonify(token=state['token'], digest=saved.get('digest') if offered is not None else None,
                            received=saved.get('accepted') is not None and saved.get('token') == state['token'],
-                           difference=describe(differences(live()[1], offered)) if offered is not None else None)
+                           difference=describe(differences(own_part(here), own_part(offered))) if offered is not None else None,
+                           # Thousands of domains would hide the rules that people wrote. Node A rebuilds this part itself.
+                           lists=offered is not None and generated_part(here) != generated_part(offered))
         except (OSError, ValueError, KeyError):
             return jsonify(error='The rules of both nodes could not be compared.'), 500
 

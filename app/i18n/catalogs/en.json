@@ -2395,5 +2395,6 @@
   "Company account, RADIUS, monitoring and log server; encrypted only": "Company account, RADIUS, monitoring and log server; encrypted only",
   "People who signed in through these connections sign in again.": "People who signed in through these connections sign in again.",
   "Use a local administrator account to restore connections.": "Use a local administrator account to restore connections.",
-  "The backup was restored, except for some connections. Review them in the settings and in the system log.": "The backup was restored, except for some connections. Review them in the settings and in the system log."
+  "The backup was restored, except for some connections. Review them in the settings and in the system log.": "The backup was restored, except for some connections. Review them in the settings and in the system log.",
+  "The domains from filter lists differ as well. Node A updates them after your choice.": "The domains from filter lists differ as well. Node A updates them after your choice."
 }

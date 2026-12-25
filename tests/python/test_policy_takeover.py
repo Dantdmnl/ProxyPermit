@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-from app.core import policy_writer as control
+from app.core import filter_lists, policy_writer as control
 from app.core.ha_policy import baseline
 from app.i18n import CATALOGS
 from app.web import ha_replication as replication, manager as main, policy_writer as web
@@ -200,6 +200,14 @@ class HandbackTests(unittest.TestCase):
             if replication.state('handback-offer').exists():
                 main.app.extensions['ha_policy_handback']()
             return shown.json
+
+    def test_domains_of_filter_lists_do_not_hide_own_rules_in_the_comparison(self):
+        self.conflicting()
+        with patch('app.web.policy_writer.own_part', side_effect=filter_lists.own_part) as own, \
+                patch('app.web.policy_writer.generated_part', side_effect=[filter_lists.block({'ads.example': True}), '']):
+            shown = self.resolve('a')
+        self.assertTrue(shown['lists'])
+        self.assertEqual((own.call_count, shown['difference']['addedCount']), (2, 1))
 
     def test_conflict_keeps_both_versions_until_an_administrator_chooses_b(self):
         self.conflicting()
