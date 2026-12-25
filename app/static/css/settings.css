@@ -410,3 +410,5 @@ li[data-done="false"] .step-state { color: #745116; background: #fff3da; }
 .settings-panel .setup-short { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 280px)); }
 .setup-step .settings-source-help { margin-top: 8px; }
 .settings-panel > form:not([hidden]) ~ p:not(:empty) { margin-top: 14px; }
+/* While the page loads, not every group is shown for a moment. Without scripts they stay visible below each other. */
+@media (scripting: enabled) { .settings-sections:not(.is-grouped) .settings-group { display: none; } }

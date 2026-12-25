@@ -6,7 +6,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { group, openGroup, openForm, press, confirm } = require('./settings-page.cjs');
+const { group, openGroup, openForm, press, confirm, showRelease } = require('./settings-page.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const python = process.env.PP_TEST_PYTHON || path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -1446,12 +1446,15 @@ async function checkServerSettings(page, base) {
         await form.locator('[type=submit]').click();
         await confirm(page, password);
         await privacy.locator('dd strong').nth(1).filter({ hasText: '30' }).waitFor();
+        // The message comes from the script of the new page, so from here on the buttons work.
+        await privacy.locator('[data-server-settings-message]').filter({ hasText: words.saved }).waitFor();
         await group(page, 'users');
         await protection.click();
         await field('AUTH_LOGIN_MAX_ATTEMPTS').fill('5');
         await form.locator('[type=submit]').click();
         await confirm(page, password);
         await card.locator('dd').first().filter({ hasText: words.attempts.replace('7', '5') }).waitFor();
+        await card.locator('[data-server-settings-message]').filter({ hasText: words.saved }).waitFor();
         await protection.click();
         await page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'hidden' });
@@ -1488,12 +1491,12 @@ async function checkSettingsGroups(page, base) {
         await page.keyboard.press('Control+k');
         await page.locator('#commandInput').fill('prometheus');
         await page.keyboard.press('Enter');
-        await page.waitForFunction(() => location.hash === '#metrics');
+        await page.waitForFunction(() => location.hash === '#metrics' && document.querySelector('.settings-group:not([hidden])').dataset.group === 'messages');
         assert.deepEqual(await visible(), ['messages']);
         assert.equal(await page.locator('#metrics').evaluate(card => card.getBoundingClientRect().top < innerHeight), true);
         await page.locator(`.locale-switch a[lang=${words.other}]`).click();
         await page.waitForFunction(value => document.documentElement.lang === value && location.hash === '#metrics', words.other);
-        await page.locator('.settings-menu [aria-current]').waitFor();
+        await page.locator('.settings-group:visible').waitFor();
         assert.deepEqual(await visible(), ['messages']);
         await page.goto(base + '/settings?lang=' + locale);
         for (const theme of ['light', 'dark']) for (const width of [320, 768, 1000, 1440]) {
@@ -1704,6 +1707,7 @@ async function main() {
         }
         browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {});
         const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+        if (process.env.PP_DOC_SCREENSHOTS) await showRelease(page);
         await checkConnectivity(page, base, false);
         async function checkBrand() {
             const mark = page.locator('.shell-brand img');

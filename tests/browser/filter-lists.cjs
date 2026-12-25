@@ -8,6 +8,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { showRelease } = require('./settings-page.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const python = process.env.PP_TEST_PYTHON || path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -35,6 +36,7 @@ async function picture(context, base, locale) {
             source(nl ? 'Schadelijke websites' : 'Malicious websites', 'https://security.example.net/hosts.txt', { count: 2310, changed: checked - 5 * 86400, waiting: { reason: 'large' } })],
         exclusions: [{ name: 'newsletter.example.org', parents: null }, { name: 'shop.example.com', parents: null }], conflicts: [], limit: 20000, night: true, mode: 'blocklist',
         problem: null, locked: false, admin: true, revision: 'x', applied: { count: 14152, error: '' } } }));
+    await showRelease(page);
     await page.setViewportSize({ width: 1360, height: 1040 });
     await page.goto(`${base}/lists?lang=${locale}`);
     await page.locator('.list-items > li').nth(3).waitFor();
