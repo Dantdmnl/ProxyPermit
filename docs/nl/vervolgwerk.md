@@ -20,7 +20,7 @@ datums en de volgorde kan veranderen.
 | [Beveiligde HA](#beveiligde-ha) | Experimenteel |
 | [Geplande back-ups en meer instellingen in de console](#back-ups-en-instellingen) | Gepland |
 | [Abonneren op filterlijsten](#geabonneerde-filterlijsten) | Gebouwd, gepland voor 1.5 |
-| [Van http:// naar https://](#versie-15-aansluiten-op-je-organisatie) | Gepland voor 1.5 |
+| [Van http:// naar https://](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Accounts tussen nodes synchroniseren](#later-te-onderzoeken) | In onderzoek |
 
 ## Versie 1.5: aansluiten op je organisatie
@@ -34,7 +34,7 @@ datums en de volgorde kan veranderen.
 - **RADIUS:** log in via je eigen RADIUS-server, met een tweede server als reserve.
 - **Bewaking:** laat Prometheus de status van de proxy, certificaten en HA uitlezen.
 - **Van http:// naar https://:** stuur bezoekers die een adres zonder `https` intypen door naar het beveiligde adres.
-  Deze optie staat straks standaard uit en moet nog worden gebouwd.
+  Deze optie staat standaard uit.
 - **Auditregels elders:** stuur het auditlog naar een centrale logserver of SIEM.
 
 Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander systeem niet
@@ -78,7 +78,7 @@ systemen die je organisatie al gebruikt. Gepland voor versie 1.5, in deze volgor
 - [x] **RADIUS:** [aanmelden via een RADIUS-server](beheer.md#aanmelden-via-radius) zoals Microsoft NPS of FreeRADIUS, in te stellen en te testen in de console.
 - [x] **Monitoring:** [alleen-lezen meetwaarden](beheer.md#bewaken-met-prometheus) voor Prometheus en vergelijkbare systemen.
 - [x] **Filterlijsten:** [abonneer je op domeinlijsten](filterlijsten.md) die anderen bijhouden.
-- [ ] **Van http:// naar https://:** een optionele dienst die bezoekers alleen naar het beveiligde adres stuurt.
+- [x] **Van http:// naar https://:** een [optionele dienst](beheer-https.md#van-http-naar-https) die bezoekers alleen naar het beveiligde adres stuurt.
 - [x] **Auditlog doorsturen:** [stuur het auditlog](logging.md#het-auditlog-naar-een-logserver-sturen) naar een centrale logserver of SIEM.
 
 ## Geabonneerde filterlijsten

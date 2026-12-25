@@ -6,6 +6,9 @@ import stat
 from app.core.tinyproxy import atomic_write
 
 MARKER = '# Managed by ProxyPermit logging policy\n'
+# Optional functions. Retention keeps running after ProxyPermit is removed; these stop with it.
+FEATURES = ('proxypermit-notify.timer', 'proxypermit-filter-lists.timer', 'proxypermit-audit-forward.timer', 'proxypermit-http-redirect.path')
+FEATURE_UNITS = tuple(name for feature in FEATURES for name in (feature, feature.rpartition('.')[0] + '.service'))
 
 
 def write_asset(path, content):
@@ -121,6 +124,22 @@ def assets(release, values):
         '[Unit]\nDescription=Send new ProxyPermit audit records every minute\n'
         '[Timer]\nOnCalendar=minutely\nAccuracySec=5s\n'
         '[Install]\nWantedBy=timers.target\n')
+    # Runs while an administrator has turned the redirect on. It may open port 80 and nothing more.
+    result[Path('/etc/systemd/system/proxypermit-http-redirect.service')] = MARKER + (
+        '[Unit]\nDescription=Send http:// visitors to the ProxyPermit console over HTTPS\n'
+        'After=network-online.target proxypermit.service\nPartOf=proxypermit.service\n'
+        'ConditionPathExists=/var/lib/proxypermit/http-redirect.json\n'
+        '[Service]\nType=simple\nUser=proxypermit\nGroup=proxypermit\n'
+        'EnvironmentFile=/etc/proxypermit/.env\n'
+        f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m app.runtime.http_redirect\n'
+        'Restart=on-failure\nRestartSec=30\n'
+        'AmbientCapabilities=CAP_NET_BIND_SERVICE\nCapabilityBoundingSet=CAP_NET_BIND_SERVICE\n'
+        'LogNamespace=proxypermit\nUMask=0027\nPrivateTmp=true\nProtectHome=true\nProtectSystem=strict\n'
+        'ReadWritePaths=/var/lib/proxypermit\nNoNewPrivileges=true\nMemoryMax=128M\nTasksMax=20\n')
+    result[Path('/etc/systemd/system/proxypermit-http-redirect.path')] = MARKER + (
+        '[Unit]\nDescription=Start the redirect to HTTPS when it is turned on\n'
+        '[Path]\nPathExists=/var/lib/proxypermit/http-redirect.json\n'
+        '[Install]\nWantedBy=paths.target\n')
     for name in ('audit', 'journal'):
         result[Path(f'/etc/systemd/system/proxypermit-{name}-retention.timer')] = MARKER + (
             f'[Unit]\nDescription=Hourly ProxyPermit {name} retention\n'

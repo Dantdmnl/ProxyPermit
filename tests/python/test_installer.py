@@ -654,6 +654,17 @@ class InstallerTests(unittest.TestCase):
                 hook.write_text(content, encoding='utf-8')
                 self.assertEqual(str(hook) in installer.build_uninstall_plan(root, '/opt/proxypermit')['paths'], removed)
             hook.unlink()
+            # Optional functions stop with ProxyPermit. Log retention continues, and a file of the administrator stays.
+            units = unit.parent
+            for name in (*installer.FEATURE_UNITS, 'proxypermit-audit-retention.timer'):
+                (units / name).write_text(installer.LOGGING_MARKER + '[Unit]\n', encoding='utf-8')
+            (units / installer.FEATURES[0]).write_text('[Unit]\n', encoding='utf-8')
+            names = [Path(path).name for path in installer.build_uninstall_plan(root, '/opt/proxypermit')['paths'][3:]]
+            self.assertEqual(sorted(names), sorted(set(installer.FEATURE_UNITS) - {installer.FEATURES[0]}))
+            names = [Path(path).name for path in installer.build_uninstall_plan(root, '/opt/proxypermit', purge=True)['paths'][3:]]
+            self.assertEqual(sorted(names), sorted({*installer.FEATURE_UNITS, 'proxypermit-audit-retention.timer'} - {installer.FEATURES[0]}))
+            for name in (*installer.FEATURE_UNITS, 'proxypermit-audit-retention.timer'):
+                (units / name).unlink()
             purge = installer.build_uninstall_plan(root, '/opt/proxypermit', purge=True)
             self.assertIn(str(base / 'backups'), purge['purgePaths'])
             self.assertIn(str(root / 'var/log/proxypermit'), purge['purgePaths'])

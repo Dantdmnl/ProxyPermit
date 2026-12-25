@@ -2376,5 +2376,19 @@
   "Someone else changed these settings. Reload the page and try again.": "Iemand anders heeft deze instellingen gewijzigd. Herlaad de pagina en probeer het opnieuw.",
   "The central log server does not receive the audit log": "De centrale logserver ontvangt het auditlog niet",
   "The central log server receives the audit log again": "De centrale logserver ontvangt het auditlog weer",
-  "The records are kept on this node and are sent as soon as the server can be reached.": "De regels blijven op deze node en worden verstuurd zodra de server bereikbaar is."
+  "The records are kept on this node and are sent as soon as the server can be reached.": "De regels blijven op deze node en worden verstuurd zodra de server bereikbaar is.",
+  "From http:// to https://": "Van http:// naar https://",
+  "Send visitors who type the address without https to the secure address. For this, the node listens on port 80 as well.": "Stuur bezoekers die het adres zonder https intypen door naar het beveiligde adres. De node luistert daarvoor ook op poort 80.",
+  "First let the console use HTTPS. Behind a reverse proxy, set the redirect on that proxy.": "Laat de console eerst HTTPS gebruiken. Stel het doorsturen achter een reverse proxy op die proxy in.",
+  "The address of the console does not allow a redirect.": "Het adres van de console laat doorsturen niet toe.",
+  "The console can only be reached from the server itself, so nobody needs a redirect.": "De console is alleen vanaf de server zelf bereikbaar, dus niemand heeft doorsturen nodig.",
+  "Another program on this server already uses port 80.": "Een ander programma op deze server gebruikt poort 80 al.",
+  "Port 80 could not be opened. Review the system log.": "Poort 80 kon niet worden geopend. Bekijk het systeemlog.",
+  "Off. The address without https gives no answer.": "Uit. Het adres zonder https geeft geen antwoord.",
+  "On, but the service has not started yet. Reload this page in a moment.": "Aan, maar de dienst is nog niet gestart. Herlaad deze pagina zo meteen.",
+  "Active: {0} leads to {1}. If the page stays away, allow TCP port 80 in the firewall.": "Actief: {0} leidt naar {1}. Blijft de pagina weg, sta dan TCP-poort 80 toe in de firewall.",
+  "Turn on": "Aanzetten",
+  "The redirect is off.": "Het doorsturen staat uit.",
+  "Redirect to https changed": "Doorsturen naar https gewijzigd",
+  "The setting could not be saved. Review the system log.": "De instelling kon niet worden opgeslagen. Bekijk het systeemlog."
 }

@@ -11,6 +11,7 @@ pagina legt uit hoe je het later aanzet en hoe je certificaten vernieuwt.
 | Je browser waarschuwt voor het certificaat | [De node-CA vertrouwen](#de-node-ca-vertrouwen) |
 | Je hebt een eigen certificaat | [Vervangen en vernieuwen](#je-eigen-certificaat-vervangen-en-vernieuwen) |
 | Er staat een reverse proxy vóór de console | [Achter een reverse proxy](#achter-een-reverse-proxy) |
+| Bezoekers vergeten `https://` te typen | [Van http:// naar https://](#van-http-naar-https) |
 | Vernieuwen is mislukt | [Vernieuwen en herstellen](#vernieuwen-en-herstellen) |
 
 Dit gaat over de website waarmee je ProxyPermit beheert. De proxy zelf en de verbinding tussen twee nodes staan hier los van en blijven draaien als
@@ -34,6 +35,31 @@ vanzelf.
 
 Doe dit bij twee servers op elke node, via het eigen adres: elke node heeft een eigen certificaat. Wil je een naam aan het certificaat toevoegen, gebruik
 dan de opdrachtregel hieronder.
+
+## Van http:// naar https://
+
+Wie alleen de naam van de console intypt, zonder `https://`, krijgt geen antwoord. Als je wilt, stuurt de node die bezoekers
+door naar het beveiligde adres. Dit staat standaard uit, omdat er een extra poort voor opengaat.
+
+1. Open **Instellingen → Van http:// naar https://**, vul je wachtwoord in en kies **Aanzetten**. De kaart toont welk adres waarheen leidt.
+2. Heeft de server een firewall, sta dan TCP-poort 80 toe voor dezelfde netwerken als de console, bijvoorbeeld:
+
+   ```bash
+   sudo ufw allow from 192.0.2.0/24 to any port 80 proto tcp comment 'ProxyPermit redirect'
+   ```
+
+Een kleine aparte dienst luistert op poort 80. Die heeft niets met regels of accounts te maken en antwoordt alleen met het beveiligde adres.
+Formulieren weigert hij, zodat een wachtwoord dat zonder versleuteling is verstuurd niet wordt geaccepteerd. Na uitzetten sluit de poort binnen
+een paar seconden; verwijder de firewallregel zelf.
+
+| Melding | Wat doe je? |
+| --- | --- |
+| Een ander programma op deze server gebruikt poort 80 al | Stop dat programma of stel het doorsturen daar in. ProxyPermit probeert het elke 30 seconden opnieuw. |
+| Laat de console eerst HTTPS gebruiken | [Zet HTTPS aan](#via-de-webinterface). Achter een reverse proxy regelt die proxy het doorsturen. |
+| De console is alleen vanaf de server zelf bereikbaar | Doorsturen heeft geen nut bij een SSH-tunnel. |
+
+Stel dit bij twee servers op elke node in. **Doorsturen vervangt `https://` intypen niet:** iemand op het netwerk kan het eerste,
+onversleutelde antwoord wijzigen. Een bladwijzer naar het beveiligde adres is veiliger.
 
 ## OS-herstelroute: HTTPS inschakelen
 
