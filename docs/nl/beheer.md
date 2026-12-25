@@ -485,7 +485,8 @@ Eén keer per dag kijkt de console of er een nieuwe versie is. Systeembeheerders
 **Instellingen → Updates**, waar je ook meteen kunt controleren. Er wordt niets vanzelf geïnstalleerd.
 
 Alleen het versienummer wordt meegestuurd. Mislukt een controle, dan probeert de console het na een uur opnieuw. Een stabiele
-installatie hoort alleen over stabiele releases, een ontwikkelversie ook over prereleases.
+installatie hoort alleen over stabiele releases en kan een testversie (met `-dev` in het nummer) niet vanuit de console
+installeren. Een testversie hoort ook over nieuwere testversies, en over de stabiele release zodra die uitkomt.
 
 Kies **Updateserver** op de kaart Updates om de controle uit te zetten, bijvoorbeeld op
 een offline netwerk, of om releases bij een andere server op te halen:

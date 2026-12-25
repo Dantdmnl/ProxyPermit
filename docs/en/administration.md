@@ -474,7 +474,8 @@ Once a day the console looks for a new version. System administrators then see a
 **Settings → Updates**, where you can also check at once. Nothing is installed by itself.
 
 Only the version number is sent. If a check fails, the console tries again after an hour. A stable installation
-hears only about stable releases; a development build also about prereleases.
+hears only about stable releases and cannot install a test version (with `-dev` in its number) from the console. A test
+version also hears about newer test versions, and about the stable release once it is out.
 
 Choose **Update server** on the Updates card to turn the check off, for example on an
 offline network, or to get releases from another server:
