@@ -7,7 +7,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 
 | Part | Tested on | Result |
 | --- | --- | --- |
-| Install, upgrade, go back and remove | A clean Ubuntu 24.04 server | [Passed](#24-december-2026-release-archive-of-144-on-a-standalone-server) |
+| Install, upgrade, go back and remove | A clean Ubuntu 24.04 server | [Passed](#25-december-2026-release-archive-of-144-on-a-standalone-server) |
 | Settings, update server and address check | Ubuntu server with two web workers | [Passed](#24-december-2026-settings-and-address-check-on-a-standalone-server) |
 | Backup and restore | Ubuntu server | [Passed](#23-december-2026-backup-and-restore-of-a-node) |
 | Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
@@ -17,7 +17,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 **Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
 
-## 24 December 2026: release archive of 1.4.4 on a standalone server
+## 25 December 2026: release archive of 1.4.4 on a standalone server
 
 A disposable Ubuntu 24.04 server ran the published archive of 1.4.3 and a locally built
 archive of 1.4.4 with HTTPS and an allowlist. Every step ended with a sign-in through the
@@ -28,22 +28,23 @@ console and an allowed and a blocked request through Tinyproxy.
 | Clean installation of 1.4.3 with three rules | Passed |
 | Upgrade to 1.4.4 | Rules and Tinyproxy configuration unchanged; address check, removing two rules at once and undoing it worked |
 | Rollback to 1.4.3 | Passed; the same configuration and rules |
-| Removal with `--purge` | No failed or remaining services; SSH and its firewall rule kept |
+| Removal with `--purge` after the rollback | No failed or remaining services; SSH and its firewall rule kept |
 | Clean installation of 1.4.4 | Passed, including the new functions |
 | Removal and a new installation right after it | Passed |
 | Eight rule changes within a second | Two restarts; the proxy kept running |
 | Eight rule changes, one every 0.8 seconds | Eight restarts; the proxy kept running |
 
-The first run found two faults that this release fixes. After quick rule changes, systemd
+These runs found four faults that this release fixes. After quick rule changes, systemd
 refused to start Tinyproxy again (`start-limit-hit`), so the proxy stayed stopped; 1.4.3
 has this fault too. A new installation right after a removal reported that the console port
-was in use.
+was in use. A removal after a rollback left two service files behind. The daily certificate
+check failed when it started during an installation.
 
-The tested archive has the SHA-256 digest below. Two later changes are not in it: cluster checks no longer run on servers
-without HA, and windows close with a click next to them. Both were tested separately.
+The tested archive has the SHA-256 digest below. One later change is not in it: the daily
+certificate check now waits for the next day when an installation is running. Automated tests cover it.
 
 ```text
-8f86e9e3c9a2a7587acdacf78e184ba66a5546ad10cf8c914bf503041f9d7eff
+7beaae5fe042f827eed6c35c3b32777229df1dd287980e6da5cf6efe76284b01
 ```
 
 ## 24 December 2026: the console on phones and tablets
