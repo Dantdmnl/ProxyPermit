@@ -2395,5 +2395,6 @@
   "Company account, RADIUS, monitoring and log server; encrypted only": "Bedrijfsaccount, RADIUS, monitoring en logserver; alleen versleuteld",
   "People who signed in through these connections sign in again.": "Wie via deze koppelingen is aangemeld, meldt zich opnieuw aan.",
   "Use a local administrator account to restore connections.": "Gebruik een lokaal beheerdersaccount om koppelingen terug te zetten.",
-  "The backup was restored, except for some connections. Review them in the settings and in the system log.": "De back-up is teruggezet, behalve enkele koppelingen. Bekijk ze in de instellingen en in het systeemlog."
+  "The backup was restored, except for some connections. Review them in the settings and in the system log.": "De back-up is teruggezet, behalve enkele koppelingen. Bekijk ze in de instellingen en in het systeemlog.",
+  "The domains from filter lists differ as well. Node A updates them after your choice.": "Ook de domeinen uit filterlijsten verschillen. Node A werkt die bij na je keuze."
 }

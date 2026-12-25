@@ -97,6 +97,11 @@
             find('policyWriterCompare').hidden = !compare;
             find('policyWriterMissing').hidden = compare;
             find('policyWriterDifference').replaceChildren(...(compare ? [window.ruleDifference(shown.difference)] : []));
+            if (compare && shown.lists) {
+                const note = document.createElement('p');
+                note.textContent = I18n.t('The domains from filter lists differ as well. Node A updates them after your choice.');
+                find('policyWriterDifference').append(note);
+            }
             for (const choice of form.elements.choice) choice.required = compare;
             find('policyWriterTitle').textContent = I18n.t(compare ? 'Choose the filter rules' : 'Continue with the rules of this node');
             find('policyWriterSubmit').textContent = I18n.t(compare ? 'Use chosen rules' : 'Continue');
