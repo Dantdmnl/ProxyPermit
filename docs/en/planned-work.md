@@ -18,7 +18,8 @@ dates, and the order can change.
 | [Monitoring with Prometheus](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Send audit records to another system](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Protected HA](#protected-ha) | Experimental |
-| [Scheduled backups and more settings in the console](#backups-and-settings) | Planned |
+| [Scheduled backups](#backups-and-settings) | Built, planned for 1.5 |
+| [More settings in the console](#backups-and-settings) | Planned |
 | [Subscribe to filter lists](#subscribed-filter-lists) | Built, planned for 1.5 |
 | [Send http:// to https://](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Synchronize accounts between nodes](#topics-for-later-investigation) | Under investigation |
@@ -60,8 +61,8 @@ when the network between them fails.
 
 **What you gain:** fewer reasons to sign in on the server.
 
-- [ ] **Scheduled backups:** make an encrypted backup regularly and store it on another
-  system.
+- [x] **Scheduled backups:** [make an encrypted backup regularly](administration.md#make-backups-automatically) and
+  store it on another system. Built, planned for 1.5.
 - [ ] **Retention periods and other settings:** change them in the console instead of in
   `.env`.
 

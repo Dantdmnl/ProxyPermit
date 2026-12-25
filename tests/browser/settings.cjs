@@ -995,6 +995,64 @@ async function checkAuditForward(page, base) {
     }
 }
 
+async function checkBackupSchedule(page, base) {
+    const form = page.locator('#scheduleForm'), message = page.locator('#scheduleMessage'), field = name => form.locator(`[name=${name}]`);
+    const passphrase = 'browser schedule passphrase', key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGtra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tr';
+    for (const [locale, words] of [['en', { monday: 'Monday', saved: /^Saved\. Choose/, made: 'The backup was made.', none: /No backup has been made/, last: /Last backup: /, files: 'Backups on this server: 1', off: /backup is off/ }],
+        ['nl', { monday: 'maandag', saved: /^Opgeslagen\. Kies/, made: 'De back-up is gemaakt.', none: /nog geen back-up/, last: /Laatste back-up: /, files: 'Back-ups op deze server: 2', off: /staat uit/ }]]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/settings?lang=' + locale);
+        await form.waitFor();
+        await field('enabled').focus();
+        await page.keyboard.press('Space');
+        assert.equal(await field('weekday').isVisible(), false);
+        await field('every').selectOption('week');
+        assert.equal(await field('weekday').locator('option').first().textContent(), words.monday);
+        // The server has to be checked before its settings can be saved.
+        await page.route('**/api/settings/backup-schedule/server', route => route.fulfill({ json: { hostKey: key, fingerprint: 'SHA256:browser' } }));
+        await field('kind').selectOption('sftp');
+        await page.waitForFunction(() => document.getElementById('schedulePublicKey').value.startsWith('ssh-ed25519 '));
+        await field('host').fill('backup.example.com');
+        assert.equal(await field('host').evaluate(input => input.validity.customError), true);
+        await page.locator('#scheduleScan').click();
+        await page.locator('#scheduleFingerprint').filter({ hasText: 'SHA256:browser' }).waitFor();
+        assert.equal(await field('host').evaluate(input => input.validity.customError), false);
+        for (const kind of ['sftp', 'webdav']) {
+            await field('kind').selectOption(kind);
+            for (const theme of ['light', 'dark']) for (const width of [320, 768, 1440]) {
+                await page.setViewportSize({ width, height: 900 });
+                await page.evaluate(name => { document.documentElement.dataset.theme = name; }, theme);
+                assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `automatic backup at ${width}`);
+                if (process.env.PP_SCHEDULE_SHOTS) await page.locator('#backup-schedule').screenshot({ path: `${process.env.PP_SCHEDULE_SHOTS}/${kind}-${locale}-${theme}-${width}.png` });
+            }
+        }
+        await field('host').evaluate(input => { input.value = 'other.example.com'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+        assert.equal(await page.locator('#scheduleFingerprint').textContent(), '');
+        await field('kind').selectOption('');
+        await field('passphrase').fill(passphrase);
+        await field('repeat').fill('another passphrase');
+        assert.equal(await field('repeat').evaluate(input => input.validity.customError), true);
+        await field('repeat').fill(passphrase);
+        await field('password').fill(password);
+        await page.keyboard.press('Enter');
+        await message.filter({ hasText: words.saved }).waitFor();
+        if (locale === 'en') await page.locator('#scheduleState').filter({ hasText: words.none }).waitFor();
+        await page.locator('#scheduleRun').click();
+        await message.filter({ hasText: words.made }).waitFor();
+        await page.locator('#scheduleState').filter({ hasText: words.last }).waitFor();
+        const files = page.locator('#scheduleFiles');
+        assert.equal(await files.locator('summary').textContent(), words.files);
+        await files.locator('summary').click();
+        const [download] = await Promise.all([page.waitForEvent('download'), files.locator('a').first().click()]);
+        assert.match(readFileSync(await download.path(), 'utf8'), /"encrypted"/);
+        await page.unroute('**/api/settings/backup-schedule/server');
+        await field('enabled').uncheck();
+        await field('password').fill(password);
+        await page.locator('#scheduleSave').click();
+        await message.filter({ hasText: words.off }).waitFor();
+    }
+}
+
 async function checkHttpRedirect(page, base) {
     // The fixture has no HTTPS of its own, so the answers of the server are simulated.
     const state = page.locator('#redirectState'), save = page.locator('#redirectSave'), field = page.locator('#redirectForm [name=password]');
@@ -1642,7 +1700,7 @@ async function main() {
         const part = process.env.PP_BROWSER_PART || 'all';
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings],
-            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule],
+            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkBackupSchedule],
             [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkNodeBackup, checkHouseStyle],
         ];
         if (part !== 'console') {

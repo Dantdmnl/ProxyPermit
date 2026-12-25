@@ -77,6 +77,13 @@ def forwarding():
     return read_state(folder() / audit_forward.STATE).get('error') or ''
 
 
+def backup_failure():
+    """The reason why the last automatic backup was not made or sent."""
+    if not (folder() / 'backup-schedule.json').is_file():
+        return ''
+    return read_state(folder() / 'backup-schedule-state.json').get('error') or ''
+
+
 def protection():
     status = cluster.read_status()
     if status['state'] in ('not-configured', 'unknown'):
@@ -157,7 +164,7 @@ def update(now):
 
 
 def observe(now, topics):
-    checks = dict(proxy=proxy, console=console, disk=disk, protection=protection, standby=standby, sync=lambda: sync(now), lists=filter_lists, forward=forwarding,
+    checks = dict(proxy=proxy, console=console, disk=disk, protection=protection, standby=standby, sync=lambda: sync(now), lists=filter_lists, forward=forwarding, backup=backup_failure,
                   certificate=lambda: certificate(now), signins=lambda: signins(now), update=lambda: update(now))
     result = {}
     for key, check in checks.items():

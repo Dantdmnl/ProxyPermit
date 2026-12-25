@@ -3826,6 +3826,9 @@ register_backup(app, requires_auth, whitelist_manager, _audit_event,
                 settings_path=lambda: console_settings.location(SESSION_STATE_FILE),
                 alerts_path=lambda: Path(SESSION_STATE_FILE).with_name('notifications.json'),
                 lists=lambda: FilterSources(Path(SESSION_STATE_FILE).parent), describe=app.extensions['describe_rule_changes'])
+from .backup_schedule import register_backup_schedule
+register_backup_schedule(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_audit_event,
+                         accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None)
 from .notifications import register_notifications
 register_notifications(app, requires_auth, lambda: Path(SESSION_STATE_FILE).parent, _audit_event)
 from .audit_forward import register_audit_forward

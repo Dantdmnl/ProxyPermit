@@ -51,6 +51,8 @@ CONDITIONS = {
                     'Renew it before that date. Administrators see the steps under Settings.'),
     'lists': ('service', 2, 1, 'A filter list needs attention', 'The filter lists are up to date again',
               'The last good version stays active. Open Filter lists in the console.'),
+    'backup': ('service', 1, 1, 'The automatic backup failed', 'The automatic backup works again',
+               'ProxyPermit tries again every hour. Check the settings under Automatic backup.'),
     'forward': ('security', 15, 1, 'The central log server does not receive the audit log', 'The central log server receives the audit log again',
                 'The records are kept on this node and are sent as soon as the server can be reached.'),
     'signins': ('security', 1, 0, 'Sign-in was blocked after repeated failures', None,

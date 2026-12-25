@@ -36,6 +36,7 @@
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/notifications.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/metrics.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/http-redirect.js', v=app_version) }}" defer></script>{% endif %}
+    {% if permissions.admin %}<script src="{{ url_for('static', filename='js/backup-schedule.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/audit-forward.js', v=app_version) }}" defer></script>{% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/connectivity.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/touch.css', v=app_version) }}">
@@ -611,6 +612,7 @@
     {% if editable %}{% include "_metrics.html" %}{% endif %}
     {% if editable %}{% include "_audit_forward.html" %}{% endif %}
     {% if editable %}{% include "_backup.html" %}{% endif %}
+    {% if editable %}{% include "_backup_schedule.html" %}{% endif %}
     <section class="card settings-panel" aria-labelledby="accounts-title">
         <header><div><h2 id="accounts-title">{{ _('Gebruikers en rollen') }}</h2>
             <p>{{ _('Systeembeheerders beheren accounts en HA. Proxybeheerders wijzigen proxybeleid. Monitors bekijken status, regels en logs.') }}</p></div>

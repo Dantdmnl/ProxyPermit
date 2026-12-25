@@ -17,6 +17,7 @@ backups and install updates. For the daily work with rules, see the
 | Follow the node in Prometheus | [Monitoring](#monitor-with-prometheus) |
 | Send the audit log to a log server or SIEM | [Central log server](logging.md#send-the-audit-log-to-a-log-server) |
 | Make or restore a backup | [Backup and restore](#backup-and-restore) |
+| Make backups at a fixed time | [Automatic backups](#make-backups-automatically) |
 | Install a new version | [Updates](#updates) |
 | Keep access to the server and console | [Anti-lockout profile](#anti-lockout-profile) |
 | Solve a problem | [Investigate a problem](#investigate-a-problem) |
@@ -170,6 +171,7 @@ daily reminder while it lasts, and one when it is over.
 | --- | --- |
 | Proxy, console and disk space | Tinyproxy does not answer or the console is not running for two checks in a row, or less than 5% of the disk is free |
 | Filter lists (with the subject above) | a new version waits for you, a list could not be refreshed for a day, or the lists could not be applied |
+| Automatic backup (with the first subject) | the last backup could not be made or sent |
 | High availability | failover protection is incomplete, no standby node is available, or the nodes do not exchange policy |
 | Expiring certificates | the certificate for management HTTPS or internal HA, or the fencing credential, expires soon (weekly reminder) |
 | Blocked sign-ins | sign-in is blocked after repeated failures; at most one message per hour while it continues |
@@ -416,6 +418,33 @@ To replace a server, install ProxyPermit on the new one, sign in with the accoun
 installer creates and restore the complete backup. Then set the server settings shown,
 and test sign-in and proxy traffic. Downloads and restores are in the audit log as
 `backup_created` and `backup_restored`.
+
+### Make backups automatically
+
+Under **Settings → Automatic backup**, a system administrator lets ProxyPermit make an
+encrypted backup with every part, every day or every week. Choose the time in the time zone
+of the server, and how many backups stay on the server.
+
+1. Turn on **Make backups automatically**, and choose the moment and the number.
+2. Enter a passphrase and keep it in a password manager. You need it to restore, and nobody can recover it: ProxyPermit stores a key made from it, not the passphrase itself.
+3. Choose where a copy goes. A backup on the same server does not help when that server is lost.
+4. Save, and choose **Back up now**. The console shows whether the file was made and sent.
+5. Download one file under **Backups on this server** and open it with **Restore backup**. You see the differences without changing anything.
+
+| Copy to | What you need |
+| --- | --- |
+| SFTP | An account on a server with SSH, and an existing folder. Add the public key that the console shows to `~/.ssh/authorized_keys` of that account. Choose **Check server** and compare the fingerprint with the server itself: ProxyPermit sends nothing to a server with another key. |
+| WebDAV, such as Nextcloud | The `https://` address of an existing folder, a user name and an app password. The certificate must be trusted by this server. |
+
+- Use an account for backups only, with access to that one folder. For SFTP, `restrict` and `command="internal-sftp"` before the key in `authorized_keys` leave only file transfer.
+- ProxyPermit never removes files on the other system. Decide there how long they stay.
+- When a copy cannot be sent, ProxyPermit tries again every hour and makes the next backup as planned. [Notifications](#receive-notifications) tell you about it.
+- A change of the passphrase applies to new files. Keep the old one for as long as you keep the older files.
+- On two servers, set this up on each node. The name of the file contains the name of the node.
+- These settings are not part of a backup. Enter them again on a new server.
+
+The audit log shows `automatic_backup_changed`, `automatic_backup_created`,
+`automatic_backup_sent` and `automatic_backup_downloaded`.
 
 ### Back up the files of the server
 
