@@ -44,6 +44,9 @@ KEEPALIVED_HEALTH = Path('/etc/keepalived/proxypermit-health')
 UFW_RULE_FILES = (Path('/etc/ufw/user.rules'), Path('/etc/ufw/user6.rules'))
 UFW_CONFIG = Path('/etc/ufw/ufw.conf')
 UFW_DEFAULTS = Path('/etc/default/ufw')
+APPARMOR_PROFILE = Path('/etc/apparmor.d/tinyproxy')
+APPARMOR_LOCAL = Path('/etc/apparmor.d/local/tinyproxy')
+APPARMOR_RULE = '# ProxyPermit: let Tinyproxy read the filter next to its configuration.\n/etc/tinyproxy/* r,\n'
 HA_FIREWALL_STATE = Path('/etc/proxypermit/ha-firewall.json')
 HA_RETIRED_STATE = Path('/etc/proxypermit/ha-retired.json')
 HA_PEER_STATE = (Path('/var/lib/proxypermit/ha-peer.json'), Path('/var/lib/proxypermit/ha-enrollment.json'))
@@ -641,6 +644,26 @@ def configure_reload_access(config_path, filter_path):
         run('setfacl', '--no-mask', '-m', permission, str(path))
         # Open the file: "test -r" of Ubuntu 26.04 looks at the mode only and ignores the ACL.
         run('runuser', '-u', account.pw_name, '--', 'sh', '-c', 'exec 3<"$1"', 'sh', str(path))
+
+
+def allow_filter_in_apparmor(transaction):
+    """Ubuntu 26.04 confines Tinyproxy to its main configuration file. Written before the
+    profile exists too, so that the proxy still starts after an upgrade of the system."""
+    if not APPARMOR_LOCAL.parent.is_dir():
+        return
+    require_trusted_path(APPARMOR_LOCAL.parent, directory=True)
+    if APPARMOR_LOCAL.is_symlink() or (APPARMOR_LOCAL.exists() and not APPARMOR_LOCAL.is_file()):
+        raise ValueError(f'Expected a file: {APPARMOR_LOCAL}')
+    existing = APPARMOR_LOCAL.read_text(encoding='utf-8') if APPARMOR_LOCAL.exists() else ''
+    if APPARMOR_RULE not in existing:
+        transaction.track(APPARMOR_LOCAL)
+        atomic_write(APPARMOR_LOCAL, existing + ('\n' if existing and not existing.endswith('\n') else '') + APPARMOR_RULE, 0o644)
+    try:
+        if APPARMOR_PROFILE.is_file() and run('aa-enabled', '--quiet', check=False).returncode == 0:
+            run_captured('apparmor_parser', '--replace', str(APPARMOR_PROFILE))
+    except (OSError, subprocess.CalledProcessError):
+        # Some containers cannot change profiles. The start check tells whether Tinyproxy can read its filter.
+        print('Could not reload the AppArmor profile of Tinyproxy. Continuing with the installation.', file=sys.stderr)
 
 
 def prepare_filter_backups(directory, transaction, uid, gid, chown):
@@ -1280,6 +1303,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             os.chmod(config_path, 0o640)
             if additions.get('TINYPROXY_RELOAD_ENABLED', values.get('TINYPROXY_RELOAD_ENABLED', 'false')).lower() == 'true':
                 configure_reload_access(config_path, filter_path)
+            allow_filter_in_apparmor(transaction)
             backup_dir = filter_path.parent / '.backups'
             prepare_filter_backups(backup_dir, transaction, uid, gid, chown)
             native_backups = config_path.parent / '.proxypermit-config-backups'

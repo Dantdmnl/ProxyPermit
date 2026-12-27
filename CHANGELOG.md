@@ -13,6 +13,7 @@ Historical deployments are not assigned retrospective release tags.
 **Fixed:**
 
 - Install on Ubuntu 22.04 and 26.04. A new installation stopped there: Tinyproxy 1.11.0 of Ubuntu 22.04 did not accept the new configuration, and a permission check on Ubuntu 26.04 gave the wrong answer.
+- Start the proxy on Ubuntu 26.04. AppArmor on that system lets Tinyproxy read only its main configuration file, not the filter. The installer now allows the filter as well, also before an upgrade from Ubuntu 24.04 to 26.04.
 - Stop a new installation when Tinyproxy does not run afterwards. The installer reported success as soon as the service had started, even when Tinyproxy stopped right after that.
 - Open port 8443 from node B on node A when the installer sets up the pair and UFW is on. The console already did this; after the installer, pairing failed with a connection error.
 - Set up an HA pair on Debian 12. The installer stopped there on the check of the Keepalived configuration.
