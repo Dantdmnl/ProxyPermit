@@ -75,6 +75,15 @@ voor root. Voeg `--server granian` toe om Granian te testen.
 Na elke herstelstap controleert het script de login en het proxyverkeer.
 Gebruik de bronmap van de gewenste versie om ook een versiewissel te testen.
 
+**In een container:** dit voert dezelfde stappen uit voor één versie van Debian of Ubuntu en verwijdert daarna alles. Je hebt
+Docker op Linux of WSL nodig. Het test de laatste commit en ruimt zichzelf op. CI doet dit voor elke ondersteunde versie.
+
+```bash
+bash scripts/dev/container_lab.sh debian:13
+```
+
+De container krijgt ruime rechten op de computer. Gebruik hem daarom alleen voor je eigen broncode.
+
 Open de webinterface vanaf je werkstation via SSH. Vervang gebruiker en adres.
 
 ```bash
