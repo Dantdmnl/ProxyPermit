@@ -646,6 +646,12 @@ This was tested in the [Proxmox lab](verification-history.md#vip-recovery-and-de
 
 An upgrade also updates the program that monitors the VIP, unless you changed it yourself.
 
+**An error that you can ignore:** `pacemaker-controld` sometimes logs `error receiving from setup sock … Transport endpoint
+is not connected (107)`. ProxyPermit reads the cluster status every few seconds, and a connection can close just before
+Pacemaker has finished setting it up. In the lab this happened about 20 to 40 times a day, without any effect on the status
+or the VIP.
+If the console also reports a problem, follow the steps above.
+
 ## Background: how the VIP moves
 
 ### Why the VIP can move back to A
