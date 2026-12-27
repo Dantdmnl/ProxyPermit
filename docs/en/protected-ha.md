@@ -71,6 +71,14 @@ cd /opt/proxypermit/current
 sudo .venv/bin/python -m scripts.deploy.cluster_guide
 ```
 
+For fencing through Proxmox, first install the library of the operating system on A and B:
+
+```bash
+sudo apt install fence-agents-common python3-pycurl
+```
+
+On Debian 12, the first package is called `fence-agents`.
+
 On the witness, extract the same [release](installation.md) and run this in that folder. The witness needs an
 active UFW firewall that lets your SSH connection in:
 

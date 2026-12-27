@@ -72,6 +72,14 @@ cd /opt/proxypermit/current
 sudo .venv/bin/python -m scripts.deploy.cluster_guide
 ```
 
+Installeer voor fencing via Proxmox eerst op A en B de bibliotheek van het besturingssysteem:
+
+```bash
+sudo apt install fence-agents-common python3-pycurl
+```
+
+Op Debian 12 heet het eerste pakket `fence-agents`.
+
 Pak op de witness dezelfde [release](installatie.md) uit en voer dit uit in die map. De witness heeft een
 actieve UFW-firewall nodig die je SSH-verbinding toelaat:
 
