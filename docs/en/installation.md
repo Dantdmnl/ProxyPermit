@@ -160,13 +160,15 @@ Then:
 3. Publish your rules on A and check on B that they have arrived.
 4. Set your devices to the shared address, port 3128.
 
-The installer adds three firewall rules. Their names start with **ProxyPermit HA**:
+The installer adds these firewall rules. Their names start with **ProxyPermit HA**:
 
 | Direction | Traffic |
 | --- | --- |
 | In | TCP 3128 from your client network to the shared address |
 | In | VRRP (IP protocol 112) from the other node |
 | Out | VRRP to the other node |
+| In on A, out on B | TCP 8443 from B to A, to synchronize the rules |
+| Out | TCP 3128 to the shared address, to check the proxy |
 
 The addresses of a cluster cannot be changed during an upgrade.
 

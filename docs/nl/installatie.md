@@ -161,13 +161,15 @@ Daarna:
 3. Publiceer je regels op A en controleer op B of ze zijn aangekomen.
 4. Stel je apparaten in op het gedeelde adres, poort 3128.
 
-De installer voegt drie firewallregels toe. Hun naam begint met **ProxyPermit HA**:
+De installer voegt deze firewallregels toe. Hun naam begint met **ProxyPermit HA**:
 
 | Richting | Verkeer |
 | --- | --- |
 | In | TCP 3128 van je clientnetwerk naar het gedeelde adres |
 | In | VRRP (IP-protocol 112) van de andere node |
 | Uit | VRRP naar de andere node |
+| In op A, uit op B | TCP 8443 van B naar A, om de regels te synchroniseren |
+| Uit | TCP 3128 naar het gedeelde adres, om de proxy te controleren |
 
 De adressen van een cluster kun je tijdens een upgrade niet wijzigen.
 

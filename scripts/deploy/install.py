@@ -30,7 +30,8 @@ sys.path.insert(0, str(SOURCE))
 from app.core.tinyproxy import TinyproxyConfigStore, atomic_write, parse
 from app.core.files import file_lock, access_acl, restore_access_acl, sync_directory
 from app.core import cluster, cluster_setup
-from app.core.ha import ha_firewall_rules, ha_topology
+from app.core.ha import ha_setup_firewall_rules, ha_topology
+from app.core.proxy_health import proxy_responsive
 from app.web.ha_network import discover_network
 from scripts.deploy import old_releases
 from scripts.deploy.install_terminal import InstallTerminal, Phases, ReleaseCheckProgress
@@ -270,8 +271,8 @@ def build_plan(root, install_dir, requested_mode=None, requested_server=None, ha
                      'see docs/en/management-https.md.')
     if ha:
         plan['ha'] = ha
-        plan['firewallRules'] = ha_firewall_rules(ha)
-        steps.append('Configure scoped UFW rules for the proxy VIP and bidirectional VRRP.')
+        plan['firewallRules'] = ha_setup_firewall_rules(ha)
+        steps.append('Configure scoped UFW rules for the proxy VIP, bidirectional VRRP and policy synchronization from A to B.')
         steps.append('Install and configure Keepalived, check the local Tinyproxy port, and start VRRP.')
         notes.append('Repeat on the other host with the same cluster settings. Publish policy on each node.')
     if mode == 'ha' and values.get('PROXYPERMIT_MANAGED_HA') == 'true':
@@ -792,6 +793,13 @@ def wait_manager(probe, timeout=60):
             return False
         time.sleep(0.5)
     return True
+
+
+def check_proxy_start(config_path, timeout=10):
+    """systemd reports success before Tinyproxy has read its filter; only an answer proves that it runs."""
+    if not wait_manager(lambda: proxy_responsive(config_path), timeout):
+        raise RuntimeError('Tinyproxy does not answer after the start. See "journalctl --namespace=proxypermit-traffic -u tinyproxy.service". '
+                           'Restoring the previous configuration.')
 
 
 def manager_values(env_path, unit_path):
@@ -1420,7 +1428,11 @@ def _apply_locked(plan, args, frozen=False, source=None):
             run_captured('systemctl', 'enable', 'tinyproxy.service')
             # apt may already have started the package default configuration.
             run('systemctl', 'restart', 'tinyproxy.service')
-            run('systemctl', 'is-active', '--quiet', 'tinyproxy.service')
+            if config_existed:
+                # A configuration from before may listen on another address only.
+                run('systemctl', 'is-active', '--quiet', 'tinyproxy.service')
+            else:
+                check_proxy_start(config_path)
         if plan.get('managedHa') and auxiliary.get('proxypermit-ha-policy.timer', {}).get('active'):
             run('systemctl', 'start', 'proxypermit-ha-policy.timer')
         if ha:
