@@ -653,6 +653,12 @@ Dit is getest in het [Proxmox-lab](verification-history.md#vip-herstellen-en-een
 
 Een upgrade werkt ook het programma bij dat het VIP controleert, tenzij je dat zelf hebt aangepast.
 
+**Een fout die je kunt negeren:** `pacemaker-controld` logt soms `error receiving from setup sock … Transport endpoint is
+not connected (107)`. ProxyPermit leest elke paar seconden de clusterstatus, en een verbinding kan sluiten vlak voordat
+Pacemaker klaar is met opzetten. In het lab gebeurde dit ongeveer 20 tot 40 keer per dag, zonder gevolgen voor de status
+of het VIP.
+Meldt de console ook een probleem, volg dan de stappen hierboven.
+
 ## Achtergrond: hoe het VIP verhuist
 
 ### Waarom het VIP terug kan komen op A
