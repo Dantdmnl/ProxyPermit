@@ -242,7 +242,7 @@ jobs:
 
   apparmor:
     name: Install on Ubuntu with AppArmor
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest # Ubuntu 26.04 has a profile for Tinyproxy; the first command checks that.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
