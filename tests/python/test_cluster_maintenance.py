@@ -3,6 +3,7 @@ from contextlib import ExitStack
 from copy import deepcopy
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
@@ -12,6 +13,17 @@ from app.core.tinyproxy import ConfigError
 from scripts.deploy import cluster_maintenance as maintenance
 
 CIB = '<cib><configuration><nodes><node id="1" uname="node-a"/><node id="2" uname="node-b"/></nodes></configuration><status/></cib>'
+
+
+class SubmitTests(unittest.TestCase):
+    def test_a_certain_refusal_differs_from_an_unknown_reply(self):
+        root = ET.fromstring('<cib/>')
+        for code, outcome in ((0, 'saved'), (103, 'stale'), (1, 'unknown'), (124, 'unknown')):
+            with self.subTest(code=code), patch.object(maintenance, 'command', return_value=SimpleNamespace(returncode=code)):
+                self.assertEqual(maintenance.submit(root), outcome)
+                self.assertEqual(maintenance.replace(root), outcome == 'saved')
+        with patch.object(maintenance, 'command', side_effect=maintenance.ConfigError('timeout')):
+            self.assertEqual(maintenance.submit(root), 'unknown')
 
 
 class MaintenanceTests(unittest.TestCase):

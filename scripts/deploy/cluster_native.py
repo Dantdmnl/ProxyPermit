@@ -31,6 +31,7 @@ RESERVATION = MARKER + '[Service]\nKillMode=control-group\nSendSIGKILL=yes\nRest
 PEER_RESERVATION_MAX_AGE = 300
 AGENT = ha_resource.AGENT_PATH
 KEY = Path('/etc/corosync/authkey')
+ACTIVATION_ATTEMPTS = 5
 REPORT_FIELDS = ('operation', 'planHash', 'phase', 'name', 'vipPresent', 'transportProof')
 
 
@@ -486,21 +487,30 @@ def activate(operation, *, retry=False):
         raise ValueError('Configure the stopped resource before explicit activation.')
     bootstrap.plan('node')
     credential = cluster_setup.protected(Path('/etc/proxypermit/proxmox-fencing.json'), private=True)
-    cib = cluster_maintenance.query()
     if state['phase'] == 'configured' or retry:
         verify_power_receipt(folder, state['planHash'])
-        if cib.find(f".//*[@id='{cluster_lease.LEASE_ID}']") is not None:
-            raise ValueError('A cluster maintenance reservation is active.')
-        if not configuration_matches(cib, plan, credential['host'], credential['pveNode']):
-            raise ValueError('The reviewed cluster configuration changed before activation.')
-        evidence = cluster_status.evidence()
-        if not activation_ready(evidence):
-            raise ValueError('Confirm quorum, mutual TLS and ready fencing while the VIP remains stopped.')
-        target = cib.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes/nvpair[@name='target-role']")
-        target.set('value', 'Started')
-        state['phase'] = 'activating';save(state)
-        audit('cluster_setup_activation_retried' if retry else 'cluster_setup_activation_requested', operation)
-        if not cluster_maintenance.replace(cib):
+        for attempt in range(ACTIVATION_ATTEMPTS):
+            ready = activation_ready(cluster_status.evidence())
+            # Read last: Pacemaker refuses the change when it recorded any result, such as a fencing check, since then.
+            cib = cluster_maintenance.query()
+            if cib.find(f".//*[@id='{cluster_lease.LEASE_ID}']") is not None:
+                raise ValueError('A cluster maintenance reservation is active.')
+            if not configuration_matches(cib, plan, credential['host'], credential['pveNode']):
+                raise ValueError('The reviewed cluster configuration changed before activation.')
+            if not ready:
+                raise ValueError('Confirm quorum, mutual TLS and ready fencing while the VIP remains stopped.')
+            target = cib.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes/nvpair[@name='target-role']")
+            target.set('value', 'Started')
+            if not attempt:
+                state['phase'] = 'activating';save(state)
+                audit('cluster_setup_activation_retried' if retry else 'cluster_setup_activation_requested', operation)
+            outcome = cluster_maintenance.submit(cib)
+            if outcome != 'stale':
+                break  # Only a certain refusal may be sent again.
+            time.sleep(1)
+        if outcome == 'stale':
+            raise ValueError('The cluster kept changing, so the VIP was not started. Run status, then retry the activation.')
+        if outcome != 'saved':
             raise ValueError('Activation reply uncertain; re-read cluster status before any retry.')
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:

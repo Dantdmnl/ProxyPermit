@@ -348,13 +348,51 @@ class ClusterTopologyTests(unittest.TestCase):
              patch.object(native.cluster_maintenance,'query',return_value=cib), \
              patch.object(native.cluster_status,'evidence',return_value=safe), \
              patch.object(native,'save',side_effect=lambda value:saved.append(dict(value))), \
-             patch.object(native,'audit'), patch.object(native.cluster_maintenance,'replace',return_value=False) as replace:
+             patch.object(native,'audit'), patch.object(native.cluster_maintenance,'submit',return_value='unknown') as replace:
             with self.assertRaises(ValueError):native.activate('a'*32)
             self.assertEqual(saved[-1]['phase'],'activating')
             replace.assert_called_once()
             with patch.object(native.time,'monotonic',side_effect=[0,61]):
                 with self.assertRaises(ValueError):native.activate('a'*32)
             replace.assert_called_once()
+
+    def activation(self, outcomes, evidence=None):
+        """Run activate() against a cluster that answers each request with the next outcome."""
+        state = dict(phase='configured', planHash='plan')
+        safe = dict(state='protected', owners=0, quorate=True, witnessConnected=True, fencingConfigured=True,
+                    fencingReady=True, policySafe=True)
+        with patch.object(native, 'load', return_value=(PLAN, {}, None, state)), \
+                patch.object(native.bootstrap, 'plan'), \
+                patch.object(native.cluster_setup, 'protected', return_value=dict(host='pve.example', pveNode='pve')), \
+                patch.object(native, 'verify_power_receipt'), patch.object(native.time, 'sleep'), \
+                patch.object(native.cluster_maintenance, 'query', side_effect=lambda: topology.initial_configuration(
+                    empty_cib(), PLAN, 'pve.example', 'pve')) as query, \
+                patch.object(native.cluster_status, 'evidence', side_effect=evidence or (lambda: safe)), \
+                patch.object(native, 'save'), patch.object(native, 'audit') as audit, \
+                patch.object(native, 'finalize', return_value='active'), \
+                patch.object(native.cluster_maintenance, 'submit', side_effect=outcomes) as submit:
+            try:
+                result = native.activate('a' * 32)
+            except ValueError as exc:
+                result = str(exc)
+        self.assertEqual(query.call_count, submit.call_count + (0 if evidence is None else 1))
+        audit.assert_called_once()
+        return result, submit.call_count
+
+    def test_activation_is_sent_again_only_after_a_certain_refusal(self):
+        self.assertEqual(self.activation(['stale', 'stale', 'saved']), ('active', 3))
+        result, sent = self.activation(['stale', 'unknown', 'saved'])
+        self.assertIn('uncertain', result)
+        self.assertEqual(sent, 2)
+        result, sent = self.activation(['stale'] * 9)
+        self.assertIn('was not started', result)
+        self.assertEqual(sent, native.ACTIVATION_ATTEMPTS)
+
+    def test_every_new_activation_request_needs_ready_fencing(self):
+        ready = dict(owners=0, quorate=True, witnessConnected=True, fencingConfigured=True, fencingReady=True, policySafe=True)
+        result, sent = self.activation(['stale', 'saved'], evidence=[ready, {**ready, 'fencingReady': False}])
+        self.assertIn('ready fencing', result)
+        self.assertEqual(sent, 1)
 
     def test_no_activation_when_peer_or_fencer_is_unverified(self):
         cib = topology.initial_configuration(empty_cib(), PLAN, 'pve.example', 'pve')
@@ -365,7 +403,7 @@ class ClusterTopologyTests(unittest.TestCase):
                  patch.object(native.bootstrap,'plan'), patch.object(native.cluster_setup,'protected',return_value=dict(host='pve.example',pveNode='pve')), \
                  patch.object(native,'verify_power_receipt'), \
                  patch.object(native.cluster_maintenance,'query',return_value=cib), patch.object(native.cluster_status,'evidence',return_value=evidence), \
-                 patch.object(native.cluster_maintenance,'replace') as replace, patch.object(native,'save') as save:
+                 patch.object(native.cluster_maintenance,'submit') as replace, patch.object(native,'save') as save:
                 with self.assertRaises(ValueError):native.activate('a'*32)
                 replace.assert_not_called();save.assert_not_called()
 
@@ -379,7 +417,7 @@ class ClusterTopologyTests(unittest.TestCase):
                 patch.object(native.cluster_maintenance, 'query') as query, \
                 patch.object(native.cluster_status, 'evidence', return_value=safe), \
                 patch.object(native, 'save'), patch.object(native, 'audit') as audit, \
-                patch.object(native.cluster_maintenance, 'replace', return_value=False) as replace:
+                patch.object(native.cluster_maintenance, 'submit', return_value='unknown') as replace:
             for scenario in ('started', 'reserved', 'missing-witness', 'stopped'):
                 with self.subTest(scenario=scenario):
                     cib = topology.initial_configuration(empty_cib(), PLAN, 'pve.example', 'pve')
@@ -408,7 +446,7 @@ class ClusterTopologyTests(unittest.TestCase):
                 patch.object(native.cluster_maintenance, 'query', return_value=cib), \
                 patch.object(native.cluster_status, 'evidence', return_value=evidence), \
                 patch.object(native, 'verify_power_receipt'), \
-                patch.object(native.cluster_maintenance, 'replace') as replace, patch.object(native, 'save') as save, \
+                patch.object(native.cluster_maintenance, 'submit') as replace, patch.object(native, 'save') as save, \
                 patch.object(native.install, 'require_linux_root'), patch.object(native.install, 'maintenance_lock') as lock, \
                 redirect_stdout(io.StringIO()) as output:
             self.assertEqual(native.main(['--phase', 'status']), 0)

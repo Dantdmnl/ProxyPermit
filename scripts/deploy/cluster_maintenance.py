@@ -26,6 +26,7 @@ CHECKPOINT = Path('/etc/proxypermit/cluster-maintenance.json')
 PEER_RELEASE_WAIT = 20
 PEER_RELEASE_INTERVAL = 1
 ENVIRONMENT = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C'}
+CIB_STALE = 103  # CRM_EX_OLD: "Update was older than existing configuration".
 
 
 def command(*args, content=None, cwd=None):
@@ -45,14 +46,19 @@ def query():
     return xml(result.stdout.decode('utf-8'))
 
 
-def replace(root):
+def submit(root):
+    """Send the changed CIB once: 'saved', 'stale' (certainly refused) or 'unknown' (it may have been saved)."""
     # Keep the original CIB generation. Pacemaker rejects stale full-CIB
     # replacements; --force or an artificial generation increment is unsafe.
     try:
-        return command('cibadmin', '--replace', '--xml-pipe', '--sync-call',
-                       content=ET.tostring(root)).returncode == 0
+        code = command('cibadmin', '--replace', '--xml-pipe', '--sync-call', content=ET.tostring(root)).returncode
     except ConfigError:
-        return False  # A timeout may have committed: callers must re-read.
+        return 'unknown'  # A timeout may have committed: callers must re-read.
+    return {0: 'saved', CIB_STALE: 'stale'}.get(code, 'unknown')
+
+
+def replace(root):
+    return submit(root) == 'saved'
 
 
 def protected_directory():
