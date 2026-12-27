@@ -14,7 +14,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
 | Beveiligde HA: regelwijzigingen terwijl de proxy in gebruik is | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-regelwijzigingen-op-een-beveiligd-ha-paar) |
 | Filterlijsten, automatische back-ups en andere functies van 1.5 | Ubuntu-server, OpenSSH en Nextcloud | [Geslaagd na correcties](#25-december-2026-filterlijsten-back-ups-en-andere-functies-van-15-op-een-server) |
-| Bijwerken van 1.5.0-dev.1 naar de build van 1.5.0-dev.2 | Ubuntu-server, en twee nodes en een witness op Proxmox | [Geslaagd](#27-december-2026-bijwerken-naar-de-build-van-150-dev2) |
+| Bijwerken van 1.5.0-dev.1 naar 1.5.0-dev.2, ook vanuit de console | Ubuntu-server, en twee nodes en een witness op Proxmox | [Geslaagd](#27-december-2026-bijwerken-naar-150-dev2) |
 | Gedeelde accounts, filterlijsten en overname met 1.5 | Twee nodes en een witness op Proxmox | [Geslaagd](#25-december-2026-15-op-een-beveiligd-ha-paar) |
 | Beveiligde HA: volledige installatie met één commando, met 1.5 | Twee nodes en een nieuwe witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-beveiligde-ha-instellen-met-cluster_guide) |
 | Beveiligde HA: uitval van Pacemaker | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#24-december-2026-pacemaker-stopt-terwijl-een-node-het-vip-heeft) |
@@ -23,9 +23,9 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 **Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
 
-## 27 december 2026: bijwerken naar de build van 1.5.0-dev.2
+## 27 december 2026: bijwerken naar 1.5.0-dev.2
 
-Deze build heeft de nieuwe instellingen met aanbevolen stappen. Hij is vóór de publicatie met de
+Deze versie heeft de nieuwe instellingen met aanbevolen stappen. Zij is vóór de publicatie met de
 installer over 1.5.0-dev.1 heen gezet.
 
 | Controle | Resultaat |
@@ -37,6 +37,16 @@ installer over 1.5.0-dev.1 heen gezet.
 | De instellingen in de browser, met een vijf keer vertraagde processor | Geslaagd, nadat was opgelost dat bij het laden even alle groepen zichtbaar waren |
 
 De nieuwe instellingen zijn met automatische browsertests gecontroleerd op een testinstallatie, niet op deze servers.
+
+Na de publicatie ging de zelfstandige server terug naar 1.5.0-dev.1 en is hij vanuit de console bijgewerkt:
+
+| Controle | Resultaat |
+| --- | --- |
+| Het archief op GitHub vergelijken met de tag `v1.5.0-dev.2` | Alle 453 bestanden zijn identiek |
+| Bijwerken voordat de release was ondertekend | Aangeboden als nieuwe versie, maar geweigerd omdat de handtekening ontbrak |
+| Het bijwerken bevestigen met een verkeerd wachtwoord | Geweigerd; er is niets gewijzigd |
+| Bijwerken na het ondertekenen | Handtekening gecontroleerd en in iets minder dan 5 minuten geïnstalleerd; de console was enkele seconden weg |
+| Proxyconfiguratie, filterregels en serverinstellingen erna | Ongewijzigd; geen fouten in de logs |
 
 ## 25 december 2026: de gepubliceerde 1.4.4 en oude versies
 
