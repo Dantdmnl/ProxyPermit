@@ -84,7 +84,8 @@ address plan, or ask your network administrator.
 
 On both servers, the firewall (UFW) must be on and deny incoming traffic by default. Check that the
 [anti-lockout profile](administration.md#anti-lockout-profile) shows your own network, and keep a second
-session open. The setup only adds the firewall rules that HA needs.
+session open. The setup only adds the firewall rules that HA needs. This takes UFW 0.36.2 or later, so Ubuntu 22.04 cannot be used
+for HA.
 
 B fetches the rules from A over an encrypted connection on port 8443 (TLS 1.3). B recognizes A by its
 certificate, so another server cannot take its place.

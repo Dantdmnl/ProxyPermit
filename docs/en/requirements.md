@@ -25,6 +25,13 @@ Optional features have narrower compatibility requirements. In particular, the
 has been verified with Tinyproxy **1.11.1, 1.11.2 and 1.11.3**. Ubuntu 22.04 has 1.11.0; ProxyPermit restarts it
 after a rule change.
 
+Managed HA needs UFW **0.36.2 or later**, because older versions cannot allow VRRP. Use Debian 12 or 13, or
+Ubuntu 24.04 or 26.04. Ubuntu 22.04 supports a standalone server only.
+
+On Ubuntu 26.04, AppArmor limits which files Tinyproxy can read. The installer allows the files in
+`/etc/tinyproxy` in `/etc/apparmor.d/local/tinyproxy`. For files in another folder, such as your own error pages, add a
+rule there yourself.
+
 ## Network paths for managed HA
 
 | Source and destination | Traffic |

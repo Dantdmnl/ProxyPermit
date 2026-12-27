@@ -24,6 +24,13 @@ Voor sommige opties gelden extra versie-eisen. Het [herladen van filterregels
 met behoud van verbindingen](beheer.md) is getest met Tinyproxy **1.11.1, 1.11.2 en 1.11.3**.
 Ubuntu 22.04 heeft 1.11.0; daar herstart ProxyPermit de proxy na een regelwijziging.
 
+Beheerde HA heeft UFW **0.36.2 of hoger** nodig, omdat oudere versies VRRP niet kunnen toestaan. Gebruik Debian 12 of 13,
+of Ubuntu 24.04 of 26.04. Op Ubuntu 22.04 werkt alleen een zelfstandige server.
+
+Op Ubuntu 26.04 beperkt AppArmor welke bestanden Tinyproxy mag lezen. De installer staat de bestanden in
+`/etc/tinyproxy` toe in `/etc/apparmor.d/local/tinyproxy`. Voeg daar zelf een regel toe voor bestanden in een andere
+map, zoals eigen foutpagina's.
+
 ## Netwerkverkeer voor beheerde HA
 
 | Bron en bestemming | Verkeer |
