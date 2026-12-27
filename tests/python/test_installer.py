@@ -805,6 +805,26 @@ class InstallerTests(unittest.TestCase):
                     self.assertIn(' HA OUT - ', peer_out[-1])
             self.assertEqual(list(Path(directory).iterdir()), [])
 
+    def test_keepalived_that_stops_its_own_check_is_accepted_only_without_a_report(self):
+        for status, report, accepted in ((0, '', True), (0, 'a note', True), (-15, '', True), (-15, "Unknown keyword 'x'", False),
+                                         (5, 'Unknown keyword', False), (5, '', False), (-11, '', False)):
+            result = subprocess.CompletedProcess([], status, stdout='', stderr=report)
+            with self.subTest(status=status, report=report), patch.object(installer.subprocess, 'run', return_value=result):
+                if accepted:
+                    installer.check_keepalived('/etc/keepalived/keepalived.conf')
+                else:
+                    with self.assertRaisesRegex(ValueError, report or 'exit status'):
+                        installer.check_keepalived('/etc/keepalived/keepalived.conf')
+
+    def test_a_firewall_without_vrrp_is_refused_with_an_explanation(self):
+        for status in (0, 1):
+            with self.subTest(status=status), patch.object(installer.subprocess, 'run', return_value=subprocess.CompletedProcess([], status)):
+                if status:
+                    with self.assertRaisesRegex(ValueError, 'UFW 0.36.2 or later'):
+                        installer.require_vrrp_firewall()
+                else:
+                    installer.require_vrrp_firewall()
+
     def test_firewall_dry_runs_finish_before_any_rule_is_added(self):
         rules = [['allow', 'in'], ['allow', 'out']]
         existing = subprocess.CompletedProcess([], 0, stdout='')

@@ -23,9 +23,9 @@ class ProtectedVipStartTests(unittest.TestCase):
         start.DROP_IN.parent.mkdir()
         self.checks = []
 
-    def check(self, *command):
+    def check(self, path):
         self.assertFalse(start.DROP_IN.exists(), 'the unit must not refer to an untested configuration')
-        self.checks.append(command)
+        self.checks.append(path)
 
     def test_only_version_and_interval_differ_from_the_generated_configuration(self):
         result = start.protected_text(self.standard)
@@ -38,7 +38,7 @@ class ProtectedVipStartTests(unittest.TestCase):
     def test_upgrade_adds_both_files_once_and_a_failed_upgrade_removes_them(self):
         transaction = install.Transaction(self.root / 'backup')
         self.assertTrue(start.upgrade(transaction, self.standard, self.check))
-        self.assertEqual(self.checks, [('/usr/sbin/keepalived', '--config-test', '-f', str(start.CONFIG))])
+        self.assertEqual(self.checks, [start.CONFIG])
         self.assertEqual(start.DROP_IN.read_text(encoding='utf-8'), start.UNIT)
         self.assertEqual(start.SOURCE_CONFIG.read_text(encoding='utf-8'), self.standard)
         self.assertFalse(start.upgrade(transaction, self.standard, self.check))
