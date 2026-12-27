@@ -48,7 +48,8 @@ someone to try:
 
 - [ ] company sign-in with Microsoft Entra ID, and RADIUS with Microsoft NPS;
 - [ ] notifications in Microsoft Teams, Slack or Discord;
-- [ ] the audit log in Splunk, Graylog or Microsoft Sentinel;
+- [x] the audit log in Graylog ([tested](verification.md#25-december-2026-the-audit-log-on-a-central-log-server));
+- [ ] the audit log in Splunk or Microsoft Sentinel;
 - [ ] the console on a physical phone or tablet.
 
 Without such a test, the release notes say so for that part.

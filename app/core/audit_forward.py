@@ -96,6 +96,7 @@ def syslog(record):
 def send(settings, records, timeout=TIMEOUT):
     """Deliver every record or raise ForwardError. UDP gives no sign that a message was lost."""
     messages, address = [syslog(record) for record in records], (settings['host'], settings['port'])
+    connected = False
     try:
         if settings['protocol'] == 'udp':
             family, kind, number, _, target = socket.getaddrinfo(*address, type=socket.SOCK_DGRAM)[0]
@@ -104,6 +105,7 @@ def send(settings, records, timeout=TIMEOUT):
                     connection.sendto(message[:MAX_DATAGRAM], target)
             return
         with socket.create_connection(address, timeout=timeout) as plain:
+            connected = True
             if settings['protocol'] == 'tls':
                 with _context(settings['ca']).wrap_socket(plain, server_hostname=settings['host']) as secure:
                     _stream(secure, messages, settings['newline'])
@@ -113,7 +115,9 @@ def send(settings, records, timeout=TIMEOUT):
         raise ForwardError('The certificate of the log server could not be verified.') from None
     except (ssl.SSLError, ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
         raise ForwardError('The log server closed the connection. Check the port and the protocol, and whether it asks for a client certificate.') from None
-    except (OSError, ValueError):
+    except (OSError, ValueError) as error:
+        if connected and isinstance(error, TimeoutError):  # For example TLS to a port that expects plain text.
+            raise ForwardError('The log server accepted the connection but does not answer. Check the port and the protocol.') from None
         raise ForwardError('The log server could not be reached.') from None
 
 

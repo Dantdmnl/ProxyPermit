@@ -251,6 +251,11 @@ class ClusterEvidenceTests(unittest.TestCase):
             '<nvpair name="ipaddr" value="vcenter.example.invalid"/><nvpair name="ssl_secure" value="1"/>', 1)
         monitor = MONITOR.replace('fence_xvm', 'fence_vmware_rest')
         self.assertTrue(self.evidence(cib=cib, monitor=monitor)['fencingConfigured'])
+        current = cib.replace('name="ipaddr"', 'name="ip"')
+        self.assertTrue(self.evidence(cib=current, monitor=monitor)['fencingConfigured'])
+        for other, accepted in (('vcenter.example.invalid', True), ('other.example.invalid', False)):
+            both = current.replace('</instance_attributes>', f'<nvpair name="ipaddr" value="{other}"/></instance_attributes>', 1)
+            self.assertIs(self.evidence(cib=both, monitor=monitor)['fencingConfigured'], accepted)
         for insecure in ('ssl_insecure', 'ssl-insecure'):
             unsafe = cib.replace('</instance_attributes>', f'<nvpair name="{insecure}" value="TRUE"/></instance_attributes>', 1)
             self.assertFalse(self.evidence(cib=unsafe, monitor=monitor)['fencingConfigured'])
@@ -265,8 +270,10 @@ class ClusterEvidenceTests(unittest.TestCase):
         first = CIB.index('<primitive id="fencer"')
         last = CIB.index('</primitive>', first) + len('</primitive>')
         cib = CIB[:first] + fencers + CIB[last:]
-        self.assertTrue(self.evidence(cib=cib)['fencingConfigured'])
-        for unsafe in (cib.replace('bmc-b.', 'bmc-a.'), cib.replace('value="17"', 'value="0"'),
+        current = cib.replace('name="ipaddr"', 'name="ip"').replace('name="lanplus" value="1"', 'name="lanplus" value="true"')
+        for accepted in (cib, current):
+            self.assertTrue(self.evidence(cib=accepted)['fencingConfigured'])
+        for unsafe in (cib.replace('bmc-b.', 'bmc-a.'), current.replace('bmc-b.', 'bmc-a.'), cib.replace('value="17"', 'value="0"'),
                        cib.replace('name="lanplus" value="1"', 'name="lanplus" value="0"')):
             self.assertFalse(self.evidence(cib=unsafe)['fencingConfigured'])
 

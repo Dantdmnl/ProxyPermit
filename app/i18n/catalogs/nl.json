@@ -2344,6 +2344,7 @@
   "The certificate of the backup server could not be verified.": "Het certificaat van de back-upserver kon niet worden gecontroleerd.",
   "The certificate of the log server could not be verified.": "Het certificaat van de logserver kon niet worden gecontroleerd.",
   "The log server closed the connection. Check the port and the protocol, and whether it asks for a client certificate.": "De logserver sloot de verbinding. Controleer de poort en het protocol, en of de server om een clientcertificaat vraagt.",
+  "The log server accepted the connection but does not answer. Check the port and the protocol.": "De logserver accepteerde de verbinding, maar antwoordt niet. Controleer de poort en het protocol.",
   "The log server could not be reached.": "De logserver was niet bereikbaar.",
   "The settings of the log server could not be read. Review the system log.": "De instellingen van de logserver konden niet worden gelezen. Bekijk het systeemlog.",
   "The settings of the log server could not be saved. Review the system log.": "De instellingen van de logserver konden niet worden opgeslagen. Bekijk het systeemlog.",

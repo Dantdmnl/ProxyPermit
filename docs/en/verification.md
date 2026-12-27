@@ -138,7 +138,16 @@ Tested with a development build of 1.5. Python on Ubuntu sent 1,000 records at a
 | Server stopped | Reported as not reachable |
 
 With syslog-ng, `HOST` shows the address of the sender unless `keep-hostname(yes)` is set; the field `node` in the record has
-the name. Splunk, Graylog and Microsoft Sentinel were not tested.
+the name. Splunk and Microsoft Sentinel were not tested.
+
+On 27 December 2026, a development build after 1.5.0-dev.2 was tested with Graylog 7.2.3 in a container:
+
+| Connection | Result |
+| --- | --- |
+| TLS and TCP, both with length and with new lines (1,000 records each), and UDP (50 records) | All records arrived with the same content, also with special characters in the user name |
+| Search by field with the [pipeline rule](logging.md#search-by-field-in-graylog) | Every field had the value that was sent |
+| TCP to the TLS port, and a certificate that is not trusted | Refused with a clear message |
+| TLS to a port without TLS | Stopped after 10 seconds. The message said that the server could not be reached; it now says to check the port and the protocol |
 
 ## 25 December 2026: release archive of 1.4.4 on a standalone server
 

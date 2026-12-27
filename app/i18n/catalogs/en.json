@@ -2344,6 +2344,7 @@
   "The certificate of the backup server could not be verified.": "The certificate of the backup server could not be verified.",
   "The certificate of the log server could not be verified.": "The certificate of the log server could not be verified.",
   "The log server closed the connection. Check the port and the protocol, and whether it asks for a client certificate.": "The log server closed the connection. Check the port and the protocol, and whether it asks for a client certificate.",
+  "The log server accepted the connection but does not answer. Check the port and the protocol.": "The log server accepted the connection but does not answer. Check the port and the protocol.",
   "The log server could not be reached.": "The log server could not be reached.",
   "The settings of the log server could not be read. Review the system log.": "The settings of the log server could not be read. Review the system log.",
   "The settings of the log server could not be saved. Review the system log.": "The settings of the log server could not be saved. Review the system log.",

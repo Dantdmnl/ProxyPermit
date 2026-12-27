@@ -4,6 +4,15 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+**Improved:**
+
+- Search the audit log by field in Graylog. The documentation has a tested pipeline rule for this.
+- See what to check when a log server accepts the connection but does not answer, for example with TLS on a port without TLS.
+
+**Fixed:**
+
+- Recognize fencing on VMware and physical servers when the cluster uses the current option name `ip`. ProxyPermit only knew the older name `ipaddr` and then reported that fencing was not set up. For physical servers, `lanplus=true` now counts the same as `lanplus=1`.
+
 ## [1.5.0-dev.2] - 2026-12-27
 
 This second test version of 1.5 makes the settings easier to find and to set up. Everything

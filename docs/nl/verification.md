@@ -138,7 +138,16 @@ Getest met een ontwikkelversie van 1.5. Python op Ubuntu stuurde telkens 1.000 r
 | Server gestopt | Gemeld als niet bereikbaar |
 
 Bij syslog-ng toont `HOST` het adres van de afzender, tenzij `keep-hostname(yes)` aan staat; het veld `node` in de regel bevat
-de naam. Splunk, Graylog en Microsoft Sentinel zijn niet getest.
+de naam. Splunk en Microsoft Sentinel zijn niet getest.
+
+Op 27 december 2026 is een ontwikkelversie na 1.5.0-dev.2 getest met Graylog 7.2.3 in een container:
+
+| Verbinding | Resultaat |
+| --- | --- |
+| TLS en TCP, allebei met lengte en met nieuwe regels (telkens 1.000 regels), en UDP (50 regels) | Alle regels kwamen aan met dezelfde inhoud, ook met bijzondere tekens in de gebruikersnaam |
+| Zoeken op veld met de [pipeline rule](logging.md#zoeken-op-veld-in-graylog) | Elk veld had de waarde die was verstuurd |
+| TCP naar de TLS-poort, en een certificaat dat niet wordt vertrouwd | Geweigerd met een duidelijke melding |
+| TLS naar een poort zonder TLS | Stopte na 10 seconden. De melding was dat de server niet bereikbaar was; nu staat er dat je de poort en het protocol moet controleren |
 
 ## 25 december 2026: het releasearchief van 1.4.4 op een zelfstandige server
 

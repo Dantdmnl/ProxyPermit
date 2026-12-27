@@ -48,7 +48,8 @@ iemand dit probeert:
 
 - [ ] inloggen met een bedrijfsaccount van Microsoft Entra ID, en RADIUS met Microsoft NPS;
 - [ ] meldingen in Microsoft Teams, Slack of Discord;
-- [ ] het auditlog in Splunk, Graylog of Microsoft Sentinel;
+- [x] het auditlog in Graylog ([getest](verification.md#25-december-2026-het-auditlog-op-een-centrale-logserver));
+- [ ] het auditlog in Splunk of Microsoft Sentinel;
 - [ ] de console op een echte telefoon of tablet.
 
 Lukt zo'n test niet op tijd, dan staat dat bij dat onderdeel in de release notes.

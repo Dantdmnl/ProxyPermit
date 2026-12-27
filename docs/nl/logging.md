@@ -112,6 +112,25 @@ opgeslagen. Regels van vlak voor een storing kunnen daardoor ontbreken of dubbel
 
 Stel dit bij een HA-paar op beide nodes in. Een versleutelde [back-up](beheer.md#back-up-en-herstel) bevat de instellingen.
 
+### Zoeken op veld in Graylog
+
+Gebruik een invoer van het type **Syslog TCP** met TLS. Die accepteert berichten met een lengte en met een nieuwe regel.
+Graylog zet de gebeurtenis en de JSON in één tekstveld. Wil je zoeken op gebruiker of gebeurtenis, maak dan deze pipeline
+rule en koppel de pipeline aan de stream die de berichten ontvangt:
+
+```text
+rule "ProxyPermit audit log"
+when
+  to_string($message.application_name) == "proxypermit"
+then
+  let json = regex("(\\{.*\\})$", to_string($message.message));
+  set_fields(to_map(parse_json(to_string(json["0"]))), "proxypermit_");
+end
+```
+
+Daarna vindt bijvoorbeeld `proxypermit_event:login_failed` de mislukte aanmeldingen. Ook de andere velden beginnen met
+`proxypermit_`.
+
 ## Beheeracties op de achtergrond
 
 Sommige acties lopen op de achtergrond door, zoals het instellen van HTTPS of HA. Het auditlog krijgt dan twee regels:
