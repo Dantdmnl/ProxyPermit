@@ -131,6 +131,7 @@ class GuideTests(unittest.TestCase):
         answers = ['pve1.example.net', 'pve1', 'fence-a@pve!proxypermit', '2099-01-01']
         with patch('builtins.input', side_effect=lambda _question: answers.pop(0)), patch.object(guide.getpass, 'getpass', return_value='0' * 36), \
                 patch.object(guide, 'read_pem', return_value='certificate'), patch('scripts.deploy.proxmox_fence.install'), \
+                patch('scripts.deploy.proxmox_fence.require_library'), \
                 patch.object(guide, 'power', side_effect=['', 'ON']) as power:
             with self.assertRaisesRegex(ValueError, 'was not kept'):
                 guide.configure_fencing(PLAN['nodes'][1])
@@ -141,8 +142,13 @@ class GuideTests(unittest.TestCase):
         self.assertEqual((saved['target'], saved['expires'], power.call_count), (202, 4070908800, 2))
         self.assertNotIn('0' * 36, self.output)
         answers[:] = ['pve1.example.net', 'pve1', 'root@pam!all', '2099-01-01']
-        with patch('builtins.input', side_effect=lambda _question: answers.pop(0)), self.assertRaisesRegex(ValueError, 'realm pve'):
-            guide.configure_fencing(PLAN['nodes'][1])
+        with patch('builtins.input', side_effect=lambda _question: answers.pop(0)), patch('scripts.deploy.proxmox_fence.require_library') as library:
+            with self.assertRaisesRegex(ValueError, 'realm pve'):
+                guide.configure_fencing(PLAN['nodes'][1])
+            library.side_effect = ValueError('Install the OS fencing library first')
+            with patch.object(guide, 'ask') as questions, self.assertRaisesRegex(ValueError, 'fencing library'):
+                guide.configure_fencing(PLAN['nodes'][1])
+            questions.assert_not_called()
 
     def test_the_other_node_is_switched_off_only_after_its_name_is_typed(self):
         (self.folder / OPERATION).mkdir()

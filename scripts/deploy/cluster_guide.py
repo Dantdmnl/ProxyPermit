@@ -441,6 +441,7 @@ def read_pem(source=None):
 def configure_fencing(peer):
     """Ask for the token once and keep it only when it can read the power state of the other node."""
     from scripts.deploy import proxmox_fence
+    proxmox_fence.require_library()  # Before the questions, so that nobody has to answer them twice.
     say(f'\nThis node needs an API token of Proxmox that can switch off only {peer["name"]} (VM {peer["target"]}).')
     say('The guide explains how to make it: "Fencing credentials on Proxmox".')
     credential = dict(version=1, target=int(peer['target']),

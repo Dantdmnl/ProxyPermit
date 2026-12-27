@@ -78,18 +78,22 @@ def content():
     return text.replace('\n', '\n' + MARKER, 1)
 
 
+def require_library():
+    for path in (Path('/usr/share/fence/fencing.py'), Path('/usr/bin/python3')):
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            raise ValueError(f'{path} is missing. Install the OS fencing library first: '
+                             'sudo apt install fence-agents-common python3-pycurl (on Debian 12: fence-agents python3-pycurl)') from None
+        if info.st_uid != 0 or info.st_mode & 0o022 or not stat.S_ISREG(info.st_mode):
+            raise ValueError('Install the OS fencing library and Python first.')
+
+
 def install():
     require_linux_root('Proxmox fencing agent installation')
     with maintenance_lock():
         require_trusted_path(TARGET.parent, directory=True)
-        for path in (Path('/usr/share/fence/fencing.py'), Path('/usr/bin/python3')):
-            try:
-                info = path.stat()
-            except FileNotFoundError:
-                raise ValueError(f'{path} is missing. Install the OS fencing library first: '
-                                 'sudo apt install fence-agents-common python3-pycurl (on Debian 12: fence-agents python3-pycurl)') from None
-            if info.st_uid != 0 or info.st_mode & 0o022 or not stat.S_ISREG(info.st_mode):
-                raise ValueError('Install the OS fencing library and Python first.')
+        require_library()
         desired = content()
         if TARGET.exists() or TARGET.is_symlink():
             info = TARGET.lstat()
