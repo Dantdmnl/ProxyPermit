@@ -43,6 +43,27 @@ class InstallerTests(unittest.TestCase):
         with patch.object(installer, 'proxy_responsive', return_value=False), self.assertRaisesRegex(RuntimeError, 'does not answer'):
             installer.check_proxy_start('/etc/tinyproxy/tinyproxy.conf', 0)
 
+    def test_apparmor_lets_tinyproxy_read_the_filter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            profile, local = Path(directory) / 'tinyproxy', Path(directory) / 'local/tinyproxy'
+            transaction = installer.Transaction(Path(directory) / 'backup')
+            with patch.object(installer, 'APPARMOR_PROFILE', profile), patch.object(installer, 'APPARMOR_LOCAL', local), \
+                    patch.object(installer, 'require_trusted_path'), patch.object(installer, 'run_captured') as reload, \
+                    patch.object(installer, 'run', return_value=Mock(returncode=0)):
+                installer.allow_filter_in_apparmor(transaction)
+                self.assertFalse(local.exists())  # No AppArmor on this system.
+                local.parent.mkdir()
+                local.write_text('/srv/pages/* r,', encoding='utf-8')
+                installer.allow_filter_in_apparmor(transaction)
+                reload.assert_not_called()  # This system has no profile for Tinyproxy yet.
+                self.assertEqual(local.read_text(encoding='utf-8'), '/srv/pages/* r,\n' + installer.APPARMOR_RULE)
+                profile.touch()
+                installer.allow_filter_in_apparmor(transaction)
+                reload.assert_called_once_with('apparmor_parser', '--replace', str(profile))
+                self.assertEqual(local.read_text(encoding='utf-8').count(installer.APPARMOR_RULE), 1)
+            transaction.restore()
+            self.assertEqual(local.read_text(encoding='utf-8'), '/srv/pages/* r,')
+
     def test_routine_command_output_is_shown_only_when_the_command_fails(self):
         self.assertEqual(installer.APT_ENV['DEBIAN_FRONTEND'], 'noninteractive')
         self.assertEqual(installer.APT_ENV['NEEDRESTART_SUSPEND'], '1')
