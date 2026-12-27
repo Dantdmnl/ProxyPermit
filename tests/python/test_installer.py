@@ -116,6 +116,18 @@ class InstallerTests(unittest.TestCase):
                 self.assertEqual(command.call_args.args, ('systemctl', 'reset-failed', 'proxypermit.service'))
             self.assertEqual([path.name for path in folder.iterdir()], ['tinyproxy.service.d'])
 
+    def test_recovery_brings_back_a_dropin_folder_that_uninstall_removed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            dropin = Path(directory) / 'pacemaker.service.d/proxypermit.conf'
+            dropin.parent.mkdir()
+            dropin.write_text('[Service]\n', encoding='utf-8')
+            transaction = installer.Transaction(Path(directory) / 'backup')
+            transaction.track(dropin)
+            dropin.unlink()
+            dropin.parent.rmdir()
+            transaction.restore()
+            self.assertEqual(dropin.read_text(encoding='utf-8'), '[Service]\n')
+
     def test_direct_console_plan_requires_tls_scoped_ipv4_and_listener_port(self):
         with tempfile.TemporaryDirectory() as directory:
             options = ['--plan', '--root', directory, '--manager-bind', '192.0.2.10']

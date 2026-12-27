@@ -345,6 +345,10 @@ class Transaction:
                 path.unlink()
             elif not item['existed'] and path.is_dir():
                 path.rmdir()
+            if item['existed'] and not path.parent.exists():
+                # Uninstall removes drop-in folders of systemd that became empty.
+                path.parent.mkdir()
+                os.chmod(path.parent, 0o755)
             if 'symlink' in item:
                 path.symlink_to(item['symlink'])
             elif 'backup' in item:
