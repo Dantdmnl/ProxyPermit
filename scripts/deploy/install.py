@@ -1756,7 +1756,10 @@ def purge_data(paths, plan):
             if dropin in plan['paths'] and service_state(service + '.service')['active']:
                 run('systemctl', 'restart', service + '.service')
         for namespace in ('proxypermit', 'proxypermit-traffic'):
+            # Newer systemd versions write the journal to disk when this unit stops, so it goes first.
+            run('systemctl', 'stop', f'systemd-journald-sync@{namespace}.service', check=False, stderr=subprocess.DEVNULL)
             run('systemctl', 'stop', f'systemd-journald@{namespace}.service', f'systemd-journald@{namespace}.socket')
+            run('systemctl', 'stop', f'systemd-journald-varlink@{namespace}.socket', check=False, stderr=subprocess.DEVNULL)
         for path in paths:
             if path.is_dir():
                 shutil.rmtree(path)
