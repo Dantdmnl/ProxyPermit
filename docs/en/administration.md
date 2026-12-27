@@ -80,7 +80,7 @@ chooses a reload only when all of these apply; otherwise it announces a restart,
 which may interrupt connections:
 
 - only filter rules or the filter's default action changed;
-- Tinyproxy is version **1.11.1 or 1.11.3**, which have been tested;
+- Tinyproxy is version **1.11.1, 1.11.2 or 1.11.3**, which have been tested;
 - the configuration has `Syslog On` and `LogLevel Notice`, `Connect` or `Info`,
   so that Tinyproxy can confirm the reload.
 

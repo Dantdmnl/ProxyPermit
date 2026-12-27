@@ -37,6 +37,14 @@ ErrorFile 403 "/usr/share/tinyproxy/403.html"
         self.assertTrue(validate(content)['valid'], validate(content))
         self.assertEqual(summary(content)['filterMode'], 'blocklist')
 
+    def test_the_older_option_for_the_pattern_type_counts_too(self):
+        for option, kind in (('FilterExtended Yes', 'ere'), ('FilterExtended On', 'ere'), ('FilterExtended No', 'bre'), ('', 'bre'),
+                             ('FilterExtended Yes\nFilterType fnmatch', 'fnmatch')):
+            content = f'{BASE}Filter "/etc/tinyproxy/filter"\n{option}\n'
+            with self.subTest(option=option):
+                self.assertEqual(summary(content)['filterType'], kind)
+                self.assertEqual(any('BRE' in item for item in validate(content)['warnings']), kind == 'bre')
+
     def test_invalid_values_and_conflicts(self):
         for extra in ('Port 0', 'Listen nope', 'Syslog On\nLogFile /tmp/test', 'FilterType regex',
                       'BasicAuth only-user', 'Upstream socks6 host:2', 'ReversePath app not-a-url',

@@ -177,7 +177,7 @@ def validate(content):
         errors.append('Syslog and LogFile cannot be used together.')
     if 'allow' not in grouped and 'deny' not in grouped:
         errors.append('Add an Allow/Deny rule to prevent unintended open access.')
-    if 'filter' in grouped and 'filtertype' not in grouped:
+    if 'filter' in grouped and 'filtertype' not in grouped and not enabled('filterextended'):
         warnings.append('Without FilterType, Tinyproxy uses BRE; the domain editor expects ERE.')
     if enabled('filterurls'):
         warnings.append('URL filtering works for HTTP; HTTPS paths are not visible inside a CONNECT tunnel.')
@@ -192,12 +192,19 @@ def validate(content):
     return dict(valid=not errors, errors=errors, warnings=warnings)
 
 
+def filter_type(values):
+    """The pattern type, also from FilterExtended, which FilterType replaced in Tinyproxy 1.11.1."""
+    if 'filtertype' in values:
+        return values['filtertype'][0]
+    return 'ere' if values.get('filterextended', ['no'])[0].lower() in ('yes', 'on') else 'bre'
+
+
 def summary(content):
     rows = parse(content)
     values = {r['name'].lower(): r['args'] for r in rows if r['args']}
     active = values.get('filterdefaultdeny', ['No'])[0].lower() in ('yes', 'on')
     return dict(filterMode=('allowlist' if active else 'blocklist') if 'filter' in values else 'disabled',
-                filterType=values.get('filtertype', ['bre'])[0],
+                filterType=filter_type(values),
                 filterURLs=values.get('filterurls', ['No'])[0].lower() in ('yes', 'on'),
                 filterPath=values.get('filter', [''])[0])
 

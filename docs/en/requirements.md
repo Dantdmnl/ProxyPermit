@@ -22,7 +22,8 @@
 
 Optional features have narrower compatibility requirements. In particular, the
 [connection-preserving filter reload](administration.md#optional-filter-reload)
-has been verified with Tinyproxy **1.11.1 and 1.11.3**.
+has been verified with Tinyproxy **1.11.1, 1.11.2 and 1.11.3**. Ubuntu 22.04 has 1.11.0; ProxyPermit restarts it
+after a rule change.
 
 ## Network paths for managed HA
 
@@ -44,6 +45,7 @@ the cluster is expected to handle.
 | Environment | Scope of verification |
 | --- | --- |
 | Linux CI and Windows CI | The configured Python test matrix is Linux 3.10, 3.12 and 3.14 and Windows 3.14. The root suite runs in an Ubuntu 24.04 container. Windows covers application and browser development. Installation targets Linux. |
+| Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04 | Installation, upgrade, rollback and removal of a standalone server, in [containers with systemd](verification.md#27-december-2026-debian-and-ubuntu-versions). Ubuntu 22.04 and 26.04 need ProxyPermit 1.5 or later for a new installation. |
 | Ubuntu WSL 2 and VirtualBox | Standalone integration on Ubuntu 26.04.1 in WSL 2, and installation, pairing, synchronization and ordinary HA on Ubuntu 24.04 VirtualBox guests. |
 | Proxmox VE with Ubuntu 24.04 guests | Standalone and protected HA lab trials, including interrupted migration, guest fencing, partition recovery and rolling release rollback. The nodes and witness shared a hypervisor in these trials. |
 | KVM/libvirt with Ubuntu 24.04 guests | An OS-managed protected HA lab using `fence_xvm` and `fence_virtd`. The lab verified fencing, VIP ownership and recovery after a temporary fencer outage. The administrator provisions and maintains the cluster. |

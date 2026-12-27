@@ -8,7 +8,7 @@
 | --- | --- |
 | Zelfstandig | Eén Debian- of Ubuntu-host met systemd, Bash, Python 3.10 of hoger en root- of sudo-toegang. Zorg dat de host de OS-pakketbronnen en de gebruikte Python-pakketbron kan bereiken. |
 | Beheerde HA met twee nodes | Twee Linux-hosts met vaste IPv4-adressen, een vrij virtueel IPv4-adres (VIP) buiten DHCP, directe SSH- en beheertoegang tot beide nodes en een clientnetwerk dat het VIP kan bereiken. Gebruik de [HA-netwerkchecklist](hoge-beschikbaarheid.md). |
-| Beschermde HA in ontwikkeling | Het beheerde HA-paar, gesynchroniseerde tijd, een onafhankelijke witness en een fencingpad dat ook werkt als een node onbereikbaar is. Gebruik de [HA-handleiding](hoge-beschikbaarheid.md) om het netwerk en gedeelde uitvalpunten te controleren. |
+| Beveiligde HA (experimenteel) | Het beheerde HA-paar, gesynchroniseerde tijd, een onafhankelijke witness en een fencingpad dat ook werkt als een node onbereikbaar is. Gebruik de [handleiding voor beveiligde HA](beveiligde-ha.md) om het netwerk en gedeelde uitvalpunten te controleren. |
 
 ## Wat wordt geïnstalleerd
 
@@ -21,7 +21,8 @@
 | Ontwikkeling en documentatie | `requirements/dev.txt` bevat de ontwikkelafhankelijkheden. De browsertests gebruiken Node.js en Playwright met Chromium en WebKit. Voor het [bouwen van de docs](documentatiewebsite.md) gebruik je Python 3.11 of hoger, `requirements/docs.txt`, Node.js 24 en het npm-lockbestand in `scripts/docs`. Deze hulpmiddelen draaien op ontwikkelsystemen en in CI. |
 
 Voor sommige opties gelden extra versie-eisen. Het [herladen van filterregels
-met behoud van verbindingen](beheer.md) is getest met Tinyproxy **1.11.1 en 1.11.3**.
+met behoud van verbindingen](beheer.md) is getest met Tinyproxy **1.11.1, 1.11.2 en 1.11.3**.
+Ubuntu 22.04 heeft 1.11.0; daar herstart ProxyPermit de proxy na een regelwijziging.
 
 ## Netwerkverkeer voor beheerde HA
 
@@ -43,6 +44,7 @@ storingen die het cluster moet opvangen.
 | Omgeving | Wat is gecontroleerd? |
 | --- | --- |
 | Linux- en Windows-CI | De Python-matrix gebruikt Linux met 3.10, 3.12 en 3.14 en Windows met 3.14. De root-tests draaien in een Ubuntu 24.04-container. Windows dient voor applicatie- en browsercontroles. De installer richt zich op Linux. |
+| Debian 12 en 13, Ubuntu 22.04, 24.04 en 26.04 | Installeren, bijwerken, teruggaan en verwijderen op een zelfstandige server, in [containers met systemd](verification.md#27-december-2026-versies-van-debian-en-ubuntu). Op Ubuntu 22.04 en 26.04 heb je voor een nieuwe installatie ProxyPermit 1.5 of nieuwer nodig. |
 | Ubuntu in WSL 2 en VirtualBox | Zelfstandige integratie op Ubuntu 26.04.1 in WSL 2. Installatie, koppeling, synchronisatie en gewone HA op Ubuntu 24.04 in VirtualBox. |
 | Proxmox VE met Ubuntu 24.04-VM’s | Zelfstandige en beschermde HA-proeven, waaronder een onderbroken migratie, fencing van een VM, herstel van een netwerkscheiding en het terugdraaien van een release per node. De nodes en witness deelden in deze proeven één hypervisor. |
 | KVM/libvirt met Ubuntu 24.04-VM’s | OS-beheerde beschermde HA met `fence_xvm` en `fence_virtd`. De proeven dekken fencing, VIP-eigendom en herstel na uitval van de fencer. De OS-beheerder richt dit cluster in en onderhoudt het. |

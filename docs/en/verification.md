@@ -8,6 +8,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Part | Tested on | Result |
 | --- | --- | --- |
 | Install, upgrade, go back and remove | A clean Ubuntu 24.04 server | [Passed](#25-december-2026-release-archive-of-144-on-a-standalone-server) |
+| The same steps from 1.4.4 to 1.5 on other systems | Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04 in containers | [Passed after corrections](#27-december-2026-debian-and-ubuntu-versions) |
 | Update from the console to the published 1.4.4, and removal of old versions | Ubuntu server | [Passed](#25-december-2026-the-published-144-and-old-versions) |
 | Settings, update server and address check | Ubuntu server with two web workers | [Passed](#24-december-2026-settings-and-address-check-on-a-standalone-server) |
 | Backup and restore | Ubuntu server | [Passed](#23-december-2026-backup-and-restore-of-a-node) |
@@ -22,6 +23,32 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 
 **Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 27 December 2026: Debian and Ubuntu versions
+
+A clean container with systemd for each system ran the installer of a development build after 1.5.0-dev.2. Every step ended
+with an allowed and a blocked request through Tinyproxy and, if the console was installed, a sign-in with the right and a wrong password.
+
+| System | Tinyproxy | Started with | Result |
+| --- | --- | --- | --- |
+| Debian 12 | 1.11.1 | The published 1.4.4 | Passed |
+| Debian 13 | 1.11.2 | The published 1.4.4 | Passed |
+| Ubuntu 24.04 | 1.11.1 | The published 1.4.4 | Passed |
+| Ubuntu 22.04 | 1.11.0 | 1.5 | Passed after a correction |
+| Ubuntu 26.04 | 1.11.3 | 1.5 | Passed after a correction |
+
+The steps were: install, add a rule, upgrade, add another rule, go back, upgrade again, remove while keeping the data, install
+over that data, remove everything, and a new clean installation. The proxy settings stayed the same during the upgrades, and
+going back returned the earlier rules. Ubuntu 22.04 and 26.04 went back to the same version, because 1.4.4 cannot be installed there.
+
+**Corrected:** a new installation stopped on two systems, also with 1.4.4.
+
+- Tinyproxy 1.11.0 on Ubuntu 22.04 does not know the option `FilterType`. Its service also waits for a PID file. The installer now writes `FilterExtended` and `PidFile` there.
+- The command `test` of Ubuntu 26.04 does not look at access lists (ACLs), so a check reported a readable file as unreadable. The installer now opens the file.
+
+On Debian 13 with Tinyproxy 1.11.2 and filter reload turned on, an open connection survived three rule changes, and each rule worked right away.
+
+These containers share the Linux kernel of one computer. Firewall rules and HA were not tested in them.
 
 ## 27 December 2026: upgrade to 1.5.0-dev.2
 

@@ -481,6 +481,15 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(access_acl(path), before)
             run.assert_not_called()
 
+    def test_a_new_configuration_fits_the_installed_tinyproxy(self):
+        for version, option in (('tinyproxy 1.11.0', 'FilterExtended Yes'), ('tinyproxy 1.10.0', 'FilterExtended Yes'), ('tinyproxy 1.11.1', 'FilterType ere'),
+                                ('tinyproxy 1.11.3', 'FilterType ere'), ('tinyproxy 1.12.0', 'FilterType ere'), ('', 'FilterType ere')):
+            with self.subTest(version=version):
+                text = installer.tinyproxy_text('/etc/tinyproxy/whitelist.txt', None, version)
+                self.assertIn(f'\n{option}\n', text)
+                self.assertEqual(text.count('FilterType') + text.count('FilterExtended'), 1)
+                self.assertEqual('PidFile "/run/tinyproxy/tinyproxy.pid"\n' in text, option.startswith('FilterExtended'))
+
     @unittest.skipIf(os.name == 'nt', 'POSIX directory and executable permissions.')
     def test_private_source_permissions_do_not_block_runtime_or_expose_existing_secrets(self):
         with tempfile.TemporaryDirectory() as directory:
