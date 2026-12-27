@@ -13,6 +13,10 @@ Historical deployments are not assigned retrospective release tags.
 **Fixed:**
 
 - Install on Ubuntu 22.04 and 26.04. A new installation stopped there: Tinyproxy 1.11.0 of Ubuntu 22.04 did not accept the new configuration, and a permission check on Ubuntu 26.04 gave the wrong answer.
+- Stop a new installation when Tinyproxy does not run afterwards. The installer reported success as soon as the service had started, even when Tinyproxy stopped right after that.
+- Open port 8443 from node B on node A when the installer sets up the pair and UFW is on. The console already did this; after the installer, pairing failed with a connection error.
+- Set up an HA pair on Debian 12. The installer stopped there on the check of the Keepalived configuration.
+- Say at the start that high availability needs UFW 0.36.2 or later. On Ubuntu 22.04, the installer stopped halfway with an unclear error, because its UFW cannot allow the traffic between the nodes.
 - Show the right pattern type for a configuration that uses the older option `FilterExtended`. The console treated its rules as another type.
 - Recognize fencing on VMware and physical servers when the cluster uses the current option name `ip`. ProxyPermit only knew the older name `ipaddr` and then reported that fencing was not set up. For physical servers, `lanplus=true` now counts the same as `lanplus=1`.
 

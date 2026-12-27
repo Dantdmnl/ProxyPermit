@@ -37,6 +37,12 @@ class InstallerTests(unittest.TestCase):
         with patch.object(installer.time, 'sleep'), patch.object(installer.time, 'monotonic', side_effect=(0, 60)):
             self.assertFalse(installer.wait_manager(Mock(return_value=False)))
 
+    def test_a_proxy_that_stops_right_after_its_start_fails_the_installation(self):
+        with patch.object(installer, 'proxy_responsive', side_effect=(False, True)), patch.object(installer.time, 'sleep'):
+            installer.check_proxy_start('/etc/tinyproxy/tinyproxy.conf')
+        with patch.object(installer, 'proxy_responsive', return_value=False), self.assertRaisesRegex(RuntimeError, 'does not answer'):
+            installer.check_proxy_start('/etc/tinyproxy/tinyproxy.conf', 0)
+
     def test_routine_command_output_is_shown_only_when_the_command_fails(self):
         self.assertEqual(installer.APT_ENV['DEBIAN_FRONTEND'], 'noninteractive')
         self.assertEqual(installer.APT_ENV['NEEDRESTART_SUSPEND'], '1')
@@ -796,13 +802,16 @@ class InstallerTests(unittest.TestCase):
                     self.assertIn(f'priority {priority}', config)
                     self.assertIn('192.0.2.10/24 dev ens18', config)
                     self.assertIn('script_user nobody', config)
-                    incoming, peer_in, peer_out = plan['firewallRules']
+                    incoming, peer_in, peer_out, policy, vip_check = plan['firewallRules']
                     self.assertEqual(incoming[:12], ['allow', 'in', 'on', 'ens18', 'from', '198.51.100.0/24',
                                                      'to', '192.0.2.10', 'port', '3128', 'proto', 'tcp'])
                     self.assertEqual(peer_in[4:10], ['from', peer, 'to', local, 'proto', 'vrrp'])
                     self.assertEqual(peer_out[4:10], ['from', local, 'to', peer, 'proto', 'vrrp'])
                     self.assertIn(' HA IN - ', peer_in[-1])
                     self.assertIn(' HA OUT - ', peer_out[-1])
+                    self.assertEqual(policy[:12], ['allow', 'in' if node == 'a' else 'out', 'on', 'ens18', 'from', '192.0.2.12',
+                                                   'to', '192.0.2.11', 'port', '8443', 'proto', 'tcp'])
+                    self.assertEqual(vip_check[:10], ['allow', 'out', 'on', 'ens18', 'from', local, 'to', '192.0.2.10', 'port', '3128'])
             self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_keepalived_that_stops_its_own_check_is_accepted_only_without_a_report(self):
