@@ -6,7 +6,7 @@ Wat komt eraan, en wat heb je eraan? Deze pagina kijkt vooruit. In de
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases) staat wat er al in elke
 versie zit, en in het [verificatierapport](verification.md) wat er is getest.
 
-Bijgewerkt op 25 december 2026, met **v1.4.4** als uitgangspunt. Er zijn geen toegezegde
+Bijgewerkt op 27 december 2026, met **v1.4.4** als uitgangspunt. Er zijn geen toegezegde
 datums en de volgorde kan veranderen.
 
 ## In één oogopslag
@@ -17,6 +17,7 @@ datums en de volgorde kan veranderen.
 | [Inloggen met een bedrijfsaccount of RADIUS](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Bewaking met Prometheus](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Auditregels naar een ander systeem sturen](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
+| [Duidelijkere instellingen met aanbevolen stappen](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
 | [Beveiligde HA](#beveiligde-ha) | Experimenteel |
 | [Geplande back-ups](#back-ups-en-instellingen) | Gebouwd, gepland voor 1.5 |
 | [Bewaartermijnen in de console](#back-ups-en-instellingen) | Gebouwd, gepland voor 1.5 |
@@ -38,6 +39,19 @@ datums en de volgorde kan veranderen.
   Deze optie staat standaard uit.
 - **Auditregels elders:** stuur het auditlog naar een centrale logserver of SIEM.
 - **Dezelfde accounts op twee nodes:** laat node B [de accounts van node A gebruiken](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken).
+- **Duidelijkere instellingen:** [aanbevolen stappen](beheer.md#de-weg-vinden-in-instellingen) laten zien wat je eerst
+  doet, en elke functie stel je stap voor stap in.
+
+Dit is allemaal gebouwd en te proberen in de
+[testversies](https://github.com/Dantdmnl/ProxyPermit/releases). Voordat 1.5 een stabiele versie wordt, zien we graag dat
+iemand dit probeert:
+
+- [ ] inloggen met een bedrijfsaccount van Microsoft Entra ID, en RADIUS met Microsoft NPS;
+- [ ] meldingen in Microsoft Teams, Slack of Discord;
+- [ ] het auditlog in Splunk, Graylog of Microsoft Sentinel;
+- [ ] de console op een echte telefoon of tablet.
+
+Lukt zo'n test niet op tijd, dan staat dat bij dat onderdeel in de release notes.
 
 Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander systeem niet
 bereikbaar is.

@@ -14,6 +14,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
 | Beveiligde HA: regelwijzigingen terwijl de proxy in gebruik is | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-regelwijzigingen-op-een-beveiligd-ha-paar) |
 | Filterlijsten, automatische back-ups en andere functies van 1.5 | Ubuntu-server, OpenSSH en Nextcloud | [Geslaagd na correcties](#25-december-2026-filterlijsten-back-ups-en-andere-functies-van-15-op-een-server) |
+| Bijwerken van 1.5.0-dev.1 naar de build van 1.5.0-dev.2 | Ubuntu-server, en twee nodes en een witness op Proxmox | [Geslaagd](#27-december-2026-bijwerken-naar-de-build-van-150-dev2) |
 | Gedeelde accounts, filterlijsten en overname met 1.5 | Twee nodes en een witness op Proxmox | [Geslaagd](#25-december-2026-15-op-een-beveiligd-ha-paar) |
 | Beveiligde HA: volledige installatie met één commando, met 1.5 | Twee nodes en een nieuwe witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-beveiligde-ha-instellen-met-cluster_guide) |
 | Beveiligde HA: uitval van Pacemaker | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#24-december-2026-pacemaker-stopt-terwijl-een-node-het-vip-heeft) |
@@ -21,6 +22,21 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 
 **Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 27 december 2026: bijwerken naar de build van 1.5.0-dev.2
+
+Deze build heeft de nieuwe instellingen met aanbevolen stappen. Hij is vóór de publicatie met de
+installer over 1.5.0-dev.1 heen gezet.
+
+| Controle | Resultaat |
+| --- | --- |
+| Een zelfstandige Ubuntu 24.04-server bijwerken | Instellingen, regels en accounts ongewijzigd; geen fouten of herstarts in de twee dagen erna |
+| De SSH-verbinding verliezen tijdens dat bijwerken | Het bijwerken liep vanzelf door tot het einde |
+| A en daarna B van het beveiligde Proxmox-paar bijwerken | Ongeveer 5 minuten per node; beide nodes gezond, met dezelfde regels |
+| Tijdens het bijwerken twee keer per seconde verbinden met het gedeelde adres | 2 van de 1.184 pogingen mislukten, in de 3 seconden waarin het adres van B naar A verhuisde |
+| De instellingen in de browser, met een vijf keer vertraagde processor | Geslaagd, nadat was opgelost dat bij het laden even alle groepen zichtbaar waren |
+
+De nieuwe instellingen zijn met automatische browsertests gecontroleerd op een testinstallatie, niet op deze servers.
 
 ## 25 december 2026: de gepubliceerde 1.4.4 en oude versies
 

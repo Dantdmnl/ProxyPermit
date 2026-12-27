@@ -6,7 +6,7 @@ What is coming, and what will it do for you? This page looks ahead. The
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases) list what is already in
 each version, and the [verification report](verification.md) shows what has been tested.
 
-Updated on 25 December 2026, with **v1.4.4** as the starting point. There are no promised
+Updated on 27 December 2026, with **v1.4.4** as the starting point. There are no promised
 dates, and the order can change.
 
 ## At a glance
@@ -17,6 +17,7 @@ dates, and the order can change.
 | [Sign in with a company account or RADIUS](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Monitoring with Prometheus](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Send audit records to another system](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
+| [Clearer settings with recommended steps](#version-15-connect-to-your-organization) | Built, planned for 1.5 |
 | [Protected HA](#protected-ha) | Experimental |
 | [Scheduled backups](#backups-and-settings) | Built, planned for 1.5 |
 | [Retention periods in the console](#backups-and-settings) | Built, planned for 1.5 |
@@ -38,6 +39,19 @@ dates, and the order can change.
   address. This option is off by default.
 - **Audit records elsewhere:** send the audit log to a central log server or SIEM.
 - **One set of accounts for two nodes:** let node B [use the accounts of node A](high-availability.md#use-the-same-accounts-on-both-nodes).
+- **Clearer settings:** [recommended steps](administration.md#find-your-way-in-settings) show what to do first, and
+  every function is set up step by step.
+
+All of this is built and can be tried in the
+[test versions](https://github.com/Dantdmnl/ProxyPermit/releases). Before 1.5 becomes a stable version, we would like
+someone to try:
+
+- [ ] company sign-in with Microsoft Entra ID, and RADIUS with Microsoft NPS;
+- [ ] notifications in Microsoft Teams, Slack or Discord;
+- [ ] the audit log in Splunk, Graylog or Microsoft Sentinel;
+- [ ] the console on a physical phone or tablet.
+
+Without such a test, the release notes say so for that part.
 
 Local accounts always keep working, so you can still sign in when another system is down.
 

@@ -14,6 +14,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
 | Protected HA: rule changes while the proxy is in use | Two nodes and a witness on Proxmox | [Passed after a correction](#25-december-2026-rule-changes-on-a-protected-ha-pair) |
 | Filter lists, automatic backups and other functions of 1.5 | Ubuntu server, OpenSSH and Nextcloud | [Passed after corrections](#25-december-2026-filter-lists-backups-and-other-functions-of-15-on-a-server) |
+| Upgrade from 1.5.0-dev.1 to the 1.5.0-dev.2 build | Ubuntu server, and two nodes and a witness on Proxmox | [Passed](#27-december-2026-upgrade-to-the-150-dev2-build) |
 | Shared accounts, filter lists and failover with 1.5 | Two nodes and a witness on Proxmox | [Passed](#25-december-2026-15-on-a-protected-ha-pair) |
 | Protected HA: complete setup with one command, with 1.5 | Two nodes and a new witness on Proxmox | [Passed after a correction](#25-december-2026-set-up-protected-ha-with-one-command) |
 | Protected HA: failure of Pacemaker | Two nodes and a witness on Proxmox | [Passed after a correction](#24-december-2026-pacemaker-stops-while-a-node-has-the-vip) |
@@ -21,6 +22,21 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 
 **Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 27 December 2026: upgrade to the 1.5.0-dev.2 build
+
+This build has the new settings with recommended steps. It was installed with the installer over
+1.5.0-dev.1, before publication.
+
+| Check | Result |
+| --- | --- |
+| Upgrade a standalone Ubuntu 24.04 server | Settings, rules and accounts unchanged; no errors or restarts in the two days after it |
+| Lose the SSH connection during that upgrade | The upgrade finished by itself |
+| Upgrade A and then B of the protected Proxmox pair | About 5 minutes per node; both nodes healthy, with the same rules |
+| Connect to the shared address during both upgrades, twice a second | 2 of 1,184 attempts failed, in the 3 seconds in which the address moved from B to A |
+| Settings in the browser, with a processor slowed down five times | Passed, after fixing that all groups were visible for a moment while loading |
+
+Automated browser tests covered the new settings on a test installation, not on these servers.
 
 ## 25 December 2026: the published 1.4.4 and old versions
 
