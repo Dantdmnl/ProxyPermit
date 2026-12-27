@@ -14,7 +14,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
 | Protected HA: rule changes while the proxy is in use | Two nodes and a witness on Proxmox | [Passed after a correction](#25-december-2026-rule-changes-on-a-protected-ha-pair) |
 | Filter lists, automatic backups and other functions of 1.5 | Ubuntu server, OpenSSH and Nextcloud | [Passed after corrections](#25-december-2026-filter-lists-backups-and-other-functions-of-15-on-a-server) |
-| Upgrade from 1.5.0-dev.1 to the 1.5.0-dev.2 build | Ubuntu server, and two nodes and a witness on Proxmox | [Passed](#27-december-2026-upgrade-to-the-150-dev2-build) |
+| Upgrade from 1.5.0-dev.1 to 1.5.0-dev.2, also from the console | Ubuntu server, and two nodes and a witness on Proxmox | [Passed](#27-december-2026-upgrade-to-150-dev2) |
 | Shared accounts, filter lists and failover with 1.5 | Two nodes and a witness on Proxmox | [Passed](#25-december-2026-15-on-a-protected-ha-pair) |
 | Protected HA: complete setup with one command, with 1.5 | Two nodes and a new witness on Proxmox | [Passed after a correction](#25-december-2026-set-up-protected-ha-with-one-command) |
 | Protected HA: failure of Pacemaker | Two nodes and a witness on Proxmox | [Passed after a correction](#24-december-2026-pacemaker-stops-while-a-node-has-the-vip) |
@@ -23,9 +23,9 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 **Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
 
-## 27 December 2026: upgrade to the 1.5.0-dev.2 build
+## 27 December 2026: upgrade to 1.5.0-dev.2
 
-This build has the new settings with recommended steps. It was installed with the installer over
+This version has the new settings with recommended steps. It was installed with the installer over
 1.5.0-dev.1, before publication.
 
 | Check | Result |
@@ -37,6 +37,16 @@ This build has the new settings with recommended steps. It was installed with th
 | Settings in the browser, with a processor slowed down five times | Passed, after fixing that all groups were visible for a moment while loading |
 
 Automated browser tests covered the new settings on a test installation, not on these servers.
+
+After publication, the standalone server went back to 1.5.0-dev.1 and was updated from the console:
+
+| Check | Result |
+| --- | --- |
+| Compare the archive on GitHub with the tag `v1.5.0-dev.2` | All 453 files are identical |
+| Update before the release was signed | Offered as a new version, but refused because the signature was missing |
+| Confirm the update with a wrong password | Refused; nothing changed |
+| Update after signing | Signature verified and installed in just under 5 minutes; the console was away for a few seconds |
+| Proxy configuration, filter rules and server settings afterwards | Unchanged; no errors in the logs |
 
 ## 25 December 2026: the published 1.4.4 and old versions
 
