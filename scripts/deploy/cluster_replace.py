@@ -419,7 +419,7 @@ def check_fencing(plan):
     try:
         install.require_trusted_path(Path(FENCE), directory=False)
     except (OSError, ValueError) as exc:
-        raise StepRefused('Install the fencing agent first: sudo apt install fence-agents-common python3-pycurl, then '
+        raise StepRefused('Install the fencing agent first: sudo apt install fence-agents-common python3-pycurl (on Debian 12: fence-agents python3-pycurl), then '
                           'cd /opt/proxypermit/current && sudo .venv/bin/python -m scripts.deploy.proxmox_fence --apply.') from exc
     try:
         endpoints = {item[4][0] for item in socket.getaddrinfo(credential['host'], 8006, socket.AF_INET, socket.SOCK_STREAM)}
@@ -430,7 +430,7 @@ def check_fencing(plan):
     power = fence_status(credential, primary)
     if power != 'on':
         raise StepRefused(f'The fencing agent of this node could not confirm that node A (VM {primary}) is on ({power}). '
-                          'Check fence-agents-common, the token and the CA file.')
+                          'Check the package fence-agents-common, the token and the CA file.')
     return credential
 
 

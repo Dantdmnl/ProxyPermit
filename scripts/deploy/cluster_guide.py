@@ -274,6 +274,11 @@ def import_certificate(folder, name, ca, certificate, key):
 
 # Witness
 
+def requested_by(output, name):
+    """OpenSSL 3.5 also reports the check of the signature on stdout, before the subject."""
+    return [line.strip() for line in output.splitlines() if line.startswith('subject=')] == ['subject=CN=' + name]
+
+
 def witness():
     say('This host becomes the witness of a protected HA pair. It gets the package corosync-qnetd and two firewall rules.')
     request = read_block(REQUEST)
@@ -292,8 +297,8 @@ def witness():
         path = Path(temporary) / 'node.crq'
         path.write_bytes(binary(request.get('request'), 8192))
         subject = bootstrap.run('/usr/bin/openssl', 'req', '-inform', 'DER', '-in', str(path), '-verify', '-noout',
-                                '-subject', '-nameopt', 'RFC2253').stdout.strip()
-        if subject != 'subject=CN=' + name:
+                                '-subject', '-nameopt', 'RFC2253').stdout
+        if not requested_by(subject, name):
             raise ValueError('The certificate request belongs to another cluster.')
         bootstrap.run('/usr/bin/corosync-qnetd-certutil', '-s', '-c', str(path), '-n', name)
     certificate = (SIGNED / f'cluster-{name}.crt').read_bytes()

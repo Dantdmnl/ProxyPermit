@@ -113,6 +113,12 @@ class GuideTests(unittest.TestCase):
             self.assertEqual(tools['import_certificate'].call_args.args[2:], (b'ca', b'certificate', b'cluster private key'))
             self.assertEqual([call.args[0] for call in perform.call_args_list], ['workspace', 'workspace', 'witness', 'key', 'workspace', 'witness', 'key'])
 
+    def test_the_witness_recognizes_the_cluster_in_a_request_with_every_openssl_version(self):
+        self.assertTrue(guide.requested_by('subject=CN=proxypermit-0123\n', 'proxypermit-0123'))
+        self.assertTrue(guide.requested_by('Certificate request self-signature verify OK\nsubject=CN=proxypermit-0123\n', 'proxypermit-0123'))
+        for other in ('', 'subject=CN=proxypermit-01234\n', 'subject=CN=other,O=proxypermit-0123\n'):
+            self.assertFalse(guide.requested_by(other, 'proxypermit-0123'))
+
     def test_a_block_of_another_plan_is_refused(self):
         reply = guide.block(guide.REPLY, dict(planHash='0' * 64, ca='', certificate=''))
         state = {'operation': OPERATION, 'requested': True}

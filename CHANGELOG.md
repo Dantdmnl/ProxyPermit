@@ -16,6 +16,7 @@ Historical deployments are not assigned retrospective release tags.
 - Start the proxy on Ubuntu 26.04. AppArmor on that system lets Tinyproxy read only its main configuration file, not the filter. The installer now allows the filter as well, also before an upgrade from Ubuntu 24.04 to 26.04.
 - Bring ProxyPermit back from the backup of a removal. This stopped with `No such file or directory`, also in 1.4.4.
 - Start the console again on Debian 13 and Ubuntu 26.04 when it had been stopped for a short time. systemd could refuse this with `start-limit-hit` on `systemd-journald-sync@proxypermit.service`.
+- Set up protected HA with a witness on Debian 13 or Ubuntu 26.04. The witness refused the request of node A as one of another cluster, because OpenSSL 3.5 reports more.
 - Stop a new installation when Tinyproxy does not run afterwards. The installer reported success as soon as the service had started, even when Tinyproxy stopped right after that.
 - Open port 8443 from node B on node A when the installer sets up the pair and UFW is on. The console already did this; after the installer, pairing failed with a connection error.
 - Set up an HA pair on Debian 12. The installer stopped there on the check of the Keepalived configuration.
