@@ -48,7 +48,34 @@ going back returned the earlier rules. Ubuntu 22.04 and 26.04 went back to the s
 
 On Debian 13 with Tinyproxy 1.11.2 and filter reload turned on, an open connection survived three rule changes, and each rule worked right away.
 
-These containers share the Linux kernel of one computer. Firewall rules and HA were not tested in them.
+### HA on every system
+
+For each system, the installer set up a new pair of nodes in containers, with UFW on. The console then paired B with A.
+
+| Check | Debian 12 | Debian 13 | Ubuntu 24.04 | Ubuntu 26.04 |
+| --- | --- | --- | --- | --- |
+| Pair B with a code; a rule from A works on both nodes | Passed | Passed | Passed | Passed |
+| Other networks reach neither the proxy nor the synchronization port; B refuses changes of its own | Passed | Passed | Passed | Passed |
+| Failed requests to the shared address while B and then A were upgraded, about two per second | 1 of 700 | 0 of 593 | 1 of 719 | 0 of 577 |
+| Time until B served clients after A was cut off | 3.2 s | 3.2 s | 3.2 s | 3.2 s |
+| A comes back and takes the address again | Passed | Passed | Passed | Passed |
+
+**Corrected:**
+
+- On Debian 12, the installer stopped: Keepalived 2.2.7 ends its own configuration check with a signal, although the configuration is correct.
+- The installer did not open port 8443 on A for B. Pairing then failed with UFW on.
+- UFW 0.36.1 on Ubuntu 22.04 cannot allow VRRP. The installer now says so before it changes the configuration. This system supports a standalone server only.
+
+### Ubuntu 26.04 with AppArmor
+
+Containers on a computer without AppArmor do not show what this protection blocks. A virtual machine with the official Ubuntu 26.04
+image did: AppArmor refused Tinyproxy access to the filter, so the proxy stopped right after its start. The installer now allows the
+files in `/etc/tinyproxy`. It also checks that Tinyproxy answers, and restores the previous state if it does not.
+After this correction, installation, upgrade, rollback, removal and recovery passed on the virtual machine.
+
+Recovery from the backup of a removal stopped at first, because a folder no longer existed. This is corrected too; 1.4.4 also has this fault.
+
+The containers share the Linux kernel of one computer, and both nodes of a pair ran on that computer. Protected HA was not part of these tests.
 
 ## 27 December 2026: upgrade to 1.5.0-dev.2
 

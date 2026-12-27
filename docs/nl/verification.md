@@ -48,7 +48,34 @@ proxy-instellingen bleven bij het bijwerken gelijk, en teruggaan zette de eerder
 
 Op Debian 13 met Tinyproxy 1.11.2 en filter-reload ingeschakeld bleef een open verbinding bij drie regelwijzigingen bestaan, en elke regel werkte direct.
 
-Deze containers delen de Linux-kernel van één computer. Firewallregels en HA zijn hierin niet getest.
+### HA op elk systeem
+
+Per systeem zette de installer een nieuw paar nodes op in containers, met UFW aan. Daarna koppelde de console B aan A.
+
+| Controle | Debian 12 | Debian 13 | Ubuntu 24.04 | Ubuntu 26.04 |
+| --- | --- | --- | --- | --- |
+| B koppelen met een code; een regel van A werkt op beide nodes | Geslaagd | Geslaagd | Geslaagd | Geslaagd |
+| Andere netwerken bereiken de proxy en de synchronisatiepoort niet; B weigert eigen wijzigingen | Geslaagd | Geslaagd | Geslaagd | Geslaagd |
+| Mislukte verzoeken aan het gedeelde adres tijdens het bijwerken van B en daarna A, ongeveer twee per seconde | 1 van 700 | 0 van 593 | 1 van 719 | 0 van 577 |
+| Tijd tot B clients bediende nadat A was uitgevallen | 3,2 s | 3,2 s | 3,2 s | 3,2 s |
+| A komt terug en neemt het adres weer over | Geslaagd | Geslaagd | Geslaagd | Geslaagd |
+
+**Verbeterd:**
+
+- Op Debian 12 stopte de installer: Keepalived 2.2.7 beëindigt zijn eigen configuratiecontrole met een signaal, ook als de configuratie klopt.
+- De installer opende poort 8443 op A niet voor B. Met UFW aan mislukte het koppelen daardoor.
+- UFW 0.36.1 op Ubuntu 22.04 kan VRRP niet toestaan. De installer meldt dat nu voordat hij de configuratie wijzigt. Op dit systeem werkt alleen een zelfstandige server.
+
+### Ubuntu 26.04 met AppArmor
+
+Containers op een computer zonder AppArmor laten niet zien wat deze beveiliging tegenhoudt. Een virtuele machine met de officiële
+image van Ubuntu 26.04 wel: AppArmor weigerde Tinyproxy toegang tot het filter, waardoor de proxy direct na de start stopte. De
+installer staat de bestanden in `/etc/tinyproxy` nu toe. Ook controleert hij of Tinyproxy antwoord geeft, en zet hij anders
+de vorige toestand terug. Na deze correctie slaagden installeren, bijwerken, teruggaan, verwijderen en herstellen op de virtuele machine.
+
+Herstellen vanuit de back-up van een verwijdering stopte eerst, omdat een map niet meer bestond. Ook dat is verbeterd; 1.4.4 heeft deze fout ook.
+
+De containers delen de Linux-kernel van één computer, en beide nodes van een paar draaiden op die computer. Beveiligde HA hoorde niet bij deze tests.
 
 ## 27 december 2026: bijwerken naar 1.5.0-dev.2
 
