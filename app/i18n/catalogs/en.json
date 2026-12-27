@@ -1267,7 +1267,7 @@
   "Reload could not be verified. Check the private Tinyproxy journal; no restart was attempted.": "Reload could not be verified. Check the private Tinyproxy journal; no restart was attempted.",
   "Apply changes": "Apply changes",
   "Activation requirements changed. Review the configuration again.": "Activation requirements changed. Review the configuration again.",
-  "Connection-preserving reload is currently verified for Tinyproxy 1.11.1 and 1.11.3 only.": "Connection-preserving reload is currently verified for Tinyproxy 1.11.1 and 1.11.3 only.",
+  "Connection-preserving reload is currently verified for Tinyproxy 1.11.1 to 1.11.3 only.": "Connection-preserving reload is currently verified for Tinyproxy 1.11.1 to 1.11.3 only.",
   "Filter lines must not exceed 510 bytes; Tinyproxy splits longer lines.": "Filter lines must not exceed 510 bytes; Tinyproxy splits longer lines.",
   "Could not write the filter file.": "Could not write the filter file.",
   "Peer key": "Peer key",

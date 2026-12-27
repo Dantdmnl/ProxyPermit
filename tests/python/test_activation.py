@@ -56,6 +56,10 @@ class ActivationTests(unittest.TestCase):
         with patch.dict('os.environ', {'TINYPROXY_RELOAD_ENABLED': 'true'}), \
                 patch('app.core.activation._run', side_effect=self.command):
             self.assertEqual(service_activation_action(base, base), 'reload')
+        with patch.dict('os.environ', {'TINYPROXY_RELOAD_ENABLED': 'true'}):
+            for version, action in (('1.11.0', 'restart'), ('1.11.1', 'reload'), ('1.11.2', 'reload')):
+                with self.subTest(version=version), patch('app.core.activation._run', return_value=SimpleNamespace(stdout='tinyproxy ' + version)):
+                    self.assertEqual(service_activation_action(base, base), action)
 
     def test_a_reload_that_cannot_be_confirmed_is_planned_as_a_restart(self):
         base = self.config.read_text(encoding='utf-8')
@@ -122,7 +126,7 @@ class ActivationTests(unittest.TestCase):
         with patch('app.core.activation._run', return_value=SimpleNamespace(stdout='tinyproxy 1.10.0')) as command:
             success, error = acknowledged_reload(self.config)
         self.assertFalse(success)
-        self.assertIn('1.11.1 and 1.11.3 only', error)
+        self.assertIn('1.11.1 to 1.11.3 only', error)
         self.assertEqual(command.call_count, 1)
 
     def test_unreadable_filter_never_signals(self):

@@ -137,9 +137,12 @@ vrrp_instance PROXYPERMIT {{
 '''
 
 
-def tinyproxy_text(filter_path, ha):
+def tinyproxy_text(filter_path, ha, version=''):
     listen = '0.0.0.0' if ha else '127.0.0.1'
     clients = f"Allow {ha['clients']}\n" if ha else 'Allow ::1\n'
+    # Ubuntu 22.04 has Tinyproxy 1.11.0. That refuses to start with FilterType, and its service waits for a PID file.
+    old = re.search(r'\b1\.(?:\d|10|11\.0)\b', version)
+    pid = 'PidFile "/run/tinyproxy/tinyproxy.pid"\n' if old else ''
     return f'''# Managed by ProxyPermit
 User tinyproxy
 Group tinyproxy
@@ -148,11 +151,11 @@ Listen {listen}
 Timeout 600
 MaxClients 100
 Allow 127.0.0.1
-{clients}ConnectPort 443
+{clients}{pid}ConnectPort 443
 Syslog On
 LogLevel Warning
 Filter "{filter_path}"
-FilterType ere
+{'FilterExtended Yes' if old else 'FilterType ere'}
 FilterDefaultDeny Yes
 FilterURLs No
 '''
@@ -615,7 +618,8 @@ def configure_reload_access(config_path, filter_path):
         if access_acl(path) is None and not path.stat().st_mode & 0o040:
             permission += ',m::r--'
         run('setfacl', '--no-mask', '-m', permission, str(path))
-        run('runuser', '-u', account.pw_name, '--', 'test', '-r', str(path))
+        # Open the file: "test -r" of Ubuntu 26.04 looks at the mode only and ignores the ACL.
+        run('runuser', '-u', account.pw_name, '--', 'sh', '-c', 'exec 3<"$1"', 'sh', str(path))
 
 
 def prepare_filter_backups(directory, transaction, uid, gid, chown):
@@ -1221,7 +1225,8 @@ def _apply_locked(plan, args, frozen=False, source=None):
             chown(env_path, 0, gid)
             os.chmod(env_path, 0o640)
         if not config_existed:
-            atomic_write(config_path, tinyproxy_text(filter_path, ha), 0o640)
+            version = run('/usr/bin/tinyproxy', '-v', capture_output=True, text=True).stdout
+            atomic_write(config_path, tinyproxy_text(filter_path, ha, version), 0o640)
         if not filter_path.exists():
             atomic_write(filter_path, '# Add allowed domains in ProxyPermit.\n', 0o644)
         if managed and not release_rollback:

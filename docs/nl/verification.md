@@ -8,6 +8,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Onderdeel | Getest op | Resultaat |
 | --- | --- | --- |
 | Installeren, bijwerken, teruggaan en verwijderen | Een schone server met Ubuntu 24.04 | [Geslaagd](#25-december-2026-het-releasearchief-van-144-op-een-zelfstandige-server) |
+| Dezelfde stappen van 1.4.4 naar 1.5 op andere systemen | Debian 12 en 13, Ubuntu 22.04, 24.04 en 26.04 in containers | [Geslaagd na correcties](#27-december-2026-versies-van-debian-en-ubuntu) |
 | Vanuit de console bijwerken naar de gepubliceerde 1.4.4, en oude versies opruimen | Ubuntu-server | [Geslaagd](#25-december-2026-de-gepubliceerde-144-en-oude-versies) |
 | Instellingen, updateserver en adrescontrole | Ubuntu-server met twee webworkers | [Geslaagd](#24-december-2026-instellingen-en-adrescontrole-op-een-zelfstandige-server) |
 | Back-up en terugzetten | Ubuntu-server | [Geslaagd](#23-december-2026-een-node-back-uppen-en-terugzetten) |
@@ -22,6 +23,32 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 
 **Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 27 december 2026: versies van Debian en Ubuntu
+
+In een schone container met systemd per systeem draaide de installer van een ontwikkelversie na 1.5.0-dev.2. Elke stap eindigde
+met een toegestaan en een geblokkeerd verzoek via Tinyproxy en, als de console was geïnstalleerd, inloggen met het juiste en een verkeerd wachtwoord.
+
+| Systeem | Tinyproxy | Begonnen met | Resultaat |
+| --- | --- | --- | --- |
+| Debian 12 | 1.11.1 | De gepubliceerde 1.4.4 | Geslaagd |
+| Debian 13 | 1.11.2 | De gepubliceerde 1.4.4 | Geslaagd |
+| Ubuntu 24.04 | 1.11.1 | De gepubliceerde 1.4.4 | Geslaagd |
+| Ubuntu 22.04 | 1.11.0 | 1.5 | Geslaagd na een correctie |
+| Ubuntu 26.04 | 1.11.3 | 1.5 | Geslaagd na een correctie |
+
+De stappen waren: installeren, een regel toevoegen, bijwerken, nog een regel toevoegen, teruggaan, opnieuw bijwerken,
+verwijderen met behoud van de gegevens, daar overheen installeren, alles verwijderen en opnieuw schoon installeren. De
+proxy-instellingen bleven bij het bijwerken gelijk, en teruggaan zette de eerdere regels terug. Ubuntu 22.04 en 26.04 gingen terug naar dezelfde versie, omdat 1.4.4 daar niet te installeren is.
+
+**Verbeterd:** een nieuwe installatie stopte op twee systemen, ook met 1.4.4.
+
+- Tinyproxy 1.11.0 op Ubuntu 22.04 kent de optie `FilterType` niet. De service wacht ook op een PID-bestand. De installer schrijft daar nu `FilterExtended` en `PidFile`.
+- Het commando `test` van Ubuntu 26.04 kijkt niet naar toegangslijsten (ACL's). Een controle zag een leesbaar bestand daardoor als onleesbaar. De installer opent het bestand nu.
+
+Op Debian 13 met Tinyproxy 1.11.2 en filter-reload ingeschakeld bleef een open verbinding bij drie regelwijzigingen bestaan, en elke regel werkte direct.
+
+Deze containers delen de Linux-kernel van één computer. Firewallregels en HA zijn hierin niet getest.
 
 ## 27 december 2026: bijwerken naar 1.5.0-dev.2
 

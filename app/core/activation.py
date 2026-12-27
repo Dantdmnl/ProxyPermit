@@ -5,7 +5,7 @@ import re
 import subprocess
 import time
 from pathlib import Path
-from .tinyproxy import ConfigError, parse, validate
+from .tinyproxy import ConfigError, filter_type, parse, validate
 from .proxy_health import proxy_responsive
 from .native_filter import validate_filter
 
@@ -43,8 +43,8 @@ def reload_obstacle(content):
         version = _run('/usr/bin/tinyproxy', '-v').stdout
     except (OSError, subprocess.SubprocessError):
         version = ''
-    if not re.search(r'\btinyproxy\s+1\.11\.(?:1|3)\b', version, re.I):
-        return 'Connection-preserving reload is currently verified for Tinyproxy 1.11.1 and 1.11.3 only.'
+    if not re.search(r'\btinyproxy\s+1\.11\.[1-3]\b', version, re.I):
+        return 'Connection-preserving reload is currently verified for Tinyproxy 1.11.1 to 1.11.3 only.'
     return None
 
 
@@ -79,7 +79,7 @@ def acknowledged_reload(configuration, service='tinyproxy.service', timeout=5):
             return False, obstacle
         if 'filter' in values:
             filters = Path(values['filter'][0]).read_text(encoding='utf-8-sig')
-            kind = values.get('filtertype', ['ere' if values.get('filterextended', ['no'])[0].lower() == 'yes' else 'bre'])[0].lower()
+            kind = filter_type(values).lower()
             if not validate_filter(filters, kind)['valid']:
                 return False, 'Validate the filter rules before reloading Tinyproxy.'
         before = _identity(service)

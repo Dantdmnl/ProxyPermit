@@ -8,9 +8,12 @@ Historical deployments are not assigned retrospective release tags.
 
 - Search the audit log by field in Graylog. The documentation has a tested pipeline rule for this.
 - See what to check when a log server accepts the connection but does not answer, for example with TLS on a port without TLS.
+- Keep open connections during a filter change on Debian 13 too. The optional filter reload now also works with Tinyproxy 1.11.2.
 
 **Fixed:**
 
+- Install on Ubuntu 22.04 and 26.04. A new installation stopped there: Tinyproxy 1.11.0 of Ubuntu 22.04 did not accept the new configuration, and a permission check on Ubuntu 26.04 gave the wrong answer.
+- Show the right pattern type for a configuration that uses the older option `FilterExtended`. The console treated its rules as another type.
 - Recognize fencing on VMware and physical servers when the cluster uses the current option name `ip`. ProxyPermit only knew the older name `ipaddr` and then reported that fencing was not set up. For physical servers, `lanplus=true` now counts the same as `lanplus=1`.
 
 ## [1.5.0-dev.2] - 2026-12-27

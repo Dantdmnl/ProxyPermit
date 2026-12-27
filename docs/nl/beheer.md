@@ -81,7 +81,7 @@ ProxyPermit kiest alleen een reload als dit allemaal klopt. Anders kondigt het e
 herstart aan, die verbindingen kan verbreken:
 
 - alleen filterregels of de standaardactie van het filter zijn gewijzigd;
-- Tinyproxy heeft versie **1.11.1 of 1.11.3**; die zijn getest;
+- Tinyproxy heeft versie **1.11.1, 1.11.2 of 1.11.3**; die zijn getest;
 - de configuratie bevat `Syslog On` en `LogLevel Notice`, `Connect` of `Info`,
   zodat Tinyproxy de reload kan bevestigen.
 
