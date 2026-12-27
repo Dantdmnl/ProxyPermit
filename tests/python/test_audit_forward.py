@@ -155,6 +155,8 @@ class ConnectionTests(unittest.TestCase):
             port = free.getsockname()[1]
         with self.assertRaisesRegex(audit_forward.ForwardError, 'could not be reached'):
             audit_forward.send(self.settings(port), [record(1)], timeout=2)
+        with self.assertRaisesRegex(audit_forward.ForwardError, 'does not answer'):
+            audit_forward.send(self.settings(Receiver(self).port, protocol='tls'), [record(1)], timeout=0.5)
 
 
 class DeliveryTests(unittest.TestCase):

@@ -56,7 +56,11 @@ def fencing_coverage(fencers, ready, members):
                 or {entry[0] for entry in entries} != hosts
                 or len({entry[1] for entry in entries}) != len(entries)):
             return False, False
-        endpoint = values.get('ipaddr', values.get('multicast_address', '')).strip().lower()
+        # Fence agents renamed ipaddr to ip and still accept both. Two different addresses are ambiguous.
+        addresses = {values[key].strip().lower() for key in ('ip', 'ipaddr') if values.get(key)}
+        if len(addresses) > 1:
+            return False, False
+        endpoint = addresses.pop() if addresses else (values.get('multicast_address') or '').strip().lower()
         agent = item.get('type')
         if agent in HTTPS_FENCERS:
             # A running fencer is insufficient evidence if its management
@@ -68,7 +72,7 @@ def fencing_coverage(fencers, ready, members):
             return False, False
         if agent == 'fence_ipmilan':
             # One directly addressed BMC controls one physical chassis.
-            if (not endpoint or len(hosts) != 1 or 'target' in values or values.get('lanplus') != '1'
+            if (not endpoint or len(hosts) != 1 or 'target' in values or not enabled(values.get('lanplus'))
                     or values.get('cipher') != '17' or values.get('method', 'onoff') != 'onoff'):
                 return False, False
         for host, target in entries:

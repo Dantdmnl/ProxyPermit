@@ -112,6 +112,25 @@ message, so records from the last moments before a failure can be missing or arr
 
 On an HA pair, set this up on both nodes. An encrypted [backup](administration.md#backup-and-restore) includes the settings.
 
+### Search by field in Graylog
+
+Use a **Syslog TCP** input with TLS. It accepts messages with a length and with a new line. Graylog puts the event and the
+JSON in one text field. To search by user or event, create this pipeline rule and connect the pipeline to the stream that
+receives the messages:
+
+```text
+rule "ProxyPermit audit log"
+when
+  to_string($message.application_name) == "proxypermit"
+then
+  let json = regex("(\\{.*\\})$", to_string($message.message));
+  set_fields(to_map(parse_json(to_string(json["0"]))), "proxypermit_");
+end
+```
+
+After that, `proxypermit_event:login_failed` finds failed sign-ins, for example. The other fields start with `proxypermit_`
+too.
+
 ## Administrative background operations
 
 Some actions continue in the background, such as setting up HTTPS or HA. The audit log then has two lines:
