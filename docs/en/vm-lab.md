@@ -76,13 +76,15 @@ Run it from the source directory of the desired release to test a version
 change.
 
 **In a container:** this runs the same steps, and then removes everything, for one Debian or Ubuntu version. You need Docker
-on Linux or WSL. It tests the last commit and cleans up after itself. CI does this for every supported version.
+on Linux or WSL. It tests the last commit and cleans up after itself. CI does this for every supported version,
+and also on a virtual machine with AppArmor.
 
 ```bash
 bash scripts/dev/container_lab.sh debian:13
 ```
 
-The container has extended rights on the computer, so use it for your own source code only.
+The container has extended rights on the computer, so use it for your own source code only. AppArmor of the computer also
+applies in the container. On Ubuntu 26.04, first run `sudo apparmor_parser --remove /etc/apparmor.d/tinyproxy`; a restart brings the profile back.
 
 Open the console from your workstation through SSH. Replace the user and address.
 

@@ -76,13 +76,15 @@ Na elke herstelstap controleert het script de login en het proxyverkeer.
 Gebruik de bronmap van de gewenste versie om ook een versiewissel te testen.
 
 **In een container:** dit voert dezelfde stappen uit voor één versie van Debian of Ubuntu en verwijdert daarna alles. Je hebt
-Docker op Linux of WSL nodig. Het test de laatste commit en ruimt zichzelf op. CI doet dit voor elke ondersteunde versie.
+Docker op Linux of WSL nodig. Het test de laatste commit en ruimt zichzelf op. CI doet dit voor elke ondersteunde versie,
+en ook op een virtuele machine met AppArmor.
 
 ```bash
 bash scripts/dev/container_lab.sh debian:13
 ```
 
-De container krijgt ruime rechten op de computer. Gebruik hem daarom alleen voor je eigen broncode.
+De container krijgt ruime rechten op de computer. Gebruik hem daarom alleen voor je eigen broncode. AppArmor van de computer geldt ook
+in de container. Voer op Ubuntu 26.04 eerst `sudo apparmor_parser --remove /etc/apparmor.d/tinyproxy` uit; na een herstart is het profiel terug.
 
 Open de webinterface vanaf je werkstation via SSH. Vervang gebruiker en adres.
 
