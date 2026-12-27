@@ -236,7 +236,32 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The AppArmor profile of the runner would also apply to Tinyproxy in the containers.
+      - run: sudo apparmor_parser --remove /etc/apparmor.d/tinyproxy
       - run: bash scripts/dev/container_lab.sh '${{ matrix.image }}'
+
+  apparmor:
+    name: Install on Ubuntu with AppArmor
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install, upgrade, roll back and remove on this virtual machine
+        run: |
+          sudo grep '^tinyproxy (enforce)' /sys/kernel/security/apparmor/profiles
+          sudo chmod 755 /opt
+          sudo sh -c 'umask 077; hostname > /etc/proxypermit-disposable-vm'
+          sudo python3 scripts/dev/vm_lab.py install
+          sudo python3 scripts/dev/vm_lab.py lifecycle
+          sudo bash install.sh --install-dir /opt/proxypermit-vm-lab --uninstall --purge --apply
+          sudo systemctl restart tinyproxy && sleep 2 && systemctl is-active tinyproxy
+      - if: failure()
+        run: |
+          systemctl --failed --no-pager
+          sudo journalctl --no-pager -q -u proxypermit -u tinyproxy | tail -n 30
+          sudo journalctl --no-pager -q -k -g apparmor | tail -n 10
 
   documentation:
     name: Documentation links and build
@@ -274,7 +299,7 @@ jobs:
 
   release:
     name: Release archive & tag validation
-    needs: [workflow, quality, unit, privileged, frontend, touch, http, systems, documentation, dependencies]
+    needs: [workflow, quality, unit, privileged, frontend, touch, http, systems, apparmor, documentation, dependencies]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
