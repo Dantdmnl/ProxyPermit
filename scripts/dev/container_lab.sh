@@ -23,7 +23,8 @@ DOCKERFILE
 cleanup() {
   status=$?
   if [ "$status" != 0 ]; then
-    docker exec "$name" sh -c 'systemctl --failed --no-pager; journalctl --no-pager -q -u proxypermit -u tinyproxy | tail -n 40' || true
+    docker exec "$name" sh -c 'systemctl --failed --no-pager; journalctl --no-pager -q -u proxypermit -u tinyproxy | tail -n 20
+      ls -la /etc/tinyproxy; timeout 3 tinyproxy -d; journalctl --no-pager -q -k -g apparmor | tail -n 5' || true
   fi
   docker rm --force "$name" > /dev/null || true
   docker rmi "$name" > /dev/null || true
