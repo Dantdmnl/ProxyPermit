@@ -45,7 +45,7 @@ def review(standard):
 def write(files, check):
     """Publish and test the configuration before the unit can refer to it."""
     atomic_write(CONFIG, files[CONFIG], 0o640)
-    check('/usr/sbin/keepalived', '--config-test', '-f', str(CONFIG))
+    check(CONFIG)
     logging_policy.write_asset(DROP_IN, files[DROP_IN])
 
 

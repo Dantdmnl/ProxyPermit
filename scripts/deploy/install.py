@@ -528,6 +528,26 @@ def ufw_added_rules():
     return {line for line in output.splitlines() if line.startswith('ufw ')}
 
 
+def check_keepalived(path):
+    """Refuse a configuration with a problem. Keepalived reports problems before it stops.
+
+    Version 2.2.7 on Debian 12 ends this check with SIGTERM when the configuration has a script, also when all is well.
+    """
+    result = subprocess.run(['/usr/sbin/keepalived', '--config-test', '-f', str(path)], check=False,
+                            capture_output=True, text=True, errors='replace', timeout=30)
+    report = (result.stdout + result.stderr).strip()
+    if result.returncode and (result.returncode != -15 or report):  # SIGTERM
+        raise ValueError('Keepalived does not accept its configuration: ' + (report[-600:] or f'exit status {result.returncode}'))
+
+
+def require_vrrp_firewall():
+    """UFW 0.36.1 on Ubuntu 22.04 has no rules for VRRP."""
+    if subprocess.run(['ufw', '--dry-run', 'allow', 'from', '192.0.2.1', 'to', '192.0.2.2', 'proto', 'vrrp'], check=False,
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        raise ValueError('High availability needs UFW 0.36.2 or later, for example on Debian 12 or Ubuntu 24.04. '
+                         'The UFW version on this server cannot allow VRRP between the nodes.')
+
+
 def apply_ha_firewall(rules):
     existing = ufw_added_rules()
     for rule in rules:
@@ -1100,6 +1120,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
         if getattr(args, 'enable_ufw', False):
             activate_ufw = prepare_ufw_activation(transaction)
         if ha:
+            require_vrrp_firewall()
             for path in UFW_RULE_FILES:
                 if path.is_symlink() or not path.is_file():
                     raise ValueError(f'Expected a regular UFW rule file: {path}')
@@ -1270,7 +1291,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
         if ha:
             atomic_write(KEEPALIVED_HEALTH, health_helper_text(config_path), 0o755)
             atomic_write(KEEPALIVED_CONFIG, keepalived_text(ha), 0o640)
-            run('keepalived', '--config-test', '-f', str(KEEPALIVED_CONFIG))
+            check_keepalived(KEEPALIVED_CONFIG)
             atomic_write(HA_RETIRE_UNIT, ha_retire_unit_text(str(base)), 0o644)
             atomic_write(HA_RETIRE_SUDOERS, HA_RETIRE_RULE, 0o440)
             run_captured('visudo', '-cf', str(HA_RETIRE_SUDOERS))
@@ -1286,7 +1307,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
                 transaction.track(KEEPALIVED_CONFIG)
                 if upgrade_health_helper(transaction, configuration=config_path):
                     atomic_write(KEEPALIVED_CONFIG, keepalived_text(topology), KEEPALIVED_CONFIG.stat().st_mode & 0o777)
-                    run('keepalived', '--config-test', '-f', str(KEEPALIVED_CONFIG))
+                    check_keepalived(KEEPALIVED_CONFIG)
             elif current_health_config == keepalived_text(topology):
                 upgrade_health_helper(transaction, configuration=config_path)
         if managed:
@@ -1328,7 +1349,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
                 legacy_values['NODE0_ADDRESS'], legacy_values['NODE1_ADDRESS'],
                 legacy_values['VIP_ADDRESS'] + '/' + legacy_values['HA_VIP_PREFIX'],
                 legacy_values['HA_CLIENT_CIDR'], int(legacy_values['HA_VRID']))
-            cluster_vip_start.upgrade(transaction, keepalived_text(topology), run_captured)
+            cluster_vip_start.upgrade(transaction, keepalived_text(topology), check_keepalived)
             upgrade_health_helper(transaction, configuration=config_path)
         atomic_write('/etc/systemd/system/proxypermit.service',
                      service_text(current, 'standalone' if managed else 'ha', args.manager_bind, args.manager_port,

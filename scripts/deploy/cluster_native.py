@@ -329,7 +329,7 @@ def install_assets():
         logging_policy.write_asset(target, expected)
     # context() verified that keepalived.conf is the generated configuration.
     standard = cluster_vip_start.SOURCE_CONFIG.read_text(encoding='utf-8')
-    cluster_vip_start.write(cluster_vip_start.review(standard), bootstrap.run)
+    cluster_vip_start.write(cluster_vip_start.review(standard), install.check_keepalived)
     bootstrap.run('/usr/bin/systemctl', 'daemon-reload')
 
 

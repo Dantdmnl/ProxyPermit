@@ -207,6 +207,7 @@ def _configure_locked(base, request, topology):
         try:
             deploy.wait_for_package_manager(120)
             deploy.run('apt-get', '-o', 'DPkg::Lock::Timeout=60', 'install', '-y', 'keepalived', 'ufw', 'openssl', 'iputils-arping')
+            deploy.require_vrrp_firewall()
             verify_unused_vip(topology)
         except (Exception, KeyboardInterrupt):
             deploy.restore_auxiliary_services(services)
@@ -254,7 +255,7 @@ def _configure_locked(base, request, topology):
             atomic_write(config, updated, config.stat().st_mode & 0o777)
             atomic_write(deploy.KEEPALIVED_CONFIG, deploy.keepalived_text(topology), 0o640)
             atomic_write(deploy.KEEPALIVED_HEALTH, deploy.health_helper_text(config), 0o755)
-            deploy.run('keepalived', '--config-test', '-f', str(deploy.KEEPALIVED_CONFIG))
+            deploy.check_keepalived(deploy.KEEPALIVED_CONFIG)
             additions = dict(DEPLOYMENT_MODE='ha', PROXYPERMIT_MANAGED_HA='true', PROXYPERMIT_HA_NODE=topology['node'],
                              NODE0_ADDRESS=topology['nodeA'], NODE1_ADDRESS=topology['nodeB'],
                              VIP_ADDRESS=topology['vip'].split('/')[0], PROXYPERMIT_HA_INTERFACE=topology['interface'],
