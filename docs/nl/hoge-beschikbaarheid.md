@@ -86,7 +86,8 @@ adresplan, of vraag het je netwerkbeheerder.
 
 Op beide servers moet de firewall (UFW) aan staan en inkomend verkeer standaard weigeren. Controleer of het
 [anti-lockoutprofiel](beheer.md#anti-lockoutprofiel) je eigen netwerk toont en houd een tweede sessie open. Het
-instellen voegt alleen de firewallregels toe die HA nodig heeft.
+instellen voegt alleen de firewallregels toe die HA nodig heeft. Dat vraagt UFW 0.36.2 of hoger; Ubuntu 22.04 is
+dus niet geschikt voor HA.
 
 B haalt de regels op bij A via een versleutelde verbinding op poort 8443 (TLS 1.3). B herkent A aan het
 certificaat, zodat een andere server die plaats niet kan innemen.
