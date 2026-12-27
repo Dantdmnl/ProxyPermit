@@ -94,6 +94,11 @@ def assets(release, values):
         quiet = 'SyslogLevel=notice\nLogLevelMax=notice\n' if name == 'proxypermit-ha-policy' else ''
         result[Path(f'/etc/systemd/system/{name}.service.d/20-proxypermit-logging.conf')] = (
             MARKER + f'[Service]\nLogNamespace={namespace}\n{quiet}')
+    # systemd 257 and later start this unit with every service that uses the journal. While the console is stopped,
+    # the short jobs start it so often that the default limit would keep the console from starting again.
+    for namespace in ('proxypermit', 'proxypermit-traffic'):
+        result[Path(f'/etc/systemd/system/systemd-journald-sync@{namespace}.service.d/20-proxypermit.conf')] = (
+            MARKER + '[Unit]\nStartLimitIntervalSec=0\n')
     result[Path('/etc/systemd/system/proxypermit-audit-retention.service')] = MARKER + (
         '[Unit]\nDescription=Expire ProxyPermit audit records\n'
         '[Service]\nType=oneshot\nUser=proxypermit\nGroup=proxypermit\n'

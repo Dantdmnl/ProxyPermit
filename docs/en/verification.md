@@ -74,6 +74,8 @@ files in `/etc/tinyproxy`. It also checks that Tinyproxy answers, and restores t
 After this correction, installation, upgrade, rollback, removal and recovery passed on the virtual machine.
 
 Recovery from the backup of a removal stopped at first, because a folder no longer existed. This is corrected too; 1.4.4 also has this fault.
+On Debian 13 and Ubuntu 26.04, systemd then refused to start the console after several short jobs (`start-limit-hit`). The installer now removes that limit
+for the two journals of ProxyPermit; three removals and recoveries in a row passed.
 
 The containers share the Linux kernel of one computer, and both nodes of a pair ran on that computer. Protected HA was not part of these tests.
 

@@ -644,6 +644,9 @@ class LoggingTests(unittest.TestCase):
 
     def test_managed_policies_scope_journals_and_do_not_modify_global_retention(self):
         generated = assets('/opt/proxypermit/releases/fixture', {})
+        for namespace in ('proxypermit', 'proxypermit-traffic'):
+            limit = generated[Path(f'/etc/systemd/system/systemd-journald-sync@{namespace}.service.d/20-proxypermit.conf')]
+            self.assertIn('[Unit]\nStartLimitIntervalSec=0\n', limit)
         self.assertNotIn(Path('/etc/systemd/journald.conf'), generated)
         self.assertNotIn(Path('/etc/systemd/system/keepalived.service.d/20-proxypermit-logging.conf'), generated)
         traffic = generated[Path('/etc/systemd/journald@proxypermit-traffic.conf.d/20-proxypermit.conf')]

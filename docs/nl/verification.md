@@ -74,6 +74,8 @@ installer staat de bestanden in `/etc/tinyproxy` nu toe. Ook controleert hij of 
 de vorige toestand terug. Na deze correctie slaagden installeren, bijwerken, teruggaan, verwijderen en herstellen op de virtuele machine.
 
 Herstellen vanuit de back-up van een verwijdering stopte eerst, omdat een map niet meer bestond. Ook dat is verbeterd; 1.4.4 heeft deze fout ook.
+Op Debian 13 en Ubuntu 26.04 weigerde systemd daarna de console te starten na een aantal korte taken (`start-limit-hit`). De installer haalt die limiet nu weg
+voor de twee journals van ProxyPermit; drie keer achter elkaar verwijderen en herstellen slaagde.
 
 De containers delen de Linux-kernel van één computer, en beide nodes van een paar draaiden op die computer. Beveiligde HA hoorde niet bij deze tests.
 
