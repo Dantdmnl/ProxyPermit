@@ -224,6 +224,20 @@ jobs:
       - run: python -m pip install -r requirements/granian.txt
       - run: python scripts/dev/check_server.py --backend '${{ matrix.server }}'
 
+  systems:
+    name: Install on ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25 # Every installation runs the release checks, on a package mirror that can be slow.
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:12', 'debian:13', 'ubuntu:22.04', 'ubuntu:24.04', 'ubuntu:26.04']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/dev/container_lab.sh '${{ matrix.image }}'
+
   documentation:
     name: Documentation links and build
     runs-on: ubuntu-latest
@@ -260,7 +274,7 @@ jobs:
 
   release:
     name: Release archive & tag validation
-    needs: [workflow, quality, unit, privileged, frontend, touch, http, documentation, dependencies]
+    needs: [workflow, quality, unit, privileged, frontend, touch, http, systems, documentation, dependencies]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
