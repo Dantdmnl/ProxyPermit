@@ -18,6 +18,7 @@ Historical deployments are not assigned retrospective release tags.
 - Start the console again on Debian 13 and Ubuntu 26.04 when it had been stopped for a short time. systemd could refuse this with `start-limit-hit` on `systemd-journald-sync@proxypermit.service`.
 - Set up protected HA with a witness on Debian 13 or Ubuntu 26.04. The witness refused the request of node A as one of another cluster, because OpenSSL 3.5 reports more.
 - Start the shared address of a protected HA cluster on Debian 13 and Ubuntu 26.04. The setup could stop with `Activation reply uncertain`, because the cluster recorded a fencing check at the same moment.
+- Test fencing on a node where UFW also closes outgoing traffic. The rule for Proxmox was added only at activation, so the setup, and the replacement of node B, stopped before that.
 - Name the missing package before the setup of protected HA asks for the Proxmox details. On Debian 12 this package is `fence-agents`.
 - Stop a new installation when Tinyproxy does not run afterwards. The installer reported success as soon as the service had started, even when Tinyproxy stopped right after that.
 - Open port 8443 from node B on node A when the installer sets up the pair and UFW is on. The console already did this; after the installer, pairing failed with a connection error.

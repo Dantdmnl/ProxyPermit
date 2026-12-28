@@ -283,6 +283,23 @@ class ClusterTopologyTests(unittest.TestCase):
         self.assertEqual(len(witness_rules), 2)
         self.assertTrue(all(row[1]=='in' and '5403' in row and PLAN['witness'] in row for row in witness_rules))
 
+    def test_fencing_is_reachable_before_its_test_when_outgoing_traffic_is_closed(self):
+        interface = dict(node='b', interface='ens18')
+        for active, policy, expected in ((True, 'DROP', 1), (True, 'REJECT', 1), (True, 'ACCEPT', 0), (False, 'DROP', 0)):
+            with self.subTest(active=active, policy=policy), patch.object(native.install, 'ufw_enabled', return_value=active), \
+                    patch.object(native.install, 'env_values', return_value={'DEFAULT_OUTPUT_POLICY': policy}), \
+                    patch.object(native.install, 'apply_ha_firewall') as apply:
+                native.open_fencing(PLAN, interface)
+                self.assertEqual(apply.call_count, expected)
+                if expected:
+                    (rule,), = apply.call_args.args
+                    self.assertEqual(rule[:2] + rule[rule.index('to'):rule.index('comment')],
+                                     ['allow', 'out', 'to', PLAN['fenceAddress'], 'port', '8006', 'proto', 'tcp'])
+        # Removing the node must also remove this rule, so it is never recorded as one of the administrator.
+        own = f"ufw allow out on ens18 to {PLAN['fenceAddress']} port 8006 proto tcp comment 'ProxyPermit cluster OUT - Verified Proxmox fencing'"
+        with patch.object(native.install, 'ufw_added_rules', return_value={own, 'ufw allow 22/tcp'}):
+            self.assertEqual(native.rules_before(PLAN, interface), ['ufw allow 22/tcp'])
+
     def test_initial_cib_stops_vip_requires_fencing_and_contains_no_credentials(self):
         cib = topology.initial_configuration(empty_cib(), PLAN, 'pve.example', 'pve')
         self.assertTrue(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))

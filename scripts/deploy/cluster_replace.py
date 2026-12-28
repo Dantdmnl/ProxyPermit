@@ -529,8 +529,9 @@ def join(path, token=None):
         raise StepRefused(f'Prepare the cluster packages with network time working: {PREPARE}. '
                           'Then run join again with the same bundle.') from exc
     install_fencing(value, plan, token)
-    check_fencing(plan)
     plan, topology, stamp, folder = native.context(operation)
+    native.open_fencing(plan, topology)
+    check_fencing(plan)
     local = dict(version=1, interface=topology['interface'], vip=topology['vip'], address=topology['vip'].split('/')[0])
     if native.ha_resource.owns_vip(local):
         raise StepRefused('This node holds the VIP. Let A serve the VIP before the replacement joins.')
@@ -558,7 +559,7 @@ def join(path, token=None):
     native.verify_reservation(local)
     state['phase'] = 'reserved'
     native.save(state)
-    before = state.setdefault('beforeRules', sorted(install.ufw_added_rules()))
+    before = state.setdefault('beforeRules', native.rules_before(plan, topology))
     native.save(state)
     install.apply_ha_firewall(cluster_topology.firewall_rules(plan, 'b', topology['interface']))
     current = install.ufw_added_rules()
