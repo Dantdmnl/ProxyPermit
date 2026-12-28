@@ -147,6 +147,14 @@
 .rule-check-rules { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
 .rule-check-rules:empty { display: none; }
 #ruleCheckAdd { justify-self: start; }
+.blocked-dialog { width: min(720px, calc(100% - 24px)); }
+.blocked-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.blocked-choice select { width: auto; flex: 0 1 200px; }
+.blocked-list { margin: 10px 0 0; padding: 0; list-style: none; }
+.blocked-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 2px; border-top: 1px solid var(--line); }
+.blocked-about { flex: 1 1 220px; min-width: 0; }
+.blocked-about code { padding: 0; background: none; color: var(--ink); overflow-wrap: anywhere; }
+.blocked-allowed { color: var(--accent); font-size: 13px; font-weight: 600; }
 .history-dialog { width: min(980px, calc(100% - 24px)); height: min(700px, calc(100dvh - 24px)); }
 .history-dialog > .workspace-panel { height: 100%; }
 .history-body { flex: 1; display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; }
@@ -162,6 +170,7 @@
 .history-detail h4 { margin: 0 0 4px; }
 .history-detail h4 ~ h4 { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .history-note { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--warning-bg, #fff5de); color: var(--warning, #704609); font-size: 12px; }
+.history-note a { color: inherit; }
 .history-diff { margin: 10px 0; }
 .history-diff ul { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; list-style: none; }
 .history-diff li { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 6px 10px; font-size: 13px; }

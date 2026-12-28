@@ -185,10 +185,10 @@ def covering(names, host):
     return next(((parent, names[parent]) for parent in parents(host) if names.get(parent) in (TREE, BELOW)), None)
 
 
-def possible_rules(generated, host):
-    """The generated rules that can apply to this host. Comparing only those saves seconds with a large list."""
-    host = host.lower()
-    names = '|'.join(re.escape(name.replace('.', r'\.')) for name in (host, *parents(host)) if '.' in name)
+def possible_rules(generated, *hosts):
+    """The generated rules that can apply to these hosts. Comparing only those saves seconds with a large list."""
+    related = sorted({name for host in map(str.lower, hosts) for name in (host, *parents(host)) if '.' in name})
+    names = '|'.join(re.escape(name.replace('.', r'\.')) for name in related)
     named = re.compile(rf'[(|](?:{names})[|)]')
     return '\n'.join(line for line in generated.split('\n') if named.search(line)) if names else ''
 

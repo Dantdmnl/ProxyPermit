@@ -129,11 +129,28 @@ de opgeslagen regels het adres toestaan of blokkeren, en welke regels passen.
 
 - Past er geen regel, dan opent **Nieuwe regel voor dit adres** het regelvenster met de
   naam ingevuld.
-- Een website laadt vaak onderdelen van andere namen. Zoek die op in **Live logs** en
-  controleer ze ook.
+- Een website laadt vaak onderdelen van andere namen. [Geblokkeerde bestemmingen](#bekijken-wat-is-geblokkeerd) toont ze.
 - De controle kijkt alleen naar de filterregels. De proxyconfiguratie
   kan een clientadres of poort nog steeds weigeren, en een opgeslagen wijziging werkt
   pas nadat Tinyproxy die heeft toegepast.
+
+## Bekijken wat is geblokkeerd
+
+Kies **Geblokkeerd** boven de filterregels om te zien welke bestemmingen het filter het laatste uur, de laatste dag of
+week weigerde. De lijst toont hoe vaak elk adres is opgevraagd en wanneer dat voor het laatst gebeurde.
+
+- Op een allowlist opent **Toestaan…** een nieuwe regel voor het adres. Kies **Geldig voor** als het maar tijdelijk
+  nodig is. Na het opslaan kom je terug in de lijst en ga je verder met het volgende adres.
+- Op een blocklist toont **Waarom?** welke regel of filterlijst het adres blokkeert.
+- **Nu toegestaan** betekent dat de opgeslagen regels het adres inmiddels doorlaten.
+
+Sta niet alles uit de lijst toe. Veel ervan is reclame, tracking of software die naar updates zoekt. Begin met de
+namen die bij de website horen die niet werkt.
+
+**De lijst blijft leeg totdat Tinyproxy weigeringen vastlegt.** Een nieuwe installatie gebruikt `LogLevel Warning` en
+bewaart geen namen van bezochte websites. Zet `LogLevel` op `Notice` in **Proxyconfiguratie** als je organisatie dat
+toestaat. In het log staat dan de geweigerde bestemming en niet de client die erom vroeg, 7 dagen lang tenzij je
+[een andere termijn koos](logging.md). Kijk bij HA op de node met het virtuele IP: elke node kent alleen zijn eigen verkeer.
 
 ## Een bestemmingsregel toevoegen
 

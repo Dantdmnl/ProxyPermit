@@ -76,13 +76,25 @@
         dialog.showModal();
         address.select();
     });
+    let after = null;
+    // Explain this address right away; the window that asked for it opens again afterwards.
+    window.openRuleCheckFor = (asked, closed) => {
+        form.reset();
+        clear();
+        address.value = asked;
+        after = closed;
+        dialog.showModal();
+        form.requestSubmit();
+    };
+    dialog.addEventListener('close', () => {
+        after?.();
+        after = null;
+    });
     protectDialogDismiss(dialog, dialog.querySelectorAll('[data-close-check]'), () => false, () => false);
     add?.addEventListener('click', () => {
+        const back = after;
+        after = null;
         dialog.close();
-        find('openRuleDialog').click();
-        const input = find('domainInput');
-        input.value = host;
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.focus();
+        window.openRuleFor(host, back);
     });
 })();

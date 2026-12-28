@@ -100,7 +100,7 @@ else is blocked. On a blocklist it is the other way round.
 - **Only the host counts.** If you paste `https://example.com/page`, the console
   keeps `example.com`. A rule cannot allow or block one page of a website.
 - **Check the subdomains.** Many websites load parts from other names. If a site
-  only half works, look up the blocked names in **Live logs**.
+  only half works, look at [what was blocked](#see-what-was-blocked).
 - **Names with special characters** need their `xn--` form, for example
   `xn--mnchen-3ya.de`, because that is what browsers ask for.
 - **Prefer a domain name over regex.** Regex uses POSIX ERE: write `[0-9]`
@@ -126,11 +126,28 @@ shows whether the saved rules allow or block it, and which rules match.
 
 - If no rule matches, **New rule for this address** opens the rule window with the name
   filled in.
-- A website often loads parts from other names. Look those up in **Live logs** and
-  check them as well.
+- A website often loads parts from other names. [Blocked destinations](#see-what-was-blocked) shows them.
 - The check covers the filter rules only. The proxy configuration
   can still refuse a client address or port, and a saved change works only after
   Tinyproxy has applied it.
+
+## See what was blocked
+
+Choose **Blocked** above the filter rules to see which destinations the filter refused in the last hour, day or
+week. The list shows how often each address was asked for and when that last happened.
+
+- On an allowlist, **Allow…** opens a new rule for the address. Choose **Valid for** if it is only needed for a
+  while. After saving, you return to the list and can continue with the next address.
+- On a blocklist, **Why?** shows which rule or filter list blocks the address.
+- **Allowed now** means that the saved rules let the address through by now.
+
+Do not allow everything in the list. Much of it is advertising, tracking or software that looks for updates. Start
+with the names that belong to the website that does not work.
+
+**The list stays empty until Tinyproxy records refusals.** A new installation uses `LogLevel Warning` and does not
+keep the names of visited websites. Set `LogLevel` to `Notice` under **Proxy configuration** if your organization
+allows it. The log then contains the refused destination and not the client that asked for it, for 7 days unless you
+[chose another period](logging.md). On HA, look on the node that has the virtual IP: each node only knows its own traffic.
 
 ## Add a destination rule
 

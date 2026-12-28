@@ -557,6 +557,73 @@ async function checkFilterHistory(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+// Refused destinations: from the list to a rule or an explanation, and back to the list.
+async function checkBlocked(page, base, filterPath) {
+    const original = readFileSync(filterPath, 'utf8'), last = Math.floor(Date.now() / 1000) - 60, periods = [];
+    let answer;
+    await page.route('**/api/filter/blocked?*', route => {
+        periods.push(new URL(route.request().url()).searchParams.get('period'));
+        return route.fulfill(answer);
+    });
+    const host = (name, count, more = {}) => ({ host: name, count, first: last, last, allowed: false, usable: true, ...more });
+    const reply = more => ({ json: { hosts: [], total: 0, requests: 0, partial: false, since: last, mode: 'allowlist', silent: false, ...more } });
+    const dialog = page.locator('#blockedDialog'), rows = page.locator('#blockedList li');
+    for (const [language, texts] of [['en', { times: /1,200 times, last /, once: /Once, /, now: 'Allowed now', allow: 'Allow cdn.example', why: 'Why is cdn.example blocked?', none: /No blocked/, quiet: /Set LogLevel to Notice/, more: /The 3 most requested of 140/ }],
+        ['nl', { times: /1\.200 keer, laatst /, once: /Eén keer, /, now: 'Nu toegestaan', allow: 'cdn.example toestaan', why: 'Waarom is cdn.example geblokkeerd?', none: /Geen geblokkeerde/, quiet: /Zet LogLevel op Notice/, more: /De 3 meest gevraagde van 140/ }]]) {
+        writeFileSync(filterPath, '^portal\\.example$\n');
+        await page.goto(base + '/?lang=' + language);
+        answer = reply({ hosts: [host('cdn.example', 1200), host('portal.example', 1, { allowed: true }), host('192.0.2.0/24', 1, { usable: false })], total: 140, requests: 1400 });
+        await page.locator('#openBlocked').click();
+        await rows.nth(2).waitFor();
+        assert.match(await rows.nth(0).textContent(), texts.times);
+        assert.match(await rows.nth(1).textContent(), texts.once);
+        assert.equal(await rows.nth(1).locator('.blocked-allowed').textContent(), texts.now);
+        assert.equal(await rows.nth(2).locator('button').count(), 0);
+        assert.match(await rows.nth(2).textContent(), /Masked by|Gemaskeerd door/);
+        assert.match(await page.locator('#blockedStatus').textContent(), texts.more);
+        // A temporary rule for the address; the list then opens again and is read again.
+        await page.getByRole('button', { name: texts.allow }).focus();
+        await page.keyboard.press('Enter');
+        assert.equal(await page.locator('#domainInput').inputValue(), 'cdn.example');
+        await page.locator('#submitButton:enabled').waitFor();
+        await page.locator('#ruleExpiry').selectOption('3600');
+        await page.locator('#autoRestart').uncheck();
+        const read = periods.length;
+        answer = reply({ hosts: [host('cdn.example', 1200, { allowed: true })], total: 1 });
+        await page.locator('#submitButton').click();
+        await page.waitForFunction(() => document.getElementById('blockedDialog').open && document.querySelectorAll('#blockedList li').length === 1);
+        assert.equal(periods.length, read + 1);
+        assert.match(readFileSync(filterPath, 'utf8'), /cdn.*# \[until /);
+        // On a blocklist the reason matters: the check opens with its answer.
+        answer = reply({ hosts: [host('cdn.example', 2)], total: 1, mode: 'blocklist' });
+        await page.locator('#blockedPeriod').selectOption('week');
+        await page.getByRole('button', { name: texts.why }).click();
+        await page.waitForFunction(() => document.getElementById('ruleCheckOutcome').textContent.startsWith('cdn.example '));
+        answer = reply({ silent: true });
+        await page.locator('[data-close-check]').first().click();
+        await page.locator('#blockedSilent').waitFor();
+        assert.equal(periods.at(-1), 'week');
+        assert.match(await page.locator('#blockedSilent').textContent(), texts.quiet);
+        answer = reply();
+        await page.locator('#blockedPeriod').selectOption('hour');
+        await page.waitForFunction(() => document.getElementById('blockedSilent').hidden);
+        assert.match(await page.locator('#blockedStatus').textContent(), texts.none);
+        answer = { status: 503, json: { error: 'Other log searches are still running. Try again in a moment.' } };
+        await page.locator('#blockedRefresh').click();
+        await page.locator('#blockedStatus', { hasText: /Other log|andere/i }).waitFor();
+        await page.keyboard.press('Escape');
+        assert.equal(await dialog.evaluate(element => element.open), false);
+        // An ordinary new rule does not open the list.
+        await page.locator('#openRuleDialog').click();
+        assert.equal(await page.locator('#domainInput').inputValue(), '');
+        await page.keyboard.press('Escape');
+        assert.equal(await dialog.evaluate(element => element.open), false);
+    }
+    await page.unroute('**/api/filter/blocked?*');
+    writeFileSync(filterPath, original);
+    await page.goto(base + '/?lang=en');
+}
+
 // A rule with an end time: chosen when it is added, kept while it is edited, and marked in the list.
 async function checkTemporaryRule(page, base, filterPath) {
     const original = readFileSync(filterPath, 'utf8'), stored = () => readFileSync(filterPath, 'utf8');
@@ -651,6 +718,7 @@ async function checkRegexRule(page, base, filterPath) {
     await page.goto(base + '/?lang=en');
 }
 
+// A docked log window continues on the next page as the user left it.
 async function checkDockedNavigation(page) {
     const lines = Array.from({ length: 80 }, (_, index) => ({ timestamp: new Date(Date.now() - index * 1000).toISOString(),
         level: 'WARNING', service: 'manager', message: `Navigation line ${index}`, meta: {} }));
@@ -1907,7 +1975,7 @@ async function main() {
         const part = process.env.PP_BROWSER_PART || 'all';
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings, checkSettingsGroups],
-            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkBackupSchedule],
+            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkBlocked, checkBackupSchedule],
             [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkNodeBackup, checkHouseStyle],
         ];
         if (part !== 'console') {

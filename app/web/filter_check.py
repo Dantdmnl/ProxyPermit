@@ -24,6 +24,18 @@ def host_of(text):
         return host if '*' not in host and WhitelistValidator.validate_domain(host)[0] else None
 
 
+def read_policy(app):
+    """The mode, the filter file that the proxy uses, and how to compare a name with it. Without a filter there is no content."""
+    config = config_store().path.read_text(encoding='utf-8-sig')
+    mode = summary(config)
+    if mode['filterMode'] == 'disabled' or mode['filterURLs']:
+        return mode, None, {}
+    sensitive = any(row['name'].lower() == 'filtercasesensitive' and row['args'] and row['args'][0].lower() in ('yes', 'on')
+                    for row in parse(config))
+    # Refuses a filter file that is not the one the proxy uses.
+    return mode, app.extensions['ha_policy_tools']['filter_store'](config)[0].read()['content'], dict(case_sensitive=sensitive)
+
+
 def register_filter_check(app, requires_auth):
     routes = Blueprint('filter_check', __name__)
 
@@ -48,19 +60,13 @@ def register_filter_check(app, requires_auth):
         if not host:
             return jsonify(error='Enter a host name or IP address, such as www.example.com.'), 400
         try:
-            config = config_store().path.read_text(encoding='utf-8-sig')
-            mode = summary(config)
+            mode, content, options = read_policy(app)
             if mode['filterMode'] == 'disabled':
                 return jsonify(host=host, allowed=True, mode='disabled', rules=[], more=False)
             if mode['filterURLs']:
                 return jsonify(error='This proxy filters complete URLs, so a name alone cannot be checked.'), 409
-            sensitive = any(row['name'].lower() == 'filtercasesensitive' and row['args'] and row['args'][0].lower() in ('yes', 'on')
-                            for row in parse(config))
-            # Refuses a filter file that is not the one the proxy uses.
-            filters = app.extensions['ha_policy_tools']['filter_store'](config)[0]
-            content = filters.read()['content']
-            found, more = matching_lines(own_part(content), mode['filterType'].lower(), host, case_sensitive=sensitive)
-            listed = bool(matching_lines(possible_rules(generated_part(content), host), mode['filterType'].lower(), host, case_sensitive=sensitive, limit=1)[0])
+            found, more = matching_lines(own_part(content), mode['filterType'].lower(), host, **options)
+            listed = bool(matching_lines(possible_rules(generated_part(content), host), mode['filterType'].lower(), host, **options, limit=1)[0])
         except ConfigError as error:
             return jsonify(error=str(error)), 409
         except (OSError, ValueError, TimeoutError):

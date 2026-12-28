@@ -26,27 +26,44 @@ def native_patterns(content):
     return [pattern for pattern in map(native_pattern, content.split('\n')) if pattern]
 
 
-def _matches(patterns, pattern_type, host, case_sensitive):
-    """Whether any pattern matches, with the same POSIX family that Tinyproxy uses."""
+def _matching(patterns, pattern_type, hosts, case_sensitive):
+    """The hosts that any pattern matches, with the same POSIX family that Tinyproxy uses."""
     if pattern_type == 'fnmatch':
-        return any(fnmatch.fnmatchcase(host, pattern) if case_sensitive else fnmatch.fnmatchcase(host.lower(), pattern.lower())
-                   for pattern in patterns)
+        return {host for host in hosts if any(fnmatch.fnmatchcase(host, pattern) if case_sensitive else fnmatch.fnmatchcase(host.lower(), pattern.lower())
+                                              for pattern in patterns)}
     if os.name == 'nt':  # Development only; the proxy runs on Linux.
-        return any(re.search(pattern, host, 0 if case_sensitive else re.IGNORECASE) for pattern in patterns)
+        return {host for host in hosts if any(re.search(pattern, host, 0 if case_sensitive else re.IGNORECASE) for pattern in patterns)}
     import subprocess
     import tempfile
     with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8') as source:
         source.write('\n'.join(patterns))
         source.flush()
-        command = ['grep', '-q', '-E' if pattern_type == 'ere' else '-G', *([] if case_sensitive else ['-i']), '-f', source.name]
+        command = ['grep', '-E' if pattern_type == 'ere' else '-G', *([] if case_sensitive else ['-i']), '-f', source.name]
         try:
-            result = subprocess.run(command, input=host + '\n', text=True, capture_output=True, timeout=5,
+            result = subprocess.run(command, input='\n'.join(hosts) + '\n', text=True, capture_output=True, timeout=5,
                                     env={**os.environ, 'LC_ALL': 'C'}, check=False)
         except subprocess.TimeoutExpired:
             raise TimeoutError('Comparing the filter rules took too long.') from None
     if result.returncode not in (0, 1):
         raise ValueError('The filter rules contain an invalid POSIX pattern.')
-    return result.returncode == 0
+    return set(result.stdout.splitlines())
+
+
+def _matches(patterns, pattern_type, host, case_sensitive):
+    return bool(_matching(patterns, pattern_type, [host], case_sensitive))
+
+
+def matching_hosts(content, pattern_type, hosts, *, case_sensitive=False, seconds=10):
+    """Which of these hosts any line matches."""
+    patterns, left, found, deadline = native_patterns(content), set(hosts), set(), time.monotonic() + seconds
+    for start in range(0, len(patterns), PART):
+        if not left:
+            break
+        if time.monotonic() > deadline:
+            raise TimeoutError('Comparing the filter rules took too long.')
+        found |= _matching(patterns[start:start + PART], pattern_type, sorted(left), case_sensitive)
+        left -= found
+    return found
 
 
 def matching_lines(content, pattern_type, host, *, case_sensitive=False, limit=5, seconds=10):
