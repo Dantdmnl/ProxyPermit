@@ -92,7 +92,7 @@ storingen die het cluster moet opvangen.
 | Ubuntu in WSL 2 en VirtualBox | Zelfstandige integratie op Ubuntu 26.04.1 in WSL 2. Installatie, koppeling, synchronisatie en gewone HA op Ubuntu 24.04 in VirtualBox. |
 | Proxmox VE met Ubuntu 24.04-VM’s | Zelfstandige en beschermde HA-proeven, waaronder een onderbroken migratie, fencing van een VM, herstel van een netwerkscheiding en het terugdraaien van een release per node. De nodes en witness deelden in deze proeven één hypervisor. |
 | KVM/libvirt met Ubuntu 24.04-VM’s | OS-beheerde beschermde HA met `fence_xvm` en `fence_virtd`. De proeven dekken fencing, VIP-eigendom en herstel na uitval van de fencer. De OS-beheerder richt dit cluster in en onderhoudt het. |
-| VMware vSphere en fysieke servers met IPMIv2 | ProxyPermit beoordeelt ondersteunde fencinggegevens uit OS-beheerde clusters. Geautomatiseerde tests dekken onveilige configuraties. Live proeven met fencing en de volledige beheerprocedure staan nog open. |
+| VMware vSphere en fysieke servers met IPMIv2 | ProxyPermit beoordeelt ondersteunde fencinggegevens uit OS-beheerde clusters. De echte agents zijn getest [tegen een nagebootste vCenter en BMC](verification.md#28-december-2026-fencing-voor-vmware-en-fysieke-servers). Proeven op een echte vCenter en op hardware staan nog open. |
 
 In het [verificatierapport](verification.md) vind je datums, scenario’s en de
 grenzen van elke proef. De [roadmap](vervolgwerk.md) houdt het resterende werk

@@ -104,7 +104,9 @@
         const protectionElement = document.getElementById('clusterProtection');
         const noStandby = ['protected', 'degraded'].includes(protection)
             && ['offline', 'standby', 'maintenance', 'excluded'].includes(overview.protection.standby);
+        const ownerLost = protection === 'degraded' && overview.protection.ownerLost === true;
         protectionElement.textContent = I18n.t(protectionLabels[protection])
+            + (ownerLost ? ` · ${I18n.t('Clients may have no proxy')}` : '')
             + (noStandby ? ` · ${I18n.t('No standby available')}` : '');
         protectionElement.dataset.state = protection === 'protected' && !noStandby ? 'active'
             : noStandby || ['degraded', 'stopped', 'unsafe'].includes(protection) ? 'fault' : 'unknown';

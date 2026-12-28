@@ -308,9 +308,9 @@ Vervang `--phase status` door `transport`, `start`, `pacemaker`, `seed`, `activa
 | Platform | Inrichting en teststatus |
 | --- | --- |
 | Proxmox VE met QEMU | ProxyPermit richt de clusterconfiguratie en firewallregels in. Gebruik certificaatcontrole en per node een eigen token dat alleen de andere VM kan bedienen. Getest in het Proxmox-lab: migratie, plotselinge stroomuitval, een netwerkscheiding en teruggaan naar een oudere release. |
-| VMware vSphere | Richt `fence_vmware_rest` zelf in, met certificaatcontrole en unieke VM-namen. Geef het account alleen stroombeheer over deze VM’s. ProxyPermit leest de clusterconfiguratie die daaruit volgt. Nog niet getest op VMware. |
+| VMware vSphere | Richt `fence_vmware_rest` zelf in, met certificaatcontrole en unieke VM-namen. Geef het account alleen stroombeheer over deze VM’s. ProxyPermit leest de clusterconfiguratie die daaruit volgt. [Voorbeeld](#fencing-op-vmware-vsphere). Getest met een nagebootste vCenter, nog niet op VMware. |
 | KVM/libvirt | Richt `fence_virtd` op de host en `fence_xvm` in het cluster zelf in. Gebruik een apart beheernetwerk en koppel elke node aan de UUID van de VM. Getest: ProxyPermit herkent dit in een draaiend cluster. |
-| Fysieke servers | Gebruik per server één beheercontroller (BMC) met `fence_ipmilan`, IPMIv2 LAN+, ciphersuite 17 en de methode `onoff`, op een apart netwerk. Deelt de BMC de voeding met de server, voeg dan een fencingmethode met eigen voeding toe. Nog niet getest op hardware. |
+| Fysieke servers | Gebruik per server één beheercontroller (BMC) met `fence_ipmilan`, IPMIv2 LAN+, ciphersuite 17 en de methode `onoff`, op een apart netwerk. Deelt de BMC de voeding met de server, voeg dan een fencingmethode met eigen voeding toe. [Voorbeeld](#fencing-op-fysieke-servers). Getest met een nagebootste BMC, nog niet op hardware. |
 
 Op andere platformen dan Proxmox richt je Corosync, de witness, Pacemaker en de VIP-resource zelf in.
 Test of elke node precies de juiste server kan uitschakelen en of die uit blijft, en of je hem op een
@@ -320,6 +320,93 @@ Meer informatie: [VMware REST-agent](https://github.com/ClusterLabs/fence-agents
 [IPMI-agent](https://github.com/ClusterLabs/fence-agents/blob/main/agents/ipmilan/fence_ipmilan.py),
 [Pacemaker over fencing](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/fencing.html#fence-devices)
 en de [testresultaten](verification.md).
+
+### Fencing op VMware vSphere
+
+In dit voorbeeld draait vCenter op `vcenter.example.com`, met de VM's `proxy-a` en `proxy-b`.
+
+1. Maak in vCenter een account met een rol die alleen deze twee VM's kan in- en uitschakelen.
+2. Installeer op beide nodes de agent, en voeg het CA-certificaat van vCenter toe aan de vertrouwde certificaten van het
+   systeem:
+
+   ```bash
+   sudo apt install fence-agents-vmware-rest   # Debian 12: fence-agents
+   sudo cp vcenter-ca.crt /usr/local/share/ca-certificates/
+   sudo update-ca-certificates
+   ```
+
+3. Zet op beide nodes het wachtwoord in een script dat alleen root kan lezen, bijvoorbeeld `/etc/proxypermit-vmware/password`.
+   Doe dat op dezelfde manier als in stap 3 voor [fysieke servers](#fencing-op-fysieke-servers).
+4. Controleer op beide nodes of de agent beide VM's ziet:
+
+   ```bash
+   sudo fence_vmware_rest --ip=vcenter.example.com --username=fence@vsphere.local \
+     --password-script=/etc/proxypermit-vmware/password --ssl --ssl-secure --action=list
+   ```
+
+5. Voeg op één node de fencing toe. `pcmk_host_map` koppelt de naam van elke node aan de naam van zijn VM:
+
+   ```bash
+   sudo pcs stonith create fence-vmware fence_vmware_rest ip=vcenter.example.com \
+     username=fence@vsphere.local password_script=/etc/proxypermit-vmware/password ssl=1 ssl_secure=1 \
+     pcmk_host_check=static-list pcmk_host_list="node-a node-b" \
+     pcmk_host_map="node-a:proxy-a;node-b:proxy-b" op monitor interval=60s
+   ```
+
+6. Controleer met `sudo pcs stonith status` dat de fencing `Started` is, en test tijdens onderhoud beide richtingen.
+
+Is vCenter uitgevallen, dan kan geen node worden uitgeschakeld en wacht een overname. Draai vCenter dus niet alleen op de host van
+een van de nodes.
+
+### Fencing op fysieke servers
+
+In dit voorbeeld heeft node A zijn BMC op 10.0.1.11 en node B zijn BMC op 10.0.1.12.
+
+1. Maak op beide BMC's een account `fence`. Dat heeft alleen het recht nodig om de stroom te bedienen.
+2. Installeer op beide nodes de agent en `ipmitool`. Zonder `ipmitool` staat de agent er wel, maar kan hij niets uitschakelen,
+   en de meeste systemen installeren het niet vanzelf mee:
+
+   ```bash
+   sudo apt install fence-agents-ipmilan ipmitool   # Debian 12: fence-agents ipmitool
+   ```
+
+3. Zet op beide nodes het wachtwoord in een script dat alleen root kan lezen. Zo staat het niet in de
+   clusterconfiguratie:
+
+   ```bash
+   sudo install -d -m 700 /etc/proxypermit-bmc
+   sudo install -m 700 /dev/null /etc/proxypermit-bmc/password
+   sudoedit /etc/proxypermit-bmc/password
+   ```
+
+   Inhoud van het bestand:
+
+   ```sh
+   #!/bin/sh
+   echo 'WACHTWOORD'
+   ```
+
+4. Voeg op één node fencing voor beide servers toe. Gebruik de namen die `crm_node -l` toont:
+
+   ```bash
+   sudo pcs stonith create fence-a fence_ipmilan ip=10.0.1.11 username=fence \
+     password_script=/etc/proxypermit-bmc/password lanplus=1 cipher=17 method=onoff \
+     pcmk_host_check=static-list pcmk_host_list=node-a op monitor interval=30s
+   sudo pcs stonith create fence-b fence_ipmilan ip=10.0.1.12 username=fence \
+     password_script=/etc/proxypermit-bmc/password lanplus=1 cipher=17 method=onoff \
+     pcmk_host_check=static-list pcmk_host_list=node-b op monitor interval=30s
+   ```
+
+   Voeg geen locatieregel toe die `fence-a` bij node A weghoudt, zoals sommige handleidingen aanraden. Pacemaker laat het
+   uitschakelen al door de andere node doen. Met zo'n regel is een upgrade van B niet af te ronden, omdat fencing van A stilstaat
+   zolang B in onderhoud is.
+
+5. Controleer met `sudo pcs stonith status` dat beide `Started` zijn; op welke node maakt niet uit. Test daarna tijdens
+   onderhoud beide richtingen.
+
+Sluit UFW ook uitgaand verkeer af, sta dan UDP 623 naar beide BMC's toe. Verliezen een server en zijn BMC tegelijk hun stroom,
+dan kan de andere node niet bevestigen dat de server uit is. Hij neemt het gedeelde adres dan niet over, en clients hebben geen
+proxy totdat de BMC terug is. Fencing met een eigen voeding, zoals een schakelbare stekkerdoos, voorkomt dit.
 
 ## Dagelijks gebruik
 
@@ -595,6 +682,31 @@ verbonden is of Proxmox niet bevestigt dat B uit staat. B wordt niet verwijderd 
 kan later weer aansluiten. Voor B bestaat zo'n commando niet: is B geblokkeerd,
 breng dan A terug.
 
+### De node met het VIP is uitgevallen en geen node neemt over
+
+Op de pagina Overzicht staat **Clients hebben mogelijk geen proxy**. De andere node wacht, omdat hij niet kan bevestigen dat de
+uitgevallen server uit is. Dit gebeurt als het fencingapparaat ook onbereikbaar is, bijvoorbeeld als een server en zijn BMC
+tegelijk hun stroom verliezen, of als de Proxmox-host uit staat.
+
+1. Herstel zo mogelijk de verbinding met het fencingapparaat. De overname volgt dan vanzelf: binnen 2 minuten op een cluster dat
+   met 1.5 of nieuwer is ingericht, en binnen 15 minuten op een ouder cluster. Wil je het meteen opnieuw proberen, voer dan op de
+   werkende node uit:
+
+   ```bash
+   sudo pcs stonith fence NODE --off
+   ```
+
+2. Lukt dat niet, ga dan naar de uitgevallen server. **Zorg dat hij echt uit is**, bijvoorbeeld door de stekker eruit te halen.
+   Vertrouw niet op een ping of op een console die niet opent: een server zonder netwerk kan nog gewoon draaien.
+3. Bevestig het pas daarna op de werkende node, met de naam die `sudo crm_mon -1` toont:
+
+   ```bash
+   sudo pcs stonith confirm NODE
+   ```
+
+De werkende node neemt binnen ongeveer een minuut over. Bevestig je dit terwijl de server nog draait, dan kunnen beide nodes
+hetzelfde adres gebruiken.
+
 ### Pacemaker is gestopt na een storing
 
 Pacemaker blijft uit na een fatale fout, bijvoorbeeld als de hypervisor een node
@@ -679,6 +791,19 @@ geen van beide nodes het VIP, ook al zijn ze allebei online. Vergelijk het tijds
 beide nodes. Dit gebeurde een keer [in het Proxmox-lab](verification-history.md#vip-van-b-naar-a-na-een-monitortime-out). Pacemaker legt
 [plaatsing](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/constraints.html) en
 [foutafhandeling](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/operations.html) uit.
+
+### Fencing eerder opnieuw proberen
+
+Mislukt fencing tien keer, dan wacht Pacemaker met een nieuwe poging tot zijn volgende periodieke controle. Standaard is dat
+na 15 minuten. Clusters die met 1.5 of nieuwer zijn ingericht, controleren elke 2 minuten. Voer op een ouder cluster dit
+eenmalig op één node uit:
+
+```bash
+sudo crm_attribute --type crm_config --set-name proxypermit-bootstrap-options \
+  --id proxypermit-option-cluster-recheck-interval --name cluster-recheck-interval --update 2min
+```
+
+Gebruik de namen precies zoals hier, zodat ProxyPermit zijn eigen configuratie blijft herkennen.
 
 ### Kortere start van het VIP op een beveiligd cluster
 

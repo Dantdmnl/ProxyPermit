@@ -479,7 +479,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
         evidence = cluster.read_status()
         fields = ('state', 'checked', 'validFor', 'owners', 'quorate', 'witnessConnected', 'fencingConfigured',
                   'fencingReady', 'policySafe', 'localFencingCredential', 'waitingForAll', 'evidenceUnavailable',
-                  'standby')
+                  'standby', 'ownerLost')
         result = dict(schema=1, managed=True, role=role, capturedAt=now,
                       peer=dict(lastContact=contact if type(contact) is int else None,
                                 reachable=type(contact) is int and 0 <= now - contact < PEER_CONTACT_WINDOW),

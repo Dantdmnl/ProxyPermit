@@ -331,6 +331,16 @@ class ClusterTopologyTests(unittest.TestCase):
         monitor.set('timeout', '60s')
         self.assertFalse(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
 
+    def test_a_new_cluster_retries_fencing_soon_and_an_earlier_one_keeps_matching(self):
+        cib = topology.initial_configuration(empty_cib(), PLAN, 'pve.example', 'pve')
+        options = cib.find("configuration/crm_config/cluster_property_set[@id='proxypermit-bootstrap-options']")
+        recheck = options.find("nvpair[@name='cluster-recheck-interval']")
+        self.assertEqual((recheck.get('id'), recheck.get('value')), ('proxypermit-option-cluster-recheck-interval', '2min'))
+        recheck.set('value', '1h')
+        self.assertFalse(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
+        options.remove(recheck)
+        self.assertTrue(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
+
     def test_documented_failure_timeout_command_layout_is_recognized(self):
         cib = topology.initial_configuration(empty_cib(), PLAN, 'pve.example', 'pve')
         options = cib.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes")

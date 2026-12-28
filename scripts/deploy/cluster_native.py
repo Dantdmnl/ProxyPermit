@@ -395,6 +395,10 @@ def configuration_matches(cib, plan, host, pve_node, target_role='Stopped', targ
     if cib.find(timeout) is None:
         options = candidate.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes")
         options.remove(candidate.find(timeout))
+    # Clusters set up before the shorter recheck interval keep Pacemaker's default.
+    recheck = "configuration/crm_config/cluster_property_set[@id='proxypermit-bootstrap-options']/nvpair[@name='cluster-recheck-interval']"
+    if cib.find(recheck) is None:
+        candidate.find(recheck[:recheck.index('/nvpair')]).remove(candidate.find(recheck))
     # Clusters set up with the earlier 10-second VIP monitor timeout keep it.
     monitor = "configuration/resources/primitive[@id='proxypermit-vip']/operations/op[@id='proxypermit-vip-monitor']"
     if cib.find(monitor) is not None and cib.find(monitor).get('timeout') == '10s':

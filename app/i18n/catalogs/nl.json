@@ -2546,5 +2546,7 @@
   "The server refused the connection. Check the port and whether the service runs there.": "De server weigerde de verbinding. Controleer de poort en of de dienst daar draait.",
   "The firewall of this node blocks this outgoing connection.": "De firewall van deze node blokkeert deze uitgaande verbinding.",
   "There is no list at this address.": "Op dit adres staat geen lijst.",
+  "The node with the virtual IP has failed, and fencing has not confirmed that it is off. The other node does not take over yet, so clients may have no proxy.": "De node met het virtuele IP is uitgevallen, en fencing heeft niet bevestigd dat die uit is. De andere node neemt nog niet over, dus clients hebben mogelijk geen proxy.",
+  "Clients may have no proxy": "Clients hebben mogelijk geen proxy",
   "The certificate of the identity provider could not be verified.": "Het certificaat van de identiteitsprovider kon niet worden gecontroleerd."
 }

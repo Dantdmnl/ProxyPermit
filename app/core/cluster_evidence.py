@@ -50,6 +50,8 @@ def fencing_coverage(fencers, ready, members):
             continue
         hosts = set(values.get('pcmk_host_list', '').split())
         entries = [entry.strip().split(':', 1) for entry in values.get('pcmk_host_map', '').split(';') if entry.strip()]
+        if item.get('type') == 'fence_ipmilan' and 'pcmk_host_map' not in values:
+            entries = [[host, host] for host in hosts]  # The address of the BMC already names the only target.
         if (values.get('pcmk_host_check') != 'static-list' or not hosts or not hosts <= members
                 or any(len(entry) != 2 or not entry[1].strip() for entry in entries)
                 or len({entry[0] for entry in entries}) != len(entries)
@@ -155,6 +157,16 @@ def standby(cib, monitor, members, owner, resource_options, now):
     return 'available'
 
 
+def owner_lost(monitor, owner):
+    """True when the cluster still lists the VIP on a node that it cannot reach.
+
+    Pacemaker keeps the VIP there until fencing confirms that the node is off.
+    The other node does not take over, so nobody may be serving clients.
+    """
+    node = next((item for item in monitor.findall('nodes/node') if item.get('name') == owner), None)
+    return node is not None and (enabled(node.get('unclean')) or not enabled(node.get('online')))
+
+
 def summarize(cib_text, monitor_text, device_text, crypto_text, local_vip, local_name, *,
               quorum_text, native_credential='unknown', now=None):
     cib, monitor = xml(cib_text), xml(monitor_text)
@@ -214,18 +226,19 @@ def summarize(cib_text, monitor_text, device_text, crypto_text, local_vip, local
     foreign_vip = local_vip and not local_owner
     healthy_resource = (enabled(reported.get('active')) and enabled(reported.get('managed'))
         and not any(enabled(reported.get(key)) for key in ('failed', 'blocked', 'orphaned', 'maintenance')))
+    lost = len(nodes) == 1 and not local_vip and owner_lost(monitor, nodes[0].get('name'))
     if owners > 1 or foreign_vip:
         state = 'unsafe'
     elif owners == 0:
         state = 'stopped'
     elif (len(nodes) != 1 or nodes[0].get('name') not in members
           or local_name not in members or local_owner != local_vip
-          or not (policy_safe and quorate and witness and fencing_configured and fencer_ready and healthy_resource)):
+          or not (policy_safe and quorate and witness and fencing_configured and fencer_ready and healthy_resource) or lost):
         state = 'degraded'
     else:
         state = 'protected'
-    standby_status = {}
-    if state in ('protected', 'degraded') and len(nodes) == 1 and len(members) == 2:
+    standby_status = {'ownerLost': True} if lost and state == 'degraded' else {}
+    if not standby_status and state in ('protected', 'degraded') and len(nodes) == 1 and len(members) == 2:
         peer = standby(cib, monitor, members, nodes[0].get('name'), resource_options,
                        time.time() if now is None else now)
         if peer is not None:

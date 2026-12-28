@@ -680,6 +680,19 @@ async function main() {
             assert.equal(await page.locator('#clusterProtection').getAttribute('data-state'), 'fault');
             await page.locator('#clusterSummary').filter({ hasText: summary }).waitFor();
         }
+        writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'degraded', checked: Math.floor(Date.now() / 1000),
+            validFor: 20, owners: 1, quorate: true, witnessConnected: true, fencingConfigured: true, fencingReady: true,
+            policySafe: true, ownerLost: true }));
+        for (const [language, note, reason] of [
+            ['en', 'Clients may have no proxy', 'fencing has not confirmed that it is off'],
+            ['nl', 'Clients hebben mogelijk geen proxy', 'fencing heeft niet bevestigd dat die uit is']
+        ]) {
+            await page.goto(base + '/?lang=' + language);
+            await page.locator('#clusterProtection').filter({ hasText: note }).waitFor();
+            assert.equal(await page.locator('#clusterProtection').getAttribute('data-state'), 'fault');
+            await page.goto(base + '/settings?lang=' + language);
+            await page.locator('#ha-protection-status').filter({ hasText: reason }).waitFor({ state: 'attached' });
+        }
         if (process.env.PP_BROWSER_PART !== 'cluster') {
             await checkSharedAccounts(page, base, setNode, file);
             await checkPolicyWriter(page, base, setNode);

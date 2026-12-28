@@ -2546,5 +2546,7 @@
   "The server refused the connection. Check the port and whether the service runs there.": "The server refused the connection. Check the port and whether the service runs there.",
   "The firewall of this node blocks this outgoing connection.": "The firewall of this node blocks this outgoing connection.",
   "There is no list at this address.": "There is no list at this address.",
+  "The node with the virtual IP has failed, and fencing has not confirmed that it is off. The other node does not take over yet, so clients may have no proxy.": "The node with the virtual IP has failed, and fencing has not confirmed that it is off. The other node does not take over yet, so clients may have no proxy.",
+  "Clients may have no proxy": "Clients may have no proxy",
   "The certificate of the identity provider could not be verified.": "The certificate of the identity provider could not be verified."
 }

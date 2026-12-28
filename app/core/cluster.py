@@ -103,6 +103,8 @@ def read_status(now=None, *, include_migration=False):
             result['waitingForAll'] = True
         if credential is not None:
             result['localFencingCredential'] = credential
+        if state == 'degraded' and value.get('ownerLost') is True:
+            result['ownerLost'] = True
         if state in ('protected', 'degraded') and value.get('standby') in STANDBY_STATES:
             result['standby'] = value['standby']
         if include_migration and valid_for and value.get('migrationPhase') in MIGRATION_PHASES:

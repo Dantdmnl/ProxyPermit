@@ -48,6 +48,18 @@ class ClusterEvidenceTests(unittest.TestCase):
         self.assertNotIn('private-fixture-value', json.dumps(peer))
         self.assertNotIn('password', json.dumps(peer))
 
+    def test_a_lost_owner_that_fencing_did_not_confirm_is_not_protected(self):
+        def nodes(**owner):
+            attributes = ' '.join(f'{key}="{value}"' for key, value in dict(dict(online='true', unclean='false'), **owner).items())
+            return MONITOR.replace('<resources>', f'<nodes><node name="node-a" {attributes}/><node name="node-b" online="true"/></nodes><resources>', 1)
+        seen = self.evidence(monitor=nodes(), local=False, node='node-b')
+        self.assertEqual((seen['state'], seen['standby']), ('protected', 'available'))
+        self.assertNotIn('ownerLost', seen)
+        for owner in ({'online': 'false', 'unclean': 'true'}, {'unclean': 'true'}, {'online': 'false'}):
+            seen = self.evidence(monitor=nodes(**owner), local=False, node='node-b')
+            self.assertEqual((seen['state'], seen['ownerLost']), ('degraded', True))
+            self.assertNotIn('standby', seen)
+
     def test_missing_quorum_witness_or_encryption_is_degraded(self):
         for values in ({'monitor': MONITOR.replace('with_quorum="true"', 'with_quorum="false"')},
                        {'device': DEVICE.replace('Connected', 'Disconnected')},
@@ -271,9 +283,12 @@ class ClusterEvidenceTests(unittest.TestCase):
         last = CIB.index('</primitive>', first) + len('</primitive>')
         cib = CIB[:first] + fencers + CIB[last:]
         current = cib.replace('name="ipaddr"', 'name="ip"').replace('name="lanplus" value="1"', 'name="lanplus" value="true"')
-        for accepted in (cib, current):
+        plain = re.sub('<nvpair name="pcmk_host_map" value="node-[ab]:node-[ab]"/>', '', current)
+        self.assertEqual(plain.count('pcmk_host_map'), 0)
+        for accepted in (cib, current, plain):
             self.assertTrue(self.evidence(cib=accepted)['fencingConfigured'])
-        for unsafe in (cib.replace('bmc-b.', 'bmc-a.'), current.replace('bmc-b.', 'bmc-a.'), cib.replace('value="17"', 'value="0"'),
+        both = plain.replace('name="pcmk_host_list" value="node-a"', 'name="pcmk_host_list" value="node-a node-b"')
+        for unsafe in (plain.replace('bmc-b.', 'bmc-a.'), both, cib.replace('bmc-b.', 'bmc-a.'), current.replace('bmc-b.', 'bmc-a.'), cib.replace('value="17"', 'value="0"'),
                        cib.replace('name="lanplus" value="1"', 'name="lanplus" value="0"')):
             self.assertFalse(self.evidence(cib=unsafe)['fencingConfigured'])
 
