@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import filter_lists as lists
+from .connection import explain
 from .files import file_lock
 from .tinyproxy import atomic_write
 from .update_check import HttpsOnly, SourceError
@@ -136,14 +137,14 @@ def download(source, version, etag='', modified='', opener=None):
         error.close()
         if error.code == 304:
             return None
-        raise ListError('The server refused the list. Check the address.' if error.code in (401, 403, 404, 410)
+        raise ListError('There is no list at this address.' if error.code in (404, 410) else 'The server refused the list. Check the address.' if error.code in (401, 403)
                         else 'The server answered with an error. ProxyPermit tries again later.') from None
     except SourceError:
         raise ListError('The server redirected to an address without HTTPS.') from None
     except (OSError, ValueError) as error:
         if isinstance(error, ListError):
             raise
-        raise ListError('The server could not be reached. Check the address, DNS and the certificate.') from None
+        raise ListError(explain(error, 'The server could not be reached. Check the address, DNS and the certificate.')) from None
     if length.isdigit() and int(length) != size:
         raise ListError('The list was not received completely.')
     text = b''.join(body).decode('utf-8', errors='replace')

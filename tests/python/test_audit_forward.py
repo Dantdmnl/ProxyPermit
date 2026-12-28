@@ -153,7 +153,7 @@ class ConnectionTests(unittest.TestCase):
             audit_forward.send(self.settings(Receiver(self, close=True).port), [record(1)])
         with socket.create_server(('127.0.0.1', 0)) as free:
             port = free.getsockname()[1]
-        with self.assertRaisesRegex(audit_forward.ForwardError, 'could not be reached'):
+        with self.assertRaisesRegex(audit_forward.ForwardError, 'refused the connection|did not answer'):
             audit_forward.send(self.settings(port), [record(1)], timeout=2)
         with self.assertRaisesRegex(audit_forward.ForwardError, 'does not answer'):
             audit_forward.send(self.settings(Receiver(self).port, protocol='tls'), [record(1)], timeout=0.5)
@@ -298,7 +298,7 @@ class SettingTests(unittest.TestCase):
             port = free.getsockname()[1]
         self.save(admin, self.values(port=port))
         self.assertFalse(delivery.run())
-        self.assertEqual(notify.forwarding(), 'The log server could not be reached.')
+        self.assertRegex(notify.forwarding(), 'refused the connection|did not answer')
         waiting = self.current(admin)['state']['waiting']
         self.assertGreaterEqual(waiting, 1)
         self.assertEqual(self.save(admin, self.values()).status_code, 200)

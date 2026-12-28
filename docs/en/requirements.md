@@ -32,6 +32,43 @@ On Ubuntu 26.04, AppArmor limits which files Tinyproxy can read. The installer a
 `/etc/tinyproxy` in `/etc/apparmor.d/local/tinyproxy`. For files in another folder, such as your own error pages, add a
 rule there yourself.
 
+## Outgoing connections
+
+A new UFW installation blocks incoming traffic and allows outgoing traffic. If your policy also closes outgoing traffic,
+allow what this server needs. Leave out the functions that you do not use.
+
+| For | Destination | Port |
+| --- | --- | --- |
+| Names (always) | Your DNS servers | 53, UDP and TCP |
+| The proxy itself | The websites that clients may visit | 80 and 443, TCP, and other ports that you allow with `ConnectPort` |
+| Correct time | Your NTP servers | 123, UDP |
+| Installing and upgrading | The package sources of the system, `pypi.org` and `files.pythonhosted.org` | 443, TCP; 80 for some package sources |
+| Checking for and downloading updates | `github.com`, `api.github.com` and the servers they refer to, or your own update server | 443, TCP |
+| Filter lists | The servers of your lists | 443, TCP |
+| Email notifications | Your mail server | 587, 465 or 25, TCP |
+| Webhook | The server of the webhook | 443, TCP |
+| Company sign-in | Your identity provider | 443, TCP |
+| RADIUS | Your RADIUS servers | 1812, UDP |
+| Sending audit records | Your log server | 6514 for TLS, 514 for plain syslog |
+| Scheduled backups | Your backup server | 22 for SFTP, 443 for WebDAV |
+
+The ports are the usual ones; use the port that you entered in the settings. Prometheus connects to the console itself, so
+it needs an incoming rule only.
+
+Example for a server with a proxy, a mail server on 10.0.0.25 and a log server on 10.0.0.30:
+
+```bash
+sudo ufw allow out 53
+sudo ufw allow out 123/udp
+sudo ufw allow out 80,443/tcp
+sudo ufw allow out to 10.0.0.25 port 587 proto tcp
+sudo ufw allow out to 10.0.0.30 port 6514 proto tcp
+sudo ufw default deny outgoing
+```
+
+Add the rules before the last command. For managed HA, the installer adds the outgoing rules between the nodes itself.
+After a change, use the test button of each function under **Settings**. The message says whether the name, the port or a firewall is the problem.
+
 ## Network paths for managed HA
 
 | Source and destination | Traffic |

@@ -190,7 +190,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual([entry[0] for entry in server.received], ['/', '/moved', '/broken'])
         server.shutdown()
         server.server_close()
-        with self.assertRaisesRegex(core.NotificationError, 'could not be reached'):
+        with self.assertRaisesRegex(core.NotificationError, 'refused the connection|did not answer'):
             core.send_webhook(dict(url=base, format='slack', key='k'), self.item())
 
     def test_each_service_gets_its_own_format(self):

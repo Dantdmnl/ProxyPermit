@@ -108,7 +108,9 @@ class TransportTests(unittest.TestCase):
 
     def test_sftp_failures_are_explained(self):
         for text, message in (('Host key verification failed.', 'another key'), ('proxy@x: Permission denied (publickey).', 'refused the key'), ('Couldn\'t canonicalize: No such file or directory', 'does not exist'),
-                              ('dest open "x.part": Permission denied', 'may not write'), ('ssh: connect to host x port 22: Connection refused', 'could not be reached')):
+                              ('dest open "x.part": Permission denied', 'may not write'), ('ssh: connect to host x port 22: Connection refused', 'refused the connection'),
+                              ('ssh: connect to host x port 22: Connection timed out', 'did not answer'), ('ssh: Could not resolve hostname x: Name or service not known', 'could not be resolved'),
+                              ('ssh: connect to host x port 22: No route to host', 'could not be reached')):
             with self.subTest(text=text), patch.object(schedule.subprocess, 'run', return_value=SimpleNamespace(returncode=255, stderr=text)), \
                     self.assertRaisesRegex(schedule.ScheduleError, message):
                 schedule.send(SFTP, self.file, 'key', self.root / 'known')
@@ -121,7 +123,8 @@ class TransportTests(unittest.TestCase):
         with patch.object(schedule.subprocess, 'run', return_value=SimpleNamespace(stdout=answer)):
             self.assertEqual(schedule.scan('backup.example.com', 22), HOST_KEY)
         self.assertRegex(schedule.fingerprint(HOST_KEY), r'^SHA256:[A-Za-z0-9+/]{43}$')
-        with patch.object(schedule.subprocess, 'run', return_value=SimpleNamespace(stdout='')), self.assertRaisesRegex(schedule.ScheduleError, 'could not be reached'):
+        with patch.object(schedule.subprocess, 'run', return_value=SimpleNamespace(stdout='')), \
+                patch.object(schedule, 'probe', return_value='The server did not answer.'), self.assertRaisesRegex(schedule.ScheduleError, 'did not answer'):
             schedule.scan('backup.example.com', 22)
         with self.assertRaises(schedule.ScheduleError):
             schedule.scan('-x', 22)

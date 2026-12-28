@@ -14,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 
+from .connection import explain
 from .oidc import CompanyError, role_values
 from .tinyproxy import atomic_write
 
@@ -158,8 +159,8 @@ def _exchange(server, name, password, wait, client):
                     # Keep listening: a forged datagram may arrive before the real answer.
                     problem = (('unsigned', 'The RADIUS server answered without a Message-Authenticator. Install its security updates.')
                                if unsigned else ('secret', 'The answer of the RADIUS server could not be verified. Check the shared secret.'))
-        except OSError:
-            problem = ('unavailable', 'The RADIUS server could not be reached.')
+        except OSError as error:
+            problem = ('unavailable', explain(error, 'The RADIUS server could not be reached.'))
     raise RadiusError(*problem)
 
 

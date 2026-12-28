@@ -14,6 +14,7 @@ voordat je haar herhaalt.
 | De proxy start niet | [Onderbroken publicatie](#tinyproxy-start-niet-na-een-onderbroken-publicatie) |
 | Je kunt geen regels wijzigen | [Op B](#ik-kan-op-b-geen-regels-aanpassen) of [op A](#regels-op-a-zijn-na-een-herstart-alleen-lezen) |
 | Twee nodes verschillen | [Revisies en VIP](#de-nodes-tonen-verschillende-revisies-of-het-vip-verhuist-niet) |
+| E-mail, een lijst, een inlogserver of een back-upserver is niet bereikbaar | [Andere servers](#een-andere-server-is-niet-bereikbaar) |
 | Logs ontbreken | [Oudere logs](#oudere-logs-ontbreken) |
 
 Een server of cluster herstellen via SSH staat bij [Herstel via de commandoregel](noodprocedures.md).
@@ -123,6 +124,19 @@ sudo crm_mon --one-shot --failcounts
 
 Zie je `WaitForAll` met `Activity blocked`, of is het VIP gestopt terwijl de proxy werkt? Ga dan verder bij
 [Een gestopt of haperend VIP onderzoeken](beveiligde-ha.md#een-gestopt-of-haperend-vip-onderzoeken).
+
+## Een andere server is niet bereikbaar
+
+De melding van een testknop of een filterlijst noemt de oorzaak:
+
+| Melding | Wat te doen |
+| --- | --- |
+| De naam van de server is niet gevonden | Controleer de naam, en de DNS-server van deze node met `getent hosts NAAM`. |
+| De server gaf geen antwoord | Meestal houdt een firewall de verbinding tegen. Controleer het adres en de poort, de firewall van deze node en die onderweg. |
+| De server weigerde de verbinding | De server is er wel, maar op deze poort draait niets. Controleer de poort en de dienst. |
+| De firewall van deze node blokkeert deze uitgaande verbinding | Voeg een uitgaande regel toe. |
+
+Bij [Uitgaande verbindingen](vereisten.md#uitgaande-verbindingen) staat wat elke functie nodig heeft, met de UFW-regels.
 
 ## Oudere logs ontbreken
 

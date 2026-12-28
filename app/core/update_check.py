@@ -22,6 +22,7 @@ CACHE = Path('/var/lib/proxypermit/update-check.json')
 FRESH = 24 * 3600
 RETRY = 3600
 MANUAL_INTERVAL = 60
+MANUAL_RETRY = 5  # After an error, someone may have just corrected the address or the firewall.
 MAX_RESPONSE = 256 * 1024
 MAX_LIST = 1024 * 1024
 LATEST = '/releases/latest'
@@ -201,14 +202,14 @@ def try_source(source, current, *, cache=None, now=None, reader=None):
 
 
 def due(saved, now, refresh):
-    """Check daily, retry an hour after a failure, and allow a manual check once a minute."""
+    """Check daily, retry an hour after a failure, and allow a manual check once a minute, or almost at once after a failure."""
     if saved is None:
         return True
     age = now - saved['checked']
     if age < 0:
         return True  # The clock moved back; do not trust the cached time.
     if refresh:
-        return age >= MANUAL_INTERVAL
+        return age >= (MANUAL_RETRY if saved.get('error') else MANUAL_INTERVAL)
     return age >= (RETRY if saved.get('error') else FRESH)
 
 

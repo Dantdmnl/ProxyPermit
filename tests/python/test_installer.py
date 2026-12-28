@@ -43,6 +43,18 @@ class InstallerTests(unittest.TestCase):
         with patch.object(installer, 'proxy_responsive', return_value=False), self.assertRaisesRegex(RuntimeError, 'does not answer'):
             installer.check_proxy_start('/etc/tinyproxy/tinyproxy.conf', 0)
 
+    def test_a_failed_package_download_says_what_the_server_needs(self):
+        output = "WARNING: Retrying (Retry(total=4))\nERROR: No matching distribution found for flask\nERROR: second\n"
+        with patch.object(installer.subprocess, 'run', return_value=Mock(returncode=1, stderr=output)), \
+                self.assertRaisesRegex(ValueError, r'pypi\.org and files\.pythonhosted\.org.*pip says: No matching distribution found for flask$'):
+            installer.install_requirements('python', Path('requirements/base.txt'))
+        with patch.object(installer.subprocess, 'run', return_value=Mock(returncode=2, stderr='')), \
+                self.assertRaisesRegex(ValueError, 'pip says: exit status 2$'):
+            installer.install_requirements('python', Path('requirements/base.txt'))
+        with patch.object(installer.subprocess, 'run', return_value=Mock(returncode=0, stderr='')) as pip:
+            installer.install_requirements('python', Path('requirements/base.txt'))
+        self.assertEqual(pip.call_args.kwargs['umask'], 0o022)
+
     def test_apparmor_lets_tinyproxy_read_the_filter(self):
         with tempfile.TemporaryDirectory() as directory:
             profile, local = Path(directory) / 'tinyproxy', Path(directory) / 'local/tinyproxy'

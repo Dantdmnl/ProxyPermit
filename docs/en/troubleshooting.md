@@ -14,6 +14,7 @@ you repeat it.
 | The proxy does not start | [Interrupted publication](#tinyproxy-fails-to-start-after-an-interrupted-publication) |
 | You cannot edit rules | [On B](#i-cannot-edit-rules-on-b) or [on A](#rules-on-a-are-read-only-after-a-restart) |
 | Two nodes do not agree | [Revisions and VIP](#the-nodes-show-different-revisions-or-the-vip-does-not-move) |
+| Email, a list, a sign-in server or a backup server cannot be reached | [Other servers](#another-server-cannot-be-reached) |
 | Logs are missing | [Older logs](#older-logs-are-missing) |
 
 To recover a server or cluster over SSH, use [Recovery from the command line](recovery.md).
@@ -123,6 +124,19 @@ sudo crm_mon --one-shot --failcounts
 
 If it shows `WaitForAll` with `Activity blocked`, or the VIP has stopped while the proxy works, continue at
 [Check a stopped or failing VIP](protected-ha.md#check-a-stopped-or-failing-vip).
+
+## Another server cannot be reached
+
+The message of a test button or a filter list gives the cause:
+
+| Message | What to do |
+| --- | --- |
+| The name of the server could not be resolved | Check the name, and the DNS server of this node with `getent hosts NAME`. |
+| The server did not answer | Usually a firewall drops the connection. Check the address and port, the firewall of this node and those on the way. |
+| The server refused the connection | The server is there, but nothing listens on this port. Check the port and the service. |
+| The firewall of this node blocks this outgoing connection | Add an outgoing rule. |
+
+[Outgoing connections](requirements.md#outgoing-connections) lists what each function needs, with the UFW rules.
 
 ## Older logs are missing
 

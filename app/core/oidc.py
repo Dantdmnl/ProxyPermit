@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import secrets
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -18,6 +19,7 @@ from urllib.parse import quote_plus, urlencode, urlsplit
 import jwt
 
 from .accounts import ROLES
+from .connection import explain
 from .tinyproxy import atomic_write
 
 TIMEOUT, LEEWAY = 8, 120
@@ -141,8 +143,9 @@ def fetch(address, body=None, headers=None):
             text = response.read(MAX_RESPONSE + 1)
     except urllib.error.HTTPError as error:
         raise CompanyError(f'The identity provider answered with status {error.code}.') from None
-    except (OSError, ValueError):
-        raise CompanyError('The identity provider could not be reached.') from None
+    except (OSError, ValueError) as error:
+        raise CompanyError('The certificate of the identity provider could not be verified.' if isinstance(getattr(error, 'reason', error), ssl.SSLCertVerificationError)
+                           else explain(error, 'The identity provider could not be reached.')) from None
     try:
         value = json.loads(text) if len(text) <= MAX_RESPONSE else None
     except ValueError:

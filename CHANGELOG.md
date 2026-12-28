@@ -8,6 +8,9 @@ Historical deployments are not assigned retrospective release tags.
 
 - Search the audit log by field in Graylog. The documentation has a tested pipeline rule for this.
 - See what to check when a log server accepts the connection but does not answer, for example with TLS on a port without TLS.
+- See why another server cannot be reached. Notifications, company sign-in, RADIUS, the log server, filter lists and scheduled backups now tell an unknown name, a refused connection, no answer and a blocked outgoing connection apart.
+- Read which outgoing connections a server needs when its firewall also closes outgoing traffic. The documentation lists them for each function, with the UFW rules.
+- Read what to open when the installer cannot download the Python packages. It showed only the output of pip.
 - Keep open connections during a filter change on Debian 13 too. The optional filter reload now also works with Tinyproxy 1.11.2.
 
 **Fixed:**
@@ -19,6 +22,7 @@ Historical deployments are not assigned retrospective release tags.
 - Set up protected HA with a witness on Debian 13 or Ubuntu 26.04. The witness refused the request of node A as one of another cluster, because OpenSSL 3.5 reports more.
 - Start the shared address of a protected HA cluster on Debian 13 and Ubuntu 26.04. The setup could stop with `Activation reply uncertain`, because the cluster recorded a fencing check at the same moment.
 - Test fencing on a node where UFW also closes outgoing traffic. The rule for Proxmox was added only at activation, so the setup, and the replacement of node B, stopped before that.
+- Check for updates again right after a failed check. The console repeated the old error for a minute, also when the connection worked again.
 - Name the missing package before the setup of protected HA asks for the Proxmox details. On Debian 12 this package is `fence-agents`.
 - Stop a new installation when Tinyproxy does not run afterwards. The installer reported success as soon as the service had started, even when Tinyproxy stopped right after that.
 - Open port 8443 from node B on node A when the installer sets up the pair and UFW is on. The console already did this; after the installer, pairing failed with a connection error.
