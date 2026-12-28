@@ -113,8 +113,10 @@ ProxyPermit gebruikt gegroepeerde regels.
 | 50.000 | gegroepeerd, ≤ 500 bytes per regel | ≈ 1 ms | 304 MB | 0,4 s |
 | 100.000 | gegroepeerd, ≤ 500 bytes per regel | ≈ 3 ms | 603 MB | 0,6 s |
 
-Populaire lijsten zijn vaak groter: de lijst van StevenBlack heeft ongeveer 150.000 domeinen, en die van HaGeZi lopen van
-ongeveer 40.000 tot meer dan 300.000. Gebruik de kleinste versie van zo'n lijst, of zet een DNS-filter vóór de proxy.
+Populaire lijsten zijn vaak groter: op 28 december 2026 had de lijst van StevenBlack ongeveer 86.000 domeinen, en die van
+HaGeZi liepen van ongeveer 100.000 tot meer dan 300.000. ProxyPermit laat subdomeinen weg die al onder een andere regel vallen.
+Daardoor werd de lijst van StevenBlack ongeveer 47.000 regels, en die past als je de grens op 50.000 zet. Zet voor een grotere
+lijst een DNS-filter vóór de proxy.
 
 ## Squid als optionele engine
 

@@ -15,6 +15,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
 | Beveiligde HA: regelwijzigingen terwijl de proxy in gebruik is | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-regelwijzigingen-op-een-beveiligd-ha-paar) |
 | Filterlijsten, automatische back-ups en andere functies van 1.5 | Ubuntu-server, OpenSSH en Nextcloud | [Geslaagd na correcties](#25-december-2026-filterlijsten-back-ups-en-andere-functies-van-15-op-een-server) |
+| Elke functie die met een andere server verbindt, met UFW dicht in beide richtingen, en grote filterlijsten | Debian 13 en Ubuntu 26.04 in containers | [Geslaagd na correcties](#28-december-2026-elke-functie-met-een-gesloten-firewall) |
 | Bijwerken van 1.5.0-dev.1 naar 1.5.0-dev.2, ook vanuit de console | Ubuntu-server, en twee nodes en een witness op Proxmox | [Geslaagd](#27-december-2026-bijwerken-naar-150-dev2) |
 | Gedeelde accounts, filterlijsten en overname met 1.5 | Twee nodes en een witness op Proxmox | [Geslaagd](#25-december-2026-15-op-een-beveiligd-ha-paar) |
 | Beveiligde HA: volledige installatie met één commando, met 1.5 | Twee nodes en een nieuwe witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-beveiligde-ha-instellen-met-cluster_guide) |
@@ -24,6 +25,46 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 
 **Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 28 december 2026: elke functie met een gesloten firewall
+
+Op Debian 13 en Ubuntu 26.04 blokkeerde UFW al vóór de installatie standaard inkomend en uitgaand verkeer. Elke andere server
+was echt: een mailserver, een webserver, Keycloak, FreeRADIUS, syslog-ng, OpenSSH, WebDAV en Prometheus. De resultaten waren op
+beide systemen gelijk.
+
+| Functie | Met [de beschreven regels](vereisten.md#uitgaande-verbindingen) |
+| --- | --- |
+| Website via de proxy | Een toegestane site werkt, een andere krijgt 403 |
+| E-mail via STARTTLS, en een ondertekende webhook | Aangekomen. Een gestopte proxy werd na 111 s gemeld, het herstel na 124 s |
+| Inloggen met een bedrijfsaccount via Keycloak | Systeembeheerder en monitor kregen hun rol; een account zonder rol werd geweigerd |
+| RADIUS | Rollen werkten; een verkeerd wachtwoord werd geweigerd |
+| Auditlog via TLS | Een mislukte aanmelding kwam na ongeveer 20 s aan, zonder wachtwoorden of sleutels |
+| Geplande back-up | Opgeslagen via SFTP en via WebDAV |
+| Prometheus | Las de metingen |
+| Controle op updates | Vond de nieuwste release |
+
+- **Zonder uitgaande regels** stopte elke functie binnen 20 seconden met een melding, en de proxy en de console bleven draaien.
+- **Bijwerken:** zonder uitgaande regels stopte de installer voordat er iets veranderde, en noemde hij de verbindingen die hij nodig
+  heeft. Met alleen DNS, HTTP en HTTPS open was de upgrade in 2 minuten klaar.
+- **Beveiligde HA:** een volledige installatie op Debian 13 met UFW dicht in beide richtingen slaagde ook. Na stroomuitval bediende B
+  de clients na 9,4 s, en na netwerkuitval deed A dat na 14,5 s.
+
+**Grote filterlijsten,** als blokkeerlijst, gemeten met een toegestane website die elke regel doorloopt:
+
+| Lijst | Domeinen die actief werden | Tijd om te activeren | Mediaan per verzoek | Geheugen van Tinyproxy |
+| --- | --- | --- | --- | --- |
+| Geen | 0 | - | 2 ms | 4 MB |
+| 5.000 domeinen | 5.000 | 0,7 s | 2 ms | 23 MB |
+| 20.000 domeinen | 20.000 | 2,0 s | 3 tot 4 ms | 82 MB |
+| 30.000 domeinen | 30.000 | 2,9 s | 4 tot 5 ms | 122 MB |
+| StevenBlack, 86.047 domeinen | 46.942 | 4,1 s | 4 ms | 156 MB |
+| 60.000 domeinen, of HaGeZi Light met 101.095 | Geen: boven de grens | - | Ongewijzigd | Ongewijzigd |
+
+**Verbeterd:**
+
+- Een gesloten firewall, een verkeerde naam en een gesloten poort gaven allemaal dezelfde melding. Elk heeft nu een eigen melding.
+- Na een mislukte controle op updates herhaalde de console de oude fout nog een minuut.
+- De installer toonde alleen de uitvoer van pip als hij de Python-pakketten niet kon downloaden.
 
 ## 28 december 2026: beveiligde HA op Debian en Ubuntu
 

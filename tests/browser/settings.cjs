@@ -971,8 +971,8 @@ async function checkAuditForward(page, base) {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const form = page.locator('#forwardForm'), message = page.locator('#forwardMessage'), field = name => form.locator(`[name=${name}]`);
     try {
-        for (const [locale, words] of [['en', { arrived: /accepted the connection/, down: /could not be reached/, saved: /^Saved\. New/, waiting: /Nothing has been sent yet/, off: /stays on this node/ }],
-            ['nl', { arrived: /accepteerde de verbinding/, down: /niet bereikbaar/, saved: /^Opgeslagen\. Nieuwe/, waiting: /nog niets verstuurd/, off: /blijft op deze node/ }]]) {
+        for (const [locale, words] of [['en', { arrived: /accepted the connection/, down: /refused the connection/, saved: /^Saved\. New/, waiting: /Nothing has been sent yet/, off: /stays on this node/ }],
+            ['nl', { arrived: /accepteerde de verbinding/, down: /weigerde de verbinding/, saved: /^Opgeslagen\. Nieuwe/, waiting: /nog niets verstuurd/, off: /blijft op deze node/ }]]) {
             await page.setViewportSize({ width: 1440, height: 900 });
             await openGroup(page, base, locale, 'audit-forward');
             const setup = page.locator('#audit-forward [data-setup]');

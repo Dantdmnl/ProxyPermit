@@ -111,8 +111,10 @@ uses grouped rules.
 | 50,000 | grouped, ≤ 500 bytes per line | ≈ 1 ms | 304 MB | 0.4 s |
 | 100,000 | grouped, ≤ 500 bytes per line | ≈ 3 ms | 603 MB | 0.6 s |
 
-Popular lists are often larger: the list of StevenBlack has about 150,000 domains, and those of HaGeZi run from about 40,000
-to more than 300,000. Use the smallest version of such a list, or put a DNS filter in front of the proxy.
+Popular lists are often larger: on 28 December 2026, the list of StevenBlack had about 86,000 domains, and those of HaGeZi
+ran from about 100,000 to more than 300,000. ProxyPermit leaves out subdomains that another rule already covers, so the
+list of StevenBlack became about 47,000 rules and fits when you set the limit to 50,000. For a larger list, put a DNS filter
+in front of the proxy.
 
 ## Squid as an optional engine
 
