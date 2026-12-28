@@ -157,6 +157,26 @@ de opgeslagen regels het adres toestaan of blokkeren, en welke regels passen.
 Zet je de herstart uit, dan is de regel wel opgeslagen maar nog niet actief, en ontvangt B hem niet.
 Herstart Tinyproxy in de console als je klaar bent.
 
+### Een regel vanzelf laten aflopen
+
+Heeft iemand een website één dag nodig, of een leverancier voor één project? Kies bij **Geldig voor** hoe lang
+de regel blijft: van één uur tot 30 dagen, of tot een datum en tijd. De lijst toont de eindtijd, en ProxyPermit
+verwijdert de regel binnen een minuut daarna.
+
+- **Bewerk** laat de eindtijd staan totdat je een andere kiest. **Geen eindtijd** maakt de regel blijvend.
+- **Geschiedenis** toont wanneer een regel afliep, en het auditlog legt het vast. Zet je een regel terug
+  waarvan de tijd voorbij is, dan wordt die opnieuw verwijderd.
+- De eindtijd werkt ook op een blocklist: daarna is de bestemming weer open.
+- Een open verbinding wordt niet verbroken. De proxy weigert het volgende verzoek.
+- Staan er wijzigingen klaar in **Proxyconfiguratie**, of is een publicatie onderbroken? Dan blijft de regel
+  actief totdat dat is opgelost. De lijst toont dit, en [meldingen](beheer.md#meldingen-ontvangen) geven het door.
+- Bij HA verwijdert de node die de regels beheert de regel, en de andere node volgt. Zolang die node uit staat,
+  blijft de regel op de andere actief.
+
+In het filterbestand, een export of een import staat de eindtijd vooraan in de omschrijving, in UTC:
+`example.com # [until 2026-12-29 10:00 UTC] Installatie van de printer`. Oudere versies van ProxyPermit
+lezen dit als een gewone omschrijving en verwijderen de regel niet.
+
 ## Regels bewerken, verwijderen en ordenen
 
 Zoek op domein, patroon of omschrijving. Met **Bewerk** wijzig je de gekozen regel.

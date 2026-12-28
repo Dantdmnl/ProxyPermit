@@ -393,7 +393,7 @@ class RunTests(unittest.TestCase):
         with patch.object(notify, 'proxy', side_effect=OSError), patch.object(notify, 'console', return_value=''), \
                 patch.object(notify, 'disk', return_value=''), patch.object(notify, 'filter_lists', return_value=''), \
                 patch.object(notify, 'backup_failure', return_value=''), patch.object(notify.logger, 'warning') as warned:
-            self.assertEqual(notify.observe(self.now, ['service']), dict(proxy=None, console='', disk='', lists='', backup=''))
+            self.assertEqual(notify.observe(self.now, ['service']), dict(proxy=None, console='', disk='', lists='', rules='', backup=''))
             warned.assert_called_once()
 
 

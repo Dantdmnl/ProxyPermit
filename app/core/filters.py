@@ -12,12 +12,13 @@ from functools import wraps
 from .validators import WhitelistValidator
 from .tinyproxy import atomic_write
 from .files import DurabilityError, file_lock
-from . import filter_lists
+from . import filter_lists, rule_expiry
 from .filter_history import FilterHistory
 from .native_filter import validate_filter
 
 
 logger = logging.getLogger(__name__)
+KEEP = object()  # Leave the end time of a rule as it is.
 
 
 def serialized_change(method):
@@ -202,7 +203,8 @@ class WhitelistManager:
                     'type': entry_type,
                     'content': pattern_line,
                     'display': pattern_line,
-                    'description': description,
+                    'description': rule_expiry.split(description)[1],
+                    'expires': rule_expiry.split(description)[0],
                     'domain_hint': domain_for_edit,
                     'matches_everything': entry_type == 'regex' and self.validator.matches_everything(pattern_line),
                     'original': line
@@ -301,8 +303,9 @@ class WhitelistManager:
                 validated_entries.append(entry)
                 continue
 
-            # Validate the sanitized rule.
-            is_valid, error, entry_type = self.validator.validate_whitelist_entry(entry)
+            # Validate the sanitized rule; its description is free text and not part of the pattern.
+            rule = entry if entry.lstrip().startswith('#') else re.split(r'\s+#', entry, maxsplit=1)[0]
+            is_valid, error, entry_type = self.validator.validate_whitelist_entry(rule)
             if not is_valid:
                 return False, f'Invalid rule on line {idx + 1}: {error}'
             
@@ -314,7 +317,8 @@ class WhitelistManager:
         return success, error
 
     @serialized_change
-    def add_entry(self, domain_or_pattern: str, is_comment: bool = False, description: Optional[str] = None) -> Tuple[bool, Optional[str]]:
+    def add_entry(self, domain_or_pattern: str, is_comment: bool = False, description: Optional[str] = None,
+                  expires: Optional[int] = None) -> Tuple[bool, Optional[str]]:
         """Add a domain, regular expression, or comment to the filter file."""
         # Sanitize
         entry = self.validator.sanitize_input(domain_or_pattern).strip()
@@ -326,6 +330,9 @@ class WhitelistManager:
             if description.startswith('#'):
                 description = description[1:].strip()
         
+        if expires is not None:
+            description = rule_expiry.join(description, expires)
+
         if is_comment:
             entry = f"# {entry}"
             is_valid, error, _ = self.validator.validate_whitelist_entry(entry)
@@ -387,7 +394,8 @@ class WhitelistManager:
         return self.write_whitelist([entry['original'] for index, entry in enumerate(current_entries) if index not in chosen])
     
     @serialized_change
-    def update_entry(self, entry_id: int, new_content: str, description: Optional[str] = None, is_comment: bool = False, domain_field: Optional[str] = None) -> Tuple[bool, Optional[str]]:
+    def update_entry(self, entry_id: int, new_content: str, description: Optional[str] = None, is_comment: bool = False, domain_field: Optional[str] = None,
+                     expires: Any = KEEP) -> Tuple[bool, Optional[str]]:
         """Validate and update an existing filter rule."""
         # Sanitize input
         new_content = self.validator.sanitize_input(new_content).strip()
@@ -403,6 +411,10 @@ class WhitelistManager:
         if entry_id < 0 or entry_id >= len(current_entries):
             return False, 'Invalid rule ID.'
         old_entry = current_entries[entry_id]['original'].strip()
+        if expires is not KEEP:
+            description = rule_expiry.join(description, expires)
+        elif current_entries[entry_id].get('expires') is not None:
+            description = rule_expiry.join(description, current_entries[entry_id]['expires'])
 
         # Skip the write when the rule has not changed.
         candidate = new_content

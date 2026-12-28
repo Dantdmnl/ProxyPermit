@@ -20,6 +20,12 @@ class WhitelistManagerTests(unittest.TestCase):
     def tearDown(self):
         self.temp_dir.cleanup()
 
+    def test_a_description_is_free_text(self):
+        for number, text in enumerate(('Printer (second floor', 'Range [z-a]', 'C++ *new*', 'x' * 250)):
+            self.assertEqual(self.manager.add_entry(f'host{number}.example', description=text), (True, None), text)
+            self.assertEqual(self.manager.read_whitelist()[-1]['description'], text)
+        self.assertFalse(self.manager.write_whitelist(['^broken[$  # Fine'])[0])
+
     def test_add_domain_writes_canonical_regex(self):
         success, error = self.manager.add_entry('example.com')
         self.assertTrue(success, error)

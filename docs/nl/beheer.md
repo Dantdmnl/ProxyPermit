@@ -377,7 +377,7 @@ toegang tot de meetwaarden, niet tot regels, logs of instellingen.
 
 | Meetwaarde | Betekenis |
 | --- | --- |
-| `proxypermit_check_ok{check="…"}` | 1 is goed, 0 vraagt aandacht: `proxy`, `disk`, `certificate`, `signins` (0 tot 15 minuten na een blokkade), en op HA-nodes `protection`, `standby` en `sync` |
+| `proxypermit_check_ok{check="…"}` | 1 is goed, 0 vraagt aandacht: `proxy`, `disk`, `certificate`, `lists`, `rules` (0 als een regel na zijn eindtijd actief blijft), `backup`, `signins` (0 tot 15 minuten na een blokkade), en op HA-nodes `protection`, `standby` en `sync` |
 | `proxypermit_tinyproxy_requests_total` | Verzoeken sinds de start van Tinyproxy |
 | `proxypermit_tinyproxy_denied_connections_total` | Verzoeken die het filter of de toegangslijst blokkeerde |
 | `proxypermit_tinyproxy_open_connections` | Verbindingen die nu open zijn |

@@ -557,7 +557,77 @@ async function checkFilterHistory(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
-// A docked log window continues on the next page as the user left it.
+// A rule with an end time: chosen when it is added, kept while it is edited, and marked in the list.
+async function checkTemporaryRule(page, base, filterPath) {
+    const original = readFileSync(filterPath, 'utf8'), stored = () => readFileSync(filterPath, 'utf8');
+    const save = async (method, action) => {
+        const answer = page.waitForResponse(response => response.request().method() === method && response.url().includes('/api/entries'));
+        await action();
+        assert.equal((await answer).status(), 200);
+    };
+    for (const [language, until, over] of [['en', /^Until /, /has ended, but/], ['nl', /^Tot /, /is afgelopen, maar/]]) {
+        writeFileSync(filterPath, '^old\\.example$  # [until 2020-01-01 10:00 UTC] Past\n');
+        await page.goto(base + '/?lang=' + language);
+        const card = name => page.locator('.rule-card').filter({ hasText: name });
+        assert.match(await card('old.example').locator('.rule-until.over').textContent(), over);
+        assert.equal(await card('old.example').locator('.rule-description').textContent(), 'Past');
+        await page.locator('#openRuleDialog').click();
+        await page.locator('#entryType').selectOption('comment');
+        assert.equal(await page.locator('#ruleExpiry').isVisible(), false);
+        await page.locator('#entryType').selectOption('domain');
+        await page.locator('#domainInput').fill('printer.example');
+        await page.locator('#descriptionInput').fill('Printer (second floor');
+        await page.locator('#autoRestart').uncheck();
+        assert.equal(await page.locator('#ruleExpiryHelp').isVisible(), false);
+        await page.locator('#submitButton:enabled').waitFor();
+        // A chosen moment without a date cannot be saved.
+        await page.locator('#ruleExpiry').selectOption('moment');
+        await page.locator('#ruleExpiryMoment').fill('');
+        assert.equal(await page.locator('#submitButton').isDisabled(), true);
+        await page.locator('#ruleExpiry').selectOption('28800');
+        assert.equal(await page.locator('#ruleExpiryMoment').isVisible(), false);
+        await save('POST', () => page.locator('#submitButton').click());
+        await card('printer.example').locator('.rule-until').waitFor();
+        assert.match(await card('printer.example').locator('.rule-until').textContent(), until);
+        const first = stored();
+        assert.match(first, /\n\^printer.*\$ {2}# \[until \d{4}-\d\d-\d\d \d\d:\d\d UTC\] Printer \(second floor\n$/);
+        // Another description leaves the end time alone; a date replaces it.
+        const edit = () => page.locator('button[onclick="editEntry(1)"]').click();
+        await edit();
+        assert.match(await page.locator('#editExpiry option:checked').textContent(), until);
+        await page.locator('#editDescription').fill('Printer');
+        await page.locator('#editAutoRestart').uncheck();
+        await save('PUT', () => page.locator('#saveEditButton').click());
+        assert.equal(stored(), first.replace('Printer (second floor', 'Printer'));
+        await page.waitForFunction(() => !document.getElementById('editModal').classList.contains('show')
+            && [...document.querySelectorAll('.rule-description')].some(item => item.textContent === 'Printer'));
+        await edit();
+        await page.locator('#editExpiry').selectOption('moment');
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'editExpiryMoment');
+        const moment = await page.evaluate(() => {
+            const date = new Date(Date.now() + 5 * 86400000), local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+            return { local: local.toISOString().slice(0, 10) + 'T09:30' };
+        });
+        await page.locator('#editExpiryMoment').fill('');
+        assert.equal(await page.locator('#saveEditButton').isDisabled(), true);
+        await page.locator('#editExpiryMoment').fill(moment.local);
+        const expected = await page.evaluate(local => new Date(local).toISOString().slice(0, 16).replace('T', ' '), moment.local);
+        await page.locator('#editAutoRestart').uncheck();
+        await save('PUT', () => page.locator('#saveEditButton').click());
+        assert.ok(stored().includes(`[until ${expected} UTC] Printer`), stored());
+        await page.waitForFunction(() => !document.getElementById('editModal').classList.contains('show'));
+        await page.locator('.rule-until', { hasText: '9:30' }).or(page.locator('.rule-until', { hasText: '09:30' })).first().waitFor();
+        await edit();
+        await page.locator('#editExpiry').selectOption('none');
+        await page.locator('#editAutoRestart').uncheck();
+        await save('PUT', () => page.locator('#saveEditButton').click());
+        assert.match(stored(), /\$ {2}# Printer\n$/);
+        await page.waitForFunction(() => !document.getElementById('editModal').classList.contains('show'));
+    }
+    writeFileSync(filterPath, original);
+    await page.goto(base + '/?lang=en');
+}
+
 async function checkRegexRule(page, base, filterPath) {
     const original = readFileSync(filterPath, 'utf8');
     writeFileSync(filterPath, '^mirror[0-9]+\\.example\\.net$  # Old\n||ads.example.com^\n');
@@ -1837,7 +1907,7 @@ async function main() {
         const part = process.env.PP_BROWSER_PART || 'all';
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings, checkSettingsGroups],
-            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkBackupSchedule],
+            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkBackupSchedule],
             [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkNodeBackup, checkHouseStyle],
         ];
         if (part !== 'console') {

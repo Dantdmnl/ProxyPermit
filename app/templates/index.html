@@ -209,6 +209,7 @@
         </div>
     </div>
 
+    {% from '_expiry.html' import expiry with context %}
     <dialog class="rule-dialog" id="ruleDialog" aria-labelledby="ruleDialogTitle">
         <form id="addEntryForm" method="post">
             <header class="rule-dialog-header">
@@ -254,6 +255,7 @@
                         <label for="descriptionInput">{{ _('Beschrijving (optioneel)') }}</label>
                         <input type="text" id="descriptionInput" maxlength="100" autocomplete="off">
                     </div>
+                    {{ expiry('ruleExpiry') }}
                     <div class="checkbox-group" id="restartGroup">
                         <input type="checkbox" id="autoRestart" checked>
                         <label for="autoRestart">{{ _('Tinyproxy na het opslaan herstarten') }}</label>
@@ -302,6 +304,7 @@
                     {{ _('📝 Documenteer waarvoor deze entry is') }}
                 </div>
             </div>
+            {{ expiry('editExpiry') }}
             <div class="form-group">
                 <div class="checkbox-group">
                     <input type="checkbox" id="editAutoRestart" checked>
@@ -366,6 +369,7 @@
     </dialog>
 
     <script id="appConfig" type="application/json">{{ app_config | tojson }}</script>
+    <script src="{{ url_for('static', filename='js/rule-expiry.js', v=app_version) }}"></script>
     <script src="{{ url_for('static', filename='js/rules.js', v=app_version) }}"></script>
     <script src="{{ url_for('static', filename='js/cluster-overview.js', v=app_version) }}" defer></script>
     <script defer src="{{ url_for('static', filename='js/manager.js', v=app_version) }}"></script>

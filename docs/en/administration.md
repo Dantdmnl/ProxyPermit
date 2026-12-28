@@ -366,7 +366,7 @@ measurements only, not to rules, logs or settings.
 
 | Measurement | Meaning |
 | --- | --- |
-| `proxypermit_check_ok{check="…"}` | 1 is good, 0 needs attention: `proxy`, `disk`, `certificate`, `signins` (0 for 15 minutes after a lockout), and on HA nodes `protection`, `standby` and `sync` |
+| `proxypermit_check_ok{check="…"}` | 1 is good, 0 needs attention: `proxy`, `disk`, `certificate`, `lists`, `rules` (0 when a rule stays active after its end time), `backup`, `signins` (0 for 15 minutes after a lockout), and on HA nodes `protection`, `standby` and `sync` |
 | `proxypermit_tinyproxy_requests_total` | Requests since Tinyproxy started |
 | `proxypermit_tinyproxy_denied_connections_total` | Requests blocked by the filter or the access list |
 | `proxypermit_tinyproxy_open_connections` | Connections that are open now |

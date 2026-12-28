@@ -154,6 +154,26 @@ shows whether the saved rules allow or block it, and which rules match.
 If you turn off the restart, the rule is saved but not yet active, and B does not receive it.
 Restart Tinyproxy in the console when you are ready.
 
+### Let a rule end by itself
+
+Does someone need a website for one day, or a supplier for one project? Choose under **Valid for** how long
+the rule stays: from one hour to 30 days, or until a date and time. The list shows the end time, and ProxyPermit
+removes the rule within a minute after it.
+
+- **Edit** keeps the end time until you choose another one. **No end time** makes the rule permanent.
+- **History** shows when a rule ended, and the audit log records it. If you restore a rule whose time is over,
+  it is removed again.
+- The end time also applies on a blocklist: after it, the destination is open again.
+- An open connection is not cut off. The proxy refuses the next request.
+- Do changes wait in **Proxy configuration**, or was a publication interrupted? Then the rule stays active
+  until that is solved. The list shows this, and [notifications](administration.md#receive-notifications) report it.
+- On HA, the node that manages the rules removes it, and the other node follows. While that node is off, the
+  rule stays active on the other one.
+
+In the filter file, an export or an import, the end time is the first part of the description, in UTC:
+`example.com # [until 2026-12-29 10:00 UTC] Installation of the printer`. Older versions of ProxyPermit
+read this as an ordinary description and do not remove the rule.
+
 ## Edit, delete and arrange rules
 
 Use the search box to find a domain, pattern or description. **Edit** updates
