@@ -193,6 +193,12 @@ def possible_rules(generated, *hosts):
     return '\n'.join(line for line in generated.split('\n') if named.search(line)) if names else ''
 
 
+def generated_domains(content):
+    """How many domains the subscribed lists have in this filter file."""
+    return sum(line.count('|') + (not line.startswith(SHAPES[TREE]))  # The start of a rule for a whole domain has a | itself.
+               for line in generated_part(content).splitlines() if not line.startswith('#'))
+
+
 def digest(names):
     return hashlib.sha256('\n'.join(f'{shape} {name}' for name, shape in sorted(names.items())).encode()).hexdigest()
 

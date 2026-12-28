@@ -129,7 +129,9 @@ This was measured with Tinyproxy 1.11.1 to 1.11.3 on a computer with 16 cores, w
 requests to 12,000 different websites, the largest list used 494 MB. A slower server needs more time per request.
 
 - **Enough memory?** ProxyPermit does not apply lists that need more memory than the server has free. The current rules then
-  stay active. On an HA pair, give both nodes the same amount of memory.
+  stay active. On an HA pair, each node checks this for itself. If only one node has enough memory, the other keeps its
+  previous rules and says so on the overview and under **Settings → High availability**. So give both nodes the same amount
+  of memory.
 - **Fewer rules than domains:** ProxyPermit leaves out subdomains that another rule already covers.
 - **The filter file** can be at most 3 MB, which can be reached earlier with long names.
 - **On an HA pair,** upgrade both nodes before you use more than 50,000 domains. An older version on node B refuses them.

@@ -117,6 +117,7 @@
             : policy.reason === 'local-writer' ? 'Node B manages the filter rules until node A returns.'
             : policy.reason === 'local-recovery' ? 'Policy synchronization paused for recovery on this node.'
             : policy.reason === 'stale-primary' ? 'Policy history does not match. Review recovery on A before synchronizing.'
+            : policy.reason === 'memory' ? 'This node does not have enough free memory for the filter lists of the other node. The previous rules stay active. Add memory, or use smaller lists.'
             : policy.certificate === 'expired' || policy.reason === 'certificate-expired'
                 ? 'The internal HA certificate has expired. Replace it on A to resume synchronization.'
             : policy.state === 'synchronized' ? 'Beleid gesynchroniseerd.' : 'Synchronisatie wacht op de andere node.';

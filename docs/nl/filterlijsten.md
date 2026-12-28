@@ -132,7 +132,9 @@ geblokkeerd. Na verzoeken aan 12.000 verschillende websites gebruikte de grootst
 tijd per verzoek nodig.
 
 - **Genoeg geheugen?** ProxyPermit past geen lijsten toe die meer geheugen nodig hebben dan de server vrij heeft. De huidige
-  regels blijven dan actief. Geef bij een HA-paar beide nodes evenveel geheugen.
+  regels blijven dan actief. Bij een HA-paar controleert elke node dit zelf. Heeft maar één node genoeg geheugen, dan houdt
+  de andere de vorige regels en meldt die dat op het overzicht en onder **Instellingen → Hoge beschikbaarheid**. Geef dus
+  beide nodes evenveel geheugen.
 - **Minder regels dan domeinen:** ProxyPermit laat subdomeinen weg die al onder een andere regel vallen.
 - **Het filterbestand** mag hooguit 3 MB zijn; met lange namen bereik je die grens eerder.
 - **Werk bij een HA-paar eerst beide nodes bij** voordat je meer dan 50.000 domeinen gebruikt. Een oudere versie op node B

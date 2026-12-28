@@ -24,7 +24,7 @@ tablet, and fencing on a real vCenter or on real physical servers.
 
 **Improved:**
 
-- Use larger filter lists, such as a list of malware and phishing with 130,000 domains. The limit can now be 150,000 instead of 50,000. ProxyPermit first checks that the server has enough free memory.
+- Use larger filter lists, such as a list of malware and phishing with 130,000 domains. The limit can now be 150,000 instead of 50,000. ProxyPermit first checks that the server has enough free memory, on an HA pair on each node.
 - Check an address much faster when a large filter list is active.
 
 **Fixed:**
