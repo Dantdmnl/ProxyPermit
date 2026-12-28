@@ -1,0 +1,24 @@
+<dialog id="blockedDialog" class="workspace-dialog blocked-dialog" aria-labelledby="blockedTitle">
+    <div class="workspace-panel">
+        <header class="workspace-dialog-header">
+            <div><h3 id="blockedTitle">{{ _('Blocked destinations') }}</h3>
+                <p>{{ _('Addresses that clients asked for and the filter refused.') }}{% if app_config.deploymentMode == 'ha' %} {{ _('Each node only knows its own traffic.') }}{% endif %}</p></div>
+            <button type="button" class="modal-close-btn" data-close-blocked aria-label="{{ _('Sluiten') }}">×</button>
+        </header>
+        <div class="workspace-dialog-body">
+            <div class="blocked-choice">
+                <label for="blockedPeriod">{{ _('Period') }}</label>
+                <select id="blockedPeriod">
+                    <option value="hour">{{ _('Last hour') }}</option>
+                    <option value="day" selected>{{ _('Last 24 hours') }}</option>
+                    <option value="week">{{ _('Last 7 days') }}</option>
+                </select>
+                <button type="button" class="button button-secondary" id="blockedRefresh">{{ _('Refresh') }}</button>
+            </div>
+            <p class="history-note" id="blockedSilent" hidden>{{ _('This proxy does not record blocked destinations now. Set LogLevel to Notice to do so. The log then names the destination, not the client that asked for it.') }}
+                {% if permissions.proxy %}<a href="/proxy">{{ _('Proxyconfiguratie') }}</a>{% endif %}</p>
+            <p id="blockedStatus" role="status"></p>
+            <ul class="blocked-list" id="blockedList" aria-labelledby="blockedTitle"></ul>
+        </div>
+    </div>
+</dialog>

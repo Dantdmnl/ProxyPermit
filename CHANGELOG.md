@@ -6,6 +6,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Added:**
 
+- See which destinations the filter blocked in the last hour, day or week, and how often. From there you make a rule for an address, also a temporary one, or see which rule or list blocks it.
 - Let a filter rule end by itself. Choose an hour, a day, a week or an exact date when you add or edit a rule. ProxyPermit removes the rule after that time, records it in the audit log and the history, and warns you when it could not do so.
 
 **Improved:**

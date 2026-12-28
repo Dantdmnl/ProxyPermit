@@ -95,13 +95,20 @@
         scheduleValidation();
     }
 
-    opener.addEventListener('click', () => {
+    let after = null;
+
+    function open(host = '', closed = null) {
         if (!requireRulesWritable()) return;
+        after = closed;
+        inputFor.domain.value = host;
         expiry.load(null);
         showType();
         dialog.showModal();
         inputFor[type.value].focus();
-    });
+    }
+    opener.addEventListener('click', () => open());
+    // A new rule for this address, from another window that opens again afterwards.
+    window.openRuleFor = open;
     protectDialogDismiss(dialog, closeButtons, () =>
         [...Object.values(inputFor), document.getElementById('descriptionInput')].some(input => input.value.trim()), () => saving);
     dialog.addEventListener('close', () => {
@@ -110,6 +117,8 @@
         sequence++;
         form.reset();
         opener.focus();
+        after?.();
+        after = null;
     });
     type.addEventListener('change', showType);
     retry.addEventListener('click', () => {

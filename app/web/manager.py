@@ -3834,6 +3834,8 @@ from .server_settings import register_server_settings
 register_server_settings(app, requires_auth, _audit_event, settings_path=lambda: console_settings.location(SESSION_STATE_FILE))
 from .filter_check import register_filter_check
 register_filter_check(app, requires_auth)
+from .blocked import register_blocked
+register_blocked(app, requires_auth)
 from .backup import register_backup
 register_backup(app, requires_auth, whitelist_manager, _audit_event,
                 accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None,

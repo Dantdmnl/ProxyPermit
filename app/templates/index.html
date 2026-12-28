@@ -156,6 +156,9 @@
                         <button type="button" id="openRuleCheck" class="button button-secondary" aria-haspopup="dialog" aria-controls="ruleCheckDialog">
                             <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> {{ _('Check an address') }}
                         </button>
+                        <button type="button" id="openBlocked" class="button button-secondary" aria-haspopup="dialog" aria-controls="blockedDialog">
+                            <svg class="icon" aria-hidden="true"><use href="#i-blocked"/></svg> {{ _('Blocked') }}
+                        </button>
                         <button type="button" id="openHistory" class="button button-secondary" aria-haspopup="dialog" aria-controls="historyDialog">
                             <svg class="icon" aria-hidden="true"><use href="#i-history"/></svg> {{ _('History') }}
                         </button>
@@ -324,6 +327,7 @@
 
     {% include "_history.html" %}
     {% include "_rule_check.html" %}
+    {% include "_blocked.html" %}
     <dialog id="importModal" class="workspace-dialog import-dialog" aria-labelledby="importTitle">
         <form id="importForm" class="modal-content workspace-panel">
             <header class="modal-header workspace-dialog-header">
@@ -378,6 +382,7 @@
     <script defer src="{{ url_for('static', filename='js/rule-difference.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/history.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-check.js', v=app_version) }}"></script>
+    <script defer src="{{ url_for('static', filename='js/blocked.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-selection.js', v=app_version) }}"></script>
     {% if management_node_role %}<script defer src="{{ url_for('static', filename='js/company-confirm.js', v=app_version) }}"></script><script defer src="{{ url_for('static', filename='js/policy-writer.js', v=app_version) }}"></script>{% endif %}
     <script defer src="{{ url_for('static', filename='js/rule-dialog.js', v=app_version) }}"></script>
