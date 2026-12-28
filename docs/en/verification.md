@@ -18,11 +18,47 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Upgrade from 1.5.0-dev.1 to 1.5.0-dev.2, also from the console | Ubuntu server, and two nodes and a witness on Proxmox | [Passed](#27-december-2026-upgrade-to-150-dev2) |
 | Shared accounts, filter lists and failover with 1.5 | Two nodes and a witness on Proxmox | [Passed](#25-december-2026-15-on-a-protected-ha-pair) |
 | Protected HA: complete setup with one command, with 1.5 | Two nodes and a new witness on Proxmox | [Passed after a correction](#25-december-2026-set-up-protected-ha-with-one-command) |
+| Protected HA: complete setup, power loss and network loss on other systems | Debian 12 and 13, Ubuntu 24.04 and 26.04 in containers | [Passed after corrections](#28-december-2026-protected-ha-on-debian-and-ubuntu) |
 | Protected HA: failure of Pacemaker | Two nodes and a witness on Proxmox | [Passed after a correction](#24-december-2026-pacemaker-stops-while-a-node-has-the-vip) |
 | Protected HA: failover, power loss, expired certificate | The same Proxmox lab | [Passed](#23-december-2026) |
 
 **Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 28 December 2026: protected HA on Debian and Ubuntu
+
+For each system, two nodes and a witness in containers got protection with `cluster_guide`, starting from a new HA pair.
+A test server answered like the Proxmox API and really stopped the container of a node, so fencing used the same agent, certificate check and token as with Proxmox.
+
+| Check | Debian 12 | Debian 13 | Ubuntu 24.04 | Ubuntu 26.04 |
+| --- | --- | --- | --- | --- |
+| Pacemaker | 2.1.5 | 3.0.0 | 2.1.6 | 3.0.1 |
+| Certificates, keys and a fencing test in both directions | Passed | Passed | Passed | Passed |
+| Activation, on both nodes together | 52 s | 49 s | 52 s | 55 s |
+| Power loss of A: B served clients after | 9.4 s | 10.9 s | 8.5 s | 9.4 s |
+| Network loss of B: A switched B off and served clients after | 14.5 s | 13.5 s | 13.3 s | 14.5 s |
+| Protected again after the node returned | Passed | Passed | Passed | Passed |
+
+**Daily use**, with one request about every 0.4 seconds to the shared address:
+
+| Check | Debian 13 | Ubuntu 26.04 |
+| --- | --- | --- |
+| Upgrade B and then A: failed requests | 0 of 677 | 0 of 670 |
+| Return the shared address to A | No failed requests | No failed requests |
+| Go back to the previous version on A | 0 of 330 | 0 of 320 |
+| Fence A, manage the rules on B, and start A again | A took over the rules in 14 s | A took over the rules in 17 s |
+
+One upgrade of B failed on Debian 13, because the test computer had reached a system limit. B went back to its previous version by
+itself while A kept serving clients. [The recovery step](protected-ha.md#after-an-interrupted-upgrade) then ended the maintenance.
+
+**Corrected:**
+
+- On Debian 13 and Ubuntu 26.04, the witness refused the request of node A, because OpenSSL 3.5 also prints the result of its own check.
+- On the same systems, activation could stop with `Activation reply uncertain`. A fencing check of Pacemaker 3 ended just between reading and saving the configuration. ProxyPermit now sends the change again, but only when the cluster certainly refused it.
+- With outgoing traffic closed in UFW, the fencing test could not reach Proxmox, because the firewall rule came only at activation. The rule is now added before the test.
+- The setup asked for the Proxmox details first and only then reported a missing package. The [guide](protected-ha.md#finish-with-one-command) now names the package for each system.
+
+All nodes ran on one computer. This does not replace a test on your own hypervisor.
 
 ## 27 December 2026: Debian and Ubuntu versions
 
@@ -77,7 +113,8 @@ Recovery from the backup of a removal stopped at first, because a folder no long
 On Debian 13 and Ubuntu 26.04, systemd then refused to start the console after several short jobs (`start-limit-hit`). The installer now removes that limit
 for the two journals of ProxyPermit; three removals and recoveries in a row passed.
 
-The containers share the Linux kernel of one computer, and both nodes of a pair ran on that computer. Protected HA was not part of these tests.
+The containers share the Linux kernel of one computer, and both nodes of a pair ran on that computer. Protected HA was tested
+[separately](#28-december-2026-protected-ha-on-debian-and-ubuntu).
 
 ## 27 December 2026: upgrade to 1.5.0-dev.2
 

@@ -51,7 +51,7 @@ storingen die het cluster moet opvangen.
 | Omgeving | Wat is gecontroleerd? |
 | --- | --- |
 | Linux- en Windows-CI | De Python-matrix gebruikt Linux met 3.10, 3.12 en 3.14 en Windows met 3.14. De root-tests draaien in een Ubuntu 24.04-container. Windows dient voor applicatie- en browsercontroles. De installer richt zich op Linux. |
-| Debian 12 en 13, Ubuntu 22.04, 24.04 en 26.04 | Installeren, bijwerken, teruggaan en verwijderen op een zelfstandige server, in [containers met systemd](verification.md#27-december-2026-versies-van-debian-en-ubuntu). Op Ubuntu 22.04 en 26.04 heb je voor een nieuwe installatie ProxyPermit 1.5 of nieuwer nodig. |
+| Debian 12 en 13, Ubuntu 22.04, 24.04 en 26.04 | Installeren, bijwerken, teruggaan en verwijderen op een zelfstandige server, in [containers met systemd](verification.md#27-december-2026-versies-van-debian-en-ubuntu). Op Ubuntu 22.04 en 26.04 heb je voor een nieuwe installatie ProxyPermit 1.5 of nieuwer nodig. Gewone en [beveiligde HA](verification.md#28-december-2026-beveiligde-ha-op-debian-en-ubuntu) in containers, behalve op Ubuntu 22.04. |
 | Ubuntu in WSL 2 en VirtualBox | Zelfstandige integratie op Ubuntu 26.04.1 in WSL 2. Installatie, koppeling, synchronisatie en gewone HA op Ubuntu 24.04 in VirtualBox. |
 | Proxmox VE met Ubuntu 24.04-VM’s | Zelfstandige en beschermde HA-proeven, waaronder een onderbroken migratie, fencing van een VM, herstel van een netwerkscheiding en het terugdraaien van een release per node. De nodes en witness deelden in deze proeven één hypervisor. |
 | KVM/libvirt met Ubuntu 24.04-VM’s | OS-beheerde beschermde HA met `fence_xvm` en `fence_virtd`. De proeven dekken fencing, VIP-eigendom en herstel na uitval van de fencer. De OS-beheerder richt dit cluster in en onderhoudt het. |

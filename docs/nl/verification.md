@@ -18,11 +18,47 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Bijwerken van 1.5.0-dev.1 naar 1.5.0-dev.2, ook vanuit de console | Ubuntu-server, en twee nodes en een witness op Proxmox | [Geslaagd](#27-december-2026-bijwerken-naar-150-dev2) |
 | Gedeelde accounts, filterlijsten en overname met 1.5 | Twee nodes en een witness op Proxmox | [Geslaagd](#25-december-2026-15-op-een-beveiligd-ha-paar) |
 | Beveiligde HA: volledige installatie met één commando, met 1.5 | Twee nodes en een nieuwe witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-beveiligde-ha-instellen-met-cluster_guide) |
+| Beveiligde HA: volledige installatie, stroomuitval en netwerkuitval op andere systemen | Debian 12 en 13, Ubuntu 24.04 en 26.04 in containers | [Geslaagd na correcties](#28-december-2026-beveiligde-ha-op-debian-en-ubuntu) |
 | Beveiligde HA: uitval van Pacemaker | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#24-december-2026-pacemaker-stopt-terwijl-een-node-het-vip-heeft) |
 | Beveiligde HA: overname, stroomuitval, verlopen certificaat | Hetzelfde Proxmox-lab | [Geslaagd](#23-december-2026) |
 
 **Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 28 december 2026: beveiligde HA op Debian en Ubuntu
+
+Per systeem kregen twee nodes en een witness in containers bescherming met `cluster_guide`, vanaf een nieuw HA-paar.
+Een testserver antwoordde zoals de Proxmox-API en stopte de container van een node echt. Fencing gebruikte dus dezelfde agent, certificaatcontrole en token als bij Proxmox.
+
+| Controle | Debian 12 | Debian 13 | Ubuntu 24.04 | Ubuntu 26.04 |
+| --- | --- | --- | --- | --- |
+| Pacemaker | 2.1.5 | 3.0.0 | 2.1.6 | 3.0.1 |
+| Certificaten, sleutels en een fencingtest in beide richtingen | Geslaagd | Geslaagd | Geslaagd | Geslaagd |
+| Activeren, op beide nodes samen | 52 s | 49 s | 52 s | 55 s |
+| Stroomuitval van A: B bediende clients na | 9,4 s | 10,9 s | 8,5 s | 9,4 s |
+| Netwerkuitval van B: A schakelde B uit en bediende clients na | 14,5 s | 13,5 s | 13,3 s | 14,5 s |
+| Weer beveiligd nadat de node terug was | Geslaagd | Geslaagd | Geslaagd | Geslaagd |
+
+**Dagelijks gebruik**, met ongeveer elke 0,4 seconde een verzoek aan het gedeelde adres:
+
+| Controle | Debian 13 | Ubuntu 26.04 |
+| --- | --- | --- |
+| B en daarna A bijwerken: mislukte verzoeken | 0 van 677 | 0 van 670 |
+| Het gedeelde adres terug naar A | Geen mislukte verzoeken | Geen mislukte verzoeken |
+| Op A teruggaan naar de vorige versie | 0 van 330 | 0 van 320 |
+| A uitschakelen, de regels op B beheren en A weer starten | A nam de regels over in 14 s | A nam de regels over in 17 s |
+
+Eén keer mislukte het bijwerken van B op Debian 13, omdat de testcomputer een systeemlimiet had bereikt. B ging vanzelf terug naar de vorige
+versie, terwijl A clients bleef bedienen. Met [de herstelstap](beveiligde-ha.md#na-een-onderbroken-upgrade) was het onderhoud daarna klaar.
+
+**Verbeterd:**
+
+- Op Debian 13 en Ubuntu 26.04 weigerde de witness de aanvraag van node A, omdat OpenSSL 3.5 ook de uitslag van zijn eigen controle toont.
+- Op dezelfde systemen kon het activeren stoppen met `Activation reply uncertain`. Een fencing-controle van Pacemaker 3 was dan net klaar tussen het lezen en opslaan van de configuratie. ProxyPermit verstuurt de wijziging nu opnieuw, maar alleen als het cluster die zeker heeft geweigerd.
+- Met uitgaand verkeer dicht in UFW kon de fencingtest Proxmox niet bereiken, omdat de firewallregel pas bij het activeren kwam. De regel komt er nu vóór de test.
+- De installatie vroeg eerst de gegevens van Proxmox en meldde pas daarna dat er een pakket ontbrak. De [handleiding](beveiligde-ha.md#de-installatie-afronden) noemt nu het pakket per systeem.
+
+Alle nodes draaiden op één computer. Dit vervangt geen test op je eigen hypervisor.
 
 ## 27 december 2026: versies van Debian en Ubuntu
 
@@ -77,7 +113,8 @@ Herstellen vanuit de back-up van een verwijdering stopte eerst, omdat een map ni
 Op Debian 13 en Ubuntu 26.04 weigerde systemd daarna de console te starten na een aantal korte taken (`start-limit-hit`). De installer haalt die limiet nu weg
 voor de twee journals van ProxyPermit; drie keer achter elkaar verwijderen en herstellen slaagde.
 
-De containers delen de Linux-kernel van één computer, en beide nodes van een paar draaiden op die computer. Beveiligde HA hoorde niet bij deze tests.
+De containers delen de Linux-kernel van één computer, en beide nodes van een paar draaiden op die computer. Beveiligde HA is
+[apart getest](#28-december-2026-beveiligde-ha-op-debian-en-ubuntu).
 
 ## 27 december 2026: bijwerken naar 1.5.0-dev.2
 
