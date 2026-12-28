@@ -3,6 +3,7 @@
 A refresh never changes the proxy by itself. It stores a candidate, and only a
 version that passed the checks or that a person accepted counts as accepted.
 """
+import http.client
 import json
 import re
 import secrets
@@ -13,7 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import filter_lists as lists
-from .connection import explain
+from .connection import FAILURES, explain, receive
 from .files import file_lock
 from .tinyproxy import atomic_write
 from .update_check import HttpsOnly, SourceError
@@ -117,22 +118,16 @@ def download(source, version, etag='', modified='', opener=None):
         headers['If-None-Match'] = etag
     if modified:
         headers['If-Modified-Since'] = modified
-    deadline, body, size = time.monotonic() + FETCH_SECONDS, [], 0
     try:
         opener = opener or urllib.request.build_opener(HttpsOnly).open
         with opener(urllib.request.Request(source, headers=headers), timeout=10) as response:
-            while True:
-                part = response.read(65536)
-                if not part:
-                    break
-                size += len(part)
-                if size > lists.MAX_BYTES:
-                    raise ListError('The list is larger than 16 MB.')
-                if time.monotonic() > deadline:
-                    raise ListError('The server took too long to send the list.')
-                body.append(part)
+            try:
+                body = receive(response, lists.MAX_BYTES, FETCH_SECONDS)
+            except TimeoutError:
+                raise ListError('The server took too long to send the list.') from None
+            except http.client.IncompleteRead:
+                raise ListError('The list was not received completely.') from None
             etag, modified = (response.headers.get(key, '') for key in ('ETag', 'Last-Modified'))
-            length = response.headers.get('Content-Length', '')
     except urllib.error.HTTPError as error:
         error.close()
         if error.code == 304:
@@ -141,13 +136,13 @@ def download(source, version, etag='', modified='', opener=None):
                         else 'The server answered with an error. ProxyPermit tries again later.') from None
     except SourceError:
         raise ListError('The server redirected to an address without HTTPS.') from None
-    except (OSError, ValueError) as error:
+    except FAILURES as error:
         if isinstance(error, ListError):
             raise
         raise ListError(explain(error, 'The server could not be reached. Check the address, DNS and the certificate.')) from None
-    if length.isdigit() and int(length) != size:
-        raise ListError('The list was not received completely.')
-    text = b''.join(body).decode('utf-8', errors='replace')
+    if len(body) > lists.MAX_BYTES:
+        raise ListError('The list is larger than 16 MB.')
+    text = body.decode('utf-8', errors='replace')
     if re.match(r'\s*<(?:!doctype|html|\?xml)', text, re.IGNORECASE):
         raise ListError('This address shows a web page, not a list. Use the address of the raw text file.')
     return dict(text=text, etag=etag if len(etag) <= 256 and etag.isprintable() else '',

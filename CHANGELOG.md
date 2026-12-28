@@ -4,6 +4,14 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+**Fixed:**
+
+- Send each email once. When a webhook gave an answer that is not HTTP, or the check took longer than two minutes, the same email could arrive every minute.
+- Keep sending to the other recipients when the mail server refuses one address. They got the same email several times, and newer messages waited for hours.
+- Keep refreshing the other filter lists when the server of one list gives a broken answer. That list stopped every refresh after it.
+- Stop a download from a server that keeps sending very slowly. The limit of 30 seconds for a filter list started again with every byte.
+- Explain an answer that is not HTTP when you set up company sign-in, a webhook or a WebDAV backup. The console showed a general error.
+
 ## [1.5.0-dev.3] - 2026-12-28
 
 This third test version of 1.5 installs on every supported system: Debian 12 and 13, and Ubuntu 22.04, 24.04 and 26.04.

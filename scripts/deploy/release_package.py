@@ -5,6 +5,7 @@ machine. The installed release carries the matching public keys, so a changed
 download, release page or CI system cannot provide an accepted update.
 """
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -17,6 +18,8 @@ import tempfile
 import urllib.request
 from urllib.parse import urlsplit
 
+from app.core.connection import receive
+
 NAMESPACE = 'proxypermit-release'
 PRINCIPAL = 'release'
 SIGNERS = Path('deploy/release-signers')
@@ -24,6 +27,7 @@ MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_SIGNATURE = 16 * 1024
 MAX_MEMBER = 8 * 1024 * 1024
 MAX_CONTENT = 64 * 1024 * 1024
+DOWNLOAD_SECONDS = 900  # Also enough on a slow connection.
 SIGNER = re.compile(r'release namespaces="proxypermit-release" '
                     r'(ssh-ed25519|sk-ssh-ed25519@openssh\.com) ([A-Za-z0-9+/]{60,200}={0,2})(?: [\x20-\x7e]{0,120})?')
 
@@ -134,8 +138,13 @@ def download(url, limit, current):
     if urlsplit(url).scheme != 'https':
         raise PackageError('The release source offered an unsafe address.')
     request = urllib.request.Request(url, headers={'User-Agent': f'ProxyPermit/{current} update'})
-    with urllib.request.build_opener(HttpsOnly).open(request, timeout=30) as response:
-        data = response.read(limit + 1)
+    try:
+        with urllib.request.build_opener(HttpsOnly).open(request, timeout=30) as response:
+            data = receive(response, limit, DOWNLOAD_SECONDS)
+    except ConnectionError:
+        raise
+    except http.client.HTTPException:
+        raise ConnectionError('The release was not received completely.') from None
     if len(data) > limit:
         raise PackageError('The release download is too large.')
     return data

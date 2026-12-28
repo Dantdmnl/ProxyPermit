@@ -204,7 +204,7 @@ def run(now=None, observed=None, senders=None):
         notifications.queue(state, items, channels, now)
         if items:
             atomic_write(base / STATE, json.dumps(state))  # A crash during delivery must not lose the message.
-        notifications.deliver(state, settings, now, senders)
+        notifications.deliver(state, settings, now, senders, save=lambda: atomic_write(base / STATE, json.dumps(state)))
         state['checked'] = int(now)
         atomic_write(base / STATE, json.dumps(state))
     for channel, result in state.get('delivery', {}).items():
