@@ -195,8 +195,8 @@ If B does not respond within ten minutes, both keys are refused. Then [pair the 
 
 ??? note "Do you use your own nginx in front of port 8443?"
 
-    Before you start, also allow `/internal/ha/credential-commit` and `/internal/ha/handback`, next to `enroll` and
-    `policy`. Keep the restriction to the address of the other node and deny every other path. Test with
+    Before you start, also allow `/internal/ha/credential-commit`, `/internal/ha/handback` and `/internal/ha/accounts`, next to
+    `enroll` and `policy`. Keep the restriction to the address of the other node and deny every other path. Test with
     `sudo nginx -t` and reload nginx. See `deploy/nginx/proxypermit-ha.conf.example`.
 
 ## Renewing the internal HA certificate

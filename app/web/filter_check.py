@@ -3,7 +3,7 @@ import ipaddress
 
 from flask import Blueprint, jsonify, request
 
-from ..core.filter_lists import generated_part, own_part
+from ..core.filter_lists import generated_part, own_part, possible_rules
 from ..core.native_filter import matching_lines
 from ..core.tinyproxy import ConfigError, parse, summary
 from ..core.validators import WhitelistValidator
@@ -60,7 +60,7 @@ def register_filter_check(app, requires_auth):
             filters = app.extensions['ha_policy_tools']['filter_store'](config)[0]
             content = filters.read()['content']
             found, more = matching_lines(own_part(content), mode['filterType'].lower(), host, case_sensitive=sensitive)
-            listed = bool(matching_lines(generated_part(content), mode['filterType'].lower(), host, case_sensitive=sensitive, limit=1)[0])
+            listed = bool(matching_lines(possible_rules(generated_part(content), host), mode['filterType'].lower(), host, case_sensitive=sensitive, limit=1)[0])
         except ConfigError as error:
             return jsonify(error=str(error)), 409
         except (OSError, ValueError, TimeoutError):

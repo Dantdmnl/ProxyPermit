@@ -46,8 +46,8 @@
                     <select name="night" aria-describedby="listNightHelp"><option value="true">{{ _('At night, between 1:00 and 5:00') }}</option><option value="false">{{ _('At any time') }}</option></select></label>
                 <p id="listNightHelp">{{ _('New rules can restart Tinyproxy, which ends open connections. The time zone of the server applies. A version that you accept yourself is used immediately.') }}</p>
                 <label>{{ _('Most domains from all lists together') }}
-                    <input name="limit" type="number" min="1000" max="50000" step="1000" required aria-describedby="listLimitHelp"></label>
-                <p id="listLimitHelp">{{ _('Above the limit, nothing changes and the current rules stay active. Every domain makes each request a little slower and uses memory in Tinyproxy.') }}</p>
+                    <input name="limit" type="number" min="1000" max="150000" step="1000" required aria-describedby="listLimitHelp"></label>
+                <p id="listLimitHelp">{{ _('Above the limit, nothing changes and the current rules stay active. Every domain makes each request a little slower and uses memory in Tinyproxy. 100,000 domains need about 400 MB.') }}</p>
                 <button type="submit" class="button button-secondary">{{ _('Opslaan') }}</button>
             </form></details>
         {% endif %}

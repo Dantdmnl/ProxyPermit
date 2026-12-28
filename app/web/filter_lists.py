@@ -12,7 +12,7 @@ from .._version import __version__
 from ..core import filter_lists as lists
 from ..core.filter_sources import FilterSources, ListError, clean_exclusion, clean_source, new_identifier
 from ..core.files import LockTimeout, file_lock
-from ..core.native_filter import validate_filter
+from ..core.native_filter import MAX_FILTER, validate_filter
 from ..core.tinyproxy import ConfigError, PolicyCompletionError, TinyproxyConfigStore, atomic_write, summary
 from . import proxy
 
@@ -122,10 +122,12 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
             result = dict(changed=updated != content, count=len(names), mode=mode, notes=notes)
             if not result['changed']:
                 return dict(result, problem=problem)
+            if not problem and not lists.fits_memory(len(names), sources.state()['applied'].get('count') or 0):
+                raise ListError('This server does not have enough free memory for this many domains. Turn a list off, choose a smaller one or add memory.')
             checks = validate_filter(updated, 'ere') if not problem else dict(valid=True)
             if not checks['valid']:
                 raise ListError('The lists and your own rules together are too large for Tinyproxy. Turn a list off or choose a smaller one.'
-                                if len(updated.encode('utf-8')) > 1024 * 1024 else checks['errors'][0])
+                                if len(updated.encode('utf-8')) > MAX_FILTER else checks['errors'][0])
             if proxy.activation_supported():
                 store_, tools = proxy.config_store(), app.extensions['ha_policy_tools']
                 config = store_.path.read_text(encoding='utf-8-sig')

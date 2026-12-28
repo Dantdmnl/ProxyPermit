@@ -4,8 +4,15 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+**Improved:**
+
+- Use larger filter lists, such as a list of malware and phishing with 130,000 domains. The limit can now be 150,000 instead of 50,000. ProxyPermit first checks that the server has enough free memory.
+- Check an address much faster when a large filter list is active.
+
 **Fixed:**
 
+- Block the domain itself when a filter list writes it as `*.example.com`, as the "Wildcard Asterisk" lists of HaGeZi do. ProxyPermit blocked only its subdomains, so malicious domains stayed open. After the update, the new version of such a list waits for your approval.
+- Synchronize accounts, and return a large filter to node A, when your own nginx is in front of the HA port. The example configuration did not allow this.
 - Send each email once. When a webhook gave an answer that is not HTTP, or the check took longer than two minutes, the same email could arrive every minute.
 - Keep sending to the other recipients when the mail server refuses one address. They got the same email several times, and newer messages waited for hours.
 - Keep refreshing the other filter lists when the server of one list gives a broken answer. That list stopped every refresh after it.

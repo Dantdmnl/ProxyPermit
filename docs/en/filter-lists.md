@@ -14,6 +14,7 @@ under **History**.
 | Keep a website reachable that a list blocks | [Exclude a domain](#exclude-a-domain) |
 | Know why a change is not active | [What protects you](#what-protects-you) |
 | Undo a bad update of a list | [Return to an earlier version](#return-to-an-earlier-version) |
+| Block malware and phishing | [Which lists can I use?](#block-malware-and-phishing) |
 | Use a very large list | [How large can a list be?](#how-large-can-a-list-be) |
 
 ![Filter lists with their status, and the exclusions](../assets/en/filter-lists.png){ loading=lazy width="1360" height="1078" }
@@ -39,7 +40,7 @@ You need the role of system administrator.
 
 ProxyPermit reads three kinds of lists. It skips every line that it cannot use and shows how many.
 
-- **Domains:** `ads.example.com`
+- **Domains:** `ads.example.com`, or `*.ads.example.com`. When blocking, the star also covers `ads.example.com` itself.
 - **Hosts file:** `0.0.0.0 ads.example.com`
 - **Adblock:** `||ads.example.com^`, and `@@||good.example.com^` as an exception
 
@@ -52,7 +53,7 @@ Only domain names are used, never expressions, paths or other instructions from 
 | The download fails, is empty, is a web page or is larger than 16 MB | The last good version stays active, and ProxyPermit tries again |
 | More than 25 percent of a list changes (and more than 10 domains) | The new version waits until you have looked at it |
 | A list that allows gets new domains | The new version waits, unless you chose **Use small changes without asking** |
-| All lists together have more domains than the limit | Nothing changes |
+| All lists together have more domains than the limit, or need more memory than the server has free | Nothing changes |
 | Tinyproxy does not start with the new rules | The previous rules return automatically |
 | You have a saved draft of the configuration or rules | The lists wait until you publish or discard the draft |
 | Someone tries to change the filter mode while lists are active | The change is refused, because every rule would get the opposite meaning |
@@ -92,29 +93,46 @@ The audit log records every new version, decision and change of the settings.
 Manage the lists on node A. Node B gets the same rules with the shared policy and downloads nothing itself. While B manages
 the rules because A is off, the lists stay as they are.
 
+## Block malware and phishing
+
+A list of malicious domains stops a computer that already has malware from reaching its server, and stops people who follow
+a phishing link. Such a list changes every day, so let ProxyPermit refresh it daily or more often.
+
+These lists were tried on 28 December 2026:
+
+| List | Domains | Fits |
+| --- | ---: | --- |
+| [URLhaus filter](https://gitlab.com/malware-filter/urlhaus-filter), websites that spread malware now | 700 | Yes |
+| [HaGeZi Fake](https://github.com/hagezi/dns-blocklists#fake), fake shops and scams | 9,700 | Yes |
+| [HaGeZi Threat Intelligence Feeds Mini](https://github.com/hagezi/dns-blocklists#tifmini), malware, phishing and scams | 130,500 | With the limit at 150,000 and 700 MB of free memory |
+| HaGeZi Threat Intelligence Feeds Medium or Full | 260,000 to 870,000 | No. Use a DNS filter in front of the proxy |
+
+- **Choose the format "Wildcard Domains" or "Adblock"** on the page of HaGeZi. "Wildcard Asterisk" works as well.
+- **Addresses change.** HaGeZi reorganized its folders, and abuse.ch has offered URLhaus and ThreatFox only with a personal
+  key since October 2026. The last good version of a list then stays active, and a
+  [notification](administration.md#receive-notifications) tells you that it could not be refreshed for a day.
+- **A list never knows everything.** Keep your other protection, and use an allowlist where you know which websites are needed.
+
 ## How large can a list be?
 
 Every domain uses memory in Tinyproxy and makes each request a little slower. The standard limit is 20,000 domains for all
-lists together. You can set it from 1,000 to 50,000 under **Options**. The filter file can be at most 1 MB, which can be
-reached earlier with long names.
+lists together. You can set it from 1,000 to 150,000 under **Options**.
 
-These measurements are from Tinyproxy 1.11.3 on a computer with 16 cores, with a website that matches no rule. ProxyPermit
-uses grouped rules.
+| List | Rules | Time per request | Memory of Tinyproxy | Start time |
+| --- | ---: | ---: | ---: | ---: |
+| HaGeZi Fake | 9,675 | 1 ms | 46 MB | 0.1 s |
+| StevenBlack, 86,047 domains | 46,942 | 4 ms | 156 MB | 0.4 s |
+| HaGeZi Light | 101,095 | 5 ms | 390 MB | 0.5 s |
+| HaGeZi Threat Intelligence Feeds Mini | 130,537 | 7 ms | 480 MB | 0.8 s |
 
-| Domains | Rule layout | Extra time per request | Memory (RSS) | Start time |
-| ---: | --- | ---: | ---: | ---: |
-| 1,000 | one per line | ≈ 0.5 ms | 13 MB | 0.05 s |
-| 10,000 | one per line | ≈ 6 ms | 105 MB | 0.2 s |
-| 50,000 | one per line | ≈ 32 ms | 516 MB | 0.9 s |
-| 100,000 | one per line | ≈ 56 ms | 1,029 MB | 1.4 s |
-| 10,000 | grouped, ≤ 500 bytes per line | < 1 ms | 63 MB | 0.1 s |
-| 50,000 | grouped, ≤ 500 bytes per line | ≈ 1 ms | 304 MB | 0.4 s |
-| 100,000 | grouped, ≤ 500 bytes per line | ≈ 3 ms | 603 MB | 0.6 s |
+This was measured with Tinyproxy 1.11.1 to 1.11.3 on a computer with 16 cores, with a website that no rule blocks. After
+requests to 12,000 different websites, the largest list used 494 MB. A slower server needs more time per request.
 
-Popular lists are often larger: on 28 December 2026, the list of StevenBlack had about 86,000 domains, and those of HaGeZi
-ran from about 100,000 to more than 300,000. ProxyPermit leaves out subdomains that another rule already covers, so the
-list of StevenBlack became about 47,000 rules and fits when you set the limit to 50,000. For a larger list, put a DNS filter
-in front of the proxy.
+- **Enough memory?** ProxyPermit does not apply lists that need more memory than the server has free. The current rules then
+  stay active. On an HA pair, give both nodes the same amount of memory.
+- **Fewer rules than domains:** ProxyPermit leaves out subdomains that another rule already covers.
+- **The filter file** can be at most 3 MB, which can be reached earlier with long names.
+- **On an HA pair,** upgrade both nodes before you use more than 50,000 domains. An older version on node B refuses them.
 
 ## Squid as an optional engine
 

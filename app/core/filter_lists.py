@@ -14,7 +14,9 @@ MAX_BYTES = 16 * 1024 * 1024
 MAX_LINE = 2048
 # Tinyproxy reads lines of at most 510 bytes.
 RULE_BYTES = 500
-DEFAULT_LIMIT, HIGHEST_LIMIT = 20000, 50000
+DEFAULT_LIMIT, HIGHEST_LIMIT = 20000, 150000
+# Tinyproxy uses about 4 KB per domain. This leaves room for the growth of its regular expressions while it runs.
+MEMORY_PER_DOMAIN, MEMORY_SPARE = 5 * 1024, 64 * 1024 * 1024
 KINDS = ('allow', 'block')
 # How a name applies: the domain with everything below it, only this host, or only what is below it.
 TREE, EXACT, BELOW = 'tree', 'exact', 'below'
@@ -39,11 +41,12 @@ def host_name(text):
     return text if len(text) <= 253 and NAME.fullmatch(text) and text not in LOCAL else None
 
 
-def parse(content, subdomains=True):
+def parse(content, subdomains=True, wildcard=BELOW):
     """Names in a list, the exceptions it makes itself, and the number of lines that were skipped.
 
     Understands plain names, hosts files and the ||name^ form of Adblock syntax.
     Paths, options, cosmetic rules and expressions cannot be translated safely.
+    ``wildcard`` is the meaning of *.name in a plain list, where projects do not agree about it.
     """
     names, exceptions, skipped = {}, set(), 0
 
@@ -76,13 +79,13 @@ def parse(content, subdomains=True):
             skipped += 1
             continue
         for field in fields:
-            wildcard = field.startswith('*.')
-            name = host_name(field[2:] if wildcard else field)
+            starred = field.startswith('*.')
+            name = host_name(field[2:] if starred else field)
             if name is None:
                 # A hosts file names the computer itself; that is not worth reporting.
                 skipped += field.lower() not in ('localhost', 'local', 'broadcasthost', '0.0.0.0') and not field.startswith('ip6-')
             else:
-                add(name, BELOW if wildcard else plain)
+                add(name, wildcard if starred else plain)
     return names, exceptions, skipped
 
 
@@ -182,8 +185,28 @@ def covering(names, host):
     return next(((parent, names[parent]) for parent in parents(host) if names.get(parent) in (TREE, BELOW)), None)
 
 
+def possible_rules(generated, host):
+    """The generated rules that can apply to this host. Comparing only those saves seconds with a large list."""
+    host = host.lower()
+    names = '|'.join(re.escape(name.replace('.', r'\.')) for name in (host, *parents(host)) if '.' in name)
+    named = re.compile(rf'[(|](?:{names})[|)]')
+    return '\n'.join(line for line in generated.split('\n') if named.search(line)) if names else ''
+
+
 def digest(names):
     return hashlib.sha256('\n'.join(f'{shape} {name}' for name, shape in sorted(names.items())).encode()).hexdigest()
+
+
+def fits_memory(domains, before=0, source='/proc/meminfo'):
+    """Whether this server has memory for these domains next to what it uses now. Unknown counts as yes."""
+    if domains <= before:
+        return True
+    try:
+        with open(source, encoding='ascii') as handle:
+            available = next(int(line.split()[1]) * 1024 for line in handle if line.startswith('MemAvailable:'))
+    except (OSError, ValueError, IndexError, StopIteration):
+        return True
+    return (domains - before) * MEMORY_PER_DOMAIN + MEMORY_SPARE <= available
 
 
 def changes(before, after):
