@@ -4,6 +4,19 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+## [1.5.0-dev.4] - 2026-12-28
+
+This fourth test version of 1.5 helps with daily work: see what the filter blocks, allow a website for a limited time, and use
+much larger lists against malware and phishing.
+
+**To try it:** a console with 1.5.0-dev.2 or dev.3 offers this version under **Settings → Updates**. From
+1.4.4, use the installer on a test server. On an HA pair, upgrade both nodes, one at a time. If you upgrade a
+protected cluster from 1.5.0-dev.2 or older, also run the command under
+[Try fencing again sooner](https://github.com/Dantdmnl/ProxyPermit/blob/v1.5.0-dev.4/docs/en/protected-ha.md#try-fencing-again-sooner) once.
+
+**Not tested:** Microsoft Entra ID and NPS, Teams, Slack and Discord, Splunk and Microsoft Sentinel, a physical phone or
+tablet, and fencing on a real vCenter or on real physical servers.
+
 **Added:**
 
 - See which destinations the filter blocked in the last hour, day or week, and how often. From there you make a rule for an address, also a temporary one, or see which rule or list blocks it.
