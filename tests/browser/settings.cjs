@@ -180,6 +180,15 @@ async function captureFeatures(page, base, locale) {
     await page.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
     await page.waitForTimeout(400);
     await shot(page.locator('#filter-rules'), 'select-rules.png');
+    const shownRules = await (await page.request.get(base + '/api/entries')).json(), today = Date.UTC(2026, 11, 14) / 86400000;
+    const unused = shownRules.entries.filter(entry => !['comment', 'empty'].includes(entry.type)).slice(0, 3)
+        .map((entry, index) => ({ id: entry.id, seen: today - 60, used: index ? today - 48 + index : null, days: 41 - index }));
+    await answer('/api/filter/usage', { rules: unused, revision: shownRules.revision, mode: 'allowlist', obstacle: null, counted: 60 });
+    await page.locator('#openUnused').click();
+    await page.locator('#unusedList li').first().waitFor();
+    await page.evaluate(() => document.activeElement.blur());
+    await shot(page.locator('#unusedDialog'), 'unused-rules.png');
+    await page.keyboard.press('Escape');
     await page.locator('#openSelection').click();
     const difference = (added, removed) => ({ added, removed, reordered: false, addedCount: added.length, removedCount: removed.length });
     const portal = line('*.example.net', nl ? 'Leveranciersportaal' : 'Supplier portal');
@@ -637,6 +646,85 @@ async function checkBlocked(page, base, filterPath) {
         assert.equal(await dialog.evaluate(element => element.open), false);
     }
     await page.unroute('**/api/filter/blocked?*');
+    writeFileSync(filterPath, original);
+    await page.goto(base + '/?lang=en');
+}
+
+// Rules that nothing used: found per number of days with traffic, and removed through the ordinary selection.
+async function checkUnused(page, base, filterPath) {
+    const original = readFileSync(filterPath, 'utf8'), rule = name => `^${name}\\.example\\.org$`, day = Date.UTC(2026, 10, 3) / 86400000;
+    let answer, status = 200;
+    await page.route('**/api/filter/usage', async route => {
+        const { revision } = await (await page.request.get(base + '/api/entries')).json();
+        return route.fulfill({ status, json: { rules: [], revision, mode: 'allowlist', obstacle: null, counted: 40, ...answer } });
+    });
+    const use = (id, days, used = null) => ({ id, days, seen: day, used });
+    const rows = page.locator('#unusedList li'), text = page.locator('#unusedStatus'), note = page.locator('#unusedNote'), select = page.locator('#unusedSelect');
+    for (const [language, words] of [['en', { never: 'Old supplier · Not used since 3 Nov 2026', last: 'Last used on 5 Nov 2026', two: 'Select these 2 rules', one: 'Select this rule', chosen: '2 selected', short: /has counted 40 days/, all: 'Every rule was used in this period.', connect: /With LogLevel Connect/, notice: /Set LogLevel to Notice/, changed: /The rules have changed/ }],
+        ['nl', { never: 'Old supplier · Niet gebruikt sinds 3 nov 2026', last: 'Laatst gebruikt op 5 nov 2026', two: 'Deze 2 regels selecteren', one: 'Deze regel selecteren', chosen: '2 geselecteerd', short: /verkeer: 40\./, all: 'Alle regels zijn in deze periode gebruikt.', connect: /Met LogLevel Connect/, notice: /Zet LogLevel op Notice/, changed: /De regels zijn gewijzigd/ }]]) {
+        writeFileSync(filterPath, [rule('old') + '  # Old supplier', rule('mail'), rule('files'), rule('fair')].join('\n') + '\n');
+        await page.goto(base + '/?lang=' + language);
+        await page.locator('.rule-card').nth(3).waitFor();
+        answer = { rules: [use(0, 35), use(1, 0, day + 39), use(2, 31, day + 2), use(3, 8, day + 30)] };
+        await page.locator('#openSelection').click();
+        await page.locator('#openUnused').click();
+        await rows.nth(1).waitFor();
+        assert.deepEqual(await rows.locator('code').allTextContents(), ['old.example.org', 'files.example.org']);
+        assert.deepEqual(await rows.locator('.history-meta').allTextContents(), [words.never, words.last]);
+        assert.equal(await select.textContent(), words.two);
+        await page.locator('#unusedPeriod').selectOption('90');
+        assert.match(await text.textContent(), words.short);
+        assert.equal(await select.isVisible(), false);
+        await page.locator('#unusedPeriod').selectOption('7');
+        assert.equal(await rows.count(), 3);
+        for (const [theme, width] of [['light', 1440], ['dark', 390], ['light', 320]]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            const outside = await page.locator('#unusedDialog').evaluate(dialog => {
+                const { left, right } = dialog.getBoundingClientRect();
+                return [...dialog.querySelectorAll('button, select, code, p')].filter(item => item.offsetParent)
+                    .filter(item => item.getBoundingClientRect().left < left || item.getBoundingClientRect().right > right).map(item => item.id || item.className);
+            });
+            assert.deepEqual(outside, [], `unused rules at ${width}`);
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.locator('#unusedPeriod').selectOption('30');
+        // The found rules become an ordinary selection; nothing is removed without its confirmation.
+        await select.focus();
+        await page.keyboard.press('Enter');
+        await page.locator('#unusedDialog').waitFor({ state: 'hidden' });
+        assert.deepEqual(await page.locator('.rule-select').evaluateAll(items => items.map(item => item.checked)), [true, false, true, false]);
+        assert.equal(await page.locator('#selectionCount').textContent(), words.chosen);
+        await page.locator('#selectionRemove').click();
+        const sent = page.waitForResponse('**/api/entries/remove');
+        await page.locator('#confirmOk').click();
+        assert.equal((await sent).status(), 200);
+        assert.deepEqual(readFileSync(filterPath, 'utf8').trim().split(/\r?\n/), ['mail', 'fair'].map(rule));
+        await page.waitForFunction(() => document.querySelectorAll('.rule-card').length === 2 && !document.querySelector('.rule-select'));
+
+        await page.locator('#openSelection').click();
+        for (const [reply, element, expected] of [[{ rules: [use(0, 0, day), use(1, 0, day)] }, text, words.all], [{ obstacle: 'silent', counted: 0 }, note, words.connect],
+            [{ obstacle: 'silent', mode: 'blocklist', counted: 0 }, note, words.notice], [{ rules: [use(0, 99)], revision: 'other' }, text, words.changed]]) {
+            answer = reply;
+            await page.locator('#openUnused').click();
+            await page.waitForFunction(([id, source]) => new RegExp(source).test(document.getElementById(id).textContent),
+                [await element.getAttribute('id'), expected.source || expected.replace('.', '\\.')]);
+            assert.equal(await select.isVisible(), false);
+            assert.equal(await note.isVisible(), element === note);
+            await page.keyboard.press('Escape');
+        }
+        answer = { rules: [use(0, 50)] };
+        await page.locator('#openUnused').click();
+        await rows.first().waitFor();
+        assert.equal(await select.textContent(), words.one);
+        [answer, status] = [{ error: 'The filter rules could not be read.' }, 503];
+        await page.keyboard.press('Escape');
+        await page.locator('#openUnused').click();
+        await page.locator('#unusedStatus', { hasText: /could not be read|konden niet worden gelezen/ }).waitFor();
+        status = 200;
+        await page.keyboard.press('Escape');
+    }
+    await page.unroute('**/api/filter/usage');
     writeFileSync(filterPath, original);
     await page.goto(base + '/?lang=en');
 }
@@ -1992,7 +2080,7 @@ async function main() {
         const part = process.env.PP_BROWSER_PART || 'all';
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings, checkSettingsGroups],
-            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkBlocked, checkBackupSchedule],
+            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkBlocked, checkUnused, checkBackupSchedule],
             [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkNodeBackup, checkHouseStyle],
         ];
         if (part !== 'console') {
@@ -2040,7 +2128,10 @@ async function main() {
         await page.locator('.shell-nav a[aria-current=location]').waitFor();
         assert.equal(await rulesLink.getAttribute('aria-current'), 'location');
         assert.equal(new URL(page.url()).hash, '#filter-rules');
+        // The page scrolls smoothly to the rules; a click during that movement can miss the button on a busy computer.
+        await page.waitForFunction(() => new Promise(done => { const before = scrollY; setTimeout(() => done(scrollY === before), 200); }));
         await page.getByRole('button', { name: 'New rule' }).click();
+        await page.locator('#ruleDialog[open]').waitFor();
         const bounds = await page.locator('#ruleDialog').boundingBox();
         assert.ok(Math.abs(bounds.x + bounds.width / 2 - 720) < 4, JSON.stringify(bounds));
         assert.ok(Math.abs(bounds.y + bounds.height / 2 - 450) < 4, JSON.stringify(bounds));

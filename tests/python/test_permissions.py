@@ -168,7 +168,7 @@ class PermissionTests(unittest.TestCase):
         self.assertFalse(client.get('/api/entries').json['canEditRules'])
         self.assertEqual(client.get('/api/logs').status_code, 200)
         self.assertEqual(client.get('/api/auth/me').json['role'], 'monitor')
-        for path in ('/api/proxy/config', '/api/proxy/filter', '/api/settings/ha/network', '/api/export', '/api/export?format=raw'):
+        for path in ('/api/proxy/config', '/api/proxy/filter', '/api/filter/usage', '/api/settings/ha/network', '/api/export', '/api/export?format=raw'):
             self.assertEqual(client.get(path).status_code, 403, path)
         requests = [('POST', '/api/entries'), ('PUT', '/api/entries/0'), ('DELETE', '/api/entries/0'),
                     ('POST', '/api/entries/reorder'), ('POST', '/api/import'), ('POST', '/api/service/restart'),
@@ -187,6 +187,7 @@ class PermissionTests(unittest.TestCase):
 
     def test_manager_saves_config_but_cannot_manage_ha_or_other_accounts(self):
         client = self.login('manager')
+        self.assertEqual(client.get('/api/filter/usage').status_code, 200)
         self.assertEqual(client.get('/api/export').status_code, 200)
         config = client.get('/api/proxy/config').json
         response = client.put('/api/proxy/config', headers={'X-CSRF-Token': 'isolated-csrf'},
@@ -292,9 +293,13 @@ class PermissionTests(unittest.TestCase):
     def test_every_authenticated_browser_endpoint_has_an_explicit_permission(self):
         root = Path(__file__).resolve().parents[2]
         configured = READ | PROXY | ADMIN | SELF | {'proxy.manage_replication'}
-        for name, prefix in (('manager', ''), ('proxy', 'proxy.'), ('settings', 'settings.'),
-                             ('https_settings', 'https_settings.'), ('branding', 'branding.')):
-            tree = ast.parse((root / 'app/web' / (name + '.py')).read_text(encoding='utf-8'))
+        found = set()
+        for path in sorted((root / 'app/web').glob('*.py')):
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            names = [call.args[0].value for call in ast.walk(tree) if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == 'Blueprint']
+            self.assertLessEqual(len(names), 1, path.name)
             for function in ast.walk(tree):
                 if isinstance(function, ast.FunctionDef) and any(isinstance(item, ast.Name) and item.id == 'requires_auth' for item in function.decorator_list):
-                    self.assertIn(prefix + function.name, configured)
+                    found.add('.'.join([*names, function.name]))
+        self.assertGreater(len(found), 60)
+        self.assertEqual(found - configured, set())

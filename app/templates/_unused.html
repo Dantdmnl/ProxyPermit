@@ -1,0 +1,25 @@
+<dialog id="unusedDialog" class="workspace-dialog blocked-dialog" aria-labelledby="unusedTitle">
+    <div class="workspace-panel">
+        <header class="workspace-dialog-header">
+            <div><h3 id="unusedTitle">{{ _('Unused rules') }}</h3>
+                <p>{{ _('Rules that no request needed for a while.') }}{% if app_config.deploymentMode == 'ha' %} {{ _('Each node only knows its own traffic.') }}{% endif %}</p></div>
+            <button type="button" class="modal-close-btn" data-close-unused aria-label="{{ _('Sluiten') }}">×</button>
+        </header>
+        <div class="workspace-dialog-body">
+            <div class="blocked-choice">
+                <label for="unusedPeriod">{{ _('Not used on') }}</label>
+                <select id="unusedPeriod" aria-describedby="unusedPeriodHelp">
+                    <option value="7">{{ _('7 days with traffic') }}</option>
+                    <option value="30" selected>{{ _('30 days with traffic') }}</option>
+                    <option value="90">{{ _('90 days with traffic') }}</option>
+                    <option value="180">{{ _('180 days with traffic') }}</option>
+                </select>
+                <button type="button" class="button button-primary" id="unusedSelect" hidden></button>
+            </div>
+            <p class="help-text" id="unusedPeriodHelp">{{ _('Only days on which this node handled traffic count. Some rules are needed once a year, so check before you remove one.') }}</p>
+            <p class="history-note" id="unusedNote" hidden></p>
+            <p id="unusedStatus" role="status"></p>
+            <ul class="blocked-list" id="unusedList" aria-labelledby="unusedTitle"></ul>
+        </div>
+    </div>
+</dialog>

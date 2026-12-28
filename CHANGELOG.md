@@ -6,8 +6,8 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [1.5.0-dev.4] - 2026-12-28
 
-This fourth test version of 1.5 helps with daily work: see what the filter blocks, allow a website for a limited time, and use
-much larger lists against malware and phishing.
+This fourth test version of 1.5 helps with daily work: see what the filter blocks, allow a website for a limited time, find rules
+that nobody uses, and use much larger lists against malware and phishing.
 
 **To try it:** a console with 1.5.0-dev.2 or dev.3 offers this version under **Settings → Updates**. From
 1.4.4, use the installer on a test server. On an HA pair, upgrade both nodes, one at a time. If you upgrade a
@@ -19,6 +19,7 @@ tablet, and fencing on a real vCenter or on real physical servers.
 
 **Added:**
 
+- Find rules that nobody uses. ProxyPermit remembers the last day on which each rule was used, and shows the rules that were not needed on 7 to 180 days with traffic. It keeps no websites or devices for this. The proxy must record its traffic: `LogLevel Notice` for a blocklist, `Connect` for an allowlist.
 - See which destinations the filter blocked in the last hour, day or week, and how often. From there you make a rule for an address, also a temporary one, or see which rule or list blocks it.
 - Let a filter rule end by itself. Choose an hour, a day, a week or an exact date when you add or edit a rule. ProxyPermit removes the rule after that time, records it in the audit log and the history, and warns you when it could not do so.
 

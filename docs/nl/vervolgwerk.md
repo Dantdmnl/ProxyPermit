@@ -14,7 +14,6 @@ datums en de volgorde kan veranderen.
 | [Versie 1.5: aansluiten op je organisatie](#versie-15-aansluiten-op-je-organisatie) | Gebouwd. Je kunt het proberen in een testversie |
 | [Beveiligde HA](#beveiligde-ha) | Werkt, nog experimenteel |
 | [Veel grotere filterlijsten](#veel-grotere-filterlijsten) | In overweging |
-| [Regels vinden die niemand gebruikt](#regels-vinden-die-niemand-gebruikt) | In overweging |
 | [Bescherming tegen quantumcomputers](#bescherming-tegen-quantumcomputers) | Deels aanwezig, wacht op andere software |
 
 ## Versie 1.5: aansluiten op je organisatie
@@ -42,6 +41,7 @@ Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander 
 
 - [Tijdelijke regels](werkinstructie.md#een-regel-vanzelf-laten-aflopen): sta een website toe voor een uur, een week of tot een datum.
 - [Geblokkeerde bestemmingen](werkinstructie.md#bekijken-wat-is-geblokkeerd): zie wat het filter weigerde, en maak van daaruit een regel.
+- [Ongebruikte regels](werkinstructie.md#regels-vinden-die-niemand-gebruikt): vind en verwijder regels die niemand meer nodig heeft.
 - [Filterlijsten](filterlijsten.md): abonneer je op domeinlijsten die anderen bijhouden, ook tegen malware en phishing.
 - [Automatische back-ups](beheer.md#automatisch-back-ups-maken): versleuteld, en als je wilt op een ander systeem bewaard.
 - [Bewaartermijnen](beheer.md#inlogbeveiliging-logs-en-privacy): kies in de console hoelang logs blijven staan.
@@ -86,12 +86,6 @@ Het staat nog niet vast of en hoe deze er komen.
 
 Lijsten mogen samen hoogstens 150.000 domeinen hebben, en hebben dan [enkele honderden MB geheugen](filterlijsten.md#hoe-groot-mag-een-lijst-zijn) nodig.
 Een tweede engine op basis van [Squid](filterlijsten.md#squid-als-optionele-engine) zou er meer aankunnen met minder geheugen.
-
-### Regels vinden die niemand gebruikt
-
-Een allowlist groeit alleen maar. De console zou kunnen tonen wanneer elke regel voor het laatst is gebruikt. De proxy legt
-toegestane bestemmingen nu niet vast, om de privacy van gebruikers te beschermen. Eerst is dus een manier nodig om te
-tellen zonder namen te bewaren.
 
 ### Bescherming tegen quantumcomputers
 

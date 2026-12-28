@@ -1,6 +1,5 @@
 """Destinations that the filter refused lately, from the retained traffic log of this node."""
 import json
-import re
 import sys
 import time
 
@@ -9,13 +8,13 @@ from flask import Blueprint, jsonify, request, session
 from ..core.filter_lists import generated_part, own_part, possible_rules
 from ..core.native_filter import matching_hosts
 from ..core.proxy_health import probe_settings
-from ..core.tinyproxy import ConfigError, parse
+from ..core.rule_usage import REFUSED
+from ..core.tinyproxy import ConfigError, log_level
 from . import logs
 from .filter_check import host_of, read_policy
 from .proxy import config_store
 
 PERIODS = {'hour': 3600, 'day': 86400, 'week': 7 * 86400}
-REFUSED = re.compile(r'Proxying refused on filtered domain "([^"\s]{1,255})"')
 SHOWN, SCANNED = 100, 40000
 # Tinyproxy writes a refusal at the level Notice.
 SILENT = ('critical', 'error', 'warning')
@@ -78,7 +77,6 @@ def register_blocked(app, requires_auth):
             with logs.QUERY_GATE.enter(True, (json.dumps(['blocked', session.get('user')]), 'blocked')):
                 records, partial = refusals(since, now)
             configuration = config_store().path.read_text(encoding='utf-8-sig')
-            level = next((row['args'][0].lower() for row in parse(configuration) if row['name'].lower() == 'loglevel' and row['args']), 'info')
             found = summarize(records, probe_settings(str(config_store().path))[1].lower())
             allowed, mode = now_allowed([entry['host'] for entry in found[:SHOWN]])
         except logs.QueryBusy:
@@ -92,6 +90,6 @@ def register_blocked(app, requires_auth):
             return jsonify(error='Cannot read logs. Check the service configuration.'), 503
         return jsonify(hosts=[dict(entry, allowed=entry['host'] in allowed, usable=host_of(entry['host']) == entry['host']) for entry in found[:SHOWN]],
                        total=len(found), requests=sum(entry['count'] for entry in found), partial=partial, since=int(since), mode=mode,
-                       silent=level in SILENT), 200, {'Cache-Control': 'no-store'}
+                       silent=log_level(configuration) in SILENT), 200, {'Cache-Control': 'no-store'}
 
     app.register_blueprint(routes)

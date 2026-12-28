@@ -66,6 +66,26 @@ def matching_hosts(content, pattern_type, hosts, *, case_sensitive=False, second
     return found
 
 
+def used_patterns(patterns, pattern_type, hosts, *, case_sensitive=False, seconds=60):
+    """The patterns that match at least one host, and whether there was time to compare them all.
+
+    Halving the list, with only the hosts that the whole part matched, skips most rules that nothing uses.
+    """
+    waiting = [(patterns[start:start + PART], sorted(hosts)) for start in range(0, len(patterns), PART)] if hosts else []
+    used, deadline = set(), time.monotonic() + seconds
+    while waiting:
+        if time.monotonic() > deadline:
+            return used, False
+        part, names = waiting.pop()
+        matched = sorted(_matching(part, pattern_type, names, case_sensitive))
+        if matched and len(part) == 1:
+            used.add(part[0])
+        elif matched:
+            half = len(part) // 2
+            waiting += [(part[:half], matched), (part[half:], matched)]
+    return used, True
+
+
 def matching_lines(content, pattern_type, host, *, case_sensitive=False, limit=5, seconds=10):
     """The first lines that match this host, and whether there are more.
 
