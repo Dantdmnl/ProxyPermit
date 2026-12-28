@@ -1,0 +1,19 @@
+{# How long a rule stays: used in the windows to add and to edit a rule. #}
+{% macro expiry(id) %}
+<div class="form-group rule-expiry" id="{{ id }}Group" data-expiry>
+    <label for="{{ id }}">{{ _('Valid for') }}</label>
+    <select id="{{ id }}" aria-describedby="{{ id }}Help">
+        <option value="keep" hidden disabled></option>
+        <option value="none" selected>{{ _('No end time') }}</option>
+        <option value="3600">{{ _('1 hour') }}</option>
+        <option value="14400">{{ _('4 hours') }}</option>
+        <option value="28800">{{ _('8 hours') }}</option>
+        <option value="86400">{{ _('1 day') }}</option>
+        <option value="604800">{{ _('1 week') }}</option>
+        <option value="2592000">{{ _('30 days') }}</option>
+        <option value="moment">{{ _('Until a date and time…') }}</option>
+    </select>
+    <input type="datetime-local" id="{{ id }}Moment" aria-label="{{ _('End date and time') }}" hidden>
+    <p class="help-text" id="{{ id }}Help" hidden>{{ _('ProxyPermit removes the rule automatically after this time.') }}</p>
+</div>
+{% endmacro %}

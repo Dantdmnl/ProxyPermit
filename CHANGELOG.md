@@ -4,6 +4,10 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+**Added:**
+
+- Let a filter rule end by itself. Choose an hour, a day, a week or an exact date when you add or edit a rule. ProxyPermit removes the rule after that time, records it in the audit log and the history, and warns you when it could not do so.
+
 **Improved:**
 
 - Use larger filter lists, such as a list of malware and phishing with 130,000 domains. The limit can now be 150,000 instead of 50,000. ProxyPermit first checks that the server has enough free memory.
@@ -13,6 +17,7 @@ Historical deployments are not assigned retrospective release tags.
 
 - Block the domain itself when a filter list writes it as `*.example.com`, as the "Wildcard Asterisk" lists of HaGeZi do. ProxyPermit blocked only its subdomains, so malicious domains stayed open. After the update, the new version of such a list waits for your approval.
 - Synchronize accounts, and return a large filter to node A, when your own nginx is in front of the HA port. The example configuration did not allow this.
+- Accept any text as the description of a rule. A description with, for example, a single bracket was refused with a message about the pattern.
 - Send each email once. When a webhook gave an answer that is not HTTP, or the check took longer than two minutes, the same email could arrive every minute.
 - Keep sending to the other recipients when the mail server refuses one address. They got the same email several times, and newer messages waited for hours.
 - Keep refreshing the other filter lists when the server of one list gives a broken answer. That list stopped every refresh after it.

@@ -1059,7 +1059,8 @@ const LOG_AUDIT_LABELS = new Map([
     ['whitelist_delete_many', 'Several filter rules removed'],
     ['whitelist_reorder', 'Filterregels opnieuw geordend'],
     ['whitelist_import', 'Filter rules imported'],
-    ['whitelist_restore', 'Earlier filter rules restored']
+    ['whitelist_restore', 'Earlier filter rules restored'],
+    ['rule_expired', 'Temporary rule ended']
 ]);
 
 function isRoutineProxyLog(log) {

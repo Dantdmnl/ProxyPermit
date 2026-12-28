@@ -1705,6 +1705,9 @@ function editEntry(id) {
         if (editDescriptionGroup) editDescriptionGroup.style.display = '';
         editDescription.value = entry.description || '';
     }
+    editExpiry ??= RuleExpiry.field('editExpiry', validateEditFields);
+    document.getElementById('editExpiryGroup').hidden = entry.type === 'comment';
+    editExpiry.load(entry.expires);
     document.getElementById('editPreview').innerHTML = '';
     document.getElementById('editPreview').className = 'domain-hint';
     document.getElementById('saveEditButton').disabled = false;
@@ -1719,6 +1722,7 @@ function editEntry(id) {
 
 let _editModalEscHandler = null;
 let initialEditFields = '';
+let editExpiry = null;
 
 function editFields() {
     return JSON.stringify([...document.querySelectorAll('#editModal input, #editModal textarea, #editModal select')]
@@ -1786,6 +1790,7 @@ async function saveEdit() {
                 description: description || null,
                 is_comment: isComment,
                 entry_type: entryType,
+                ...(isComment ? {} : editExpiry.request()),
                 revision: currentEditRevision
             })
         }, 20);
@@ -1983,6 +1988,12 @@ function validateEditFields() {
     // A regular expression that is not one plain domain has no name to fill in.
     if (currentEditType !== 'comment' && !domain && !regex) {
         previewEl.innerHTML = I18n.fragment('<strong>✗ Fout:</strong> Domeinnaam mag niet leeg zijn.');
+        previewEl.className = 'domain-hint error';
+        saveButtonEl.disabled = true;
+        return;
+    }
+    if (currentEditType !== 'comment' && editExpiry && !editExpiry.valid()) {
+        previewEl.textContent = I18n.t('Choose a valid end date and time.');
         previewEl.className = 'domain-hint error';
         saveButtonEl.disabled = true;
         return;

@@ -16,6 +16,7 @@
         regex: document.getElementById('regexInput'),
         comment: document.getElementById('commentInput')
     };
+    const expiry = RuleExpiry.field('ruleExpiry', () => updateControls());
     let sequence = 0, timer, saving = false, valid = false;
 
     function feedback(state, message, pattern) {
@@ -29,7 +30,7 @@
     }
 
     function updateControls() {
-        submit.disabled = saving || !valid;
+        submit.disabled = saving || !valid || type.value !== 'comment' && !expiry.valid();
         fields.disabled = saving;
         closeButtons.forEach(button => { button.disabled = saving; });
     }
@@ -90,11 +91,13 @@
         }
         document.getElementById('descriptionGroup').hidden = type.value === 'comment';
         document.getElementById('restartGroup').hidden = type.value === 'comment';
+        document.getElementById('ruleExpiryGroup').hidden = type.value === 'comment';
         scheduleValidation();
     }
 
     opener.addEventListener('click', () => {
         if (!requireRulesWritable()) return;
+        expiry.load(null);
         showType();
         dialog.showModal();
         inputFor[type.value].focus();
@@ -117,7 +120,7 @@
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (!valid || saving) return;
+        if (submit.disabled) return;
         const comment = type.value === 'comment';
         saving = true;
         updateControls();
@@ -127,7 +130,8 @@
                 content: inputFor[type.value].value.trim(),
                 is_comment: comment,
                 auto_restart: !comment && document.getElementById('autoRestart').checked,
-                description: comment ? null : document.getElementById('descriptionInput').value.trim() || null
+                description: comment ? null : document.getElementById('descriptionInput').value.trim() || null,
+                ...(comment ? {} : expiry.request())
             });
             if (!result.success) throw new Error(result.error || I18n.t('Onbekende fout'));
             form.reset();

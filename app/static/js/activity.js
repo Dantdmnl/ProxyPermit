@@ -12,6 +12,7 @@
         ['whitelist_delete_many', I18n.t('Several filter rules removed')],
         ['whitelist_reorder', I18n.t('Filterregels opnieuw geordend')],
         ['whitelist_import', I18n.t('Filter rules imported')],
+        ['rule_expired', I18n.t('Temporary rule ended')],
         ['whitelist_restore', I18n.t('Earlier filter rules restored')],
         ['tinyproxy_filter_saved', I18n.t('Filter file saved')],
         ['tinyproxy_config_saved', I18n.t('Proxy configuration saved')],
