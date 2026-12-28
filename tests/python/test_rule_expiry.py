@@ -137,7 +137,9 @@ class ExpiryTests(unittest.TestCase):
         self.path.write_text(KEPT + f'^old\\.example$  # [until {past} UTC]\n', newline='')
         self.assertEqual(notify.ended_rules(), ['Rules past their end time: {0}.', '1'])
         with patch('app.web.proxy.has_pending_changes', return_value=True):
-            self.assertEqual(timer.main(), 1)
+            for moment, lines in ((2 * 3600 + 10, 1), (2 * 3600 + 70, 0)):
+                with patch.object(timer.time, 'time', return_value=time.time() // 3600 * 3600 + moment), patch.object(main.app.logger, 'warning') as warning:
+                    self.assertEqual((timer.main(), warning.call_count), (0, lines))
         self.assertEqual((timer.main(), notify.ended_rules(), self.path.read_text()), (0, '', KEPT))
         self.path.unlink()
         self.assertEqual((timer.main(), notify.ended_rules()), (0, ''))
