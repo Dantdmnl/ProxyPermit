@@ -68,6 +68,9 @@
             else if (evidence.fencingReady === false && !credentialExpired) reasons.push('Fencing readiness not confirmed');
             if (evidence.policySafe === false) reasons.push('Cluster policy could not be verified');
             if (evidence.owners === 0) reasons.push('No node currently holds the virtual IP');
+            if (evidence.ownerLost === true) {
+                reasons.push('The node with the virtual IP has failed, and fencing has not confirmed that it is off. The other node does not take over yet, so clients may have no proxy.');
+            }
             if (state === 'degraded' && !reasons.length) reasons.push('Virtual IP ownership or resource health could not be verified');
         }
         if (state === 'protected' || state === 'degraded') {

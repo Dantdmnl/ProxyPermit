@@ -88,6 +88,8 @@ def protection():
     status = cluster.read_status()
     if status['state'] in ('not-configured', 'unknown'):
         return '' if status['state'] == 'not-configured' else 'The cluster status is not available.'
+    if status.get('ownerLost'):
+        return 'The node with the virtual IP has failed, and fencing has not confirmed that it is off. The other node does not take over yet, so clients may have no proxy.'
     return '' if status['state'] in ('protected', 'degraded') and all(status[key] for key in (
         'quorate', 'witnessConnected', 'fencingReady', 'policySafe')) else 'The other node may not be able to take over safely.'
 

@@ -22,6 +22,9 @@ Historical deployments are not assigned retrospective release tags.
 - Set up protected HA with a witness on Debian 13 or Ubuntu 26.04. The witness refused the request of node A as one of another cluster, because OpenSSL 3.5 reports more.
 - Start the shared address of a protected HA cluster on Debian 13 and Ubuntu 26.04. The setup could stop with `Activation reply uncertain`, because the cluster recorded a fencing check at the same moment.
 - Test fencing on a node where UFW also closes outgoing traffic. The rule for Proxmox was added only at activation, so the setup, and the replacement of node B, stopped before that.
+- Show that clients may have no proxy when the node with the virtual IP fails and fencing cannot confirm that it is off. The console then still reported complete protection with an available standby, and sent no notification.
+- Take over sooner when Proxmox or another fencing device was unreachable for a while. Pacemaker stopped trying after ten attempts and then waited up to 15 minutes; new protected clusters check every 2 minutes. The guide has the command for existing clusters.
+- Recognize fencing on physical servers without `pcmk_host_map`. One BMC controls one server, so this option adds nothing, but ProxyPermit reported that fencing was not set up.
 - Check for updates again right after a failed check. The console repeated the old error for a minute, also when the connection worked again.
 - Name the missing package before the setup of protected HA asks for the Proxmox details. On Debian 12 this package is `fence-agents`.
 - Stop a new installation when Tinyproxy does not run afterwards. The installer reported success as soon as the service had started, even when Tinyproxy stopped right after that.

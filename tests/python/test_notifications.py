@@ -334,6 +334,7 @@ class RunTests(unittest.TestCase):
         for status, protection, standby in ((dict(state='not-configured'), False, False), (dict(state='unknown'), True, None),
                                             (dict(state='protected', standby='available', **good), False, False),
                                             (dict(state='degraded', standby='offline', **good), False, True),
+                                            (dict(state='degraded', ownerLost=True, **good), True, None),
                                             (dict(state='degraded', **{**good, 'witnessConnected': False}), True, None)):
             with self.subTest(status=status), patch.object(notify.cluster, 'read_status', return_value=status):
                 self.assertEqual(bool(notify.protection()), protection)

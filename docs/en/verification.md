@@ -20,10 +20,11 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Shared accounts, filter lists and failover with 1.5 | Two nodes and a witness on Proxmox | [Passed](#25-december-2026-15-on-a-protected-ha-pair) |
 | Protected HA: complete setup with one command, with 1.5 | Two nodes and a new witness on Proxmox | [Passed after a correction](#25-december-2026-set-up-protected-ha-with-one-command) |
 | Protected HA: complete setup, power loss and network loss on other systems | Debian 12 and 13, Ubuntu 24.04 and 26.04 in containers | [Passed after corrections](#28-december-2026-protected-ha-on-debian-and-ubuntu) |
+| Protected HA: fencing with the agents for VMware and physical servers, against a simulated vCenter and BMC | Debian 12 and 13, Ubuntu 24.04 and 26.04 in containers | [Passed after corrections](#28-december-2026-fencing-for-vmware-and-physical-servers) |
 | Protected HA: failure of Pacemaker | Two nodes and a witness on Proxmox | [Passed after a correction](#24-december-2026-pacemaker-stops-while-a-node-has-the-vip) |
 | Protected HA: failover, power loss, expired certificate | The same Proxmox lab | [Passed](#23-december-2026) |
 
-**Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
+**Not tested:** fencing on a real vCenter and on real physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
 
 ## 28 December 2026: every function with a closed firewall
@@ -100,6 +101,37 @@ itself while A kept serving clients. [The recovery step](protected-ha.md#after-a
 - The setup asked for the Proxmox details first and only then reported a missing package. The [guide](protected-ha.md#finish-with-one-command) now names the package for each system.
 
 All nodes ran on one computer. This does not replace a test on your own hypervisor.
+
+## 28 December 2026: fencing for VMware and physical servers
+
+The clusters of the previous test got other fencing, with the commands from the guide for
+[VMware](protected-ha.md#fencing-on-vmware-vsphere) and [physical servers](protected-ha.md#fencing-on-physical-servers). The agents
+came from the packages of each system. A small test program answered like a BMC (IPMI 2.0 with cipher suite 17) or like vCenter, and
+really stopped the container of a node.
+
+| Check | BMC: Debian 12 | BMC: Debian 13 | BMC: Ubuntu 24.04 | BMC: Ubuntu 26.04 | vCenter: Debian 13 | vCenter: Ubuntu 24.04 |
+| --- | --- | --- | --- | --- | --- | --- |
+| The console shows complete protection | Yes | Yes | Yes | Yes | Yes | Yes |
+| Sudden stop: other node served clients after | 9.5 s | 8.4 s | 8.4 s | 9.5 s | 8.4 s | 9.4 s |
+| Network loss: other node served clients after | 16.6 s | 15.6 s | 15.6 s | 15.6 s | 15.6 s | 15.6 s |
+
+- **Node and fencing device lost together:** the other node did not take the address, as intended. It took over within 5 seconds after the
+  BMC returned. After [confirming by hand](protected-ha.md#the-node-with-the-vip-failed-and-no-node-takes-over) that the node was
+  off, this took about a minute.
+- **Fencing device away for longer:** after ten failed attempts, Pacemaker waited for its next periodic check. With the new check every
+  2 minutes, B took over 114 seconds after the simulated Proxmox server returned. Trying again by hand took 10 seconds.
+- **Upgrade with BMC fencing:** first B, then A, with 0 of 799 failed requests on Debian 12 and 0 of 638 on Ubuntu 26.04.
+
+**Corrected:**
+
+- While a node and its fencing device were both lost, the console still showed complete protection, and no notification was sent.
+  It now shows that clients may have no proxy, and why.
+- After a longer failure of the fencing device, a takeover could wait up to 15 minutes. New clusters now wait at most about 2 minutes.
+- ProxyPermit did not recognize a BMC without `pcmk_host_map`, which that setup does not need.
+- With a common location rule for fencing, an upgrade could not be completed. The guide now advises against that rule.
+- Fencing failed without `ipmitool`, which most systems do not install with the agent. The guide now names it.
+
+This does not prove that the BMC of your server or your vCenter behaves the same. Test both directions before you rely on it.
 
 ## 27 December 2026: Debian and Ubuntu versions
 

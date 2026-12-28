@@ -20,10 +20,11 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Gedeelde accounts, filterlijsten en overname met 1.5 | Twee nodes en een witness op Proxmox | [Geslaagd](#25-december-2026-15-op-een-beveiligd-ha-paar) |
 | Beveiligde HA: volledige installatie met één commando, met 1.5 | Twee nodes en een nieuwe witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-beveiligde-ha-instellen-met-cluster_guide) |
 | Beveiligde HA: volledige installatie, stroomuitval en netwerkuitval op andere systemen | Debian 12 en 13, Ubuntu 24.04 en 26.04 in containers | [Geslaagd na correcties](#28-december-2026-beveiligde-ha-op-debian-en-ubuntu) |
+| Beveiligde HA: fencing met de agents voor VMware en fysieke servers, tegen een nagebootste vCenter en BMC | Debian 12 en 13, Ubuntu 24.04 en 26.04 in containers | [Geslaagd na correcties](#28-december-2026-fencing-voor-vmware-en-fysieke-servers) |
 | Beveiligde HA: uitval van Pacemaker | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#24-december-2026-pacemaker-stopt-terwijl-een-node-het-vip-heeft) |
 | Beveiligde HA: overname, stroomuitval, verlopen certificaat | Hetzelfde Proxmox-lab | [Geslaagd](#23-december-2026) |
 
-**Niet getest:** fencing op VMware en op fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
+**Niet getest:** fencing op een echte vCenter en op echte fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
 
 ## 28 december 2026: elke functie met een gesloten firewall
@@ -100,6 +101,37 @@ versie, terwijl A clients bleef bedienen. Met [de herstelstap](beveiligde-ha.md#
 - De installatie vroeg eerst de gegevens van Proxmox en meldde pas daarna dat er een pakket ontbrak. De [handleiding](beveiligde-ha.md#de-installatie-afronden) noemt nu het pakket per systeem.
 
 Alle nodes draaiden op één computer. Dit vervangt geen test op je eigen hypervisor.
+
+## 28 december 2026: fencing voor VMware en fysieke servers
+
+De clusters van de vorige test kregen andere fencing, met de opdrachten uit de handleiding voor
+[VMware](beveiligde-ha.md#fencing-op-vmware-vsphere) en [fysieke servers](beveiligde-ha.md#fencing-op-fysieke-servers). De agents
+kwamen uit de pakketten van elk systeem. Een klein testprogramma antwoordde als een BMC (IPMI 2.0 met ciphersuite 17) of als vCenter,
+en stopte de container van een node echt.
+
+| Controle | BMC: Debian 12 | BMC: Debian 13 | BMC: Ubuntu 24.04 | BMC: Ubuntu 26.04 | vCenter: Debian 13 | vCenter: Ubuntu 24.04 |
+| --- | --- | --- | --- | --- | --- | --- |
+| De console toont volledige bescherming | Ja | Ja | Ja | Ja | Ja | Ja |
+| Plotselinge stop: andere node bediende clients na | 9,5 s | 8,4 s | 8,4 s | 9,5 s | 8,4 s | 9,4 s |
+| Netwerkuitval: andere node bediende clients na | 16,6 s | 15,6 s | 15,6 s | 15,6 s | 15,6 s | 15,6 s |
+
+- **Node en fencingapparaat tegelijk weg:** de andere node nam het adres niet over, zoals bedoeld. Hij deed dat binnen 5 seconden nadat de
+  BMC terug was. Na [een handmatige bevestiging](beveiligde-ha.md#de-node-met-het-vip-is-uitgevallen-en-geen-node-neemt-over) dat de
+  node uit was, duurde het ongeveer een minuut.
+- **Fencingapparaat langer weg:** na tien mislukte pogingen wachtte Pacemaker op zijn volgende periodieke controle. Met de nieuwe controle
+  om de 2 minuten nam B 114 seconden na de terugkeer van de nagebootste Proxmox-server over. Handmatig opnieuw proberen duurde 10 seconden.
+- **Bijwerken met BMC-fencing:** eerst B, dan A, met 0 van 799 mislukte verzoeken op Debian 12 en 0 van 638 op Ubuntu 26.04.
+
+**Verbeterd:**
+
+- Waren een node en zijn fencingapparaat allebei weg, dan toonde de console nog steeds volledige bescherming en ging er geen melding uit.
+  Nu staat er dat clients mogelijk geen proxy hebben, en waarom.
+- Na een langere storing van het fencingapparaat kon een overname tot 15 minuten wachten. Nieuwe clusters wachten nu hooguit ongeveer 2 minuten.
+- ProxyPermit herkende een BMC zonder `pcmk_host_map` niet, terwijl die opzet dat niet nodig heeft.
+- Met een gebruikelijke locatieregel voor fencing was een upgrade niet af te ronden. De handleiding raadt die regel nu af.
+- Fencing mislukte zonder `ipmitool`, dat de meeste systemen niet met de agent meeleveren. De handleiding noemt het nu.
+
+Dit bewijst niet dat de BMC van jouw server of jouw vCenter zich hetzelfde gedraagt. Test beide richtingen voordat je erop vertrouwt.
 
 ## 27 december 2026: versies van Debian en Ubuntu
 

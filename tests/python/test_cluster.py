@@ -112,6 +112,12 @@ class ClusterBoundaryTests(unittest.TestCase):
         for invalid in ({**good, 'standby': 'private detail'}, {**waiting, 'standby': 'offline'}):
             self.status.write_text(json.dumps(invalid))
             self.assertNotIn('standby', cluster.read_status(now=1001))
+        lost = {**good, 'state': 'degraded', 'ownerLost': True}
+        self.status.write_text(json.dumps(lost))
+        self.assertIs(cluster.read_status(now=1001)['ownerLost'], True)
+        for invalid in ({**lost, 'ownerLost': 'yes'}, {**good, 'ownerLost': True}):
+            self.status.write_text(json.dumps(invalid))
+            self.assertNotIn('ownerLost', cluster.read_status(now=1001))
         self.status.write_text(json.dumps(good))
         self.status.chmod(0o666)
         self.assertEqual(cluster.read_status(now=1001)['state'], 'unknown')

@@ -306,9 +306,9 @@ To carry out a step, replace `--phase status` with `transport`, `start`, `pacema
 | Platform | Setup and test status |
 | --- | --- |
 | Proxmox VE with QEMU | ProxyPermit sets up the cluster configuration and firewall rules. Use certificate checks and a separate token per node that can only control the other VM. Tested in the Proxmox lab: migration, sudden power loss, a network split and going back to an older release. |
-| VMware vSphere | Set up `fence_vmware_rest` yourself, with certificate checks and unique VM names. Give its account power control over these VMs only. ProxyPermit reads the resulting cluster configuration. Not yet tested on VMware. |
+| VMware vSphere | Set up `fence_vmware_rest` yourself, with certificate checks and unique VM names. Give its account power control over these VMs only. ProxyPermit reads the resulting cluster configuration. [Example](#fencing-on-vmware-vsphere). Tested with a simulated vCenter, not yet on VMware. |
 | KVM/libvirt | Set up `fence_virtd` on the host and `fence_xvm` in the cluster yourself. Use a separate management network and link each node to the UUID of its VM. Tested: ProxyPermit recognizes this in a running cluster. |
-| Physical servers | Use one management controller (BMC) per server with `fence_ipmilan`, IPMIv2 LAN+, cipher suite 17 and the `onoff` method, on a separate network. If the BMC shares its power supply with the server, add a fencing method with its own power. Not yet tested on hardware. |
+| Physical servers | Use one management controller (BMC) per server with `fence_ipmilan`, IPMIv2 LAN+, cipher suite 17 and the `onoff` method, on a separate network. If the BMC shares its power supply with the server, add a fencing method with its own power. [Example](#fencing-on-physical-servers). Tested with a simulated BMC, not yet on hardware. |
 
 On platforms other than Proxmox you set up Corosync, the witness, Pacemaker and the VIP resource
 yourself. Test that each node can switch off exactly the right server and that it stays off, and
@@ -319,6 +319,92 @@ More information: [VMware REST agent](https://github.com/ClusterLabs/fence-agent
 [IPMI agent](https://github.com/ClusterLabs/fence-agents/blob/main/agents/ipmilan/fence_ipmilan.py),
 [Pacemaker on fencing](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/fencing.html#fence-devices)
 and the [test results](verification.md).
+
+### Fencing on VMware vSphere
+
+This example uses vCenter on `vcenter.example.com`, with the VMs `proxy-a` and `proxy-b`.
+
+1. Create a vCenter account with a role that can only power these two VMs on and off.
+2. On both nodes, install the agent, and add the CA certificate of vCenter to the trusted certificates of the system:
+
+   ```bash
+   sudo apt install fence-agents-vmware-rest   # Debian 12: fence-agents
+   sudo cp vcenter-ca.crt /usr/local/share/ca-certificates/
+   sudo update-ca-certificates
+   ```
+
+3. On both nodes, save the password in a script that only root can read, for example `/etc/proxypermit-vmware/password`. Do
+   this in the same way as in step 3 for [physical servers](#fencing-on-physical-servers).
+4. On both nodes, check that the agent can see both VMs:
+
+   ```bash
+   sudo fence_vmware_rest --ip=vcenter.example.com --username=fence@vsphere.local \
+     --password-script=/etc/proxypermit-vmware/password --ssl --ssl-secure --action=list
+   ```
+
+5. On one node, add the fencing. `pcmk_host_map` links the name of each node to the name of its VM:
+
+   ```bash
+   sudo pcs stonith create fence-vmware fence_vmware_rest ip=vcenter.example.com \
+     username=fence@vsphere.local password_script=/etc/proxypermit-vmware/password ssl=1 ssl_secure=1 \
+     pcmk_host_check=static-list pcmk_host_list="node-a node-b" \
+     pcmk_host_map="node-a:proxy-a;node-b:proxy-b" op monitor interval=60s
+   ```
+
+6. Check with `sudo pcs stonith status` that it is `Started`, and test each direction during maintenance.
+
+If vCenter is down, no node can be switched off and a takeover waits. So do not run vCenter only on the host of one of the
+nodes.
+
+### Fencing on physical servers
+
+This example uses node A with its BMC on 10.0.1.11, and node B with its BMC on 10.0.1.12.
+
+1. Create an account named `fence` on both BMCs. It needs the right to control the power, and nothing else.
+2. On both nodes, install the agent and `ipmitool`. Without `ipmitool` the agent is present but cannot switch anything off,
+   and most systems do not install it by themselves:
+
+   ```bash
+   sudo apt install fence-agents-ipmilan ipmitool   # Debian 12: fence-agents ipmitool
+   ```
+
+3. On both nodes, save the password in a script that only root can read, so that it does not appear in the cluster
+   configuration:
+
+   ```bash
+   sudo install -d -m 700 /etc/proxypermit-bmc
+   sudo install -m 700 /dev/null /etc/proxypermit-bmc/password
+   sudoedit /etc/proxypermit-bmc/password
+   ```
+
+   Contents of the file:
+
+   ```sh
+   #!/bin/sh
+   echo 'PASSWORD'
+   ```
+
+4. On one node, add fencing for both servers. Use the names that `crm_node -l` shows:
+
+   ```bash
+   sudo pcs stonith create fence-a fence_ipmilan ip=10.0.1.11 username=fence \
+     password_script=/etc/proxypermit-bmc/password lanplus=1 cipher=17 method=onoff \
+     pcmk_host_check=static-list pcmk_host_list=node-a op monitor interval=30s
+   sudo pcs stonith create fence-b fence_ipmilan ip=10.0.1.12 username=fence \
+     password_script=/etc/proxypermit-bmc/password lanplus=1 cipher=17 method=onoff \
+     pcmk_host_check=static-list pcmk_host_list=node-b op monitor interval=30s
+   ```
+
+   Do not add a location rule that keeps `fence-a` away from node A, as some guides advise. Pacemaker already lets the
+   other node do the switching off. With such a rule, an upgrade of B cannot be completed, because fencing of A stops while B
+   is in maintenance.
+
+5. Check with `sudo pcs stonith status` that both are `Started`; it does not matter on which node. Then test each direction
+   during maintenance.
+
+If UFW also closes outgoing traffic, allow UDP 623 to both BMCs. When a server and its BMC lose power together, the other
+node cannot confirm that the server is off. It then does not take over the shared address, and clients have no proxy until
+the BMC is back. Fencing with its own power, such as a switched power strip, prevents this.
 
 ## Daily use
 
@@ -589,6 +675,31 @@ Continue only if `status` reports `recover-quorum` as the next step, and use its
 and Proxmox confirms that B is off. B is not removed and can rejoin later. There
 is no such command for B: if B is blocked, bring A back.
 
+### The node with the VIP failed and no node takes over
+
+The Overview page shows **Clients may have no proxy**. The other node waits, because it cannot confirm that the failed server
+is off. This happens when the fencing device is unreachable too, for example when a server and its BMC lose power together,
+or when the Proxmox host is down.
+
+1. Repair the connection to the fencing device if you can. The takeover then follows by itself, within 2 minutes on a cluster
+   that was set up with 1.5 or later, and within 15 minutes on an older one. To try again at once, run this on the
+   working node:
+
+   ```bash
+   sudo pcs stonith fence NODE --off
+   ```
+
+2. If that is not possible, go to the failed server. **Make sure that it is off**, for example by unplugging it. Do not
+   rely on a ping or on a console that does not open: a server without a network can still be running.
+3. Only then, confirm it on the working node with the name that `sudo crm_mon -1` shows:
+
+   ```bash
+   sudo pcs stonith confirm NODE
+   ```
+
+The working node takes over within about a minute. If you confirm this while the server still runs, both nodes can use the
+same address.
+
 ### Pacemaker stopped after a failure
 
 Pacemaker stays down after a fatal error, for example when the hypervisor pauses
@@ -672,6 +783,18 @@ neither node has the VIP, even though both are online. Compare the time of the m
 nodes. This happened once [in the Proxmox lab](verification-history.md#vip-moved-from-b-to-a-after-a-monitor-timeout). Pacemaker explains
 [placement](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/constraints.html) and
 [error handling](https://clusterlabs.org/projects/pacemaker/doc/3.0/Pacemaker_Explained/html/operations.html).
+
+### Try fencing again sooner
+
+When fencing fails ten times, Pacemaker waits for its next periodic check before it tries again. By default that is
+15 minutes. Clusters set up with 1.5 or later check every 2 minutes. On an older cluster, run this once on one node:
+
+```bash
+sudo crm_attribute --type crm_config --set-name proxypermit-bootstrap-options \
+  --id proxypermit-option-cluster-recheck-interval --name cluster-recheck-interval --update 2min
+```
+
+Use the names as shown, so that ProxyPermit still recognizes its own configuration.
 
 ### Shorter VIP start on a protected cluster
 

@@ -93,7 +93,7 @@ the cluster is expected to handle.
 | Ubuntu WSL 2 and VirtualBox | Standalone integration on Ubuntu 26.04.1 in WSL 2, and installation, pairing, synchronization and ordinary HA on Ubuntu 24.04 VirtualBox guests. |
 | Proxmox VE with Ubuntu 24.04 guests | Standalone and protected HA lab trials, including interrupted migration, guest fencing, partition recovery and rolling release rollback. The nodes and witness shared a hypervisor in these trials. |
 | KVM/libvirt with Ubuntu 24.04 guests | An OS-managed protected HA lab using `fence_xvm` and `fence_virtd`. The lab verified fencing, VIP ownership and recovery after a temporary fencer outage. The administrator provisions and maintains the cluster. |
-| VMware vSphere and physical servers with IPMIv2 | ProxyPermit checks supported fencing evidence from OS-managed clusters. Automated tests cover unsafe configurations. Live fencing and full lifecycle trials for these platforms remain open. |
+| VMware vSphere and physical servers with IPMIv2 | ProxyPermit checks supported fencing evidence from OS-managed clusters. The real agents were tested [against a simulated vCenter and BMC](verification.md#28-december-2026-fencing-for-vmware-and-physical-servers). Trials on real vCenter servers and hardware remain open. |
 
 The [verification report](verification.md) records dates, tested scenarios and
 the limits of each test. The [roadmap](planned-work.md) tracks the remaining

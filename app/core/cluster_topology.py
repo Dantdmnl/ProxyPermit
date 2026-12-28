@@ -112,8 +112,9 @@ def initial_configuration(cib, plan, fence_host, pve_node, targets=None):
             or values.get('cluster-name', name(plan)) != name(plan)):
         raise ValueError('Existing administrator cluster policy must not be silently replaced.')
     properties = ET.SubElement(settings, 'cluster_property_set', id='proxypermit-bootstrap-options')
+    # Pacemaker stops retrying after ten failed fencing attempts, until it checks the cluster again.
     for key, value in {'stonith-enabled': 'true', 'startup-fencing': 'true', 'no-quorum-policy': 'stop',
-                       'stonith-action': 'off', 'maintenance-mode': 'false'}.items():
+                       'stonith-action': 'off', 'maintenance-mode': 'false', 'cluster-recheck-interval': '2min'}.items():
         ET.SubElement(properties, 'nvpair', id='proxypermit-option-' + key, name=key, value=value)
     fencer = ET.SubElement(resources, 'primitive', {'id': 'proxypermit-fence', 'class': 'stonith', 'type': 'fence_proxypermit_pve'})
     attributes = ET.SubElement(fencer, 'instance_attributes', id='proxypermit-fence-options')
