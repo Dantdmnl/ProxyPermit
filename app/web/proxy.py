@@ -543,6 +543,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 return jsonify(app.extensions['outgoing_accounts']()), 200, {'Cache-Control': 'no-store'}
             if action == 'handback' and request.method == 'POST' and credentials.authorized(replication.read_state('peer'), token):
                 try:
+                    request.max_content_length = MAX_TRANSFER  # A filter with a large list is larger than a normal request.
                     received = writer.receive_offer(request.get_json(silent=True))
                 except ConfigError:
                     return '', 400

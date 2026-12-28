@@ -199,8 +199,8 @@ Reageert B niet binnen tien minuten, dan worden beide sleutels geweigerd.
 
 ??? note "Gebruik je een eigen nginx voor poort 8443?"
 
-    Sta vooraf ook `/internal/ha/credential-commit` en `/internal/ha/handback` toe, naast `enroll` en `policy`. Behoud de
-    beperking tot het adres van de andere node en weiger elk ander pad. Test met `sudo nginx -t` en herlaad nginx. Zie
+    Sta vooraf ook `/internal/ha/credential-commit`, `/internal/ha/handback` en `/internal/ha/accounts` toe, naast
+    `enroll` en `policy`. Behoud de beperking tot het adres van de andere node en weiger elk ander pad. Test met `sudo nginx -t` en herlaad nginx. Zie
     `deploy/nginx/proxypermit-ha.conf.example`.
 
 ## Het interne HA-certificaat vernieuwen

@@ -87,7 +87,7 @@ def clean(value):
         raise ListError('Invalid input.')
     limit = value.get('limit')
     if type(limit) is not int or not 1000 <= limit <= lists.HIGHEST_LIMIT:
-        raise ListError('Choose a limit between 1,000 and 50,000 domains.')
+        raise ListError('Choose a limit between 1,000 and 150,000 domains.')
     if type(value.get('night')) is not bool:
         raise ListError('Invalid input.')
     if len(value['sources']) > MAX_SOURCES or len(value['exclusions']) > MAX_EXCLUSIONS:
@@ -151,7 +151,8 @@ def download(source, version, etag='', modified='', opener=None):
 
 def interpret(text, source):
     """The names of one downloaded list after its own exceptions."""
-    names, exceptions, skipped = lists.parse(text, source['subdomains'])
+    # With *.example.com, most lists also mean example.com itself. When in doubt, block it, and do not open access to it.
+    names, exceptions, skipped = lists.parse(text, source['subdomains'], lists.TREE if source['kind'] == 'block' else lists.BELOW)
     names, covered = lists.exclude(names, exceptions)
     if source['kind'] == 'allow':
         # An exception that cannot be made leaves access closed, not open.
@@ -259,7 +260,8 @@ class FilterSources:
         identifier = source['id']
         entry, versions = self.state()['sources'].get(identifier, {}), self.versions(source)
         # Validators only count for the same address and meaning, and while a version is stored.
-        origin = [source['url'], source['subdomains'], source['kind']]
+        # The last number changes when ProxyPermit reads the same text in another way.
+        origin = [source['url'], source['subdomains'], source['kind'], 2]
         known = entry.get('origin') == origin and (versions['accepted'] is not None or versions['candidate'] is not None)
         if entry.get('origin') != origin:
             entry = {key: value for key, value in entry.items() if key in ('count', 'hold', 'failing')}

@@ -1,8 +1,15 @@
 """Validation of native Tinyproxy filter files without a web dependency."""
 import fnmatch
+import hashlib
 import os
 import re
 import time
+
+MAX_FILTER = 3 * 1024 * 1024  # Room for a large list of malware next to the administrator's own rules.
+# A pattern ends at white space, or at a # that is not escaped.
+END = re.compile(r'[ \t\r\v\f]|(?<!\\)#')
+PART = 500  # Lines that grep reads at once. It needs much more time for one very large set.
+_valid: list[tuple[str, str]] = []  # The last filters that passed; one activation checks the same text several times.
 
 
 def native_pattern(line):
@@ -10,10 +17,8 @@ def native_pattern(line):
     if len(line.encode('utf-8')) > 510:
         raise ValueError('Filter lines must not exceed 510 bytes; Tinyproxy splits longer lines.')
     line = line.lstrip(' \t\r\v\f')
-    for index, character in enumerate(line):
-        if character in ' \t\r\v\f' or (character == '#' and (index == 0 or line[index - 1] != '\\')):
-            return line[:index]
-    return line
+    end = END.search(line)
+    return line[:end.start()] if end else line
 
 
 def native_patterns(content):
@@ -50,7 +55,8 @@ def matching_lines(content, pattern_type, host, *, case_sensitive=False, limit=5
     Halving the list finds a rule among thousands with a few comparisons.
     """
     lines = [(pattern, line) for line in content.split('\n') if (pattern := native_pattern(line))]
-    found, waiting, deadline = [], [lines] if lines else [], time.monotonic() + seconds
+    waiting = [lines[start:start + PART] for start in range(0, len(lines), PART)][::-1]
+    found, deadline = [], time.monotonic() + seconds
     while waiting:
         if time.monotonic() > deadline:
             raise TimeoutError('Comparing the filter rules took too long.')
@@ -67,12 +73,30 @@ def matching_lines(content, pattern_type, host, *, case_sensitive=False, limit=5
     return found, False
 
 
-def validate_filter(content, pattern_type):
-    """Check native regex on Linux using the same POSIX family; never log rules."""
+def _posix_errors(rules, pattern_type):
     import subprocess
     import tempfile
-    if not isinstance(content, str) or len(content.encode('utf-8')) > 1024 * 1024 or '\x00' in content:
-        return dict(valid=False, errors=['The filter must be text without NUL characters and no larger than 1 MiB.'], warnings=[])
+    try:
+        for start in range(0, max(1, len(rules)), PART):
+            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8') as patterns:
+                patterns.write('\n'.join(rules[start:start + PART]))
+                patterns.flush()
+                result = subprocess.run(['grep', '-E' if pattern_type == 'ere' else '-G', '-f', patterns.name],
+                                        input='', text=True, capture_output=True, timeout=5, env={**os.environ, 'LC_ALL': 'C'}, check=False)
+            if result.returncode not in (0, 1):
+                return ['One or more filter rules contain an invalid POSIX pattern.']
+    except (OSError, subprocess.TimeoutExpired):
+        return ['POSIX validation is unavailable on this server.']
+    return []
+
+
+def validate_filter(content, pattern_type):
+    """Check native regex on Linux using the same POSIX family; never log rules."""
+    if not isinstance(content, str) or len(content.encode('utf-8')) > MAX_FILTER or '\x00' in content:
+        return dict(valid=False, errors=['The filter must be text without NUL characters and no larger than 3 MiB.'], warnings=[])
+    known = pattern_type, hashlib.sha256(content.encode('utf-8')).hexdigest()
+    if known in _valid:
+        return dict(valid=True, errors=[], warnings=[])
     try:
         rules = native_patterns(content)
     except ValueError as exc:
@@ -81,16 +105,9 @@ def validate_filter(content, pattern_type):
     if pattern_type not in ('ere', 'bre', 'fnmatch'):
         errors.append('Unknown filter type.')
     elif pattern_type != 'fnmatch' and os.name != 'nt':
-        try:
-            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8') as patterns:
-                patterns.write('\n'.join(rules))
-                patterns.flush()
-                result = subprocess.run(['grep', '-E' if pattern_type == 'ere' else '-G', '-f', patterns.name],
-                                        input='', text=True, capture_output=True, timeout=5, env={**os.environ, 'LC_ALL': 'C'})
-            if result.returncode not in (0, 1):
-                errors.append('One or more filter rules contain an invalid POSIX pattern.')
-        except (OSError, subprocess.TimeoutExpired):
-            errors.append('POSIX validation is unavailable on this server.')
+        errors += _posix_errors(rules, pattern_type)
+        if not errors:
+            _valid[:] = [known, *_valid[:3]]
     elif pattern_type != 'fnmatch':
         warnings.append('POSIX regex validation is only available on Linux; check before activation.')
     return dict(valid=not errors, errors=errors, warnings=warnings)

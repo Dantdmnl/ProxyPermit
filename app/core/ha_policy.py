@@ -17,7 +17,7 @@ PORTABLE = frozenset({
 # Everything a proxy manager may change: no service identity, listener or file path.
 POLICY = PORTABLE | frozenset('basicauth upstream addheader anonymous viaproxyname xtinyproxy disableviaheader '
                               'reversepath reverseonly reversemagic reversebaseurl'.split())
-MAX_TRANSFER = 4 * 1024 * 1024
+MAX_TRANSFER = 8 * 1024 * 1024
 
 
 def baseline(config, filters):

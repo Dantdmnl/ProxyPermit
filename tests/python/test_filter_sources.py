@@ -60,7 +60,7 @@ class SourceTests(unittest.TestCase):
             with self.subTest(exclusion=exclusion), self.assertRaises(ListError):
                 self.save(exclusions=[(exclusion, None)])
         with self.assertRaises(ListError):
-            self.save(limit=100001)
+            self.save(limit=150001)
         self.assertEqual(self.store.settings(), saved)
 
     def test_damaged_settings_are_reported_and_never_treated_as_empty(self):
@@ -160,6 +160,8 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(self.names(), ['ads.wide.example'])
 
     def test_an_exception_inside_an_allowlist_never_opens_more(self):
+        # Blocking a star includes the domain itself; allowing it opens only what is below it.
+        self.assertEqual([sources.interpret('*.a.example', source(kind=kind))[0]['a.example'] for kind in ('block', 'allow')], ['tree', 'below'])
         self.assertEqual(sources.interpret('||wide.example^\n@@||bad.wide.example^\n||a.example^', source(kind='allow'))[0], {'a.example': 'tree'})
         self.assertEqual(sources.interpret('||wide.example^\n@@||good.wide.example^', source())[0], {'wide.example': 'tree'})
 

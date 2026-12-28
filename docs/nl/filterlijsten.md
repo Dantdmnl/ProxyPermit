@@ -14,6 +14,7 @@ console, in een export of onder **Geschiedenis**.
 | Een website bereikbaar houden die een lijst blokkeert | [Een domein uitzonderen](#een-domein-uitzonderen) |
 | Weten waarom een wijziging niet actief is | [Wat je beschermt](#wat-je-beschermt) |
 | Een slechte versie van een lijst ongedaan maken | [Terug naar een eerdere versie](#terug-naar-een-eerdere-versie) |
+| Malware en phishing blokkeren | [Welke lijsten kan ik gebruiken?](#malware-en-phishing-blokkeren) |
 | Een heel grote lijst gebruiken | [Hoe groot mag een lijst zijn?](#hoe-groot-mag-een-lijst-zijn) |
 
 ![Filterlijsten met hun status, en de uitzonderingen](../assets/nl/filter-lists.png){ loading=lazy width="1360" height="1078" }
@@ -40,7 +41,7 @@ Hiervoor heb je de rol systeembeheerder nodig.
 
 ProxyPermit leest drie soorten lijsten. Elke regel die niet bruikbaar is, wordt overgeslagen en geteld.
 
-- **Domeinen:** `ads.example.com`
+- **Domeinen:** `ads.example.com`, of `*.ads.example.com`. Bij blokkeren geldt het sterretje ook voor `ads.example.com` zelf.
 - **Hostsbestand:** `0.0.0.0 ads.example.com`
 - **Adblock:** `||ads.example.com^`, en `@@||good.example.com^` als uitzondering
 
@@ -53,7 +54,7 @@ Alleen domeinnamen worden gebruikt, nooit expressies, paden of andere opdrachten
 | De download mislukt, is leeg, is een webpagina of is groter dan 16 MB | De laatste goede versie blijft actief, en ProxyPermit probeert het opnieuw |
 | Meer dan 25 procent van een lijst verandert (en meer dan 10 domeinen) | De nieuwe versie wacht tot je die hebt bekeken |
 | Een lijst die toestaat, krijgt nieuwe domeinen | De nieuwe versie wacht, tenzij je **Kleine wijzigingen gebruiken zonder te vragen** hebt gekozen |
-| Alle lijsten samen hebben meer domeinen dan de limiet | Er verandert niets |
+| Alle lijsten samen hebben meer domeinen dan de limiet, of hebben meer geheugen nodig dan de server vrij heeft | Er verandert niets |
 | Tinyproxy start niet met de nieuwe regels | De vorige regels komen automatisch terug |
 | Je hebt een opgeslagen concept van de configuratie of regels | De lijsten wachten tot je het concept publiceert of verwerpt |
 | Iemand wil de filtermodus wijzigen terwijl er lijsten actief zijn | De wijziging wordt geweigerd, want elke regel zou het omgekeerde gaan betekenen |
@@ -94,29 +95,48 @@ Het auditlog legt elke nieuwe versie, beslissing en wijziging van de instellinge
 Beheer de lijsten op node A. Node B krijgt dezelfde regels via het gedeelde beleid en downloadt zelf niets. Beheert B de
 regels omdat A uit staat, dan blijven de lijsten zoals ze zijn.
 
+## Malware en phishing blokkeren
+
+Een lijst met kwaadaardige domeinen voorkomt dat een besmette computer zijn eigen server bereikt, en houdt mensen tegen die
+op een phishinglink klikken. Zo'n lijst verandert elke dag, dus laat ProxyPermit hem elke dag of vaker verversen.
+
+Deze lijsten zijn op 28 december 2026 geprobeerd:
+
+| Lijst | Domeinen | Past |
+| --- | ---: | --- |
+| [URLhaus-filter](https://gitlab.com/malware-filter/urlhaus-filter), websites die nu malware verspreiden | 700 | Ja |
+| [HaGeZi Fake](https://github.com/hagezi/dns-blocklists#fake), nepwinkels en oplichting | 9.700 | Ja |
+| [HaGeZi Threat Intelligence Feeds Mini](https://github.com/hagezi/dns-blocklists#tifmini), malware, phishing en oplichting | 130.500 | Met de limiet op 150.000 en 700 MB vrij geheugen |
+| HaGeZi Threat Intelligence Feeds Medium of Full | 260.000 tot 870.000 | Nee. Gebruik een DNS-filter vóór de proxy |
+
+- **Kies de vorm "Wildcard Domains" of "Adblock"** op de pagina van HaGeZi. "Wildcard Asterisk" werkt ook.
+- **Adressen veranderen.** HaGeZi heeft zijn mappen opnieuw ingedeeld, en abuse.ch geeft URLhaus en ThreatFox sinds oktober
+  2026 alleen nog met een persoonlijke sleutel. De laatste goede versie van een lijst blijft dan actief, en een
+  [melding](beheer.md#meldingen-ontvangen) laat je weten dat hij een dag lang niet kon worden ververst.
+- **Een lijst weet nooit alles.** Houd je andere beveiliging, en gebruik een allowlist waar je weet welke websites nodig zijn.
+
 ## Hoe groot mag een lijst zijn?
 
 Elk domein kost geheugen in Tinyproxy en maakt elk verzoek iets trager. De standaardlimiet is 20.000 domeinen voor alle
-lijsten samen. Bij **Opties** kun je 1.000 tot 50.000 instellen. Het filterbestand mag hooguit 1 MB zijn; met lange namen
-bereik je die grens eerder.
+lijsten samen. Bij **Opties** kun je 1.000 tot 150.000 instellen.
 
-Deze metingen zijn van Tinyproxy 1.11.3 op een computer met 16 cores, met een website die op geen enkele regel past.
-ProxyPermit gebruikt gegroepeerde regels.
+| Lijst | Regels | Tijd per verzoek | Geheugen van Tinyproxy | Starttijd |
+| --- | ---: | ---: | ---: | ---: |
+| HaGeZi Fake | 9.675 | 1 ms | 46 MB | 0,1 s |
+| StevenBlack, 86.047 domeinen | 46.942 | 4 ms | 156 MB | 0,4 s |
+| HaGeZi Light | 101.095 | 5 ms | 390 MB | 0,5 s |
+| HaGeZi Threat Intelligence Feeds Mini | 130.537 | 7 ms | 480 MB | 0,8 s |
 
-| Domeinen | Indeling van de regels | Extra tijd per verzoek | Geheugen (RSS) | Starttijd |
-| ---: | --- | ---: | ---: | ---: |
-| 1.000 | één per regel | ≈ 0,5 ms | 13 MB | 0,05 s |
-| 10.000 | één per regel | ≈ 6 ms | 105 MB | 0,2 s |
-| 50.000 | één per regel | ≈ 32 ms | 516 MB | 0,9 s |
-| 100.000 | één per regel | ≈ 56 ms | 1.029 MB | 1,4 s |
-| 10.000 | gegroepeerd, ≤ 500 bytes per regel | < 1 ms | 63 MB | 0,1 s |
-| 50.000 | gegroepeerd, ≤ 500 bytes per regel | ≈ 1 ms | 304 MB | 0,4 s |
-| 100.000 | gegroepeerd, ≤ 500 bytes per regel | ≈ 3 ms | 603 MB | 0,6 s |
+Dit is gemeten met Tinyproxy 1.11.1 tot en met 1.11.3 op een computer met 16 cores, met een website die door geen regel wordt
+geblokkeerd. Na verzoeken aan 12.000 verschillende websites gebruikte de grootste lijst 494 MB. Een tragere server heeft meer
+tijd per verzoek nodig.
 
-Populaire lijsten zijn vaak groter: op 28 december 2026 had de lijst van StevenBlack ongeveer 86.000 domeinen, en die van
-HaGeZi liepen van ongeveer 100.000 tot meer dan 300.000. ProxyPermit laat subdomeinen weg die al onder een andere regel vallen.
-Daardoor werd de lijst van StevenBlack ongeveer 47.000 regels, en die past als je de grens op 50.000 zet. Zet voor een grotere
-lijst een DNS-filter vóór de proxy.
+- **Genoeg geheugen?** ProxyPermit past geen lijsten toe die meer geheugen nodig hebben dan de server vrij heeft. De huidige
+  regels blijven dan actief. Geef bij een HA-paar beide nodes evenveel geheugen.
+- **Minder regels dan domeinen:** ProxyPermit laat subdomeinen weg die al onder een andere regel vallen.
+- **Het filterbestand** mag hooguit 3 MB zijn; met lange namen bereik je die grens eerder.
+- **Werk bij een HA-paar eerst beide nodes bij** voordat je meer dan 50.000 domeinen gebruikt. Een oudere versie op node B
+  weigert ze.
 
 ## Squid als optionele engine
 

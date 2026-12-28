@@ -206,6 +206,14 @@ class ListsWebTests(unittest.TestCase):
         self.post('/sources', 400, action='options', limit=500, night=True, revision=self.get()['revision'])
         self.assertEqual(self.post('/sources', action='options', limit=3000, night=False, revision=self.get()['revision'])['limit'], 3000)
 
+    def test_a_list_that_needs_too_much_memory_is_not_applied(self):
+        self.add()
+        before = self.content()
+        with patch.object(web.lists, 'fits_memory', return_value=False):
+            self.later(LIST + 'ads99.example\n')
+        self.assertEqual(self.content(), before)
+        self.assertIn('memory', self.get()['applied']['error'])
+
     def test_exclusions_win_and_a_conflict_is_shown(self):
         self.add()
         self.post('/exclusions', action='add', name='ADS1.example', revision=self.get()['revision'])

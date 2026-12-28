@@ -46,6 +46,36 @@ class FilterListTests(unittest.TestCase):
             with self.subTest(host=host):
                 self.assertEqual(matches(names, host), expected)
 
+    def test_a_star_can_mean_the_domain_itself_as_well(self):
+        # Lists for Blocky and OPNsense, such as those of HaGeZi, name a malicious domain only as *.name.
+        names = lists.parse('*.malware.example\n||*.cdn.example^', wildcard=lists.TREE)[0]
+        self.assertEqual(names, {'malware.example': 'tree', 'cdn.example': 'below'})
+        self.assertTrue(matches(names, 'malware.example'))
+
+    def test_a_large_list_needs_free_memory(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'meminfo'
+            source.write_text('MemTotal: 2000000 kB\nMemAvailable: 600000 kB\n')
+            for domains, before, expected in ((100000, 0, True), (130000, 0, False), (130000, 100000, True), (90000, 130000, True)):
+                with self.subTest(domains=domains, before=before):
+                    self.assertEqual(lists.fits_memory(domains, before, source), expected)
+            source.write_text('unexpected')
+            self.assertTrue(lists.fits_memory(150000, 0, source))
+        self.assertTrue(lists.fits_memory(150000, 0, Path(folder) / 'missing'))
+
+    def test_the_rules_for_one_host_give_the_same_answer_as_all_rules(self):
+        chooser = random.Random(7)
+        names = {f'n{chooser.randrange(3000)}.{chooser.choice("abc")}.example': chooser.choice(('tree', 'exact', 'below')) for _ in range(900)}
+        content, found = lists.block(names), 0
+        for _ in range(60):
+            host = chooser.choice(('', 'www.', 'N')) + chooser.choice([*names, 'other.example', 'a.example'])
+            part = lists.possible_rules(content, host)
+            expected = bool(matching_lines(content, 'ere', host)[0])
+            found += expected
+            self.assertEqual(bool(matching_lines(part, 'ere', host)[0]), expected, host)
+            self.assertLessEqual(part.count('\n'), 2)
+        self.assertGreater(found, 10)
+
     def test_a_repeated_name_keeps_its_widest_meaning(self):
         self.assertEqual(lists.parse('*.a.example\na.example', subdomains=False)[0], {'a.example': 'tree'})
         self.assertEqual(lists.compact({'a.example': 'tree', 'b.a.example': 'tree', 'c.b.a.example': 'exact', 'x.example': 'exact',

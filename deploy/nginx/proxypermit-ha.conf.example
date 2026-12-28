@@ -12,10 +12,12 @@ server {
     # nginx would not start, so enable it only after checking `openssl version`.
     # ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
 
-    location ~ ^/internal/ha/(enroll|policy|credential-commit|handback)$ {
+    location ~ ^/internal/ha/(enroll|policy|accounts|credential-commit|handback)$ {
         allow 192.0.2.12;
         deny all;
         access_log off;
+        # Node B returns its rules, with those of large filter lists, after it managed them.
+        client_max_body_size 8m;
         proxy_pass http://127.0.0.1:8080;
     }
 
