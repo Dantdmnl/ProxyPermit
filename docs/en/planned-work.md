@@ -6,7 +6,7 @@ What is coming, and what will it do for you? This page looks ahead. The
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases) list what is already in
 each version, and the [verification report](verification.md) shows what has been tested.
 
-Updated on 27 December 2026, with **v1.4.4** as the starting point. There are no promised
+Updated on 28 December 2026, with **v1.4.4** as the starting point. There are no promised
 dates, and the order can change.
 
 ## At a glance
@@ -66,7 +66,7 @@ network failure, updates one node at a time, replacing a node, and changing rule
 A is off. It remains experimental until:
 
 - [ ] more people have used it outside the lab;
-- [ ] fencing has been tested on real VMware and physical servers;
+- [ ] fencing has been tested on real VMware and physical servers ([simulated devices passed](verification.md#28-december-2026-fencing-for-vmware-and-physical-servers));
 - [x] [one command](protected-ha.md#finish-with-one-command) guides the complete setup, including the witness. Built, planned for 1.5.
 
 Ordinary HA with Keepalived is not experimental, but

@@ -4,6 +4,20 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+## [1.5.0-dev.3] - 2026-12-28
+
+This third test version of 1.5 installs on every supported system: Debian 12 and 13, and Ubuntu 22.04, 24.04 and 26.04.
+Protected HA also works on Debian 13 and Ubuntu 26.04. Every function was tested on servers with a firewall that is closed in
+both directions.
+
+**To try it:** a console with 1.5.0-dev.2 offers this version under **Settings → Updates**. From
+1.4.4, use the installer on a test server. On an HA pair, upgrade both nodes, one at a time. For an
+existing protected cluster, also run the command under
+[Try fencing again sooner](https://github.com/Dantdmnl/ProxyPermit/blob/v1.5.0-dev.3/docs/en/protected-ha.md#try-fencing-again-sooner) once.
+
+**Not tested:** Microsoft Entra ID and NPS, Teams, Slack and Discord, Splunk and Microsoft Sentinel, a physical phone or
+tablet, and fencing on a real vCenter or on real physical servers.
+
 **Improved:**
 
 - Search the audit log by field in Graylog. The documentation has a tested pipeline rule for this.
