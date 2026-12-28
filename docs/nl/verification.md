@@ -16,6 +16,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Beveiligde HA: regelwijzigingen terwijl de proxy in gebruik is | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-regelwijzigingen-op-een-beveiligd-ha-paar) |
 | Filterlijsten, automatische back-ups en andere functies van 1.5 | Ubuntu-server, OpenSSH en Nextcloud | [Geslaagd na correcties](#25-december-2026-filterlijsten-back-ups-en-andere-functies-van-15-op-een-server) |
 | Elke functie die met een andere server verbindt, met UFW dicht in beide richtingen, en grote filterlijsten | Debian 13 en Ubuntu 26.04 in containers | [Geslaagd na correcties](#28-december-2026-elke-functie-met-een-gesloten-firewall) |
+| Update naar 1.5.0-dev.3, een lijst met 130.000 malwaredomeinen, tijdelijke regels en geblokkeerde bestemmingen | Debian 12 en 13, Ubuntu 24.04 en 26.04 in containers, en twee nodes en een witness op Proxmox | [Geslaagd na verbeteringen](#28-december-2026-update-naar-150-dev3-en-nieuwe-functies) |
 | Bijwerken van 1.5.0-dev.1 naar 1.5.0-dev.2, ook vanuit de console | Ubuntu-server, en twee nodes en een witness op Proxmox | [Geslaagd](#27-december-2026-bijwerken-naar-150-dev2) |
 | Gedeelde accounts, filterlijsten en overname met 1.5 | Twee nodes en een witness op Proxmox | [Geslaagd](#25-december-2026-15-op-een-beveiligd-ha-paar) |
 | Beveiligde HA: volledige installatie met één commando, met 1.5 | Twee nodes en een nieuwe witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-beveiligde-ha-instellen-met-cluster_guide) |
@@ -26,6 +27,47 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 
 **Niet getest:** fencing op een echte vCenter en op echte fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 28 december 2026: update naar 1.5.0-dev.3 en nieuwe functies
+
+**Update vanuit de console** van 1.5.0-dev.2 naar de gepubliceerde en ondertekende 1.5.0-dev.3, met UFW dicht behalve voor DNS,
+HTTP en HTTPS. Een client bleef de proxy gebruiken:
+
+| Systeem | Duur | Mislukte verzoeken |
+| --- | --- | --- |
+| Debian 12 | 145 s | 0 van 246 |
+| Debian 13 | 114 s | 0 van 200 |
+| Ubuntu 24.04 | 149 s | 1 van 253 |
+
+De console toonde de juiste ondertekenaar en weigerde een verkeerd wachtwoord. Beleid, instellingen en firewall bleven gelijk.
+
+**Beveiligd paar op Proxmox:** beide nodes gingen na elkaar naar 1.5.0-dev.3, elk in 5 minuten. Met elke 0,2 seconde een
+verzoek mislukten er 2 van 3.886: één per verplaatsing van het virtuele IP, elk ongeveer 2,3 seconden.
+
+**Een lijst met malware en phishing** (HaGeZi Threat Intelligence Feeds Mini, 130.537 domeinen) als blocklist op nieuwe
+installaties van Debian 13 en Ubuntu 26.04, met UFW in beide richtingen dicht:
+
+| Gecontroleerd | Resultaat |
+| --- | --- |
+| Downloaden en activeren | 1 s en 4 s |
+| 25 domeinen uit de lijst en 10 subdomeinen ervan, voor elk van drie formaten | Allemaal geweigerd met 403 |
+| Toegestane website | 7 ms per verzoek; Tinyproxy gebruikt 440 MB |
+| Een lijst met 259.918 domeinen | Geweigerd, de actieve regels bleven staan |
+
+**Dezelfde lijst op het beveiligde paar** (2 GB geheugen en één processor per node, build van 1.5.0-dev.4): na 10 seconden
+actief op node A en 13 seconden later op node B. Tinyproxy gebruikte 440 MB; er bleef 700 MB beschikbaar. Via het virtuele IP
+werden alle 25 geteste domeinen geweigerd. Daarna verhuisde het adres naar B en terug, terwijl twee sites om de beurt werden
+opgevraagd: 3 van de 490 verzoeken mislukten en de geblokkeerde site kwam er nooit door. Een tijdelijke regel eindigde op beide
+nodes 13 seconden na de eindtijd.
+
+**Tijdelijke regels** op Debian 13 en Ubuntu 26.04: een regel van één minuut opende de website, en 1 tot 4 seconden na de eindtijd
+weigerde de proxy die weer. De geschiedenis en het auditlog tonen de verwijdering. Stond er een concept klaar, dan bleef de regel
+staan en meldde de console dat; na het verwijderen van het concept was hij binnen een minuut weg.
+
+**Geblokkeerde bestemmingen:** 10.010 geweigerde verzoeken naar 10.004 namen werden in 0,5 seconde uit het journal gelezen.
+
+**Verbeterd:** een mailserver of webhook die verkeerd antwoordt veroorzaakt geen herhaalde e-mails meer, `*.example.com` in een
+blocklist blokkeert ook `example.com`, en de omschrijving van een regel mag elke tekst bevatten.
 
 ## 28 december 2026: elke functie met een gesloten firewall
 

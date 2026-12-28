@@ -52,9 +52,10 @@ Controleer deze onderdelen afzonderlijk:
 De snelste controle: kies [**Adres controleren**](werkinstructie.md#een-adres-controleren) op de pagina Overzicht. Je ziet dan welke
 regel het adres toestaat of blokkeert.
 
-Een `HTTP 403` betekent dat de proxy het verzoek heeft geweigerd, maar niet waarom. Kijk in **Live logs**, kies Tinyproxy als bron en
-vergelijk met een website die wel werkt. Voor de namen van geblokkeerde websites moet het logniveau `Notice` zijn; zie
-[Logging](logging.md#wat-wordt-bewaard).
+Werkt een website maar half? [Geblokkeerde bestemmingen](werkinstructie.md#bekijken-wat-is-geblokkeerd) toont welke andere namen zijn geweigerd.
+
+Een `HTTP 403` betekent dat de proxy het verzoek heeft geweigerd, maar niet waarom. Laat de controle het adres wel door? Kijk dan in
+**Live logs**, kies Tinyproxy als bron en vergelijk met een website die wel werkt.
 
 ## Een opgeslagen wijziging is niet actief
 

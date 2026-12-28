@@ -136,6 +136,11 @@ shows whether the saved rules allow or block it, and which rules match.
 Choose **Blocked** above the filter rules to see which destinations the filter refused in the last hour, day or
 week. The list shows how often each address was asked for and when that last happened.
 
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Destinations that the filter refused in the last 24 hours](../assets/en/blocked.png){ loading=lazy width="720" height="464" }
+<figcaption>Make a rule for an address directly from the list.</figcaption>
+</figure>
+
 - On an allowlist, **Allow…** opens a new rule for the address. Choose **Valid for** if it is only needed for a
   while. After saving, you return to the list and can continue with the next address.
 - On a blocklist, **Why?** shows which rule or filter list blocks the address.
@@ -164,8 +169,8 @@ allows it. The log then contains the refused destination and not the client that
    on B refreshes by itself.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![New destination rule](../assets/en/new-rule.png){ loading=lazy width="520" height="534" }
-<figcaption>Add a domain and an optional description. Validation appears beside the input.</figcaption>
+![New destination rule](../assets/en/new-rule.png){ loading=lazy width="520" height="640" }
+<figcaption>Add a domain, a description if you like, and how long the rule stays.</figcaption>
 </figure>
 
 If you turn off the restart, the rule is saved but not yet active, and B does not receive it.

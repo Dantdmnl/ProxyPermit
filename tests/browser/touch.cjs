@@ -117,10 +117,15 @@ async function check([device, engine, locale, theme], hash, state) {
         await inspect('overview');
 
         const windows = [[t('New rule', 'Nieuwe regel'), '#ruleDialog'], [t('Check an address', 'Adres controleren'), 'dialog[open]'],
+            [t('Blocked', 'Geblokkeerd'), 'dialog[open]'],
             [t('History', 'Geschiedenis'), 'dialog[open]'], [t('Import', 'Importeren'), 'dialog[open]']];
+        const refused = (host, more) => ({ host, count: 12, first: 1797000000, last: 1797000000, allowed: false, usable: true, ...more });
+        await page.route('**/api/filter/blocked?*', route => route.fulfill({ json: { total: 3, requests: 36, partial: false, since: 0, mode: 'allowlist', silent: true,
+            hosts: [refused('a-very-long-name.that-has-to-wrap.on-a-small-screen.example.org'), refused('cdn.example', { allowed: true }), refused('192.0.2.0/24', { usable: false })] } }));
         for (const [button, dialog] of windows) {
             await page.getByRole('button', { name: button }).first().tap();
             await page.locator(dialog).waitFor();
+            if (button === t('Blocked', 'Geblokkeerd')) await page.locator('#blockedList li').nth(2).waitFor();
             await inspect(button);
             await open();
         }
