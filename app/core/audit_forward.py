@@ -6,6 +6,7 @@ import ssl
 from pathlib import Path
 
 from .audit import audit_lock, audit_paths, open_audit, record_time
+from .connection import explain
 from .notifications import HOST
 from .tinyproxy import atomic_write
 
@@ -118,7 +119,7 @@ def send(settings, records, timeout=TIMEOUT):
     except (OSError, ValueError) as error:
         if connected and isinstance(error, TimeoutError):  # For example TLS to a port that expects plain text.
             raise ForwardError('The log server accepted the connection but does not answer. Check the port and the protocol.') from None
-        raise ForwardError('The log server could not be reached.') from None
+        raise ForwardError(explain(error, 'The log server could not be reached.')) from None
 
 
 def _stream(connection, messages, newline):

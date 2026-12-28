@@ -536,6 +536,17 @@ def ufw_added_rules():
     return {line for line in output.splitlines() if line.startswith('ufw ')}
 
 
+def install_requirements(python, requirements):
+    result = subprocess.run([python, '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '-r', str(requirements)], check=False,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors='replace', umask=0o022)
+    if result.returncode:
+        errors = [line.removeprefix('ERROR: ') for line in result.stderr.splitlines() if line.startswith('ERROR: ')]
+        raise ValueError('The Python packages could not be installed. '
+                         'This server needs DNS and outgoing HTTPS (TCP 443) to pypi.org and files.pythonhosted.org, '
+                         'or the address of your own package server in /etc/pip.conf. '
+                         f"pip says: {(errors or [f'exit status {result.returncode}'])[0][:300]}")
+
+
 def check_keepalived(path):
     """Refuse a configuration with a problem. Keepalived reports problems before it stops.
 
@@ -1181,7 +1192,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
         python = str(release / '.venv/bin/python')
         requirements = 'requirements/granian.txt' if plan['server'] == 'granian' else 'requirements/base.txt'
         print('      Installing Python dependencies…', flush=True)
-        run(python, '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '-r', str(release / requirements), umask=0o022)
+        install_requirements(python, release / requirements)
         test_env = dict(os.environ, FLASK_SECRET_KEY=secrets.token_hex(32), ENABLE_AUTH='false',
                         DEMO_MODE='true', DEPLOYMENT_MODE='standalone',
                         WHITELIST_PATH=str(release / '.test-data/filter'),

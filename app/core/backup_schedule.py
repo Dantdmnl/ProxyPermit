@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import backup
+from .connection import NAME, REFUSED, SILENT, explain, probe
 from .notifications import HOST
 from .tinyproxy import atomic_write
 
@@ -194,10 +195,11 @@ def scan(host, port):
     for kind in KEY_TYPES:
         if kind in found:
             return host_key(found[kind])
-    raise ScheduleError('The backup server could not be reached.')
+    raise ScheduleError(probe(host, port, 'The backup server could not be reached.'))
 
 
-SFTP_ERRORS = (('host key verification failed', 'The backup server has another key than before. Check the server again and compare the fingerprint.'),
+SFTP_ERRORS = (('could not resolve hostname', NAME), ('connection timed out', SILENT), ('connection refused', REFUSED),
+               ('host key verification failed', 'The backup server has another key than before. Check the server again and compare the fingerprint.'),
                ('identification has changed', 'The backup server has another key than before. Check the server again and compare the fingerprint.'),
                ('permission denied (', 'The backup server refused the key of this node. Add the public key to that account.'),
                ('no such file', 'The folder on the backup server does not exist.'),
@@ -245,7 +247,7 @@ def _webdav(target, path, opener=None):
         error.close()
     except (OSError, ValueError) as error:
         raise ScheduleError('The certificate of the backup server could not be verified.' if isinstance(getattr(error, 'reason', None), ssl.SSLCertVerificationError)
-                            else 'The backup server could not be reached.') from None
+                            else explain(error, 'The backup server could not be reached.')) from None
     raise ScheduleError({401: 'The backup server refused the user name or password.', 403: 'The account may not write in the folder on the backup server.',
                          404: 'The folder on the backup server does not exist.', 409: 'The folder on the backup server does not exist.',
                          507: 'The backup server is full.'}.get(code, 'The backup server did not accept the file.'))

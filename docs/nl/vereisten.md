@@ -31,6 +31,43 @@ Op Ubuntu 26.04 beperkt AppArmor welke bestanden Tinyproxy mag lezen. De install
 `/etc/tinyproxy` toe in `/etc/apparmor.d/local/tinyproxy`. Voeg daar zelf een regel toe voor bestanden in een andere
 map, zoals eigen foutpagina's.
 
+## Uitgaande verbindingen
+
+Een nieuwe installatie met UFW blokkeert inkomend verkeer en staat uitgaand verkeer toe. Sluit je ook uitgaand verkeer af,
+sta dan toe wat deze server nodig heeft. Laat functies weg die je niet gebruikt.
+
+| Voor | Bestemming | Poort |
+| --- | --- | --- |
+| Namen (altijd) | Je DNS-servers | 53, UDP en TCP |
+| De proxy zelf | De websites die clients mogen bezoeken | 80 en 443, TCP, en andere poorten die je met `ConnectPort` toestaat |
+| Juiste tijd | Je NTP-servers | 123, UDP |
+| Installeren en bijwerken | De pakketbronnen van het systeem, `pypi.org` en `files.pythonhosted.org` | 443, TCP; 80 voor sommige pakketbronnen |
+| Updates zoeken en downloaden | `github.com`, `api.github.com` en de servers waarnaar ze verwijzen, of je eigen updateserver | 443, TCP |
+| Filterlijsten | De servers van je lijsten | 443, TCP |
+| Meldingen per e-mail | Je mailserver | 587, 465 of 25, TCP |
+| Webhook | De server van de webhook | 443, TCP |
+| Inloggen met een bedrijfsaccount | Je identiteitsprovider | 443, TCP |
+| RADIUS | Je RADIUS-servers | 1812, UDP |
+| Auditregels versturen | Je logserver | 6514 voor TLS, 514 voor gewone syslog |
+| Geplande back-ups | Je back-upserver | 22 voor SFTP, 443 voor WebDAV |
+
+Dit zijn de gebruikelijke poorten; gebruik de poort die je bij de instellingen hebt ingevuld. Prometheus maakt zelf verbinding
+met de console en heeft dus alleen een inkomende regel nodig.
+
+Voorbeeld voor een server met een proxy, een mailserver op 10.0.0.25 en een logserver op 10.0.0.30:
+
+```bash
+sudo ufw allow out 53
+sudo ufw allow out 123/udp
+sudo ufw allow out 80,443/tcp
+sudo ufw allow out to 10.0.0.25 port 587 proto tcp
+sudo ufw allow out to 10.0.0.30 port 6514 proto tcp
+sudo ufw default deny outgoing
+```
+
+Voeg de regels toe vóór de laatste opdracht. Bij beheerde HA voegt de installer de uitgaande regels tussen de nodes zelf toe.
+Gebruik na een wijziging de testknop van elke functie bij **Instellingen**. De melding zegt of het aan de naam, de poort of een firewall ligt.
+
 ## Netwerkverkeer voor beheerde HA
 
 | Bron en bestemming | Verkeer |

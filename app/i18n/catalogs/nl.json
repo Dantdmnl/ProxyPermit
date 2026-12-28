@@ -2540,5 +2540,11 @@
   "Search (Ctrl+K) finds every setting by its name.": "Met Zoeken (Ctrl+K) vind je elke instelling op naam.",
   "With 2FA, a stolen password alone is not enough to sign in.": "Met 2FA is een gestolen wachtwoord alleen niet genoeg om in te loggen.",
   "Confirm that it is you": "Bevestig dat jij het bent",
-  "Needed to save: {0}": "Nodig om op te slaan: {0}"
+  "Needed to save: {0}": "Nodig om op te slaan: {0}",
+  "The name of the server could not be resolved. Check the name and the DNS server of this node.": "De naam van de server is niet gevonden. Controleer de naam en de DNS-server van deze node.",
+  "The server did not answer. Check the address and the port, and whether every firewall allows this connection, also outgoing on this node.": "De server gaf geen antwoord. Controleer het adres en de poort, en of elke firewall deze verbinding toestaat, ook uitgaand op deze node.",
+  "The server refused the connection. Check the port and whether the service runs there.": "De server weigerde de verbinding. Controleer de poort en of de dienst daar draait.",
+  "The firewall of this node blocks this outgoing connection.": "De firewall van deze node blokkeert deze uitgaande verbinding.",
+  "There is no list at this address.": "Op dit adres staat geen lijst.",
+  "The certificate of the identity provider could not be verified.": "Het certificaat van de identiteitsprovider kon niet worden gecontroleerd."
 }

@@ -246,8 +246,8 @@ class DownloadTests(unittest.TestCase):
         def http(code):
             return urllib.error.HTTPError('https://lists.example/a', code, '', Message(), io.BytesIO())
         self.assertIsNone(self.fetch(error=http(304)))
-        for options, message in ((dict(error=http(404)), 'refused'), (dict(error=http(500)), 'answered with an error'),
-                                 (dict(error=urllib.error.URLError('name')), 'could not be reached'), (dict(error=TimeoutError()), 'could not be reached'),
+        for options, message in ((dict(error=http(403)), 'refused'), (dict(error=http(404)), 'no list at this address'), (dict(error=http(500)), 'answered with an error'),
+                                 (dict(error=urllib.error.URLError('name')), 'could not be reached'), (dict(error=TimeoutError()), 'did not answer'),
                                  (dict(body=b'\n<!DOCTYPE html><title>x'), 'web page'), (dict(headers=[('Content-Length', '99')]), 'completely'),
                                  (dict(body=b'a' * (lists.MAX_BYTES + 1)), '16 MB')):
             with self.subTest(message=message), self.assertRaisesRegex(ListError, message):

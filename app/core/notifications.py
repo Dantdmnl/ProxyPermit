@@ -15,6 +15,7 @@ from email.utils import formatdate, make_msgid
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .connection import explain
 from .tinyproxy import atomic_write
 
 CATALOGS = Path(__file__).resolve().parents[1] / 'i18n' / 'catalogs'
@@ -232,7 +233,7 @@ def send_webhook(settings, item):
     except (OSError, ValueError) as error:
         reason = getattr(error, 'reason', error)
         raise NotificationError('The certificate of the webhook could not be verified.' if isinstance(reason, ssl.SSLCertVerificationError)
-                                else 'The webhook could not be reached.') from None
+                                else explain(error, 'The webhook could not be reached.')) from None
 
 
 def send_email(settings, item):
@@ -264,8 +265,8 @@ def send_email(settings, item):
         raise NotificationError('The certificate of the mail server could not be verified.') from None
     except smtplib.SMTPException:
         raise NotificationError('The mail server refused the message.') from None
-    except (OSError, ValueError):
-        raise NotificationError('The mail server could not be reached.') from None
+    except (OSError, ValueError) as error:
+        raise NotificationError(explain(error, 'The mail server could not be reached.')) from None
     if refused:
         raise NotificationError('The mail server refused some of the recipients.')
 
