@@ -15,6 +15,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
 | Protected HA: rule changes while the proxy is in use | Two nodes and a witness on Proxmox | [Passed after a correction](#25-december-2026-rule-changes-on-a-protected-ha-pair) |
 | Filter lists, automatic backups and other functions of 1.5 | Ubuntu server, OpenSSH and Nextcloud | [Passed after corrections](#25-december-2026-filter-lists-backups-and-other-functions-of-15-on-a-server) |
+| Every function that connects to another server, with UFW closed in both directions, and large filter lists | Debian 13 and Ubuntu 26.04 in containers | [Passed after corrections](#28-december-2026-every-function-with-a-closed-firewall) |
 | Upgrade from 1.5.0-dev.1 to 1.5.0-dev.2, also from the console | Ubuntu server, and two nodes and a witness on Proxmox | [Passed](#27-december-2026-upgrade-to-150-dev2) |
 | Shared accounts, filter lists and failover with 1.5 | Two nodes and a witness on Proxmox | [Passed](#25-december-2026-15-on-a-protected-ha-pair) |
 | Protected HA: complete setup with one command, with 1.5 | Two nodes and a new witness on Proxmox | [Passed after a correction](#25-december-2026-set-up-protected-ha-with-one-command) |
@@ -24,6 +25,46 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 
 **Not tested:** fencing on VMware and on physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 28 December 2026: every function with a closed firewall
+
+On Debian 13 and Ubuntu 26.04, UFW blocked incoming and outgoing traffic by default before the installation. Every other
+server was real: a mail server, a web server, Keycloak, FreeRADIUS, syslog-ng, OpenSSH, WebDAV and Prometheus. Results were
+the same on both systems.
+
+| Function | With [the documented rules](requirements.md#outgoing-connections) |
+| --- | --- |
+| Website through the proxy | Allowed site works, other site gets 403 |
+| Email over STARTTLS, and a signed webhook | Arrived. A stopped proxy was reported after 111 s, its recovery after 124 s |
+| Company sign-in with Keycloak | System administrator and monitor got their role; an account without a role was refused |
+| RADIUS | Roles worked; a wrong password was refused |
+| Audit log over TLS | A failed sign-in arrived after about 20 s, without passwords or keys |
+| Scheduled backup | Stored over SFTP and over WebDAV |
+| Prometheus | Read the metrics |
+| Update check | Found the latest release |
+
+- **Without outgoing rules,** every function stopped with a message within 20 seconds, and the proxy and the console kept running.
+- **Upgrade:** without outgoing rules, the installer stopped before it changed anything and named the connections it needs. With only
+  DNS, HTTP and HTTPS open, the upgrade passed in 2 minutes.
+- **Protected HA:** a complete setup on Debian 13 with UFW closed in both directions also passed. After a power loss, B served clients
+  after 9.4 s, and after a network loss A did so after 14.5 s.
+
+**Large filter lists,** as a blocklist, measured with an allowed website that passes every rule:
+
+| List | Domains that became active | Time to activate | Median time per request | Memory of Tinyproxy |
+| --- | --- | --- | --- | --- |
+| None | 0 | - | 2 ms | 4 MB |
+| 5,000 domains | 5,000 | 0.7 s | 2 ms | 23 MB |
+| 20,000 domains | 20,000 | 2.0 s | 3 to 4 ms | 82 MB |
+| 30,000 domains | 30,000 | 2.9 s | 4 to 5 ms | 122 MB |
+| StevenBlack, 86,047 domains | 46,942 | 4.1 s | 4 ms | 156 MB |
+| 60,000 domains, or HaGeZi Light with 101,095 | None: above the limit | - | Unchanged | Unchanged |
+
+**Corrected:**
+
+- A closed firewall, a wrong name and a closed port all gave the same message. Each now has its own.
+- After a failed update check, the console repeated the old error for a minute.
+- The installer showed only the output of pip when it could not download the Python packages.
 
 ## 28 December 2026: protected HA on Debian and Ubuntu
 
