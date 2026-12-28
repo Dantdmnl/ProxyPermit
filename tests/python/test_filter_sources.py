@@ -233,6 +233,7 @@ class DownloadTests(unittest.TestCase):
             response.headers = Message()
             for key, value in headers:
                 response.headers[key] = value
+            response.length = max(0, int(response.headers.get('Content-Length', 0)) - len(body))
             return response
         return sources.download('https://lists.example/a', '1.5.0', '"old"', 'then', opener)
 

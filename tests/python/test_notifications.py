@@ -45,8 +45,8 @@ class Mail(socketserver.StreamRequestHandler):
                 while (part := self.rfile.readline()) != b'.\r\n':
                     text += part
                 self.server.received.append(text.decode())
-            elif word == b'RCPT' and b'refused@' in line:
-                self.wfile.write(b'550 no\r\n')
+            elif word == b'RCPT' and (b'refused@' in line or b'later@' in line):
+                self.wfile.write(b'550 no\r\n' if b'refused@' in line else b'451 later\r\n')
                 continue
             elif word == b'QUIT':
                 self.wfile.write(b'221 bye\r\n')
@@ -135,6 +135,14 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(core.NotificationError, 'does not support this encryption'):
             core.send_email({**settings, 'security': 'starttls'}, self.item())
         self.assertEqual(len(server.received), 1)
+
+    def test_a_partly_refused_mail_names_only_the_addresses_worth_another_attempt(self):
+        server = self.serve(MailServer(('127.0.0.1', 0), Mail))
+        settings = {**EMAIL, 'host': '127.0.0.1', 'port': server.server_address[1], 'security': 'none',
+                    'recipients': ['admin@example.com', 'refused@example.com', 'later@example.com']}
+        with self.assertRaisesRegex(core.PartlyDelivered, 'some of the recipients') as caught:
+            core.send_email(settings, self.item())
+        self.assertEqual((caught.exception.recipients, len(server.received)), (['later@example.com'], 1))
 
     def certificate(self):
         """A certificate for 127.0.0.1 that signs itself, and the file a client needs to trust it."""
@@ -281,6 +289,46 @@ class RunTests(unittest.TestCase):
         state = self.run_once(30, proxy='')
         self.assertEqual(self.sent[-2:], [('webhook', 'proxy', 'problem'), ('webhook', 'proxy', 'resolved')])
         self.assertEqual((state['outbox'], state['delivery']['webhook']['error']), ([], None))
+
+    def test_a_refused_address_does_not_repeat_or_delay_the_mail_of_the_others(self):
+        sent, refused = [], {'gone': 550, 'later': 451}
+
+        def email(settings, item):
+            sent.append((item['title'], settings['recipients']))
+            left = {name: refused[name] for name in settings['recipients'] if name in refused}
+            if len(left) == len(settings['recipients']):
+                raise core.NotificationError('refused')
+            if left:
+                raise core.PartlyDelivered([name for name, code in left.items() if code < 500])
+        settings = {**core.DEFAULT, 'email': dict(recipients=['a', 'gone', 'later'])}
+        state = {}
+        core.queue(state, [dict(title='one')], ['email'], 0)
+        core.deliver(state, settings, 0, dict(email=email))
+        core.queue(state, [dict(title='two')], ['email'], 1)
+        core.deliver(state, settings, 1, dict(email=email))
+        self.assertEqual(sent, [('one', ['a', 'gone', 'later']), ('two', ['a', 'gone', 'later'])])
+        core.deliver(state, settings, 100, dict(email=email))
+        self.assertEqual(sent[2:], [('one', ['later']), ('two', ['later'])])
+        del refused['later']
+        core.deliver(state, settings, 1000, dict(email=email))
+        self.assertEqual((sent[4:], state['outbox']), ([('one', ['later']), ('two', ['later'])], []))
+        refused['later'] = 550
+        core.queue(state, [dict(title='three')], ['email'], 2000)
+        core.deliver(state, settings, 2000, dict(email=email))
+        self.assertEqual(state['outbox'], [])
+
+    def test_an_interruption_does_not_send_a_message_again(self):
+        saved, sent, state = [], [], {}
+        core.queue(state, [dict(title='one'), dict(title='two')], ['email', 'webhook'], 0)
+
+        def webhook(_settings, _item):
+            raise KeyboardInterrupt  # systemd ends the service with this signal.
+        senders = dict(email=lambda _settings, item: sent.append(item['title']), webhook=webhook)
+        settings = {**core.DEFAULT, 'email': dict(recipients=['a']), 'webhook': dict(url='-')}
+        with self.assertRaises(KeyboardInterrupt):
+            core.deliver(state, settings, 0, senders, save=lambda: saved.append(json.dumps(state)))
+        self.assertEqual([(entry['channel'], entry['item']['title']) for entry in json.loads(saved[-1])['outbox']],
+                         [('webhook', 'one'), ('email', 'two'), ('webhook', 'two')])
 
     def test_old_messages_and_removed_channels_are_dropped(self):
         self.failing = {'webhook', 'email'}

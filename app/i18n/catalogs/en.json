@@ -2542,6 +2542,7 @@
   "Confirm that it is you": "Confirm that it is you",
   "Needed to save: {0}": "Needed to save: {0}",
   "The name of the server could not be resolved. Check the name and the DNS server of this node.": "The name of the server could not be resolved. Check the name and the DNS server of this node.",
+  "The server did not give a usable answer. Check the address and the port.": "The server did not give a usable answer. Check the address and the port.",
   "The server did not answer. Check the address and the port, and whether every firewall allows this connection, also outgoing on this node.": "The server did not answer. Check the address and the port, and whether every firewall allows this connection, also outgoing on this node.",
   "The server refused the connection. Check the port and whether the service runs there.": "The server refused the connection. Check the port and whether the service runs there.",
   "The firewall of this node blocks this outgoing connection.": "The firewall of this node blocks this outgoing connection.",

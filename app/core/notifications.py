@@ -15,7 +15,7 @@ from email.utils import formatdate, make_msgid
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .connection import explain
+from .connection import FAILURES, explain
 from .tinyproxy import atomic_write
 
 CATALOGS = Path(__file__).resolve().parents[1] / 'i18n' / 'catalogs'
@@ -65,6 +65,13 @@ CONDITIONS = {
 
 class NotificationError(ValueError):
     """The message is shown to the administrator."""
+
+
+class PartlyDelivered(NotificationError):
+    """The others have the message. Recipients holds only the addresses for which another attempt makes sense."""
+    def __init__(self, recipients):
+        super().__init__('The mail server refused some of the recipients.')
+        self.recipients = recipients
 
 
 def _text(value, maximum, message):
@@ -227,10 +234,10 @@ def send_webhook(settings, item):
     request = urllib.request.Request(settings['url'], data=body, headers=headers, method='POST')
     try:
         with urllib.request.build_opener(_NoRedirect).open(request, timeout=TIMEOUT) as response:
-            response.read(1024)
+            response.read1(1024)
     except urllib.error.HTTPError as error:
         raise NotificationError(f'The webhook answered with status {error.code}.') from None
-    except (OSError, ValueError) as error:
+    except FAILURES as error:
         reason = getattr(error, 'reason', error)
         raise NotificationError('The certificate of the webhook could not be verified.' if isinstance(reason, ssl.SSLCertVerificationError)
                                 else explain(error, 'The webhook could not be reached.')) from None
@@ -268,7 +275,7 @@ def send_email(settings, item):
     except (OSError, ValueError) as error:
         raise NotificationError(explain(error, 'The mail server could not be reached.')) from None
     if refused:
-        raise NotificationError('The mail server refused some of the recipients.')
+        raise PartlyDelivered([address for address, (code, _reason) in refused.items() if code < 500])
 
 
 SENDERS = dict(email=send_email, webhook=send_webhook)
@@ -318,25 +325,36 @@ def queue(state, items, channels, now):
     del outbox[:-MAX_OUTBOX]
 
 
-def deliver(state, settings, now, senders=None):
-    """Try the waiting messages that are due; keep the ones that failed for later."""
+def deliver(state, settings, now, senders=None, save=lambda: None):
+    """Try the waiting messages that are due; keep the ones that failed for later.
+
+    The state is saved after every message, so that an interruption does not send the earlier ones again.
+    """
     senders, kept, failed = senders or SENDERS, [], set()
     results = state.setdefault('delivery', {})
-    for entry in state.get('outbox', []):
-        channel = entry['channel']
+    waiting = state.get('outbox', [])
+    for position, entry in enumerate(waiting, 1):
+        channel, partly = entry['channel'], entry.get('recipients')
         if not settings[channel] or now - entry['created'] > DAY:
             continue
         # After one failure the other messages of this channel wait as well, so their order stays the same.
         if entry['next'] > now or channel in failed:
-            failed.add(channel)
+            if not partly:  # One refused address does not hold up the messages for the others.
+                failed.add(channel)
             kept.append(entry)
             continue
         try:
-            senders[channel](settings[channel], entry['item'])
+            senders[channel](dict(settings[channel], recipients=partly) if partly else settings[channel], entry['item'])
             results[channel] = dict(time=int(now), error=None)
         except NotificationError as error:
             results[channel] = dict(time=int(now), error=str(error))
-            failed.add(channel)
-            entry.update(attempts=entry['attempts'] + 1, next=now + RETRIES[min(entry['attempts'], len(RETRIES) - 1)])
-            kept.append(entry)
+            if isinstance(error, PartlyDelivered):
+                partly = entry['recipients'] = error.recipients
+            elif not partly:
+                failed.add(channel)
+            if partly != []:
+                entry.update(attempts=entry['attempts'] + 1, next=now + RETRIES[min(entry['attempts'], len(RETRIES) - 1)])
+                kept.append(entry)
+        state['outbox'] = kept + waiting[position:]
+        save()
     state['outbox'] = kept

@@ -5,6 +5,7 @@ or Forgejo, so a fork or a successor maintainer can point installations at its o
 releases. UPDATE_CHECK=false disables the check, for example on offline networks.
 Both can be changed in the console; see console_settings.
 """
+import http.client
 import json
 import os
 import re
@@ -14,6 +15,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .connection import receive
 from .files import file_lock
 from .tinyproxy import atomic_write
 
@@ -136,8 +138,13 @@ def read_release(source, current, timeout=5):
 def read_json(address, current, timeout, limit):
     request = urllib.request.Request(address, headers={'Accept': 'application/json',
                                                        'User-Agent': f'ProxyPermit/{current} update-check'})
-    with urllib.request.build_opener(HttpsOnly).open(request, timeout=timeout) as response:
-        body = response.read(limit + 1)
+    try:
+        with urllib.request.build_opener(HttpsOnly).open(request, timeout=timeout) as response:
+            body = receive(response, limit, 4 * timeout)
+    except ConnectionError:
+        raise
+    except http.client.HTTPException:
+        raise SourceError('The release source did not give a usable answer.') from None
     if len(body) > limit:
         raise SourceError('The release source returned too much data.')
     try:

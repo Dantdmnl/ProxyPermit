@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import backup
-from .connection import NAME, REFUSED, SILENT, explain, probe
+from .connection import FAILURES, NAME, REFUSED, SILENT, explain, probe
 from .notifications import HOST
 from .tinyproxy import atomic_write
 
@@ -245,7 +245,7 @@ def _webdav(target, path, opener=None):
     except urllib.error.HTTPError as error:
         code = error.code
         error.close()
-    except (OSError, ValueError) as error:
+    except FAILURES as error:
         raise ScheduleError('The certificate of the backup server could not be verified.' if isinstance(getattr(error, 'reason', None), ssl.SSLCertVerificationError)
                             else explain(error, 'The backup server could not be reached.')) from None
     raise ScheduleError({401: 'The backup server refused the user name or password.', 403: 'The account may not write in the folder on the backup server.',

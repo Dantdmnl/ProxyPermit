@@ -19,7 +19,7 @@ from urllib.parse import quote_plus, urlencode, urlsplit
 import jwt
 
 from .accounts import ROLES
-from .connection import explain
+from .connection import FAILURES, explain, receive
 from .tinyproxy import atomic_write
 
 TIMEOUT, LEEWAY = 8, 120
@@ -140,10 +140,10 @@ def fetch(address, body=None, headers=None):
     request = urllib.request.Request(address, data=body, headers={'Accept': 'application/json', 'User-Agent': 'ProxyPermit', **(headers or {})})
     try:
         with urllib.request.build_opener(_NoRedirect).open(request, timeout=TIMEOUT) as response:  # noqa: S310 - HTTPS only
-            text = response.read(MAX_RESPONSE + 1)
+            text = receive(response, MAX_RESPONSE, 2 * TIMEOUT)
     except urllib.error.HTTPError as error:
         raise CompanyError(f'The identity provider answered with status {error.code}.') from None
-    except (OSError, ValueError) as error:
+    except FAILURES as error:
         raise CompanyError('The certificate of the identity provider could not be verified.' if isinstance(getattr(error, 'reason', error), ssl.SSLCertVerificationError)
                            else explain(error, 'The identity provider could not be reached.')) from None
     try:
