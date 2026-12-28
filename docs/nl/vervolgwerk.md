@@ -6,7 +6,7 @@ Wat komt eraan, en wat heb je eraan? Deze pagina kijkt vooruit. In de
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases) staat wat er al in elke
 versie zit, en in het [verificatierapport](verification.md) wat er is getest.
 
-Bijgewerkt op 27 december 2026, met **v1.4.4** als uitgangspunt. Er zijn geen toegezegde
+Bijgewerkt op 28 december 2026, met **v1.4.4** als uitgangspunt. Er zijn geen toegezegde
 datums en de volgorde kan veranderen.
 
 ## In één oogopslag
@@ -67,7 +67,7 @@ netwerkstoring, updates per node, een node vervangen en regels wijzigen op B ter
 staat. Het blijft experimenteel totdat:
 
 - [ ] meer mensen het buiten het lab hebben gebruikt;
-- [ ] fencing is getest op echte VMware- en fysieke servers;
+- [ ] fencing is getest op echte VMware- en fysieke servers ([nagebootste apparaten geslaagd](verification.md#28-december-2026-fencing-voor-vmware-en-fysieke-servers));
 - [x] [één commando](beveiligde-ha.md#de-installatie-afronden) de hele inrichting begeleidt, inclusief de witness. Gebouwd, gepland voor 1.5.
 
 Gewone HA met Keepalived is niet experimenteel, maar
