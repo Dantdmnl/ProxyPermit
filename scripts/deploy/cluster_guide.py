@@ -605,6 +605,7 @@ def node(keys=False):
         operation = state['operation']
         _, topology, _, folder = native.context(operation)
         say('Certificates and keys: ready.')
+        native.open_fencing(plan, topology)
         if not preflight.CREDENTIAL.exists():
             configure_fencing(peer)
         if not fencing_tested(stamp, folder):

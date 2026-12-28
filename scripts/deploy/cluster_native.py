@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import socket
 import stat
@@ -272,6 +273,22 @@ def reserve(operation):
     return {**state, 'checked': checked}
 
 
+def open_fencing(plan, topology):
+    """Allow the connection to Proxmox before fencing is tested, when UFW closes outgoing traffic. Activation needs the same rule."""
+    if install.ufw_enabled() and install.env_values(install.UFW_DEFAULTS).get('DEFAULT_OUTPUT_POLICY') != 'ACCEPT':
+        install.apply_ha_firewall([fencing_rule(plan, topology)])
+
+
+def fencing_rule(plan, topology):
+    return cluster_topology.firewall_rules(plan, topology['node'], topology['interface'])[-1]
+
+
+def rules_before(plan, topology):
+    """Rules of the administrator. The rule of open_fencing belongs to the cluster and leaves together with it."""
+    label = fencing_rule(plan, topology)[-1]
+    return sorted(line for line in install.ufw_added_rules() if shlex.split(line)[-1] != label)
+
+
 def transport(operation):
     plan, topology, folder, state = load(operation)
     if state['phase'] not in ('reserved', 'transport'):
@@ -294,7 +311,7 @@ def transport(operation):
         original = folder / 'before-corosync.conf'
         if current_config != configuration and (not original.exists() or private_bytes(original).decode() != current_config):
             raise ValueError('The reserved Corosync configuration changed; preserve administrator changes.')
-    before = state.setdefault('beforeRules', sorted(install.ufw_added_rules()))
+    before = state.setdefault('beforeRules', rules_before(plan, topology))
     save(state)
     install.apply_ha_firewall(cluster_topology.firewall_rules(plan, topology['node'], topology['interface']))
     current = install.ufw_added_rules()
