@@ -8,9 +8,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
+from app.core import filter_lists
 from app.core.files import LockTimeout, file_lock
 from app.web import ha_replication as replication, manager as main
-from app.core.tinyproxy import PolicyCheckpointError, TinyproxyConfigStore, atomic_write
+from app.core.tinyproxy import MemoryShortage, PolicyCheckpointError, TinyproxyConfigStore, atomic_write
 
 
 class ProxyApiTests(unittest.TestCase):
@@ -519,6 +520,35 @@ class ProxyApiTests(unittest.TestCase):
             self.assertEqual(self.config.read_text(), before + 'Timeout 45\n')
             self.assertEqual(self.filter.read_text(), '*.example.com\n')
             restart.assert_not_called()
+
+    def test_node_b_keeps_its_rules_when_a_list_does_not_fit_in_its_memory(self):
+        real_is_file, firewall = Path.is_file, Path('/etc/proxypermit/ha-firewall.json')
+        self.config.write_text(f'Port 3128\nAllow 127.0.0.1\nFilter "{self.filter.as_posix()}"\nFilterType ere\nFilterDefaultDeny No\n')
+        self.filter.write_text('^old[.]example$\n')
+        with patch.dict(os.environ, DEPLOYMENT_MODE='ha', PROXYPERMIT_MANAGED_HA='true', PROXYPERMIT_HA_NODE='b',
+                        NODE0_ADDRESS='192.0.2.11', NODE1_ADDRESS='192.0.2.12', VIP_ADDRESS='192.0.2.10',
+                        SESSION_STATE_FILE=str(self.config.with_name('session.json'))), \
+                patch('app.web.proxy.activation_supported', return_value=True), \
+                patch.object(Path, 'is_file', lambda path: path == firewall or real_is_file(path)), \
+                patch.object(main.whitelist_manager, 'whitelist_path', self.filter), \
+                patch.object(main.whitelist_manager, 'restart_tinyproxy', return_value=(True, None)) as restart:
+            replication.write_state('peer', {'key': 'b' * 64, 'pin': 'c' * 64})
+            rules = filter_lists.join('^own[.]example$\n', filter_lists.block({f'site{number}.example': 'tree' for number in range(1000)}))
+            replication.snapshot(self.config.read_text(), rules)
+            published = replication.read_state('published-policy')
+            with patch.object(replication, 'fetch_primary', return_value=published), main.app.app_context():
+                with patch('app.web.proxy.fits_memory', return_value=False) as fits:
+                    with self.assertRaises(MemoryShortage):
+                        main.app.extensions['ha_policy_reconcile']()
+                fits.assert_called_once_with(1000, 0)
+                status = replication.read_state('replication-status')
+                self.assertEqual((status['state'], status['reason']), ('pending', 'memory'))
+                self.assertEqual(self.filter.read_text(), '^old[.]example$\n')
+                restart.assert_not_called()
+                # With enough memory, the same policy follows by itself.
+                main.app.extensions['ha_policy_reconcile']()
+            self.assertEqual(replication.read_state('replication-status')['state'], 'synchronized')
+            self.assertEqual(self.filter.read_text(), rules)
 
     def test_full_disk_during_filter_publish_restores_both_files_without_restart(self):
         headers, _ = self.token_and_revision()

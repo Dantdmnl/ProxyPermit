@@ -14,13 +14,13 @@ from ..core import ha_credentials as credentials
 from ..core.ha_policy_order import PolicyOrderError
 from ..core import ha_certificates as certificates
 from ..core import cluster
-from ..core.filter_lists import generated_part, join, own_part
+from ..core.filter_lists import fits_memory, generated_domains, generated_part, join, own_part
 from ..core.native_filter import validate_filter
 from ..core.files import LockTimeout, file_lock
 from ..core.access_safety import ensure_access, read_profile
 from ..core.ha_policy import MAX_TRANSFER, baseline, issue_invite, merge_policy, parse_invite, sign_policy, verify_policy
 
-from ..core.tinyproxy import (ConfigError, DIRECTIVES, PolicyCheckpointError, PolicyCompletionError, RevisionConflict,
+from ..core.tinyproxy import (ConfigError, DIRECTIVES, MemoryShortage, PolicyCheckpointError, PolicyCompletionError, RevisionConflict,
                              TinyproxyConfigStore, atomic_write, summary, validate, revision as config_revision)
 from . import ha_replication as replication
 from . import policy_writer as writer
@@ -294,6 +294,9 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
         current = baseline(config, content)
         if current == baseline(updated, rules):
             return dict(success=True, revision=config_revision(config))
+        # The lists can come from the other node or a backup, and this server can have less memory.
+        if not fits_memory(generated_domains(rules), generated_domains(content)):
+            raise MemoryShortage(MemoryShortage.MESSAGE)
         store.mode = S_IMODE(store.path.stat().st_mode)
         filters.mode = S_IMODE(filters.path.stat().st_mode)
         backup_name = 'ha-policy-' + secrets.token_hex(12) + '.json'
@@ -413,6 +416,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 replication.write_state('replication-status', dict(state='pending',
                     revision=previous['revision'] if previous else None, checked=int(time.time()),
                     reason='stale-primary' if isinstance(error, PolicyOrderError)
+                    else 'memory' if isinstance(error, MemoryShortage)
                     else 'certificate-expired' if certificate_expired(error) else 'request-failed', **primary))
                 raise
 

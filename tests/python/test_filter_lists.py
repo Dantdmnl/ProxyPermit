@@ -52,6 +52,12 @@ class FilterListTests(unittest.TestCase):
         self.assertEqual(names, {'malware.example': 'tree', 'cdn.example': 'below'})
         self.assertTrue(matches(names, 'malware.example'))
 
+    def test_the_number_of_domains_in_a_filter_file(self):
+        names = {**{f'site{number}.example': 'tree' for number in range(90)}, 'one.example': 'exact', 'two.example': 'below', 'three.example': 'below'}
+        own = '# own | rules\n^(a|b)[.]example$\n'
+        self.assertEqual(lists.generated_domains(lists.join(own, lists.block(names))), 93)
+        self.assertEqual(lists.generated_domains(own), 0)
+
     def test_a_large_list_needs_free_memory(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / 'meminfo'

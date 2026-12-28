@@ -64,6 +64,12 @@ class RevisionConflict(ConfigError):
     pass
 
 
+class MemoryShortage(ConfigError):
+    """The lists in the new policy need more memory than this server has free."""
+
+    MESSAGE = 'This server does not have enough free memory for this many domains. Turn a list off, choose a smaller one or add memory.'
+
+
 class PolicyCompletionError(ConfigError):
     """The new policy is active, but its checkpoint could not be durably removed."""
 

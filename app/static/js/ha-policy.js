@@ -124,6 +124,7 @@
             status.textContent = I18n.t(!result.paired ? 'Nodes zijn nog niet gekoppeld.'
                 : current?.reason === 'local-recovery' ? 'Policy synchronization paused for recovery on this node.'
                 : current?.reason === 'stale-primary' ? 'Policy history does not match. Review recovery on A before synchronizing.'
+                : current?.reason === 'memory' ? 'This node does not have enough free memory for the filter lists of the other node. The previous rules stay active. Add memory, or use smaller lists.'
                 : result.paired && certificateExpired ? 'The internal HA certificate has expired. Replace it on A to resume synchronization.'
                 : synchronized ? 'Beleid gesynchroniseerd.' : 'Synchronisatie wacht op de andere node.');
             status.dataset.state = !result.paired ? '' : synchronized ? 'synchronized' : 'pending';
