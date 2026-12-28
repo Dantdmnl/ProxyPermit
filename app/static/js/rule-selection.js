@@ -41,15 +41,18 @@
         chosen[checked ? 'add' : 'delete'](Number(box.value));
         box.closest('.rule-card').classList.toggle('selected', checked);
     }
-    function show(state) {
+    function show(state, ids = []) {
         active = state;
         chosen.clear();
+        ids.forEach(id => chosen.add(id));
         bar.hidden = !state;
         toggle.setAttribute('aria-pressed', String(state));
         toggle.textContent = I18n.t(state ? 'Klaar' : 'Select');
         renderEntries();
     }
 
+    // Rules that another window found, ready to check and remove.
+    window.selectRules = ids => { if (!busy) show(true, ids); };
     toggle.addEventListener('click', () => { if (!busy && (active || requireRulesWritable())) show(!active); });
     all.addEventListener('click', () => { boxes().forEach(box => mark(box, true)); update(); });
     none.addEventListener('click', () => { chosen.clear(); boxes().forEach(box => mark(box, false)); update(); });

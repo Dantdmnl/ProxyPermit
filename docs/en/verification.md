@@ -59,6 +59,13 @@ installations of Debian 13 and Ubuntu 26.04, with UFW closed in both directions:
 through the virtual IP. The address then moved to B and back while two sites were requested in turn: 3 of 490 requests failed,
 and the blocked site was never let through. A temporary rule ended on both nodes 13 seconds after its end time.
 
+**Too little memory on one node:** with 430 to 480 MB free, node B kept its previous rules and gave memory as the reason,
+while node A used the list. Once there was enough memory again, B followed within 18 seconds.
+
+**Unused rules** on Debian 13 and Ubuntu 26.04: with 12,000 destinations and 2,000 rules, exactly the 1,900 rules that were
+needed counted as used. This took 15 seconds in the background, and 0.4 seconds the next time. The stored record contained no
+names, and with `LogLevel Warning` nothing was stored.
+
 **Temporary rules** on Debian 13 and Ubuntu 26.04: a rule for one minute opened the website, and the proxy refused it again 1 to
 4 seconds after the end time. The history and the audit log show the removal. With a draft waiting, the rule stayed and the
 console said so; after discarding the draft it was gone within a minute.
@@ -66,7 +73,7 @@ console said so; after discarding the draft it was gone within a minute.
 **Blocked destinations:** 10,010 refused requests to 10,004 names were read from the journal in 0.5 seconds.
 
 **Corrected:** a mail server or webhook that answers wrongly no longer causes repeated emails, `*.example.com` in a block list also
-blocks `example.com`, and the description of a rule may contain any text.
+blocks `example.com`, the description of a rule may contain any text, and node B checks its own free memory.
 
 ## 28 December 2026: every function with a closed firewall
 

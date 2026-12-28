@@ -185,6 +185,7 @@
                     <span id="selectionCount" role="status"></span>
                     <button type="button" class="button button-secondary" id="selectionAll">{{ _('Select all shown') }}</button>
                     <button type="button" class="button button-secondary" id="selectionNone">{{ _('Clear selection') }}</button>
+                    <button type="button" class="button button-secondary" id="openUnused" aria-haspopup="dialog" aria-controls="unusedDialog">{{ _('Find unused rules') }}</button>
                     <button type="button" class="button button-danger" id="selectionRemove" disabled>{{ _('Remove') }}</button>
                 </div>
                 <div class="search-results-info" id="searchInfo" style="display: none;"></div>
@@ -328,6 +329,7 @@
     {% include "_history.html" %}
     {% include "_rule_check.html" %}
     {% include "_blocked.html" %}
+    {% if permissions.proxy %}{% include "_unused.html" %}{% endif %}
     <dialog id="importModal" class="workspace-dialog import-dialog" aria-labelledby="importTitle">
         <form id="importForm" class="modal-content workspace-panel">
             <header class="modal-header workspace-dialog-header">
@@ -384,6 +386,7 @@
     <script defer src="{{ url_for('static', filename='js/rule-check.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/blocked.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-selection.js', v=app_version) }}"></script>
+    {% if permissions.proxy %}<script defer src="{{ url_for('static', filename='js/rule-usage.js', v=app_version) }}"></script>{% endif %}
     {% if management_node_role %}<script defer src="{{ url_for('static', filename='js/company-confirm.js', v=app_version) }}"></script><script defer src="{{ url_for('static', filename='js/policy-writer.js', v=app_version) }}"></script>{% endif %}
     <script defer src="{{ url_for('static', filename='js/rule-dialog.js', v=app_version) }}"></script>
 

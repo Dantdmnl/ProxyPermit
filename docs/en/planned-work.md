@@ -14,7 +14,6 @@ dates, and the order can change.
 | [Version 1.5: connect to your organization](#version-15-connect-to-your-organization) | Built. You can try it in a test version |
 | [Protected HA](#protected-ha) | Works, still experimental |
 | [Much larger filter lists](#much-larger-filter-lists) | Being considered |
-| [Find rules that nobody uses](#find-rules-that-nobody-uses) | Being considered |
 | [Post-quantum protection](#post-quantum-protection) | Partly there, waiting for other software |
 
 ## Version 1.5: connect to your organization
@@ -42,6 +41,7 @@ Local accounts always keep working, so you can still sign in when another system
 
 - [Temporary rules](user-guide.md#let-a-rule-end-by-itself): allow a website for an hour, a week or until a date.
 - [Blocked destinations](user-guide.md#see-what-was-blocked): see what the filter refused, and make a rule from there.
+- [Unused rules](user-guide.md#find-rules-that-nobody-uses): find and remove the rules that nobody needs any more.
 - [Filter lists](filter-lists.md): subscribe to lists of domains that others keep up to date, also against malware and phishing.
 - [Automatic backups](administration.md#make-backups-automatically): encrypted, and stored on another system if you want.
 - [Retention periods](administration.md#sign-in-protection-logs-and-privacy): choose in the console how long logs stay.
@@ -86,11 +86,6 @@ It is not certain whether or how these will be built.
 
 All lists together may have 150,000 domains, and then need [several hundred MB of memory](filter-lists.md#how-large-can-a-list-be).
 A second engine based on [Squid](filter-lists.md#squid-as-an-optional-engine) could handle more with less memory.
-
-### Find rules that nobody uses
-
-An allowlist only grows. The console could show when each rule was last used. The proxy does not record allowed
-destinations now, to protect the privacy of its users, so this first needs a way to count without keeping names.
 
 ### Post-quantum protection
 

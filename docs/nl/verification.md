@@ -60,6 +60,13 @@ werden alle 25 geteste domeinen geweigerd. Daarna verhuisde het adres naar B en 
 opgevraagd: 3 van de 490 verzoeken mislukten en de geblokkeerde site kwam er nooit door. Een tijdelijke regel eindigde op beide
 nodes 13 seconden na de eindtijd.
 
+**Te weinig geheugen op één node:** met 430 tot 480 MB vrij hield node B zijn vorige regels en gaf geheugen als reden, terwijl
+node A de lijst gebruikte. Zodra er weer genoeg geheugen was, volgde B binnen 18 seconden.
+
+**Ongebruikte regels** op Debian 13 en Ubuntu 26.04: bij 12.000 bestemmingen en 2.000 regels telden precies de 1.900 regels die
+nodig waren als gebruikt. Dat duurde op de achtergrond 15 seconden, en de volgende keer 0,4 seconde. In het bestand stonden geen
+namen, en met `LogLevel Warning` werd niets bewaard.
+
 **Tijdelijke regels** op Debian 13 en Ubuntu 26.04: een regel van één minuut opende de website, en 1 tot 4 seconden na de eindtijd
 weigerde de proxy die weer. De geschiedenis en het auditlog tonen de verwijdering. Stond er een concept klaar, dan bleef de regel
 staan en meldde de console dat; na het verwijderen van het concept was hij binnen een minuut weg.
@@ -67,7 +74,8 @@ staan en meldde de console dat; na het verwijderen van het concept was hij binne
 **Geblokkeerde bestemmingen:** 10.010 geweigerde verzoeken naar 10.004 namen werden in 0,5 seconde uit het journal gelezen.
 
 **Verbeterd:** een mailserver of webhook die verkeerd antwoordt veroorzaakt geen herhaalde e-mails meer, `*.example.com` in een
-blocklist blokkeert ook `example.com`, en de omschrijving van een regel mag elke tekst bevatten.
+blocklist blokkeert ook `example.com`, de omschrijving van een regel mag elke tekst bevatten, en node B controleert zelf het
+vrije geheugen.
 
 ## 28 december 2026: elke functie met een gesloten firewall
 

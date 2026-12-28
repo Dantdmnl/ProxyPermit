@@ -205,6 +205,15 @@ def filter_type(values):
     return 'ere' if values.get('filterextended', ['no'])[0].lower() in ('yes', 'on') else 'bre'
 
 
+def log_level(content):
+    return next((row['args'][0].lower() for row in parse(content) if row['name'].lower() == 'loglevel' and row['args']), 'info')
+
+
+def option_on(content, name):
+    """Whether a switch such as FilterCaseSensitive is on."""
+    return any(row['name'].lower() == name.lower() and row['args'] and row['args'][0].lower() in ('yes', 'on') for row in parse(content))
+
+
 def summary(content):
     rows = parse(content)
     values = {r['name'].lower(): r['args'] for r in rows if r['args']}

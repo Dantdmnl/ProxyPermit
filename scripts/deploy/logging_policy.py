@@ -8,7 +8,7 @@ from app.core.tinyproxy import atomic_write
 
 MARKER = '# Managed by ProxyPermit logging policy\n'
 # Optional functions. Retention keeps running after ProxyPermit is removed; these stop with it.
-FEATURES = ('proxypermit-notify.timer', 'proxypermit-filter-lists.timer', 'proxypermit-rule-expiry.timer', 'proxypermit-audit-forward.timer', 'proxypermit-backup.timer', 'proxypermit-http-redirect.path')
+FEATURES = ('proxypermit-notify.timer', 'proxypermit-filter-lists.timer', 'proxypermit-rule-expiry.timer', 'proxypermit-rule-usage.timer', 'proxypermit-audit-forward.timer', 'proxypermit-backup.timer', 'proxypermit-http-redirect.path')
 FEATURE_UNITS = tuple(name for feature in FEATURES for name in (feature, feature.rpartition('.')[0] + '.service'))
 
 
@@ -149,6 +149,18 @@ def assets(release, values):
     result[Path('/etc/systemd/system/proxypermit-rule-expiry.timer')] = MARKER + (
         '[Unit]\nDescription=Look for ProxyPermit filter rules that have ended\n'
         '[Timer]\nOnCalendar=minutely\nAccuracySec=5s\n'
+        '[Install]\nWantedBy=timers.target\n')
+    # Only reads something when Tinyproxy records the destinations that can say which rules are used.
+    result[Path('/etc/systemd/system/proxypermit-rule-usage.service')] = MARKER + (
+        '[Unit]\nDescription=Remember which ProxyPermit filter rules were used\n'
+        '[Service]\nType=oneshot\nUser=proxypermit\nGroup=proxypermit\n'
+        'EnvironmentFile=/etc/proxypermit/.env\n'
+        f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m app.runtime.rule_usage\n'
+        'LogNamespace=proxypermit\nUMask=0027\nNice=10\nPrivateTmp=true\nProtectHome=true\nProtectSystem=strict\n'
+        'ReadWritePaths=/var/lib/proxypermit\nNoNewPrivileges=true\nTimeoutStartSec=900\n')
+    result[Path('/etc/systemd/system/proxypermit-rule-usage.timer')] = MARKER + (
+        '[Unit]\nDescription=Look every 15 minutes which ProxyPermit filter rules were used\n'
+        '[Timer]\nOnCalendar=*:7/15\nRandomizedDelaySec=2min\n'
         '[Install]\nWantedBy=timers.target\n')
     # Only runs after an administrator has entered a central log server.
     result[Path('/etc/systemd/system/proxypermit-audit-forward.service')] = MARKER + (

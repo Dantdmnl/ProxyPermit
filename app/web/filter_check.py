@@ -5,7 +5,7 @@ from flask import Blueprint, jsonify, request
 
 from ..core.filter_lists import generated_part, own_part, possible_rules
 from ..core.native_filter import matching_lines
-from ..core.tinyproxy import ConfigError, parse, summary
+from ..core.tinyproxy import ConfigError, option_on, summary
 from ..core.validators import WhitelistValidator
 from .proxy import config_store
 
@@ -30,10 +30,8 @@ def read_policy(app):
     mode = summary(config)
     if mode['filterMode'] == 'disabled' or mode['filterURLs']:
         return mode, None, {}
-    sensitive = any(row['name'].lower() == 'filtercasesensitive' and row['args'] and row['args'][0].lower() in ('yes', 'on')
-                    for row in parse(config))
     # Refuses a filter file that is not the one the proxy uses.
-    return mode, app.extensions['ha_policy_tools']['filter_store'](config)[0].read()['content'], dict(case_sensitive=sensitive)
+    return mode, app.extensions['ha_policy_tools']['filter_store'](config)[0].read()['content'], dict(case_sensitive=option_on(config, 'FilterCaseSensitive'))
 
 
 def register_filter_check(app, requires_auth):

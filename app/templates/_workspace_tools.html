@@ -32,6 +32,7 @@
         {{ option(_('Nieuwe regel'), _('Action'), 'plus', 'data-action="new-rule" data-target="#openRuleDialog"', 'add domain toevoegen domein') }}
         {{ option(_('Importeren'), _('Action'), 'import', 'data-action="import" data-target="#openImport"', 'upload list lijst') }}
         {{ option(_('Exporteren'), _('Action'), 'export', 'data-action="export" data-target="#openExport"', 'download backup') }}
+        {{ option(_('Unused rules'), _('Action'), 'list', 'data-action="unused" data-target="#openUnused"', 'clean up remove old usage last opruimen verwijderen oud ongebruikt gebruik') }}
         {% endif %}
         {{ option(_('Check an address'), _('Action'), 'search', 'data-action="check" data-target="#openRuleCheck"', 'test allowed blocked website toegestaan geblokkeerd testen') }}
         {{ option(_('Blocked destinations'), _('Action'), 'blocked', 'data-action="blocked" data-target="#openBlocked"', 'refused denied unblock allow geweigerd geblokkeerd toestaan vrijgeven') }}

@@ -216,6 +216,30 @@ To remove several rules at once:
 
 Tinyproxy applies this as one change. **History** brings all rules back in one step.
 
+### Find rules that nobody uses
+
+An allowlist only grows. To clean it up, choose **Select** and then **Find unused rules**. Choose how long a rule must
+have been unused. **Select these … rules** marks them in the list; look at them there and choose **Remove**.
+
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Rules that nothing used on 30 days with traffic](../assets/en/unused-rules.png){ loading=lazy width="720" height="358" }
+<figcaption>The window shows when each rule was last used.</figcaption>
+</figure>
+
+- **Only days with traffic count.** A weekend, a server that was off or a standby node never makes a rule look unused.
+  Counting starts when you install this version, so the first rules appear after 7 days with traffic.
+- **Check before you remove.** Some rules are needed once a year, for example for a tax return. The description helps.
+  On a very busy proxy, the log can also miss a request.
+- **Temporary rules and filter lists** are not shown: they already look after themselves.
+- **On HA**, each node only knows its own traffic. Look on the node that normally has the virtual IP.
+
+ProxyPermit can only count what Tinyproxy records. A blocklist needs `LogLevel Notice`. An allowlist needs `Connect` or
+`Info`, and [the log then also shows who visited what](logging.md#what-is-retained), for as long as you keep it.
+Do not raise the level only for this without asking who is responsible for privacy. ProxyPermit itself keeps only the
+last day on which each rule was used: no websites, devices or numbers of requests.
+
+### Change the order
+
 Drag the handle in front of a rule to change the order. This works with a mouse and with a finger.
 On a keyboard, go to the handle with **Tab** and press the arrow keys, **Home** or **End**. The order
 makes the list easier to read, but does not change which destinations match.

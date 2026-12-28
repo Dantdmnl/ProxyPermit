@@ -130,6 +130,16 @@ async function check([device, engine, locale, theme], hash, state) {
             await open();
         }
 
+        // Unused rules, from the bar above a selection.
+        const { revision, entries } = await (await page.request.get(new URL('/api/entries', page.url()).href)).json();
+        await page.route('**/api/filter/usage', route => route.fulfill({ json: { revision, mode: 'allowlist', obstacle: 'silent', counted: 60,
+            rules: entries.filter(entry => entry.type !== 'comment').map(entry => ({ id: entry.id, seen: 20700, used: null, days: 50 })) } }));
+        await page.locator('#openSelection').tap();
+        await page.locator('#openUnused').tap();
+        await page.locator('#unusedList li').first().waitFor();
+        await inspect('unused rules');
+        await open();
+
         // Live logs, from the menu. On a phone the menu starts closed and closes again after a choice.
         const phone = page.viewportSize().width <= 650, link = page.locator('[data-open-live-logs]').first();
         assert.equal(await link.isVisible(), !phone, `${label}: menu`);

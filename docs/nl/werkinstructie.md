@@ -220,6 +220,30 @@ Meerdere regels verwijderen doe je in één keer:
 Tinyproxy verwerkt dit als één wijziging. Met **Geschiedenis** zet je alle regels
 in één stap terug.
 
+### Regels vinden die niemand gebruikt
+
+Een allowlist groeit alleen maar. Wil je opruimen, kies dan **Kiezen** en daarna **Ongebruikte regels zoeken**. Kies hoelang
+een regel ongebruikt moet zijn. **Deze … regels selecteren** vinkt ze aan in de lijst; bekijk ze daar en kies **Verwijderen**.
+
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Regels die op 30 dagen met verkeer niet zijn gebruikt](../assets/nl/unused-rules.png){ loading=lazy width="720" height="378" }
+<figcaption>Het venster toont wanneer elke regel voor het laatst is gebruikt.</figcaption>
+</figure>
+
+- **Alleen dagen met verkeer tellen.** Een weekend, een server die uit stond of een stand-bynode maakt een regel nooit
+  ongebruikt. Het tellen begint bij de installatie van deze versie, dus de eerste regels verschijnen na 7 dagen met verkeer.
+- **Controleer voordat je verwijdert.** Sommige regels zijn maar eens per jaar nodig, bijvoorbeeld voor een aangifte. De
+  omschrijving helpt daarbij. Op een heel drukke proxy kan het log ook een verzoek missen.
+- **Tijdelijke regels en filterlijsten** staan er niet bij: die houden zichzelf al bij.
+- **Bij HA** kent elke node alleen zijn eigen verkeer. Kijk op de node die normaal het virtuele IP heeft.
+
+ProxyPermit kan alleen tellen wat Tinyproxy vastlegt. Voor een blocklist is `LogLevel Notice` nodig. Voor een allowlist is dat
+`Connect` of `Info`, en dan toont [het log ook wie wat bezocht](logging.md#wat-wordt-bewaard), zolang je het bewaart.
+Verhoog het niveau hiervoor niet zonder overleg met wie over privacy gaat. ProxyPermit bewaart zelf alleen de laatste dag
+waarop elke regel is gebruikt: geen websites, apparaten of aantallen verzoeken.
+
+### De volgorde wijzigen
+
 Versleep de handgreep voor een regel om de volgorde te wijzigen. Dat werkt met de muis en met je vinger.
 Op een toetsenbord ga je met **Tab** naar de handgreep en druk je op de pijltjestoetsen, **Home** of
 **End**. De volgorde maakt de lijst leesbaarder, maar verandert niet welke bestemmingen passen.
