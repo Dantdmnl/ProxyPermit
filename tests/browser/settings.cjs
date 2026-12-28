@@ -166,6 +166,14 @@ async function captureFeatures(page, base, locale) {
     await page.evaluate(() => document.activeElement.blur());
     await shot(page.locator('#ruleCheckDialog'), 'check-address.png');
     await page.keyboard.press('Escape');
+    const refused = (host, count, hour, minute, allowed = false) => ({ host, count, first: Date.parse(at(14, 7, 30)) / 1000, last: Date.parse(at(14, hour, minute)) / 1000, allowed, usable: true });
+    await answer('/api/filter/blocked', { total: 5, requests: 118, partial: false, since: 0, mode: 'allowlist', silent: false, hosts: [refused('ads.example.org', 64, 9, 29),
+        refused('cdn.example.net', 31, 9, 28, true), refused('fonts.example.org', 17, 9, 28), refused('login.example.com', 5, 9, 12), refused('updates.example.org', 1, 8, 2)] });
+    await page.locator('#openBlocked').click();
+    await page.locator('#blockedList li').nth(4).waitFor();
+    await page.evaluate(() => document.activeElement.blur());
+    await shot(page.locator('#blockedDialog'), 'blocked.png');
+    await page.keyboard.press('Escape');
     await page.locator('#openSelection').click();
     await page.locator('.rule-select').nth(0).check();
     await page.locator('.rule-select').nth(1).check();
@@ -362,6 +370,7 @@ async function checkModeAndCapture(page, base, filterPath) {
             await page.locator('#openRuleDialog').click();
             await page.locator('#domainInput').fill('updates.example.com');
             await page.locator('#regexPreview[data-state=valid]').waitFor();
+            await page.locator('#ruleExpiry').selectOption('604800');
             await page.locator('#ruleDialog').screenshot({ animations: 'disabled', path: path.join(root, 'docs/assets', locale, 'new-rule.png') });
             page.once('dialog', prompt => prompt.accept());
             await page.keyboard.press('Escape');
@@ -613,6 +622,14 @@ async function checkBlocked(page, base, filterPath) {
         await page.locator('#blockedStatus', { hasText: /Other log|andere/i }).waitFor();
         await page.keyboard.press('Escape');
         assert.equal(await dialog.evaluate(element => element.open), false);
+        // Going back without a change asks nothing.
+        answer = reply({ hosts: [host('cdn2.example', 1)], total: 1 });
+        await page.locator('#openBlocked').click();
+        await rows.locator('button').click();
+        await page.locator('#ruleDialog[open]').waitFor();
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => document.getElementById('blockedDialog').open && !document.getElementById('ruleDialog').open);
+        await page.keyboard.press('Escape');
         // An ordinary new rule does not open the list.
         await page.locator('#openRuleDialog').click();
         assert.equal(await page.locator('#domainInput').inputValue(), '');
@@ -1368,8 +1385,8 @@ async function checkAddress(page, base, filterPath) {
         await page.locator('#ruleCheckAdd').click();
         assert.equal(await page.locator('#domainInput').inputValue(), 'three.example');
         await page.locator('#submitButton:not([disabled])').waitFor();
-        page.once('dialog', question => question.accept());
         await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#ruleDialog').evaluate(element => element.open), false);
     }
     writeFileSync(filterPath, original);
     await page.goto(base + '/?lang=en');

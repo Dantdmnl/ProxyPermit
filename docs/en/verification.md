@@ -16,6 +16,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Protected HA: rule changes while the proxy is in use | Two nodes and a witness on Proxmox | [Passed after a correction](#25-december-2026-rule-changes-on-a-protected-ha-pair) |
 | Filter lists, automatic backups and other functions of 1.5 | Ubuntu server, OpenSSH and Nextcloud | [Passed after corrections](#25-december-2026-filter-lists-backups-and-other-functions-of-15-on-a-server) |
 | Every function that connects to another server, with UFW closed in both directions, and large filter lists | Debian 13 and Ubuntu 26.04 in containers | [Passed after corrections](#28-december-2026-every-function-with-a-closed-firewall) |
+| Update to 1.5.0-dev.3, a list of 130,000 malware domains, temporary rules and blocked destinations | Debian 12 and 13, Ubuntu 24.04 and 26.04 in containers, and two nodes and a witness on Proxmox | [Passed after corrections](#28-december-2026-update-to-150-dev3-and-new-functions) |
 | Upgrade from 1.5.0-dev.1 to 1.5.0-dev.2, also from the console | Ubuntu server, and two nodes and a witness on Proxmox | [Passed](#27-december-2026-upgrade-to-150-dev2) |
 | Shared accounts, filter lists and failover with 1.5 | Two nodes and a witness on Proxmox | [Passed](#25-december-2026-15-on-a-protected-ha-pair) |
 | Protected HA: complete setup with one command, with 1.5 | Two nodes and a new witness on Proxmox | [Passed after a correction](#25-december-2026-set-up-protected-ha-with-one-command) |
@@ -26,6 +27,46 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 
 **Not tested:** fencing on a real vCenter and on real physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 28 December 2026: update to 1.5.0-dev.3 and new functions
+
+**Update from the console** from 1.5.0-dev.2 to the published and signed 1.5.0-dev.3, with UFW closed except for DNS, HTTP and
+HTTPS. A client kept using the proxy:
+
+| System | Duration | Failed requests |
+| --- | --- | --- |
+| Debian 12 | 145 s | 0 of 246 |
+| Debian 13 | 114 s | 0 of 200 |
+| Ubuntu 24.04 | 149 s | 1 of 253 |
+
+The console showed the right signer and refused a wrong password. Policy, settings and firewall stayed the same.
+
+**Protected pair on Proxmox:** both nodes went to 1.5.0-dev.3 one at a time, in 5 minutes each. With a request every 0.2
+seconds, 2 of 3,886 failed: one per move of the virtual IP, about 2.3 seconds each.
+
+**A list of malware and phishing** (HaGeZi Threat Intelligence Feeds Mini, 130,537 domains) as a blocklist on new
+installations of Debian 13 and Ubuntu 26.04, with UFW closed in both directions:
+
+| Checked | Result |
+| --- | --- |
+| Download and make active | 1 s and 4 s |
+| 25 listed domains and 10 of their subdomains, for each of three formats | All refused with 403 |
+| Allowed website | 7 ms per request; Tinyproxy uses 440 MB |
+| A list of 259,918 domains | Refused, the active rules stayed |
+
+**The same list on the protected pair** (2 GB of memory and one processor per node, build of 1.5.0-dev.4): active on node A in
+10 seconds and on node B 13 seconds later. Tinyproxy used 440 MB; 700 MB stayed available. All 25 listed domains were refused
+through the virtual IP. The address then moved to B and back while two sites were requested in turn: 3 of 490 requests failed,
+and the blocked site was never let through. A temporary rule ended on both nodes 13 seconds after its end time.
+
+**Temporary rules** on Debian 13 and Ubuntu 26.04: a rule for one minute opened the website, and the proxy refused it again 1 to
+4 seconds after the end time. The history and the audit log show the removal. With a draft waiting, the rule stayed and the
+console said so; after discarding the draft it was gone within a minute.
+
+**Blocked destinations:** 10,010 refused requests to 10,004 names were read from the journal in 0.5 seconds.
+
+**Corrected:** a mail server or webhook that answers wrongly no longer causes repeated emails, `*.example.com` in a block list also
+blocks `example.com`, and the description of a rule may contain any text.
 
 ## 28 December 2026: every function with a closed firewall
 

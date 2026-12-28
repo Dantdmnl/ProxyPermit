@@ -58,7 +58,7 @@ de functie gaat doen, wat je nu kunt gebruiken en wat de status is op de
 [roadmap](vervolgwerk.md).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1178" }
+![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1223" }
 <figcaption>Het overzicht brengt nodestatus, serviceacties, bestemmingsregels en recente activiteit samen.</figcaption>
 </figure>
 
@@ -139,6 +139,11 @@ de opgeslagen regels het adres toestaan of blokkeren, en welke regels passen.
 Kies **Geblokkeerd** boven de filterregels om te zien welke bestemmingen het filter het laatste uur, de laatste dag of
 week weigerde. De lijst toont hoe vaak elk adres is opgevraagd en wanneer dat voor het laatst gebeurde.
 
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![Bestemmingen die het filter de laatste 24 uur weigerde](../assets/nl/blocked.png){ loading=lazy width="720" height="464" }
+<figcaption>Maak direct vanuit de lijst een regel voor een adres.</figcaption>
+</figure>
+
 - Op een allowlist opent **Toestaan…** een nieuwe regel voor het adres. Kies **Geldig voor** als het maar tijdelijk
   nodig is. Na het opslaan kom je terug in de lijst en ga je verder met het volgende adres.
 - Op een blocklist toont **Waarom?** welke regel of filterlijst het adres blokkeert.
@@ -167,8 +172,8 @@ toestaat. In het log staat dan de geweigerde bestemming en niet de client die er
    die op B openstaat, ververst vanzelf.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Een nieuwe bestemmingsregel](../assets/nl/new-rule.png){ loading=lazy width="520" height="554" }
-<figcaption>Voeg een domein en eventueel een omschrijving toe. De validatie staat bij de invoer.</figcaption>
+![Een nieuwe bestemmingsregel](../assets/nl/new-rule.png){ loading=lazy width="520" height="660" }
+<figcaption>Voeg een domein toe, eventueel een omschrijving, en hoelang de regel blijft.</figcaption>
 </figure>
 
 Zet je de herstart uit, dan is de regel wel opgeslagen maar nog niet actief, en ontvangt B hem niet.
@@ -208,7 +213,7 @@ Meerdere regels verwijderen doe je in één keer:
 2. Kies **Verwijderen** en controleer het aantal in de vraag.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Meerdere regels kiezen](../assets/nl/select-rules.png){ loading=lazy width="770" height="923" }
+![Meerdere regels kiezen](../assets/nl/select-rules.png){ loading=lazy width="770" height="969" }
 <figcaption>De balk boven de lijst toont hoeveel regels je hebt gekozen.</figcaption>
 </figure>
 

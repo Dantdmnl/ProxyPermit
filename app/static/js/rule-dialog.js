@@ -95,12 +95,12 @@
         scheduleValidation();
     }
 
-    let after = null;
+    let after = null, offered = '';
 
     function open(host = '', closed = null) {
         if (!requireRulesWritable()) return;
         after = closed;
-        inputFor.domain.value = host;
+        inputFor.domain.value = offered = host;
         expiry.load(null);
         showType();
         dialog.showModal();
@@ -110,7 +110,7 @@
     // A new rule for this address, from another window that opens again afterwards.
     window.openRuleFor = open;
     protectDialogDismiss(dialog, closeButtons, () =>
-        [...Object.values(inputFor), document.getElementById('descriptionInput')].some(input => input.value.trim()), () => saving);
+        [...Object.values(inputFor), document.getElementById('descriptionInput')].some(input => input.value.trim() && input.value !== offered), () => saving);
     dialog.addEventListener('close', () => {
         if (dialog.open) return;
         clearTimeout(timer);

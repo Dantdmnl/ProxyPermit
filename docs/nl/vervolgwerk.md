@@ -2,60 +2,63 @@
 
 [English](../en/planned-work.md) · [Documentatie](README.md)
 
-Wat komt eraan, en wat heb je eraan? Deze pagina kijkt vooruit. In de
+Wat komt eraan, en wat heb je eraan? In de
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases) staat wat er al in elke
 versie zit, en in het [verificatierapport](verification.md) wat er is getest.
 
-Bijgewerkt op 28 december 2026, met **v1.4.4** als uitgangspunt. Er zijn geen toegezegde
+Bijgewerkt op 28 december 2026, met **v1.4.4** als nieuwste stabiele versie. Er zijn geen toegezegde
 datums en de volgorde kan veranderen.
-
-## In één oogopslag
 
 | Onderwerp | Status |
 | --- | --- |
-| [Meldingen per e-mail en chat](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
-| [Inloggen met een bedrijfsaccount of RADIUS](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
-| [Bewaking met Prometheus](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
-| [Auditregels naar een ander systeem sturen](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
-| [Duidelijkere instellingen met aanbevolen stappen](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
-| [Beveiligde HA](#beveiligde-ha) | Experimenteel |
-| [Geplande back-ups](#back-ups-en-instellingen) | Gebouwd, gepland voor 1.5 |
-| [Bewaartermijnen in de console](#back-ups-en-instellingen) | Gebouwd, gepland voor 1.5 |
-| [Abonneren op filterlijsten](#geabonneerde-filterlijsten) | Gebouwd, gepland voor 1.5 |
-| [Van http:// naar https://](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
-| [Accounts tussen nodes synchroniseren](#versie-15-aansluiten-op-je-organisatie) | Gebouwd, gepland voor 1.5 |
+| [Versie 1.5: aansluiten op je organisatie](#versie-15-aansluiten-op-je-organisatie) | Gebouwd. Je kunt het proberen in een testversie |
+| [Beveiligde HA](#beveiligde-ha) | Werkt, nog experimenteel |
+| [Veel grotere filterlijsten](#veel-grotere-filterlijsten) | In overweging |
+| [Regels vinden die niemand gebruikt](#regels-vinden-die-niemand-gebruikt) | In overweging |
+| [Bescherming tegen quantumcomputers](#bescherming-tegen-quantumcomputers) | Deels aanwezig, wacht op andere software |
 
 ## Versie 1.5: aansluiten op je organisatie
 
-**Wat heb je eraan?** ProxyPermit past bij de systemen die je organisatie al gebruikt.
+**Wat heb je eraan?** ProxyPermit past bij de systemen die je organisatie al gebruikt, en je hoeft minder vaak op de server
+zelf in te loggen. Alles hieronder is gebouwd.
 
-- **Meldingen:** krijg een e-mail of een bericht in een chatkanaal als iets aandacht vraagt,
-  zoals een certificaat dat verloopt of een proxy die is gestopt.
-- **Bedrijfsaanmelding:** log in met een account van een identiteitsprovider die OpenID
-  Connect ondersteunt. Groepen bepalen wie welke rol krijgt.
-- **RADIUS:** log in via je eigen RADIUS-server, met een tweede server als reserve.
-- **Bewaking:** laat Prometheus de status van de proxy, certificaten en HA uitlezen.
-- **Van http:// naar https://:** stuur bezoekers die een adres zonder `https` intypen door naar het beveiligde adres.
-  Deze optie staat standaard uit.
-- **Auditregels elders:** stuur het auditlog naar een centrale logserver of SIEM.
-- **Dezelfde accounts op twee nodes:** laat node B [de accounts van node A gebruiken](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken).
-- **Duidelijkere instellingen:** [aanbevolen stappen](beheer.md#de-weg-vinden-in-instellingen) laten zien wat je eerst
-  doet, en elke functie stel je stap voor stap in.
+**Inloggen en accounts**
 
-Dit is allemaal gebouwd en te proberen in de
-[testversies](https://github.com/Dantdmnl/ProxyPermit/releases). Voordat 1.5 een stabiele versie wordt, zien we graag dat
-iemand dit probeert:
+- [Bedrijfsaccount](beheer.md#aanmelden-met-een-bedrijfsaccount): log in via OpenID Connect, bijvoorbeeld met Microsoft
+  Entra ID. Groepen bepalen wie welke rol krijgt.
+- [RADIUS](beheer.md#aanmelden-via-radius): log in via je eigen server, met een tweede als reserve.
+- [Dezelfde accounts op twee nodes](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken): node B gebruikt die van node A.
+
+Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander systeem niet bereikbaar is.
+
+**Weten wat er gebeurt**
+
+- [Meldingen](beheer.md#meldingen-ontvangen): een e-mail of chatbericht als iets aandacht vraagt, zoals een certificaat dat
+  verloopt of een proxy die is gestopt.
+- [Bewaking](beheer.md#bewaken-met-prometheus): laat Prometheus de status van de proxy, certificaten en HA uitlezen.
+- [Auditlog elders](logging.md#het-auditlog-naar-een-logserver-sturen): stuur het naar een centrale logserver of SIEM.
+
+**Dagelijks beheer**
+
+- [Tijdelijke regels](werkinstructie.md#een-regel-vanzelf-laten-aflopen): sta een website toe voor een uur, een week of tot een datum.
+- [Geblokkeerde bestemmingen](werkinstructie.md#bekijken-wat-is-geblokkeerd): zie wat het filter weigerde, en maak van daaruit een regel.
+- [Filterlijsten](filterlijsten.md): abonneer je op domeinlijsten die anderen bijhouden, ook tegen malware en phishing.
+- [Automatische back-ups](beheer.md#automatisch-back-ups-maken): versleuteld, en als je wilt op een ander systeem bewaard.
+- [Bewaartermijnen](beheer.md#inlogbeveiliging-logs-en-privacy): kies in de console hoelang logs blijven staan.
+- [Duidelijkere instellingen](beheer.md#de-weg-vinden-in-instellingen): aanbevolen stappen laten zien wat je eerst doet.
+- [Van http:// naar https://](beheer-https.md#van-http-naar-https): stuur bezoekers door naar het beveiligde adres.
+
+### Voordat 1.5 stabiel wordt
+
+Je kunt dit allemaal proberen in de [testversies](https://github.com/Dantdmnl/ProxyPermit/releases). Voor sommige onderdelen
+is een systeem nodig dat wij niet hebben. Heb jij dat wel, dan helpt jouw ervaring:
 
 - [ ] inloggen met een bedrijfsaccount van Microsoft Entra ID, en RADIUS met Microsoft NPS;
 - [ ] meldingen in Microsoft Teams, Slack of Discord;
-- [x] het auditlog in Graylog ([getest](verification.md#25-december-2026-het-auditlog-op-een-centrale-logserver));
-- [ ] het auditlog in Splunk of Microsoft Sentinel;
+- [ ] het auditlog in Splunk of Microsoft Sentinel. [Graylog is getest](verification.md#25-december-2026-het-auditlog-op-een-centrale-logserver);
 - [ ] de console op een echte telefoon of tablet.
 
 Lukt zo'n test niet op tijd, dan staat dat bij dat onderdeel in de release notes.
-
-Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander systeem niet
-bereikbaar is.
 
 ## Beveiligde HA
 
@@ -64,57 +67,37 @@ meer afhandelt.
 
 [Beveiligde HA](beveiligde-ha.md) werkt in het Proxmox-lab: overnemen na stroomuitval of een
 netwerkstoring, updates per node, een node vervangen en regels wijzigen op B terwijl A uit
-staat. Het blijft experimenteel totdat:
+staat. Vanaf 1.5 begeleidt [één commando](beveiligde-ha.md#de-installatie-afronden) de hele inrichting, inclusief de witness.
+
+Het blijft experimenteel totdat:
 
 - [ ] meer mensen het buiten het lab hebben gebruikt;
-- [ ] fencing is getest op echte VMware- en fysieke servers ([nagebootste apparaten geslaagd](verification.md#28-december-2026-fencing-voor-vmware-en-fysieke-servers));
-- [x] [één commando](beveiligde-ha.md#de-installatie-afronden) de hele inrichting begeleidt, inclusief de witness. Gebouwd, gepland voor 1.5.
+- [ ] fencing is getest op echte VMware- en fysieke servers. [Nagebootste apparaten zijn geslaagd](verification.md#28-december-2026-fencing-voor-vmware-en-fysieke-servers).
 
 Gewone HA met Keepalived is niet experimenteel, maar
 [kan niet voorkomen dat beide nodes actief zijn](hoge-beschikbaarheid.md#begrijp-de-bescherming-bij-overname)
 als het netwerk ertussen uitvalt.
 
-## Back-ups en instellingen
+## Ideeën voor later
 
-**Wat heb je eraan?** Je hoeft minder vaak op de server zelf in te loggen.
+Het staat nog niet vast of en hoe deze er komen.
 
-- [x] **Geplande back-ups:** [maak regelmatig een versleutelde back-up](beheer.md#automatisch-back-ups-maken) en
-  bewaar die op een ander systeem. Gebouwd, gepland voor 1.5.
-- [x] **Bewaartermijnen:** [kies in de console](beheer.md#inlogbeveiliging-logs-en-privacy) hoelang logs blijven
-  staan. Gebouwd, gepland voor 1.5.
+### Veel grotere filterlijsten
 
-Je kunt nu al zelf [een node back-uppen en terugzetten](beheer.md#back-uppen-en-terugzetten-vanuit-de-console).
+Lijsten mogen samen hoogstens 150.000 domeinen hebben, en hebben dan [enkele honderden MB geheugen](filterlijsten.md#hoe-groot-mag-een-lijst-zijn) nodig.
+Een tweede engine op basis van [Squid](filterlijsten.md#squid-als-optionele-engine) zou er meer aankunnen met minder geheugen.
 
-## Aansluiten op het bedrijfsnetwerk
+### Regels vinden die niemand gebruikt
 
-**Wat heb je eraan?** ProxyPermit meldt problemen uit zichzelf en werkt samen met de
-systemen die je organisatie al gebruikt. Gepland voor versie 1.5, in deze volgorde.
+Een allowlist groeit alleen maar. De console zou kunnen tonen wanneer elke regel voor het laatst is gebruikt. De proxy legt
+toegestane bestemmingen nu niet vast, om de privacy van gebruikers te beschermen. Eerst is dus een manier nodig om te
+tellen zonder namen te bewaren.
 
-- [x] **Meldingen:** [berichten via e-mail en webhook](beheer.md#meldingen-ontvangen) over de proxy, HA, certificaten, geblokkeerde aanmeldingen en nieuwe versies.
-- [x] **Aanmelden met je bedrijfsaccount:** [aanmelden via OpenID Connect](beheer.md#aanmelden-met-een-bedrijfsaccount), bijvoorbeeld Microsoft Entra ID, met rollen uit de directory. Een lokaal herstelaccount blijft beschikbaar.
-- [x] **RADIUS:** [aanmelden via een RADIUS-server](beheer.md#aanmelden-via-radius) zoals Microsoft NPS of FreeRADIUS, in te stellen en te testen in de console.
-- [x] **Monitoring:** [alleen-lezen meetwaarden](beheer.md#bewaken-met-prometheus) voor Prometheus en vergelijkbare systemen.
-- [x] **Filterlijsten:** [abonneer je op domeinlijsten](filterlijsten.md) die anderen bijhouden.
-- [x] **Van http:// naar https://:** een [optionele dienst](beheer-https.md#van-http-naar-https) die bezoekers alleen naar het beveiligde adres stuurt.
-- [x] **Auditlog doorsturen:** [stuur het auditlog](logging.md#het-auditlog-naar-een-logserver-sturen) naar een centrale logserver of SIEM.
+### Bescherming tegen quantumcomputers
 
-## Geabonneerde filterlijsten
-
-**Wat heb je eraan?** Abonneer je via een URL op allow- of blocklijsten, zoals in AdGuard
-Home of Pi-hole. ProxyPermit ververst ze, houdt je eigen regels gescheiden en laat je
-domeinen uitsluiten.
-
-Dit is gebouwd en gepland voor 1.5. De [handleiding](filterlijsten.md) legt uit hoe het werkt en wat je beschermt tegen een
-slechte lijst. Tinyproxy kan ongeveer 20.000 domeinen goed aan. Voor veel grotere lijsten is een tweede engine op basis van
-[Squid](filterlijsten.md#squid-als-optionele-engine) in beeld.
-
-## Later te onderzoeken
-
-Dit zijn ideeën. Het staat nog niet vast of en hoe ze er komen.
-
-- **Bescherming tegen quantumcomputers:** de console gebruikt met OpenSSL 3.5 al
-  [hybride sleuteluitwisseling](beheer-https.md#tls-13-en-post-quantum-sleuteluitwisseling).
-  Granian en certificaten volgen als hun software dit breed ondersteunt.
+De console gebruikt met OpenSSL 3.5 al
+[hybride sleuteluitwisseling](beheer-https.md#tls-13-en-post-quantum-sleuteluitwisseling).
+Granian en certificaten volgen als hun software dit breed ondersteunt.
 
 ## Meedenken of bijdragen
 

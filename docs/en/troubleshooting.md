@@ -51,9 +51,10 @@ Check these separately:
 The quickest check: choose [**Check an address**](user-guide.md#check-an-address) on the Overview page. It shows which rule
 allows or blocks the address.
 
-An `HTTP 403` means that the proxy refused the request, but not why. Look in **Live logs**, choose Tinyproxy as the
-source, and compare with a website that does work. For the names of blocked websites, the log level must be `Notice`; see
-[Logging](logging.md#what-is-retained).
+Does a website only half work? [Blocked destinations](user-guide.md#see-what-was-blocked) shows which other names were refused.
+
+An `HTTP 403` means that the proxy refused the request, but not why. Does the check allow the address? Then look in
+**Live logs**, choose Tinyproxy as the source, and compare with a website that does work.
 
 ## A saved change is not active
 
