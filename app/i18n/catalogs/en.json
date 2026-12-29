@@ -1785,6 +1785,7 @@
   "Filter rules of both nodes conflict": "Filter rules of both nodes conflict",
   "Choice made between the rules of both nodes": "Choice made between the rules of both nodes",
   "Rules are read only on this node now. The cluster overview shows why.": "Rules are read only on this node now. The cluster overview shows why.",
+  "Tinyproxy uses only {0} of this rule, so it matches more than it shows. Edit or remove it.": "Tinyproxy uses only {0} of this rule, so it matches more than it shows. Edit or remove it.",
   "This pattern matches every destination. Edit or remove it.": "This pattern matches every destination. Edit or remove it.",
   "Enter a name with special characters in its xn-- form (e.g. xn--mnchen-3ya.de)": "Enter a name with special characters in its xn-- form (e.g. xn--mnchen-3ya.de)",
   "Tinyproxy does not know \\d. Use [0-9] instead": "Tinyproxy does not know \\d. Use [0-9] instead",

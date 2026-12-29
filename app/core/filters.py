@@ -15,7 +15,7 @@ from .tinyproxy import atomic_write
 from .files import DurabilityError, file_lock
 from . import filter_lists, rule_expiry, rule_state
 from .filter_history import FilterHistory
-from .native_filter import broken_patterns, validate_filter
+from .native_filter import broken_patterns, native_pattern, validate_filter
 
 
 logger = logging.getLogger(__name__)
@@ -196,6 +196,11 @@ class WhitelistManager:
                 elif entry_type == 'regex':
                     # None unless the pattern means exactly this domain or IP address.
                     domain_for_edit = self.domain_from_pattern(pattern_line)
+                # An earlier release, or a person who edits the file, can leave a rule of which Tinyproxy uses only the beginning.
+                try:
+                    used = native_pattern(pattern_line)
+                except ValueError:
+                    used = pattern_line
                 hours, plain = rule_state.hours(rule_expiry.split(description)[1])
                 entries.append({
                     'id': len(entries),
@@ -208,7 +213,8 @@ class WhitelistManager:
                     'description': plain,
                     'expires': rule_expiry.split(description)[0],
                     'domain_hint': domain_for_edit,
-                    'matches_everything': entry_type == 'regex' and self.validator.matches_everything(pattern_line),
+                    'matches_everything': entry_type == 'regex' and self.validator.matches_everything(used),
+                    'used_part': used if used != pattern_line else None,
                     'original': line
                 })
             

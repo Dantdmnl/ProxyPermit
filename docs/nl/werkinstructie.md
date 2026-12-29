@@ -116,7 +116,8 @@ toegestaan en al het andere geblokkeerd. Op een blocklist is dat andersom.
 De console weigert een patroon dat op elke bestemming past. Staat zo'n regel al in
 het bestand, bijvoorbeeld na een handmatige wijziging, dan toont de lijst er een
 waarschuwing bij. Op een allowlist geeft die regel toegang tot elke bestemming:
-bewerk of verwijder hem.
+bewerk of verwijder hem. Een regel uit een eerdere versie kan ook de waarschuwing hebben dat Tinyproxy
+maar een deel ervan gebruikt: schrijf dan een patroon zonder spatie of los `#`.
 
 ## Een adres controleren
 
