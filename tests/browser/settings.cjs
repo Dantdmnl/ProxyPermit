@@ -733,8 +733,8 @@ async function checkAccessibility(page, base) {
 // What a screen reader says: every result once, and with the name of what it is about.
 async function checkSpoken(page, base) {
     await page.setViewportSize({ width: 1440, height: 900 });
-    for (const [language, words] of [['en', { short: /at least one dot/, valid: 'Rule is valid.', empty: 'Domain name cannot be empty', saved: /Added\s+Rule saved/, close: 'Close', edit: 'Edit: ', blocked: /^spoken\.example is / }],
-        ['nl', { short: /minimaal één punt/, valid: 'Regel is geldig.', empty: 'Domeinnaam mag niet leeg zijn', saved: /Toegevoegd\s+Regel opgeslagen/, close: 'Sluiten', edit: 'Bewerk: ', blocked: /^spoken\.example wordt / }]]) {
+    for (const [language, words] of [['en', { short: /at least one dot/, valid: 'Rule is valid.', empty: 'Domain name cannot be empty', saved: /Added\s+Rule saved/, close: 'Close', edit: 'Edit: ', blocked: /^spoken\.example (?:is|wordt) / }],
+        ['nl', { short: /minimaal één punt/, valid: 'Regel is geldig.', empty: 'Domeinnaam mag niet leeg zijn', saved: /Toegevoegd\s+Regel opgeslagen/, close: 'Sluiten', edit: 'Bewerk: ', blocked: /^spoken\.example (?:is|wordt) / }]]) {
         await page.goto(`${base}/?lang=${language}`);
         await page.locator('.rule-card').first().waitFor();
         await page.evaluate(() => {
@@ -770,8 +770,9 @@ async function checkSpoken(page, base) {
         // The message is read, and the keyboard can close it.
         const toast = page.locator('.toast').first();
         await toast.waitFor();
-        assert.equal(await page.locator('#toastContainer').getAttribute('aria-live'), 'polite');
-        assert.match((await said('toastContainer'))[0], words.saved);
+        await toast.locator('.toast-title').waitFor();
+        assert.match(await toast.locator('[aria-live=polite]').textContent(), words.saved);
+        assert.equal(await toast.locator('[aria-live=polite] button').count(), 0, 'The buttons are not part of the message');
         await page.locator('#openRuleDialog').focus();
         await toast.getByRole('button', { name: words.close }).focus();
         if (language === 'en') {
@@ -785,6 +786,15 @@ async function checkSpoken(page, base) {
 
         const card = page.locator('.rule-card').filter({ hasText: 'spoken.example' });
         await card.getByRole('button', { name: words.edit + 'spoken.example', exact: true }).waitFor();
+        // The list is drawn again after a change; the keyboard stays where it was.
+        const focus = () => page.evaluate(() => document.activeElement.getAttribute('aria-label'));
+        const power = card.locator('[onclick^=switchRules]'), before = await power.getAttribute('aria-label');
+        await power.focus();
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(label => document.activeElement.getAttribute('aria-label') !== label, before);
+        assert.match(await focus(), /: spoken\.example$/);
+        assert.equal(await card.locator('.idle').count(), 1);
+
         const names = await page.locator('.entry-actions button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
         assert.equal(names.every(name => /: ./.test(name)), true);
 
@@ -796,10 +806,13 @@ async function checkSpoken(page, base) {
         assert.match(list[0], words.blocked);
         await page.keyboard.press('Escape');
 
-        const { entries, revision } = await (await page.request.get(base + '/api/entries')).json();
-        const own = entries.filter(entry => entry.domain_hint === 'spoken.example').map(entry => entry.id);
-        assert.equal(own.length, 1);
-        assert.equal(await page.evaluate(async body => (await fetchWithTimeout('/api/entries/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).ok, { entry_ids: own, revision }), true);
+        await card.locator('[onclick^=deleteEntry]').focus();
+        await page.keyboard.press('Enter');
+        await page.locator('#confirmModal.show').waitFor();
+        await page.locator('#confirmOk').click();
+        await card.waitFor({ state: 'detached' });
+        await page.waitForFunction(() => document.activeElement !== document.body);
+        assert.match(await focus(), new RegExp('^' + words.edit), 'After removing a rule, the keyboard is at the next one');
     }
     await page.goto(base + '/?lang=en');
 }

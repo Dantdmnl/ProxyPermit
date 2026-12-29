@@ -26,8 +26,8 @@
 </head>
 <body data-role="{{ current_role }}">
 {% include "_shell.html" %}
-    <!-- Messages such as "Saved". Screen readers read what appears here. -->
-    <div class="toast-container" id="toastContainer" aria-live="polite" aria-relevant="additions"></div>
+    <!-- Messages such as "Saved" -->
+    <div class="toast-container" id="toastContainer"></div>
 
     <main class="container" id="workspace">
         <p class="notice" id="rulesAccessNotice" role="status" hidden>{{ _('Deze backup ontvangt gedeeld beleid van node A. Voeg regels toe, wijzig, verwijder of verplaats ze op node A; ook wanneer deze node het VIP bedient.') }}</p>
