@@ -573,8 +573,8 @@ hooguit één korte onderbreking merken.
 3. Wacht tot **Bescherming bij overname** weer gezond is en werk dan de andere node bij.
 
 Tijdens het bijwerken kan maar één node het VIP bedienen. Een fout op die node, bijvoorbeeld doordat een
-overbelaste hypervisor hem even stilzet, stopt het VIP dan tot de fout na 10 minuten verloopt. Werk bij op
-een rustig moment en geef de hypervisor intussen geen ander zwaar werk. Wil je het eerder opnieuw
+overbelaste hypervisor hem even stilzet, stopt het VIP dan tot de fout na
+[1 minuut](#fouttime-out-en-automatische-updates) verloopt. Werk bij op een rustig moment en geef de hypervisor intussen geen ander zwaar werk. Wil je het eerder opnieuw
 proberen, zie dan [De oorzaak zoeken en opnieuw proberen](#de-oorzaak-zoeken-en-opnieuw-proberen). Meldt
 de installer **Cluster maintenance was not released**, wacht dan tot het VIP werkt en volg
 [Na een onderbroken upgrade](#na-een-onderbroken-upgrade).
@@ -822,18 +822,18 @@ advertenties bepalen wie het VIP krijgt.
 
 ### Fouttime-out en automatische updates
 
-Eén VIP-fout sluit die node uit van het VIP (`migration-threshold=1`). Nieuwe
-clusters laten die fout na 10 minuten verlopen (`failure-timeout=10min`), zodat
-één monitortime-out de node niet meer uitsluit totdat iemand de resource
-opschoont. Voeg bij een eerder ingericht cluster na het vastleggen van de
-gegevens eenmalig op één node dezelfde time-out toe; ProxyPermit herkent beide
-indelingen. Geef de attributenset en het attribuut op zoals hieronder. Zonder
-`--set-name` maakt Pacemaker een aparte set aan, die ProxyPermit niet als de
-eigen configuratie herkent:
+Eén VIP-fout sluit die node uit van het VIP (`migration-threshold=1`). Die fout
+verloopt na 1 minuut (`failure-timeout=1min`). Staat de andere node uit, dan bepaalt dit
+hoelang apparaten geen proxy hebben na een fout op de node die overblijft.
+
+**Clusters die vóór 1.5.0-dev.5 zijn ingericht** gebruiken 10 minuten, of helemaal geen
+grens. Verkort dit eenmalig. Werk eerst beide nodes bij naar 1.5.0-dev.5 of nieuwer en voer
+dit dan op één ervan uit. Gebruik de namen precies zoals hier, zodat ProxyPermit zijn eigen
+configuratie blijft herkennen:
 
 ```bash
 sudo crm_resource --resource proxypermit-vip --meta --set-name proxypermit-vip-options \
-  --nvpair proxypermit-vip-failure-timeout --set-parameter failure-timeout --parameter-value 10min
+  --nvpair proxypermit-vip-failure-timeout --set-parameter failure-timeout --parameter-value 1min
 ```
 
 De VIP-monitor controleert elke 5 seconden Keepalived, het adres en de lokale
