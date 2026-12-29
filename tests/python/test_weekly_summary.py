@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from app.core import notifications as core, rule_usage
@@ -190,6 +191,13 @@ class SettingsTests(Folder):
         old = {key: value for key, value in SETTINGS.items() if key != 'summary'}
         data = self.post('', dict(old, revision=data['revision'])).json
         self.assertEqual((data['settings']['summary'], data['nextSummary']), (None, None))
+
+    def test_the_settings_say_when_refusals_are_not_recorded(self):
+        config = self.folder / 'level.conf'
+        with patch.object(routes, 'config_store', return_value=SimpleNamespace(path=config)):
+            for text, expected in (('LogLevel Warning\n', False), ('LogLevel Notice\n', True), ('Port 8888\n', True), (None, None)):
+                config.write_text(text, encoding='utf-8') if text else config.unlink()
+                self.assertIs(self.client.get('/api/settings/notifications').json['refusalsRecorded'], expected, text)
 
     def test_a_summary_on_request_is_left_to_the_timer(self):
         self.assertEqual(self.client.post('/api/settings/notifications/summary', json={}).status_code, 403)

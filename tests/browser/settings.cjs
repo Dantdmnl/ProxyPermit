@@ -575,6 +575,65 @@ async function checkFilterHistory(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+// A link from another page prepares the change; only the user publishes it.
+async function checkRecording(page, base) {
+    const endpoint = '**/api/proxy/config', level = () => page.locator('#config').inputValue().then(text => text.match(/^LogLevel.*$/gm));
+    let written = 'LogLevel Warning', more = {}, sent = 0;
+    await page.route(endpoint, async route => {
+        if (route.request().method() !== 'GET') { sent += 1; return route.abort(); }
+        const response = await route.fetch(), json = await response.json();
+        const content = json.content.split('\n').filter(line => line && !/^LogLevel/.test(line)).concat(written, '').join('\n');
+        return route.fulfill({ response, json: { ...json, content, activeContent: content, canActivate: true, ...more } });
+    });
+    const open = async hash => {
+        await page.goto('about:blank');
+        await page.goto(base + '/proxy' + hash);
+        await page.locator('#filter-policy-mode').waitFor();
+        await page.waitForFunction(() => document.querySelector('#config').value && !document.querySelector('#validate').disabled);
+    };
+    for (const [language, words] of [['en', { notice: /Recording blocked destinations is ready/, connect: /which device visits what/, already: /already records/, node: /primary HA node/, label: /names of blocked/ }],
+        ['nl', { notice: /vastleggen van geblokkeerde bestemmingen staat klaar/, connect: /welk apparaat wat bezoekt/, already: /legt dit al vast/, node: /HA-node/, label: /namen van geblokkeerde/ }]]) {
+        const message = page.locator('#message');
+        [written, more] = ['LogLevel Warning', {}];
+        await open(`?lang=${language}#record-notice`);
+        await message.filter({ hasText: words.notice }).waitFor();
+        assert.deepEqual(await level(), ['LogLevel Notice']);
+        assert.equal(await page.locator('#draft-panel').getAttribute('data-state'), 'dirty');
+        assert.equal(await page.locator('#draft-diff').textContent(), '+ LogLevel Notice\n- LogLevel Warning\n');
+        assert.equal(await page.locator('#draft-publish').evaluate(button => button === document.activeElement && !button.disabled), true);
+        assert.equal(new URL(page.url()).hash, '');
+        // The task shows the level of the draft in words, and changes it like any other setting.
+        await page.locator('[data-directive=LogLevel]').click();
+        assert.equal(await page.locator('#choice').inputValue(), 'Notice');
+        assert.match(await page.locator('#choice option:checked').textContent(), words.label);
+        await page.locator('#choice').selectOption('Connect');
+        await page.locator('#insert').click();
+        assert.deepEqual(await level(), ['LogLevel Connect']);
+        for (const [theme, width] of [['light', 1440], ['dark', 390], ['light', 320]]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `proxy page at ${width}`);
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        page.once('dialog', dialog => dialog.accept());
+        await open('#record-connect');
+        await message.filter({ hasText: words.connect }).waitFor();
+        assert.deepEqual(await level(), ['LogLevel Connect']);
+        page.once('dialog', dialog => dialog.accept());
+        // Never lower what is recorded, and leave a node alone that follows another one.
+        for (const [current, extra, expected] of [['LogLevel Info', {}, words.already], ['LogLevel Warning', { canEdit: false, canActivate: false }, words.node]]) {
+            [written, more] = [current, extra];
+            await open('#record-notice');
+            await message.filter({ hasText: expected }).waitFor();
+            assert.deepEqual(await level(), [current]);
+            assert.equal(await page.locator('#draft-panel').getAttribute('data-state'), 'idle');
+        }
+    }
+    assert.equal(sent, 0, 'Nothing is saved before the user publishes');
+    await page.unroute(endpoint);
+    await page.goto(base + '/?lang=en');
+}
+
 // Refused destinations: from the list to a rule or an explanation, and back to the list.
 async function checkBlocked(page, base, filterPath) {
     const original = readFileSync(filterPath, 'utf8'), last = Math.floor(Date.now() / 1000) - 60, periods = [];
@@ -622,6 +681,7 @@ async function checkBlocked(page, base, filterPath) {
         await page.locator('#blockedSilent').waitFor();
         assert.equal(periods.at(-1), 'week');
         assert.match(await page.locator('#blockedSilent').textContent(), texts.quiet);
+        assert.equal(await page.locator('#blockedSilent a').getAttribute('href'), '/proxy#record-notice');
         answer = reply();
         await page.locator('#blockedPeriod').selectOption('hour');
         await page.waitForFunction(() => document.getElementById('blockedSilent').hidden);
@@ -711,6 +771,8 @@ async function checkUnused(page, base, filterPath) {
                 [await element.getAttribute('id'), expected.source || expected.replace('.', '\\.')]);
             assert.equal(await select.isVisible(), false);
             assert.equal(await note.isVisible(), element === note);
+            assert.equal(await page.locator('#unusedRecord').isVisible(), element === note);
+            if (element === note) assert.ok((await page.locator('#unusedRecord a').getAttribute('href')).endsWith('/proxy#record-' + (expected === words.connect ? 'connect' : 'notice')));
             await page.keyboard.press('Escape');
         }
         answer = { rules: [use(0, 50)] };
@@ -1187,6 +1249,20 @@ async function checkNotifications(page, base) {
             await message.filter({ hasText: words.asked }).waitFor();
             assert.deepEqual([await page.locator('#notifySummary').isDisabled(), await page.locator('#notifyTest').isDisabled()], [true, false]);
             await page.unroute('**/notifications/summary');
+            // Only with a summary, and only when the proxy leaves refusals out of the log.
+            const silent = page.locator('#notifySilent');
+            assert.equal(await silent.isVisible(), false);
+            await page.route('**/api/settings/notifications', route => route.fulfill({ json: { ...saved, refusalsRecorded: false } }));
+            await page.reload();
+            await openForm(page, 'notifications');
+            await silent.waitFor();
+            assert.equal(await silent.locator('a').getAttribute('href'), '/proxy#record-notice');
+            await form.locator('[name=summary]').selectOption('');
+            assert.equal(await silent.isVisible(), false);
+            await page.unroute('**/api/settings/notifications');
+            await page.reload();
+            await openForm(page, 'notifications');
+            await form.locator('[name=useEmail]:checked').waitFor();
             // The server allows one test message every ten seconds, for all sessions together.
             for (let attempt = 0; ; attempt += 1) {
                 const answer = page.waitForResponse(response => response.url().endsWith('/notifications/test'));
@@ -2372,6 +2448,7 @@ async function main() {
         await checkConnectivity(page, base, true);
         await checkBackupAndStatus(page, base);
         await checkModeAndCapture(page, base, filter);
+        await checkRecording(page, base);
         await checkStaleRuleActions(page, base);
         await checkBrand();
         const remove = page.locator('.entry-item .button-danger').first();

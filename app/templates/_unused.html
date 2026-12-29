@@ -18,6 +18,7 @@
             </div>
             <p class="help-text" id="unusedPeriodHelp">{{ _('Only days on which this node handled traffic count. Some rules are needed once a year, so check before you remove one.') }}</p>
             <p class="history-note" id="unusedNote" hidden></p>
+            {% if permissions.proxy %}<p id="unusedRecord" hidden><a href="/proxy#record-notice">{{ _('Prepare this change') }}</a></p>{% endif %}
             <p id="unusedStatus" role="status"></p>
             <ul class="blocked-list" id="unusedList" aria-labelledby="unusedTitle"></ul>
         </div>

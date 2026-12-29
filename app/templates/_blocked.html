@@ -16,7 +16,7 @@
                 <button type="button" class="button button-secondary" id="blockedRefresh">{{ _('Refresh') }}</button>
             </div>
             <p class="history-note" id="blockedSilent" hidden>{{ _('This proxy does not record blocked destinations now. Set LogLevel to Notice to do so. The log then names the destination, not the client that asked for it.') }}
-                {% if permissions.proxy %}<a href="/proxy">{{ _('Proxyconfiguratie') }}</a>{% endif %}</p>
+                {% if permissions.proxy %}<a href="/proxy#record-notice">{{ _('Prepare this change') }}</a>{% endif %}</p>
             <p id="blockedStatus" role="status"></p>
             <ul class="blocked-list" id="blockedList" aria-labelledby="blockedTitle"></ul>
         </div>

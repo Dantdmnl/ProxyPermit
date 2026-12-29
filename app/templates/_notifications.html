@@ -41,6 +41,8 @@
         </fieldset>
         <label class="notify-language">{{ _('Weekly summary') }}<select name="summary" aria-describedby="notifySummaryHelp"><option value="">{{ _('Do not send') }}</option></select></label>
         <p class="settings-source-help" id="notifySummaryHelp">{{ _('Around 08:00 in the time of the server: open problems, the destinations that were refused most, changes to the rules, and failed sign-ins. Without devices or accounts.') }}</p>
+        <p class="history-note" id="notifySilent" hidden>{{ _('The proxy does not record refused requests now, so the summary cannot count them.') }}
+            {% if permissions.proxy %}<a href="/proxy#record-notice">{{ _('Prepare this change') }}</a>{% endif %}</p>
         <label class="notify-language">{{ _('Language of the messages') }}<select name="language"><option value="nl">Nederlands</option><option value="en">English</option></select></label></div>
         <div class="settings-actions">
             <button type="submit" class="button button-primary" id="notifySave">{{ _('Save notifications') }}</button>

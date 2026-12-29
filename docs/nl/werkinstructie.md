@@ -155,8 +155,8 @@ Sta niet alles uit de lijst toe. Veel ervan is reclame, tracking of software die
 namen die bij de website horen die niet werkt.
 
 **De lijst blijft leeg totdat Tinyproxy weigeringen vastlegt.** Een nieuwe installatie gebruikt `LogLevel Warning` en
-bewaart geen namen van bezochte websites. Zet `LogLevel` op `Notice` in **Proxyconfiguratie** als je organisatie dat
-toestaat. In het log staat dan de geweigerde bestemming en niet de client die erom vroeg, 7 dagen lang tenzij je
+bewaart geen namen van bezochte websites. Kies **Deze wijziging klaarzetten** in het venster als je organisatie dat
+toestaat: `LogLevel Notice` staat dan klaar in je concept onder **Proxyconfiguratie**, en jij publiceert het. In het log staat dan de geweigerde bestemming en niet de client die erom vroeg, 7 dagen lang tenzij je
 [een andere termijn koos](logging.md). Kijk bij HA op de node met het virtuele IP: elke node kent alleen zijn eigen verkeer.
 
 ## Een bestemmingsregel toevoegen

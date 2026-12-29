@@ -44,6 +44,7 @@
         find('notifyTest').disabled = busy || dirty || !(saved?.email || saved?.webhook);
         find('notifySummary').disabled = find('notifyTest').disabled || Boolean(last?.summaryRequested);
         find('notifySave').disabled = busy;
+        find('notifySilent').hidden = fields.summary.value === '' || last?.refusalsRecorded !== false;
     }
 
     function show(data) {
