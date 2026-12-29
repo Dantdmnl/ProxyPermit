@@ -113,7 +113,8 @@ else is blocked. On a blocklist it is the other way round.
 The console refuses a pattern that matches every destination. If such a rule is
 already in the file, for example because it was edited by hand, the list shows a
 warning below it. On an allowlist that rule opens the proxy to every destination,
-so edit or remove it.
+so edit or remove it. A rule from an earlier version can also have the warning that Tinyproxy uses
+only a part of it: write a pattern without a space or a loose `#` instead.
 
 ## Check an address
 

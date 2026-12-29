@@ -31,6 +31,8 @@ for (const locale of ['nl', 'en']) {
     assert.ok(expression.includes('class="entry-type regex"'));
     assert.ok(!expression.includes('rule-warning'));
     assert.ok(render({ id: 3, type: 'regex', display: '||ads^', matches_everything: true }).includes('rule-warning'));
+    const partial = render({ id: 7, type: 'regex', display: '^intern <b>portal$', used_part: '^intern<' });
+    assert.ok(partial.includes('rule-warning') && partial.includes(locale === 'en' ? 'uses only ^intern&lt; of this rule' : 'gebruikt alleen ^intern&lt; van deze regel'));
     const off = render({ id: 4, type: 'regex', display: 'x', state: 'off', hours: { start: '08:00' } });
     assert.ok(off.includes('rule-card regex off') && off.includes(locale === 'en' ? '>Off</span>' : '>Uit</span>') && off.includes('switchRules([4], true)') && off.includes('hours 08:00'));
     assert.ok(render({ id: 5, type: 'regex', display: 'x', state: 'waiting' }).includes('switchRules([5], false)'));

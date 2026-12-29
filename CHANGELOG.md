@@ -18,8 +18,8 @@ This version fixes that. 1.4.4 has the same problem: until you use 1.5, set `TIN
 command under [Failure timeout](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/protected-ha.md#failure-timeout-and-automatic-updates)
 once.
 
-**After the upgrade:** check rules that you once added as `.example.com`, and rules with a space or `#` in a pattern. They meant something
-else than the console showed. The details are under **Fixed**.
+**After the upgrade:** look in the list of rules for the warning that Tinyproxy uses only a part of a rule, and check rules that you once added
+as `.example.com`. They mean something else than you may expect. The details are under **Fixed**.
 
 **Not tested:** Microsoft Entra ID and NPS, Teams, Slack and Discord, Splunk and Microsoft Sentinel, a physical phone or
 tablet, and fencing on a real vCenter or on real physical servers.
@@ -44,7 +44,7 @@ tablet, and fencing on a real vCenter or on real physical servers.
 
 **Fixed:**
 
-- Refuse a rule that Tinyproxy reads differently than ProxyPermit shows it. Tinyproxy stops at a space or `#`, so a pattern such as `^intern portal$` opened every name that starts with "intern". It reads the end of a line of more than 510 bytes as another rule, and it does not start with some expressions, such as `a{1`. ProxyPermit now uses the same check as Tinyproxy itself.
+- Refuse a rule that Tinyproxy reads differently than ProxyPermit shows it. Tinyproxy stops at a space or `#`, so a pattern such as `^intern portal$` opened every name that starts with "intern". It reads the end of a line of more than 510 bytes as another rule, and it does not start with some expressions, such as `a{1`. ProxyPermit now uses the same check as Tinyproxy itself. A rule that is already in your list stays, with a warning.
 - Answer damaged text, such as half of a character pair, with a clear refusal instead of a general error.
 - Import the other lines when one of them is a damaged web address. It stopped the whole import with a general error.
 - Keep the proxy running after a rule change. With `LogLevel Notice` or `Connect`, ProxyPermit let Tinyproxy 1.11.1 to 1.11.3 reload its rules without a restart. Under traffic, Tinyproxy [can crash](https://github.com/tinyproxy/tinyproxy/issues/659) while it does so, and it then stayed off until somebody started it. ProxyPermit now always restarts it, which [ends open connections](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/administration.md#open-connections-during-a-rule-change), and Tinyproxy starts again by itself after a crash. You get a message about it if you use notifications.

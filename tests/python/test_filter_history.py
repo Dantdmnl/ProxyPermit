@@ -50,6 +50,12 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), b'localhost\n^one\\.example$\n' + DOMAIN.format('two').encode())
         self.assertFalse(self.manager.add_entry('||ads.example.com^')[0])
 
+    def test_a_rule_of_which_the_proxy_uses_only_a_part_says_so(self):
+        self.path.write_bytes(b'^intern portal$  # Office\nk#l[.]example\n.* x\n^x\\#y$\n^one\\.example$  # Two words\n# A comment line\n')
+        entries = self.manager.read_whitelist()
+        self.assertEqual([entry.get('used_part') for entry in entries], ['^intern', 'k', '.*', None, None, None])
+        self.assertEqual([entry.get('matches_everything') for entry in entries], [False, False, True, False, False, None])
+
     def test_unknown_or_invalid_version_changes_nothing(self):
         self.manager.add_entry('one.example')
         before = self.path.read_bytes()

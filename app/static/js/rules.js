@@ -23,6 +23,8 @@
             ? `<details class="rule-pattern"><summary>${escape(t('Technisch patroon'))}</summary><code>${escape(entry.display)}</code></details>` : '';
         const warning = entry.matches_everything
             ? `<p class="rule-warning">${escape(t('This pattern matches every destination. Edit or remove it.'))}</p>` : '';
+        const part = entry.used_part && !entry.matches_everything
+            ? `<p class="rule-warning">${escape(window.I18n.msg`Tinyproxy uses only ${entry.used_part} of this rule, so it matches more than it shows. Edit or remove it.`)}</p>` : '';
         // The timer on the server removes an ended rule within a minute; one that stays longer is held by a draft or an error.
         const over = entry.expires && entry.expires * 1000 <= Date.now();
         const late = over && entry.expires * 1000 <= Date.now() - 180000;
@@ -36,7 +38,7 @@
             <span class="entry-drag-handle" role="button" tabindex="0" ${readOnly ? 'aria-disabled="true"' : ''} aria-keyshortcuts="ArrowUp ArrowDown Home End"
                 title="${escape(t('Drag to move, or use the arrow keys'))}" aria-label="${escape(window.I18n.msg`Move ${primary || t('Lege regel')}`)}">⠿</span>
             <div class="rule-body"><div class="rule-heading"><span class="entry-type ${type}">${escape(t(labels[type]))}</span>${state}<span class="rule-title">${escape(primary || t('Lege regel'))}</span></div>
-            ${entry.description ? `<p class="rule-description">${escape(entry.description)}</p>` : ''}${hours}${until}${warning}${pattern}</div>
+            ${entry.description ? `<p class="rule-description">${escape(entry.description)}</p>` : ''}${hours}${until}${warning}${part}${pattern}</div>
             <div class="entry-actions" aria-label="${escape(t('Regelacties'))}">${power}${edit}<button type="button" class="button button-danger" ${readOnly ? 'aria-disabled="true"' : ''} onclick="deleteEntry(${id})"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg><span>${escape(t('Verwijder'))}</span></button></div>
         </article>`;
     }
