@@ -15,7 +15,7 @@ from .tinyproxy import atomic_write
 from .files import DurabilityError, file_lock
 from . import filter_lists, rule_expiry, rule_state
 from .filter_history import FilterHistory
-from .native_filter import validate_filter
+from .native_filter import broken_patterns, validate_filter
 
 
 logger = logging.getLogger(__name__)
@@ -182,12 +182,9 @@ class WhitelistManager:
                 # Look for an inline description after a domain or pattern.
                 description = None
                 # Split on inline description marker: space+#, tab+#, or double-space+#
-                import re as _re
-                if _re.search(r'\s+#', pattern_line):
-                    parts = pattern_line.split('#', 1)
-                    if len(parts) == 2:
-                        pattern_line = parts[0].strip()
-                        description = parts[1].strip()
+                parts = re.split(r'\s+#', pattern_line, maxsplit=1)
+                if len(parts) == 2:
+                    pattern_line, description = parts[0].strip(), parts[1].strip()
                 # Determine type: regex or domain
                 is_valid, _, entry_type = self.validator.validate_whitelist_entry(pattern_line)
                 if not is_valid or entry_type not in ('regex', 'domain'):
@@ -268,17 +265,15 @@ class WhitelistManager:
                     export_lines.append('')
                     continue
 
-                if stripped.startswith('#'):
+                state, pattern = rule_state.split(stripped)
+                if pattern.startswith('#'):
                     export_lines.append(stripped)
                     continue
 
                 description = None
-                pattern = stripped
-                if re.search(r'\s+#', pattern):
-                    parts = pattern.split('#', 1)
-                    if len(parts) == 2:
-                        pattern = parts[0].strip()
-                        description = parts[1].strip()
+                parts = re.split(r'\s+#', pattern, maxsplit=1)
+                if len(parts) == 2:
+                    pattern, description = parts[0].strip(), parts[1].strip()
 
                 if prefer_readable:
                     export_entry = self.regex_to_export_entry(pattern)
@@ -286,10 +281,7 @@ class WhitelistManager:
                     # Return the raw stored pattern (preserve original regex)
                     export_entry = pattern
 
-                if description:
-                    export_lines.append(f"{export_entry} # {description}")
-                else:
-                    export_lines.append(export_entry)
+                export_lines.append(rule_state.mark(state, f'{export_entry} # {description}' if description else export_entry))
 
         return '\n'.join(export_lines) + '\n'
     
@@ -299,7 +291,7 @@ class WhitelistManager:
         # A rule that is already in the file stays as it is. Otherwise one rule that
         # an administrator wrote by hand would block every other change, even its removal.
         existing = {entry['original'].strip() for entry in self.read_whitelist()}
-        validated_entries = []
+        validated_entries, expressions = [], {}
         for idx, entry in enumerate(entries):
             # Sanitize input
             entry = self.validator.sanitize_input(entry)
@@ -309,6 +301,8 @@ class WhitelistManager:
             if entry.strip() in existing:
                 validated_entries.append(entry)
                 continue
+            if rule_state.too_long(entry.strip()):
+                return False, 'A rule and its description can be at most 510 bytes long together.'
 
             # Validate the sanitized rule; its description is free text and not part of the pattern.
             rule = rule_state.split(entry)[1]
@@ -316,13 +310,25 @@ class WhitelistManager:
             is_valid, error, entry_type = self.validator.validate_whitelist_entry(rule)
             if not is_valid:
                 return False, f'Invalid rule on line {idx + 1}: {error}'
-            
+            if entry_type == 'regex':
+                expressions.setdefault(rule.strip(), idx)
             validated_entries.append(entry)
-        
+
+        broken = self.broken_expressions(list(expressions))
+        if broken:
+            return False, f'Invalid rule on line {min(expressions[pattern] for pattern in broken) + 1}: Tinyproxy cannot read this regular expression.'
         success, error = self.write_content(''.join(entry + '\n' for entry in validated_entries))
         if success:
             logger.info('Wrote %d rules to the filter file', len(validated_entries))
         return success, error
+
+    def broken_expressions(self, patterns: List[str]) -> set:
+        """The expressions with which Tinyproxy does not start, although Python can read them."""
+        try:
+            return broken_patterns([pattern for pattern in patterns if self.domain_from_pattern(pattern) is None])
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            logger.warning('The regular expressions could not be compared with Tinyproxy: %s', type(error).__name__)
+            return set()
 
     def _description(self, text: Optional[str]) -> Optional[str]:
         text = self.validator.sanitize_input(text or '').strip()
@@ -416,6 +422,8 @@ class WhitelistManager:
             entry = f"# {entry}"
             is_valid, error, _ = self.validator.validate_whitelist_entry(entry)
         else:
+            entry, *note = re.split(r'\s+#', entry, maxsplit=1)  # As in the file: rule, space, # and description.
+            description = description or (self._description(note[0]) if note else None)
             entry, error = self.rule_pattern(entry)
             is_valid = error is None
 

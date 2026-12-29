@@ -96,6 +96,31 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(matching_hosts(self.filter.read_text(), 'ere', ['dot.example', 'a.dot.example', 'xdot.example']), {'dot.example', 'a.dot.example'})
         self.assertEqual(self.post('/check', '..\n.\nhttps://.x.example/').json['added']['count'], 1)
 
+    def test_one_strange_line_does_not_stop_the_others(self):
+        long = 'word ' * 120
+        shown = self.post('/check', f'https://x.exam[ple/a\n^two words$\n(a#b)\ngood.example\nlong.example  # {long}\n# {long}').json
+        self.assertEqual((shown['added']['sample'], shown['skipped']), (['good.example'], 5))
+        with patch('app.core.filters.broken_patterns', return_value={'^bad{1$'}):
+            shown = self.post('/check', '^bad{1$\ngood.example').json
+            self.assertEqual((shown['added']['sample'], shown['errors']), (['good.example'], ['Line 1: Tinyproxy cannot read this regular expression.']))
+
+    def test_a_rule_that_tinyproxy_reads_differently_is_refused_everywhere(self):
+        before = self.filter.read_text()
+        for rule in ('^two words$', '(a#b)', 'https://$x.example/p?q#z', '(?i)abc'):
+            self.assertEqual(self.client.post('/api/entries', json=dict(content=rule)).status_code, 400, rule)
+        with patch('app.core.filters.broken_patterns', return_value={'^bad{1$'}):
+            self.assertEqual(self.client.post('/api/entries', json=dict(content='^bad{1$')).status_code, 400)
+        # Tinyproxy would read the end of a longer line as another rule, also after a mark comes in front of it.
+        for length, status in ((600, 400), (475, 400), (460, 200)):
+            self.assertEqual(self.client.post('/api/entries', json=dict(content='long.example', description='x' * length)).status_code, status, length)
+        self.assertTrue(self.filter.read_text().startswith(before))
+
+    def test_a_hash_in_a_pattern_is_not_its_description(self):
+        self.assertEqual(self.client.post('/api/entries', json=dict(content='^x\\#y$  # Ours')).status_code, 200)
+        entry = self.manager.read_whitelist()[-1]
+        self.assertEqual((entry['content'], entry['description']), ('^x\\#y$', 'Ours'))
+        self.test_an_export_can_be_imported_again()
+
     def test_unusable_input_is_refused(self):
         for body in ({}, dict(content=3), dict(content=' \n'), dict(content='a.example', mode='other')):
             for path in ('', '/check'):

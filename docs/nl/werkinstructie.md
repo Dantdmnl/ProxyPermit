@@ -111,7 +111,7 @@ toegestaan en al het andere geblokkeerd. Op een blocklist is dat andersom.
 - **Kies liever een domeinnaam dan regex.** Regex gebruikt POSIX ERE: schrijf
   `[0-9]` in plaats van `\d`, zet een backslash voor een punt en gebruik `^` en `$`
   voor de volledige naam. Zonder die tekens past `example\.com` ook op
-  `example.com.attacker.test`.
+  `example.com.attacker.test`. Een spatie kan niet in een patroon, en `#` alleen als `\#`.
 
 De console weigert een patroon dat op elke bestemming past. Staat zo'n regel al in
 het bestand, bijvoorbeeld na een handmatige wijziging, dan toont de lijst er een

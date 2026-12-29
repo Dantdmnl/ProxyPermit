@@ -3,9 +3,11 @@ import fnmatch
 import hashlib
 import os
 import re
+import sys
 import time
 
 MAX_FILTER = 3 * 1024 * 1024  # Room for a large list of malware next to the administrator's own rules.
+MAX_LINE = 510  # Tinyproxy reads the rest of a longer line as a rule of its own.
 # A pattern ends at white space, or at a # that is not escaped.
 END = re.compile(r'[ \t\r\v\f]|(?<!\\)#')
 PART = 500  # Lines that grep reads at once. It needs much more time for one very large set.
@@ -14,7 +16,7 @@ _valid: list[tuple[str, str]] = []  # The last filters that passed; one activati
 
 def native_pattern(line):
     """The part of a line that Tinyproxy uses; empty for a comment."""
-    if len(line.encode('utf-8')) > 510:
+    if len(line.encode('utf-8')) > MAX_LINE:
         raise ValueError('Filter lines must not exceed 510 bytes; Tinyproxy splits longer lines.')
     line = line.lstrip(' \t\r\v\f')
     end = END.search(line)
@@ -110,21 +112,40 @@ def matching_lines(content, pattern_type, host, *, case_sensitive=False, limit=5
     return found, False
 
 
+# Tinyproxy compiles its rules with regcomp. This asks the same function; grep accepts more, such as a{1.
+REGCOMP = """
+import ctypes, sys
+library, room, extended = ctypes.CDLL(None), ctypes.create_string_buffer(4096), int(sys.argv[1])
+library.setlocale(0, b'C')
+for number, pattern in enumerate(sys.stdin.buffer.read().split(b'\\n')):
+    if library.regcomp(room, pattern, extended | 4 | 8):
+        print(number)
+    else:
+        library.regfree(room)
+print('checked')
+"""
+
+
+def broken_patterns(patterns, pattern_type='ere'):
+    """The patterns that Tinyproxy cannot read. It does not start when its filter contains one of them."""
+    import subprocess
+    if not patterns or pattern_type == 'fnmatch' or os.name == 'nt':  # Development only; the proxy runs on Linux.
+        return set()
+    # In its own process, because an expression can need very much time or memory.
+    result = subprocess.run([sys.executable, '-I', '-S', '-c', REGCOMP, '1' if pattern_type == 'ere' else '0'], input='\n'.join(patterns).encode('utf-8'),
+                            capture_output=True, timeout=5 + len(patterns) / 2000, check=True)
+    *numbers, end = result.stdout.decode('ascii').split()
+    if end != 'checked':
+        raise subprocess.SubprocessError('The check of the filter rules stopped.')
+    return {patterns[int(number)] for number in numbers}
+
+
 def _posix_errors(rules, pattern_type):
     import subprocess
-    import tempfile
     try:
-        for start in range(0, max(1, len(rules)), PART):
-            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8') as patterns:
-                patterns.write('\n'.join(rules[start:start + PART]))
-                patterns.flush()
-                result = subprocess.run(['grep', '-E' if pattern_type == 'ere' else '-G', '-f', patterns.name],
-                                        input='', text=True, capture_output=True, timeout=5, env={**os.environ, 'LC_ALL': 'C'}, check=False)
-            if result.returncode not in (0, 1):
-                return ['One or more filter rules contain an invalid POSIX pattern.']
-    except (OSError, subprocess.TimeoutExpired):
+        return ['One or more filter rules contain an invalid POSIX pattern.'] if broken_patterns(rules, pattern_type) else []
+    except (OSError, ValueError, subprocess.SubprocessError):
         return ['POSIX validation is unavailable on this server.']
-    return []
 
 
 def validate_filter(content, pattern_type):

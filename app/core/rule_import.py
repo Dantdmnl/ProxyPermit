@@ -71,7 +71,7 @@ def read(manager, content, mode, allowlist=False):
     """
     current = [entry['original'].strip() for entry in manager.read_whitelist()]
     known = {key(manager, split(line)[1]) for line in current if not rule_state.split(line)[1].startswith('#')}
-    entries, seen, errors, total = [], set(), [], 0
+    entries, seen, errors, total, expressions = [], set(), [], 0, {}
     for number, raw in enumerate(content.lstrip('\ufeff').splitlines(), 1):
         if not raw.strip():
             continue
@@ -79,12 +79,15 @@ def read(manager, content, mode, allowlist=False):
         try:
             lines = translate(raw.strip(), allowlist)
         except Opposite as error:
-            errors.append(f'Line {number}: {error}')
+            errors.append((number, str(error)))
             continue
         for line in lines:
             state, text, description = split(line)
             if rule_state.split(line)[1].startswith('#'):
-                entries.append(line)
+                if rule_state.too_long(line):
+                    errors.append((number, 'A rule and its description can be at most 510 bytes long together.'))
+                else:
+                    entries.append(line)
                 continue
             pattern, error = manager.rule_pattern(text)
             if error is None:
@@ -96,11 +99,21 @@ def read(manager, content, mode, allowlist=False):
                     error = 'This rule occurs more than once in the import.'
                 elif mode == 'append' and same in known:
                     error = 'This rule is already in the filter list.'
-                seen.add(same)
+            written = rule_state.mark(state, f'{pattern}  # {description}' if description else pattern)
+            if error is None and rule_state.too_long(written):
+                error = 'A rule and its description can be at most 510 bytes long together.'
             if error:
-                errors.append(f'Line {number}: {error}')
+                errors.append((number, error))
                 continue
-            entries.append(rule_state.mark(state, f'{pattern}  # {description}' if description else pattern))
+            seen.add(same)
+            entries.append(written)
+            expressions[pattern] = number, entries[-1]
+    for pattern in manager.broken_expressions(list(expressions)):
+        number, line = expressions[pattern]
+        errors.append((number, 'Tinyproxy cannot read this regular expression.'))
+        entries.remove(line)
+        seen.discard(key(manager, pattern))
+    errors = [f'Line {number}: {error}' for number, error in sorted(errors)]
     written = set(entries)
     removed = [line for line in current if (line not in written if rule_state.split(line)[1].startswith('#') else
                                             key(manager, split(line)[1]) not in seen)] if mode == 'replace' else []

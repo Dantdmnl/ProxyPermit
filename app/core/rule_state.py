@@ -13,6 +13,7 @@ from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 from . import filter_lists
+from .native_filter import MAX_LINE
 
 ON, OFF, WAITING = 'on', 'off', 'waiting'
 DAYS = ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun')
@@ -40,6 +41,12 @@ def split(line):
 
 def mark(state, rule):
     return rule if state == ON else f'#[{state}] {rule}'
+
+
+def too_long(line):
+    """Whether Tinyproxy would read the end of this line as another rule, now or while the rule waits for its hours."""
+    rule = split(line)[1]
+    return len((line if rule.startswith('#') else mark(WAITING, rule)).encode('utf-8')) > MAX_LINE
 
 
 def hours(description):
