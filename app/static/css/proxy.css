@@ -67,7 +67,7 @@
 
 .section-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 16px 0; }
 .section-links a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; padding: 4px 0; }
-.proxy-workspace :is(#settings, #filter-panel, #native-config) { scroll-margin-top: var(--anchor-offset); }
+.proxy-workspace :is(#draft-settings, #settings, #filter-panel, #native-config) { scroll-margin-top: var(--anchor-offset); }
 .proxy-workspace .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 18px; }
 .proxy-workspace .summary small { display: block; text-transform: uppercase; letter-spacing: .06em; }
 .proxy-workspace .summary strong { margin-top: 2px; }
@@ -128,7 +128,22 @@
     .proxy-workspace { --anchor-offset: 16px; }
 }
 
-#filter-policy-panel { margin-bottom: 20px; }
+#filter-policy-panel, #draft-settings { margin-bottom: 20px; }
+#draft-settings details { border-top: 1px solid var(--line); }
+#draft-settings summary { padding: 10px 0; }
+#draft-settings summary .badge { padding: 1px 7px; margin-inline-start: 4px; }
+#draft-settings-status:empty { display: none; }
+.setting-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.setting-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--line); }
+.setting-about { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 2px 16px; flex: 1; min-width: 0; }
+.setting-about code { overflow-wrap: anywhere; color: var(--ink); }
+.setting-about small { grid-column: 2; color: var(--text-secondary); }
+.setting-list .actions { flex-wrap: nowrap; }
+@media (max-width: 640px) {
+    .setting-list li { flex-wrap: wrap; }
+    .setting-about { grid-template-columns: minmax(0, 1fr); flex: 1 1 180px; }
+    .setting-about small { grid-column: 1; }
+}
 #filter-policy-panel select { max-width: 240px; margin: 8px 12px 8px 0; }
 #filter-policy-dialog .workspace-dialog-body { padding: 20px; overflow: auto; min-height: 0; }
 #filter-policy-dialog .workspace-dialog-body p { margin: 0 0 14px; }

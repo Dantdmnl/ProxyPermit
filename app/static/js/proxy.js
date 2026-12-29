@@ -22,6 +22,12 @@
         '#record-notice': ['Notice', 'Recording blocked destinations is ready in your draft. Publish it to turn it on.'],
         '#record-connect': ['Connect', 'Recording visited destinations is ready in your draft. The log will then show which device visits what. Publish it to turn it on.']
     };
+    const drawOverview = window.ProxyOverview.overview({
+        container: $('draft-settings-list'), status: $('draft-settings-status'), levels: LEVELS,
+        schema: () => schema, content: () => $('config').value, editable: () => canEdit,
+        change: text => { $('config').value = text; markDirty(); },
+        choose: (spec, value) => { openSetting(spec); fillSetting(spec, value); }
+    });
     let activeContent = '';
     let schema = [], revision = '', original = '', csrf = document.querySelector('meta[name="csrf-token"]').content;
     let busy = false, filterRevision = '', filterOriginal = '';
@@ -104,6 +110,7 @@
         $('draft-filter-discard').disabled = busy || !canEdit;
         $('discard').disabled = busy || !canEdit;
         $('filter-discard').disabled = busy || !canEdit;
+        drawOverview();
     }
     function statusList(title, items, style) {
         if (!items.length) return;
@@ -264,11 +271,17 @@
     $('filter').addEventListener('input', markDirty);
     document.querySelectorAll('[data-directive]').forEach(button => button.addEventListener('click', () => {
         const spec = schema.find(item => item.name === button.dataset.directive);
-        if (!spec) return;
+        if (spec) openSetting(spec);
+    }));
+    function openSetting(spec) {
         $('section').value = spec.section; chooseSection();
         $('directive').value = spec.name; chooseDirective();
         ($('choice').hidden ? $('value') : $('choice')).focus();
-    }));
+    }
+    function fillSetting(spec, value) {
+        if ($('choice').hidden) { $('value').value = value; $('value').select(); }
+        else if (spec.kind === 'boolean') $('choice').value = /^(yes|on)$/i.test(value) ? 'Yes' : 'No';
+    }
     $('insert').addEventListener('click', () => {
         const spec = schema.find(item => item.name === $('directive').value);
         if (!spec) return;
@@ -277,7 +290,7 @@
             return settingFeedback(spec.name === 'Upstream' ? 'Gebruik host:poort en eventueel een bestemming. Direct verbinden vereist een bestemming.' : 'Vul één regel met geldige argumenten in.', true);
         }
         if (spec.name === 'FilterDefaultDeny' && !/^\s*Filter\s+\S/im.test($('config').value)) {
-            $('directive').value = 'Filter'; chooseDirective(); $('value').focus();
+            openSetting(schema.find(item => item.name === 'Filter') || spec);
             return settingFeedback('Kies eerst een filterbestand om een allowlist of blocklist te gebruiken.', true);
         }
         setDirective(spec.name, notation(spec, value), spec.repeatable);

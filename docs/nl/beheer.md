@@ -73,6 +73,16 @@ de proxy, dus sla deze stap niet over.
 
 Heb je twee servers, publiceer dan op A. B haalt de wijziging zelf op en activeert die.
 
+**Huidige instellingen** op die pagina toont alles in je concept in gewone woorden, zoals de clientnetwerken met
+toegang, de open poorten en de route via een andere proxy:
+
+- **Verwijderen** haalt een netwerk, poort of route uit het concept, en **Wijzigen** opent een enkele instelling in het formulier.
+- **Omhoog** staat waar de volgorde telt. Voor clients geldt het eerste netwerk dat past. Voor routes geldt de laatste.
+- Wachtwoorden worden nooit getoond. De regels die het beheer bereikbaar houden, staan vast.
+
+Je kunt nog steeds het hele bestand bewerken onder **Native configuratie**. Voor het publiceren controleert
+ProxyPermit of Tinyproxy het kan lezen, ook de aanhalingstekens en het commentaar.
+
 ## Optioneel filters herladen
 
 Een reload past filterwijzigingen toe zonder bestaande verbindingen te sluiten. De
