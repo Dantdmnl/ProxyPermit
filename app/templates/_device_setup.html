@@ -1,0 +1,37 @@
+{# Browsers and devices find the proxy settings in a file at one address (PAC). #}
+<section class="card settings-panel" id="device-setup" aria-labelledby="device-setup-title" data-csrf="{{ csrf }}">
+    <header><div><h2 id="device-setup-title">{{ _('Automatic device setup') }}</h2>
+        <p>{{ _('Give browsers and devices one address where they find the proxy settings. You then change the proxy for all of them here.') }}</p></div>
+        <div class="settings-header-actions"><span class="settings-badge" id="devicesBadge" hidden></span>
+            <button type="button" class="button button-secondary" data-setup aria-expanded="false" aria-controls="devicesForm" aria-describedby="device-setup-title" hidden></button></div></header>
+    <p id="devicesState" class="settings-source-help"></p>
+    <div id="devicesAddress" class="metrics-token" hidden>
+        <label>{{ _('Address for your devices') }}<input type="text" readonly spellcheck="false"></label>
+        <div class="settings-actions"><button type="button" class="button button-secondary" id="devicesCopy">{{ _('Copy address') }}</button>
+            <a class="button button-secondary" href="/api/settings/device-setup/file" download="proxy.pac">{{ _('Download file') }}</a></div>
+        <details class="devices-help"><summary>{{ _('Where do I enter this address?') }}</summary>
+            <dl>
+                <div><dt>Windows</dt><dd>{{ _('Settings → Network & internet → Proxy → Use setup script') }}</dd></div>
+                <div><dt>macOS</dt><dd>{{ _('System Settings → Network → your connection → Details → Proxies → Automatic proxy configuration') }}</dd></div>
+                <div><dt>iPhone, iPad</dt><dd>{{ _('Settings → Wi-Fi → the i next to your network → Configure Proxy → Automatic') }}</dd></div>
+                <div><dt>Android</dt><dd>{{ _('Settings → Wi-Fi → your network → Edit → Advanced options → Proxy → Proxy Auto-Config') }}</dd></div>
+                <div><dt>Firefox</dt><dd>{{ _('Settings → Network Settings → Automatic proxy configuration URL') }}</dd></div>
+            </dl>
+            <p>{{ _('For many computers at once, use group policy or your device management. The file does not force anyone to use the proxy: only your firewall can block other ways to the internet.') }}</p></details>
+    </div>
+    <form id="devicesForm" autocomplete="off" hidden>
+        <label class="branding-check" data-setup-switch><input type="checkbox" name="enabled" aria-controls="devicesFields"> <strong>{{ _('Offer the proxy settings to devices') }}</strong></label>
+        <fieldset id="devicesFields" class="radius-fields"><legend class="sr-only">{{ _('Automatic device setup') }}</legend>
+            <div class="notify-fields">
+                <label class="notify-wide">{{ _('Address of the proxy') }}<input name="address" type="text" maxlength="260" spellcheck="false" autocapitalize="none" placeholder="proxy.example.com" aria-describedby="devicesAddressHelp" required></label>
+                <small class="notify-wide" id="devicesAddressHelp"></small>
+                <label class="notify-wide">{{ _('Reach these without the proxy (one per line)') }}<textarea name="direct" rows="5" spellcheck="false" autocapitalize="none" placeholder="intranet.example.com&#10;10.0.0.0/8" aria-describedby="devicesDirectHelp"></textarea></label>
+                <small class="notify-wide" id="devicesDirectHelp">{{ _('A domain includes its subdomains. A network counts for addresses only, not for names. Names without a dot, such as intranet, never use the proxy.') }}</small>
+            </div>
+            <label class="branding-check"><input type="checkbox" name="fallback" aria-describedby="devicesFallbackHelp"> <span>{{ _('Let devices go to the internet without the proxy when it does not answer') }}</span></label>
+            <p class="settings-source-help" id="devicesFallbackHelp">{{ _('The filter does not work at such a moment. Leave this off if the filter must always apply.') }}</p>
+        </fieldset>
+        <div class="settings-actions"><button type="submit" class="button button-primary">{{ _('Opslaan') }}</button></div>
+    </form>
+    <p id="devicesMessage" role="status">{{ _('Laden...') }}</p>
+</section>

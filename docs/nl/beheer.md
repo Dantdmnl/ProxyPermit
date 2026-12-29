@@ -116,7 +116,7 @@ over zijn. De stappen zijn advies: ProxyPermit werkt ook zonder.
 | --- | --- |
 | **Mijn account** | Je wachtwoord, 2FA en thema |
 | **Gebruikers en inloggen** | Accounts en rollen, inlogbeveiliging, bedrijfsaccount, RADIUS en recente aanmeldingen |
-| **Console** | HTTPS, het doorsturen van `http://`, het anti-lockoutprofiel en de huisstijl |
+| **Console** | HTTPS, het doorsturen van `http://`, [apparaten automatisch instellen](apparaten-instellen.md), het anti-lockoutprofiel en de huisstijl |
 | **Hoge beschikbaarheid** | De tweede node, het synchroniseren van beleid en bescherming bij overname |
 | **Meldingen en logs** | Berichten, monitoring, de centrale logserver en hoelang logs blijven |
 | **Back-up en updates** | Back-ups, nieuwe versies en diagnose |

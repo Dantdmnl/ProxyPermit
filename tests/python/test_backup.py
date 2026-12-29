@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from werkzeug.security import generate_password_hash
 
-from app.core import accounts as account_store, audit_forward, backup, branding, console_settings, filter_lists, metrics, notifications, oidc, radius
+from app.core import accounts as account_store, audit_forward, backup, branding, device_setup, console_settings, filter_lists, metrics, notifications, oidc, radius
 from app.core.filter_history import FilterHistory
 from app.core.filter_sources import FilterSources
 from app.web import manager as main
@@ -23,7 +23,8 @@ LISTS = dict(limit=20000, night=True, exclusions=[dict(name='good.example', pare
 STYLE = dict(branding.DEFAULT, name='Voorbeeld')
 ROLES_BY_VALUE = dict(admin=['PP-Admin'], manager=[], monitor=[])
 CONNECTIONS = dict(company=None, radius=dict(servers=[dict(address='192.0.2.5', port=1812, secret='a-shared-secret-value')], attribute='Class', wait=5, roles=ROLES_BY_VALUE),
-                   metrics=dict(token='a' * 64, created=1766660000), forward=dict(host='logs.example.com', port=6514, protocol='tls', ca='', newline=False))
+                   metrics=dict(token='a' * 64, created=1766660000), forward=dict(host='logs.example.com', port=6514, protocol='tls', ca='', newline=False),
+                   devices=dict(address='proxy.example.com', direct=['10.0.0.0/8'], fallback=False))
 
 
 def config(path, extra='', listen='127.0.0.1', mode='Yes'):
@@ -185,13 +186,14 @@ class BackupApiTests(unittest.TestCase):
         oidc.write(folder / 'company-sign-in.json', dict(issuer='https://login.example.com', clientId='c', clientSecret='s', label='Work', claim='roles', roles=ROLES_BY_VALUE))
         content = backup.seal(document(), PASSPHRASE)
         review = self.post('/inspect', content=content, passphrase=PASSPHRASE)
-        self.assertEqual(review.json['parts']['connections'], dict(changed=True, items=['radius', 'metrics', 'forward'], blocked=None))
+        self.assertEqual(review.json['parts']['connections'], dict(changed=True, items=['radius', 'metrics', 'forward', 'devices'], blocked=None))
         for secret in ('a-shared-secret-value', 'a' * 64):
             self.assertNotIn(secret, review.get_data(as_text=True))
         account_store.save_company(self.accounts, 'eve', dict(radius=True, subject='eve'), 'monitor')
         self.restore(content, ['connections'])
         self.assertEqual(radius.read(folder / 'radius.json'), CONNECTIONS['radius'])
         self.assertEqual(metrics.read(folder / 'metrics.json'), CONNECTIONS['metrics'])
+        self.assertEqual(device_setup.read(folder / 'device-setup.json'), CONNECTIONS['devices'])
         saved = audit_forward.read(folder / 'audit-forward.json')
         self.assertEqual({key: saved[key] for key in CONNECTIONS['forward']}, CONNECTIONS['forward'])
         self.assertAlmostEqual(saved['since'], time.time(), delta=60)

@@ -261,7 +261,7 @@
 .company-roles textarea { width: 100%; min-width: 0; min-height: 64px; resize: vertical; white-space: pre; overflow-x: auto; }
 
 /* RADIUS */
-#companyForm, #radiusForm, #forwardForm, #redirectForm, #scheduleForm { margin-top: 12px; }
+#companyForm, #radiusForm, #forwardForm, #redirectForm, #scheduleForm, #devicesForm { margin-top: 12px; }
 .radius-fields { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; }
 .radius-fields[hidden] { display: none; }
 .radius-fields p { margin: 0; }
@@ -277,7 +277,7 @@
 @media (max-width: 640px) { .radius-server:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
 
 /* Monitoring */
-#metricsState, #redirectState, #scheduleState, #forwardState { margin: 12px 0 0; overflow-wrap: anywhere; }
+#metricsState, #redirectState, #devicesState, #scheduleState, #forwardState { margin: 12px 0 0; overflow-wrap: anywhere; }
 .metrics-token { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
 .metrics-token[hidden], #metricsMessage:empty { display: none; }
 .metrics-token label { display: grid; gap: 6px; font-weight: 600; }
@@ -286,6 +286,19 @@
 .metrics-token pre { margin: 0; overflow-x: auto; }
 #metricsMessage { margin-top: 10px; }
 #metricsMessage[data-state="error"] { color: var(--danger, #923428); }
+
+/* Automatic device setup */
+#devicesMessage { margin-top: 10px; }
+#devicesMessage:empty { display: none; }
+#devicesMessage[data-state="error"] { color: var(--danger, #923428); }
+#devicesFields textarea { width: 100%; min-width: 0; resize: vertical; }
+#devicesFields .branding-check { margin-top: 14px; }
+.devices-help { margin-top: 12px; }
+.devices-help summary { cursor: pointer; font-weight: 600; }
+.devices-help dl { display: grid; gap: 8px; margin: 12px 0; }
+.devices-help dl > div { display: grid; grid-template-columns: minmax(90px, 130px) minmax(0, 1fr); gap: 4px 12px; }
+.devices-help dt { font-weight: 600; }
+.devices-help dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Filter lists */
 .lists-message { position: sticky; z-index: 5; top: 12px; max-width: 850px; margin: 0 0 12px; padding: 10px 14px; background: var(--field, #f6f8f9); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 2px 8px rgb(0 0 0 / 8%); }

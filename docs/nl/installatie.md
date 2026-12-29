@@ -159,7 +159,7 @@ Daarna:
 1. Open de console van elke node op het eigen adres.
 2. Kies op A **Instellingen → Hoge beschikbaarheid → Node toevoegen** en gebruik de code op B.
 3. Publiceer je regels op A en controleer op B of ze zijn aangekomen.
-4. Stel je apparaten in op het gedeelde adres, poort 3128.
+4. [Stel je apparaten in](apparaten-instellen.md) op het gedeelde adres, poort 3128.
 
 De installer voegt deze firewallregels toe. Hun naam begint met **ProxyPermit HA**:
 

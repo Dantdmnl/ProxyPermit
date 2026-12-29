@@ -324,6 +324,21 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
         audit(event, revision=result['revision'], policy_backup=backup_name)
         return dict(success=True, policyBackup=backup_name, **result)
 
+    def offered_devices():
+        """The file for devices belongs to the virtual IP, so node B offers the same one. None: it is off."""
+        try:
+            return dict(deviceSetup=app.extensions['device_setup']['read']())
+        except (OSError, ValueError):
+            return {}  # B keeps what it has.
+
+    def follow_devices(policy):
+        """Apart from the filter rules: a problem here never holds them up."""
+        if 'deviceSetup' in policy:
+            try:
+                app.extensions['device_setup']['follow'](policy['deviceSetup'])
+            except (OSError, ValueError, TimeoutError):
+                app.logger.warning('The settings of the file for devices from node A could not be stored.')
+
     def reconcile_policy():
         if (not managed_ha() or not activation_supported() or os.getenv('PROXYPERMIT_HA_NODE') != 'b'
                 or not Path('/etc/proxypermit/ha-firewall.json').is_file()):
@@ -381,6 +396,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 if policy.get('writerProtocol') != peer.get('writerProtocol'):
                     peer = {**peer, 'writerProtocol': policy.get('writerProtocol')}
                     replication.write_state('peer', peer)
+                follow_devices(policy)
                 primary = dict(primaryRevision=policy['revision'], primaryChecked=int(time.time()))
                 expires = getattr(policy, 'certificate_expires', None)
                 if type(expires) is int:
@@ -540,7 +556,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                         replication.write_state('replication-status', dict(state='reported', revision=acknowledged, checked=int(time.time())))
                     policy = replication.read_state('published-policy')
                     if policy:
-                        return jsonify(**policy, credentialProtocol=1, writerProtocol=writer.PROTOCOL, credentialRotation=credentials.rotation_offer(peer),
+                        return jsonify(**policy, **offered_devices(), credentialProtocol=1, writerProtocol=writer.PROTOCOL, credentialRotation=credentials.rotation_offer(peer),
                                        credentialVersion=peer.get('credentialVersion'), certificateTransition=certificate), 200, {'Cache-Control': 'no-store'}
                     return '', 409
             if action == 'accounts' and request.method == 'GET' and credentials.authorized(replication.read_state('peer'), token):

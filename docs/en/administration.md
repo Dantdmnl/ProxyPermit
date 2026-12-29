@@ -114,7 +114,7 @@ left. The steps are advice: ProxyPermit also works without them.
 | --- | --- |
 | **My account** | Your password, 2FA and theme |
 | **Users and sign-in** | Accounts and roles, sign-in protection, company account, RADIUS and recent sign-ins |
-| **Console** | HTTPS, the redirect from `http://`, the anti-lockout profile and the house style |
+| **Console** | HTTPS, the redirect from `http://`, [automatic device setup](device-setup.md), the anti-lockout profile and the house style |
 | **High availability** | The second node, policy synchronization and failover protection |
 | **Notifications and logs** | Messages, monitoring, the central log server, and how long logs stay |
 | **Backup and updates** | Backups, new versions and diagnostics |

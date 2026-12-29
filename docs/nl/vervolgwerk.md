@@ -6,7 +6,7 @@ Wat komt eraan, en wat heb je eraan? In de
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases) staat wat er al in elke
 versie zit, en in het [verificatierapport](verification.md) wat er is getest.
 
-Bijgewerkt op 28 december 2026, met **v1.4.4** als nieuwste stabiele versie. Er zijn geen toegezegde
+Bijgewerkt op 29 december 2026, met **v1.4.4** als nieuwste stabiele versie. Er zijn geen toegezegde
 datums en de volgorde kan veranderen.
 
 | Onderwerp | Status |
@@ -43,6 +43,7 @@ Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander 
 - [Geblokkeerde bestemmingen](werkinstructie.md#bekijken-wat-is-geblokkeerd): zie wat het filter weigerde, en maak van daaruit een regel.
 - [Ongebruikte regels](werkinstructie.md#regels-vinden-die-niemand-gebruikt): vind en verwijder regels die niemand meer nodig heeft.
 - [Filterlijsten](filterlijsten.md): abonneer je op domeinlijsten die anderen bijhouden, ook tegen malware en phishing.
+- [Apparaten automatisch instellen](apparaten-instellen.md): browsers en apparaten halen het adres van de proxy zelf op.
 - [Automatische back-ups](beheer.md#automatisch-back-ups-maken): versleuteld, en als je wilt op een ander systeem bewaard.
 - [Bewaartermijnen](beheer.md#inlogbeveiliging-logs-en-privacy): kies in de console hoelang logs blijven staan.
 - [Duidelijkere instellingen](beheer.md#de-weg-vinden-in-instellingen): aanbevolen stappen laten zien wat je eerst doet.
