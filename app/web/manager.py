@@ -3855,6 +3855,8 @@ from .audit_forward import register_audit_forward
 register_audit_forward(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_audit_event)
 from .http_redirect import register_http_redirect
 register_http_redirect(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_audit_event)
+from .device_setup import register_device_setup
+register_device_setup(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_audit_event)
 from .shared_accounts import register_shared_accounts
 register_shared_accounts(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_audit_event,
                          accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None)

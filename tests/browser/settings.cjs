@@ -1368,6 +1368,95 @@ async function checkHttpRedirect(page, base) {
     }
 }
 
+// The two functions that such a file may use, as browsers offer them.
+function proxyFor(text, host) {
+    const number = ip => ip.split('.').reduce((sum, part) => sum * 256 + Number(part), 0);
+    const inNet = (ip, net, mask) => (number(ip) & number(mask)) === (number(net) & number(mask));
+    return new Function('isPlainHostName', 'isInNet', 'host', `${text}; return FindProxyForURL('http://' + host + '/', host);`)(name => !name.includes('.'), inNet, host);
+}
+
+async function checkDeviceSetup(page, base) {
+    // The service on port 80 does not run here, so only its state is simulated.
+    const card = page.locator('#device-setup'), state = page.locator('#devicesState'), message = page.locator('#devicesMessage');
+    const field = name => page.locator(`#devicesForm [name=${name}]`);
+    let error = null;
+    const answer = async route => {
+        const response = await route.fetch(), data = await response.json();
+        return route.fulfill({ response, json: 'settings' in data ? { ...data, listening: Boolean(data.settings) && !error, error } : data });
+    };
+    for (const [locale, words] of [['en', { active: /^Active\./, busy: /already uses port 80/, line: 'Line 2 is not a domain or an IPv4 network.', copied: 'Copied', on: 'On', off: 'Off' }],
+        ['nl', { active: /^Actief\./, busy: /gebruikt poort 80 al/, line: 'Regel 2 is geen domein of IPv4-netwerk.', copied: 'Gekopieerd', on: 'Aan', off: 'Uit' }]]) {
+        error = null;
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.route('**/api/settings/device-setup', answer);
+        await openGroup(page, base, locale, 'device-setup');
+        await page.locator('#devicesBadge').filter({ hasText: words.off }).waitFor();
+        assert.equal(await page.locator('#devicesAddress').isVisible(), false);
+        await openForm(page, 'device-setup');
+        assert.equal(await field('direct').inputValue(), '10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16');
+        await field('address').fill('proxy.example.com');
+        await field('direct').fill('*.Office.example\nnot a domain');
+        await field('address').press('Enter');
+        await confirm(page, password);
+        await message.filter({ hasText: words.line }).waitFor();
+        assert.equal(await field('address').inputValue(), 'proxy.example.com');
+        await field('direct').fill('*.Office.example\n10.0.0.0/8');
+        await page.locator('#devicesForm [type=submit]').click();
+        await confirm(page, password);
+        await state.filter({ hasText: words.active }).waitFor();
+        await page.locator('#devicesBadge').filter({ hasText: words.on }).waitFor();
+        assert.equal(await page.locator('#devicesAddress input').inputValue(), 'http://proxy.example.com/proxy.pac');
+        const text = await page.evaluate(async () => (await fetch(document.querySelector('#devicesAddress a[download]').href)).text());
+        for (const [host, expected] of [['www.example.com', 'PROXY'], ['office.example', 'DIRECT'], ['A.B.Office.Example.', 'DIRECT'], ['notoffice.example', 'PROXY'], ['office.example.com', 'PROXY'],
+            ['intranet', 'DIRECT'], ['10.20.30.40', 'DIRECT'], ['11.0.0.1', 'PROXY'], ['2606:4700::1111', 'PROXY']]) {
+            assert.equal(proxyFor(text, host).split(' ')[0], expected, host);
+        }
+        await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+        await page.locator('#devicesCopy').click();
+        await message.filter({ hasText: words.copied }).waitFor();
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'http://proxy.example.com/proxy.pac');
+        await page.locator('.devices-help summary').press('Enter');
+        await page.locator('.devices-help dl').waitFor();
+        for (const theme of ['light', 'dark']) for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(name => { document.documentElement.dataset.theme = name; }, theme);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `device setup at ${width}`);
+            if (process.env.PP_DEVICE_SHOTS) await card.screenshot({ path: `${process.env.PP_DEVICE_SHOTS}/d-${locale}-${theme}-${width}.png` });
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+        await openForm(page, 'device-setup');
+        if (process.env.PP_DEVICE_SHOTS) await card.screenshot({ path: `${process.env.PP_DEVICE_SHOTS}/f-${locale}.png` });
+        if (process.env.PP_DOC_SCREENSHOTS) {
+            await page.locator('.devices-help summary').press('Enter');
+            await field('address').evaluate(input => input.blur());
+            await card.screenshot({ animations: 'disabled', path: path.join(root, 'docs/assets', locale, 'device-setup.png') });
+        }
+        error = 'Another program on this server already uses port 80.';
+        await page.reload();
+        await state.filter({ hasText: words.busy }).waitFor();
+        assert.equal(await state.getAttribute('data-state'), 'error');
+        error = null;
+        await openForm(page, 'device-setup');
+        await field('enabled').uncheck();
+        assert.equal(await field('address').isVisible(), false);
+        await page.locator('#devicesForm [type=submit]').click();
+        await confirm(page, password);
+        await page.locator('#devicesBadge').filter({ hasText: words.off }).waitFor();
+        assert.equal(await page.locator('#devicesAddress').isVisible(), false);
+        // Node B follows node A.
+        await page.unroute('**/api/settings/device-setup');
+        await page.route('**/api/settings/device-setup', async route => {
+            const response = await route.fetch();
+            return route.fulfill({ response, json: { ...await response.json(), followed: true } });
+        });
+        await page.reload();
+        await state.filter({ hasText: 'Node A' }).waitFor();
+        assert.equal(await page.locator('#device-setup [data-setup]').isVisible(), false);
+        await page.unroute('**/api/settings/device-setup');
+    }
+}
+
 async function checkMonitoring(page, base) {
     const message = page.locator('#metricsMessage'), token = page.locator('#metricsToken input');
     for (const [locale, words] of [['en', { off: /^Off\./, ready: /token is ready/, replace: 'Replace token', stopped: 'Monitoring is off.' }],
@@ -2081,7 +2170,7 @@ async function main() {
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings, checkSettingsGroups],
             [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkBlocked, checkUnused, checkBackupSchedule],
-            [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkNodeBackup, checkHouseStyle],
+            [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkDeviceSetup, checkNodeBackup, checkHouseStyle],
         ];
         if (part !== 'console') {
             for (const check of part.startsWith('workspace-') ? thirds[Number(part.slice(10)) - 1] : thirds.flat()) await check(page, base, filter);

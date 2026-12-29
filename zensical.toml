@@ -15,6 +15,8 @@ nav = [
     { "Roadmap" = "en/planned-work.md" },
     { "First steps" = "en/getting-started.md" },
     { "Use the console" = "en/user-guide.md" },
+    { "Filter lists" = "en/filter-lists.md" },
+    { "Set up devices" = "en/device-setup.md" },
     { "Install and maintain" = [
       { "Requirements and tested platforms" = "en/requirements.md" },
       { "Install, upgrade or remove" = "en/installation.md" },
@@ -36,7 +38,6 @@ nav = [
       { "Documentation website" = "en/documentation-site.md" },
       { "Verification" = "en/verification.md" },
       { "Earlier verification results" = "en/verification-history.md" },
-      { "Filter lists: research and design" = "en/filter-lists.md" },
     ] },
   ] },
   { "Nederlands" = [
@@ -44,6 +45,8 @@ nav = [
     { "Roadmap" = "nl/vervolgwerk.md" },
     { "Eerste stappen" = "nl/eerste-stappen.md" },
     { "De interface gebruiken" = "nl/werkinstructie.md" },
+    { "Filterlijsten" = "nl/filterlijsten.md" },
+    { "Apparaten instellen" = "nl/apparaten-instellen.md" },
     { "Installeren en beheren" = [
       { "Vereisten en geteste platformen" = "nl/vereisten.md" },
       { "Installeren, bijwerken of verwijderen" = "nl/installatie.md" },
@@ -65,7 +68,6 @@ nav = [
       { "Documentatiewebsite" = "nl/documentatiewebsite.md" },
       { "Verificatie" = "nl/verification.md" },
       { "Eerdere testresultaten" = "nl/verification-history.md" },
-      { "Filterlijsten: onderzoek en ontwerp" = "nl/filterlijsten.md" },
     ] },
   ] },
 ]

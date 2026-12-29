@@ -37,6 +37,7 @@
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/notifications.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/metrics.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/http-redirect.js', v=app_version) }}" defer></script>{% endif %}
+    {% if permissions.admin %}<script src="{{ url_for('static', filename='js/device-setup.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/backup-schedule.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/audit-forward.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin and sharing_role %}<script src="{{ url_for('static', filename='js/shared-accounts.js', v=app_version) }}" defer></script>{% endif %}
@@ -59,7 +60,7 @@
         start=(manage, _('Get started'), _('What we recommend for this node, and where you find everything.')),
         account=(true, _('Mijn account'), _('Your password, 2FA and theme.')),
         users=(manage, _('Users and sign-in'), _('Who can use this console, what they may do and how they sign in.')),
-        console=(true, _('Console'), _('A secure address, networks that always keep access, and your house style.')),
+        console=(true, _('Console'), _('A secure address, the proxy settings for devices, networks that always keep access, and your house style.')),
         availability=(not sign_in, _('High availability'), _('Let a second node take over when this one fails.')),
         messages=(true, _('Notifications and logs') if manage else _('Logs and privacy'), _('Hear about problems, measure this node, and decide what the logs keep.') if manage else _('What the logs keep, and for how long.')),
         maintenance=(manage, _('Backup and updates'), _('Keep a copy of your settings, install new versions and investigate problems.'))) %}
@@ -154,6 +155,7 @@
     {{ group_head('console') }}
     {% if not sign_in %}{% include "_settings_management_https.html" %}{% endif %}
     {% if manage and editable %}{% include "_http_redirect.html" %}{% endif %}
+    {% if manage and editable %}{% include "_device_setup.html" %}{% endif %}
     <section class="card settings-panel settings-info-panel" id="access-safety" aria-labelledby="access-safety-title">
         <header><div><h2 id="access-safety-title">{{ _('Anti-lockout') }}</h2><p>{{ _('Een vastgezet beheerprofiel beschermt web-, SSH- en proxytoegang. Bestemmingsfilters blijven gelden.') }}</p></div>
             <span class="settings-badge" data-enabled="{{ 'true' if access_safety else 'false' }}">{{ _('Vastgezet door OS-beheerder') if access_safety else _('Nog niet ingesteld') }}</span></header>

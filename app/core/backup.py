@@ -8,7 +8,7 @@ import secrets
 import zlib
 from datetime import datetime, timezone
 
-from . import audit_forward, branding, console_settings, filter_sources, metrics, notifications, oidc, radius
+from . import audit_forward, branding, console_settings, device_setup, filter_sources, metrics, notifications, oidc, radius
 from .accounts import ROLES, account_role, is_company, is_shared
 from .ha_policy import POLICY, portable_config
 from .tinyproxy import ConfigError, parse, summary, validate
@@ -18,7 +18,7 @@ PARTS = ('rules', 'lists', 'proxy', 'settings', 'branding', 'notifications', 'co
 SECRET_PARTS = frozenset({'notifications', 'connections', 'accounts'})  # Only in an encrypted file.
 # How the settings of each connection are checked.
 CONNECTIONS = dict(company=lambda value: oidc.clean(dict(value, enabled=True)), radius=lambda value: radius.clean(dict(value, enabled=True)),
-                   metrics=metrics.clean, forward=audit_forward.clean)
+                   metrics=metrics.clean, forward=audit_forward.clean, devices=device_setup.clean)
 MAX_FILE, MAX_TEXT = 4 * 1024 * 1024, 8 * 1024 * 1024
 MIN_PASSPHRASE = 12
 # Fixed work factor: a file cannot ask for more memory, or for a weaker key.

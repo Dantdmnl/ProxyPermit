@@ -77,6 +77,8 @@ Made a mistake? Choose **History** above the rules to see each change and
 
 A rule that you save without the restart is stored, but not active yet.
 
+Does your browser not use the proxy yet? See [Set up devices](device-setup.md).
+
 Next: [Using the console](user-guide.md) for imports, changing filter modes,
 logs and account settings. If a result is unexpected, start with
 [Troubleshooting](troubleshooting.md) rather than repeating the change.

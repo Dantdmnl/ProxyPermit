@@ -11,6 +11,7 @@
 | Bestemmingsfilter | Een regel die past op een website of domein dat via de proxy wordt opgevraagd. |
 | Allowlist / blocklist | Passende bestemmingen toestaan en de rest blokkeren / passende bestemmingen blokkeren en de rest toestaan. |
 | Concept / actieve configuratie | Opgeslagen werk dat nog moet worden gepubliceerd / de configuratie die Tinyproxy nu gebruikt. |
+| PAC-bestand | Een klein bestand waarin een browser of apparaat leest welke proxy het gebruikt, en voor welke adressen. Zie [Apparaten instellen](apparaten-instellen.md). |
 | Publiceren | De gecontroleerde configuratie toepassen. Publiceer gedeeld beleid op A, zodat een gekoppelde B het ontvangt. |
 | Node | Eén server waarop ProxyPermit en Tinyproxy draaien. |
 | HA / failover | Hoge beschikbaarheid / automatische overname door de andere server wanneer de gezondheidscontrole mislukt. |

@@ -158,7 +158,7 @@ Then:
 1. Open the console of each node on its own address.
 2. On A, choose **Settings → High availability → Add node** and use the code on B.
 3. Publish your rules on A and check on B that they have arrived.
-4. Set your devices to the shared address, port 3128.
+4. [Set your devices](device-setup.md) to the shared address, port 3128.
 
 The installer adds these firewall rules. Their names start with **ProxyPermit HA**:
 

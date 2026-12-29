@@ -187,11 +187,11 @@ def assets(release, values):
         '[Unit]\nDescription=Look for a planned ProxyPermit backup\n'
         '[Timer]\nOnCalendar=*:0/5\nRandomizedDelaySec=30\n'
         '[Install]\nWantedBy=timers.target\n')
-    # Runs while an administrator has turned the redirect on. It may open port 80 and nothing more.
+    # Runs while an administrator has turned the redirect or the file for devices on. It may open port 80 and nothing more.
     result[Path('/etc/systemd/system/proxypermit-http-redirect.service')] = MARKER + (
-        '[Unit]\nDescription=Send http:// visitors to the ProxyPermit console over HTTPS\n'
+        '[Unit]\nDescription=Port 80 of ProxyPermit: the redirect to HTTPS and the file for devices\n'
         'After=network-online.target proxypermit.service\nPartOf=proxypermit.service\n'
-        'ConditionPathExists=/var/lib/proxypermit/http-redirect.json\n'
+        'ConditionPathExists=|/var/lib/proxypermit/http-redirect.json\nConditionPathExists=|/var/lib/proxypermit/device-setup.json\n'
         '[Service]\nType=simple\nUser=proxypermit\nGroup=proxypermit\n'
         'EnvironmentFile=/etc/proxypermit/.env\n'
         f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m app.runtime.http_redirect\n'
@@ -200,8 +200,8 @@ def assets(release, values):
         'LogNamespace=proxypermit\nUMask=0027\nPrivateTmp=true\nProtectHome=true\nProtectSystem=strict\n'
         'ReadWritePaths=/var/lib/proxypermit\nNoNewPrivileges=true\nMemoryMax=128M\nTasksMax=20\n')
     result[Path('/etc/systemd/system/proxypermit-http-redirect.path')] = MARKER + (
-        '[Unit]\nDescription=Start the redirect to HTTPS when it is turned on\n'
-        '[Path]\nPathExists=/var/lib/proxypermit/http-redirect.json\n'
+        '[Unit]\nDescription=Start the service on port 80 when a function needs it\n'
+        '[Path]\nPathExists=/var/lib/proxypermit/http-redirect.json\nPathExists=/var/lib/proxypermit/device-setup.json\n'
         '[Install]\nWantedBy=paths.target\n')
     for name in ('audit', 'journal'):
         result[Path(f'/etc/systemd/system/proxypermit-{name}-retention.timer')] = MARKER + (

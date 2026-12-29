@@ -6,7 +6,7 @@ What is coming, and what will it do for you? The
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases) list what is already in
 each version, and the [verification report](verification.md) shows what has been tested.
 
-Updated on 28 December 2026, with **v1.4.4** as the latest stable version. There are no promised
+Updated on 29 December 2026, with **v1.4.4** as the latest stable version. There are no promised
 dates, and the order can change.
 
 | Topic | Status |
@@ -43,6 +43,7 @@ Local accounts always keep working, so you can still sign in when another system
 - [Blocked destinations](user-guide.md#see-what-was-blocked): see what the filter refused, and make a rule from there.
 - [Unused rules](user-guide.md#find-rules-that-nobody-uses): find and remove the rules that nobody needs any more.
 - [Filter lists](filter-lists.md): subscribe to lists of domains that others keep up to date, also against malware and phishing.
+- [Automatic device setup](device-setup.md): browsers and devices fetch the address of the proxy themselves.
 - [Automatic backups](administration.md#make-backups-automatically): encrypted, and stored on another system if you want.
 - [Retention periods](administration.md#sign-in-protection-logs-and-privacy): choose in the console how long logs stay.
 - [Clearer settings](administration.md#find-your-way-in-settings): recommended steps show what to do first.

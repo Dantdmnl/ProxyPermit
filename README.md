@@ -104,8 +104,8 @@ sudo access.
    ssh -N -L 8444:127.0.0.1:8444 user@proxy-server
    ```
 
-4. Allow your client networks under **Proxy configuration**, and set the proxy address on
-   the devices. A new proxy listens only on the server itself until you change that.
+4. Allow your client networks under **Proxy configuration**, and
+   [set up the devices](docs/en/device-setup.md). A new proxy listens only on the server itself until you change that.
 
 To see the plan without installing, run `sudo bash install.sh --plan`. The
 [installation guide](docs/en/installation.md) covers HTTPS, two servers, unattended
@@ -118,6 +118,8 @@ installation, upgrades and removal.
 | Start here | [Documentation](https://dantdmnl.github.io/ProxyPermit/en/) | [Documentatie](https://dantdmnl.github.io/ProxyPermit/nl/) |
 | First steps | [First steps](docs/en/getting-started.md) | [Eerste stappen](docs/nl/eerste-stappen.md) |
 | Use the console | [User guide](docs/en/user-guide.md) | [Werkinstructie](docs/nl/werkinstructie.md) |
+| Filter lists | [Filter lists](docs/en/filter-lists.md) | [Filterlijsten](docs/nl/filterlijsten.md) |
+| Set up devices | [Set up devices](docs/en/device-setup.md) | [Apparaten instellen](docs/nl/apparaten-instellen.md) |
 | Requirements | [Requirements](docs/en/requirements.md) | [Vereisten](docs/nl/vereisten.md) |
 | Install, upgrade or remove | [Installation](docs/en/installation.md) | [Installatie](docs/nl/installatie.md) |
 | Manage a server | [Administrator guide](docs/en/administration.md) | [Beheerdershandleiding](docs/nl/beheer.md) |

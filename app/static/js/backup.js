@@ -106,7 +106,7 @@
     });
 
     const names = { rules: t('Filterregels'), lists: t('Filter lists'), proxy: t('Proxyconfiguratie'), branding: t('House style'), notifications: t('Notifications'), connections: t('Connections'), accounts: t('Gebruikers en rollen'), settings: t('Server settings') };
-    const connections = { company: t('Company account'), radius: 'RADIUS', metrics: t('Monitoring'), forward: t('Central log server') };
+    const connections = { company: t('Company account'), radius: 'RADIUS', metrics: t('Monitoring'), forward: t('Central log server'), devices: t('Automatic device setup') };
     const boxes = () => [...parts.querySelectorAll('input[type=checkbox]')];
     const chosen = () => boxes().filter(box => box.checked).map(box => box.value);
 

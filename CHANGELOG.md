@@ -4,6 +4,11 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+**Added:**
+
+- Let browsers and devices set up the proxy themselves. Turn on **Settings → Console → Automatic device setup** and enter one address on your devices (a PAC file). You choose what they reach without the proxy. On an HA pair, both nodes offer the same file. It is off by default, because it opens port 80.
+- Read how to set up Windows, macOS, phones, Linux servers and Docker, by hand or centrally, in the new guide [Set up devices](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/device-setup.md).
+
 **Improved:**
 
 - Keep the log readable while node A is off. Node B repeated the same warning three times a minute and marked its synchronization job as failed. It now reports the problem when it starts, then every hour, and once when it is over.

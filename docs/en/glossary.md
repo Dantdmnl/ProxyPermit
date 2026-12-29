@@ -8,6 +8,7 @@
 | Management console | The web interface where administrators change rules and settings. It has its own address and login. |
 | Client | A device or program configured to send requests through the proxy. |
 | Client access rule / ACL | A rule deciding which source devices may use the proxy. This is separate from destination filtering. |
+| PAC file | A small file from which a browser or device reads which proxy to use, and for which addresses. See [Set up devices](device-setup.md). |
 | Destination filter | A rule matching a website or domain requested through the proxy. |
 | Allowlist / blocklist | Permit matching destinations and block the rest / block matching destinations and permit the rest. |
 | Draft / active configuration | Saved work awaiting publication / the configuration Tinyproxy is currently using. |
