@@ -128,6 +128,10 @@ geweigerd terwijl de proxy bleef draaien.
 
 **Bijwerken vanuit de console** naar de gepubliceerde en ondertekende 1.5.0-dev.4 op een Ubuntu-server: klaar in 585 seconden op de overbelaste hypervisor.
 
+**Bijwerken vanuit de console** van 1.5.0-dev.4 naar de gepubliceerde 1.5.0-dev.5, op Debian 13 en Ubuntu 26.04 in containers, met UFW dicht
+behalve voor DNS, HTTP en HTTPS. Zolang de release nog geen handtekening had, weigerde de console hem. Na het ondertekenen duurde het bijwerken
+ongeveer twee minuten. Geen van de 419 verzoeken van een client mislukte, en regels, instellingen, bestandsrechten en firewall bleven gelijk.
+
 ## 28 december 2026: update naar 1.5.0-dev.3 en nieuwe functies
 
 **Update vanuit de console** van 1.5.0-dev.2 naar de gepubliceerde en ondertekende 1.5.0-dev.3, met UFW dicht behalve voor DNS,
