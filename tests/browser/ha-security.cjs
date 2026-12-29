@@ -679,6 +679,18 @@ async function main() {
             await page.locator('#clusterProtection').filter({ hasText: note }).waitFor();
             assert.equal(await page.locator('#clusterProtection').getAttribute('data-state'), 'fault');
             await page.locator('#clusterSummary').filter({ hasText: summary }).waitFor();
+            // The status refreshes every ten seconds; a screen reader must not read the same line every time.
+            await page.evaluate(() => {
+                window.changes = 0;
+                new MutationObserver(records => { window.changes += records.length; }).observe(document.getElementById('clusterSummary'), { childList: true, characterData: true, subtree: true });
+            });
+            for (let count = 0; count < 2; count += 1) {
+                const answer = page.waitForResponse('**/api/cluster/overview');
+                await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+                await answer;
+                await page.waitForTimeout(150);
+            }
+            assert.equal(await page.evaluate(() => window.changes), 0, 'An unchanged status is not written again');
         }
         writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'degraded', checked: Math.floor(Date.now() / 1000),
             validFor: 20, owners: 1, quorate: true, witnessConnected: true, fencingConfigured: true, fencingReady: true,

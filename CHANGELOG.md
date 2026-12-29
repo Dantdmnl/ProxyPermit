@@ -4,6 +4,16 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+**Improved:**
+
+- Use the console with a screen reader more easily. Messages such as "Rule saved" are now read aloud, the buttons at a rule say which rule they are for, and a result is read once instead of two or three times. While you type a new rule, you hear the result when you stop typing, not after every letter.
+- Close a message with the keyboard. It stays while you read it: as long as the mouse moves over it or a button in it has the focus. Messages about something that failed stay for 10 seconds instead of 5.
+- Press Enter in a new rule that is not correct yet, and the console says what is wrong. Before, nothing happened.
+
+**Fixed:**
+
+- On an HA pair, a screen reader could read the unchanged state of the cluster again every ten seconds.
+
 ## [1.5.0-dev.5] - 2026-12-29
 
 This fifth test version of 1.5 keeps the proxy running better, and gives you more control over rules: with hours, switched off for a

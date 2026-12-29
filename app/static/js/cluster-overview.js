@@ -133,8 +133,8 @@
         const confirmed = local && fresh && paired && owner && localState[1] !== 'unknown'
             && (protection === 'protected' || protection === 'not-configured');
         const summary = document.getElementById('clusterSummary');
-        summary.textContent = I18n.t(problems ? 'Het cluster vraagt aandacht.'
-            : confirmed ? 'Beide nodes zijn in orde.' : 'Clusterstatus is nog niet volledig bevestigd.');
+        setStatusText(summary, I18n.t(problems ? 'Het cluster vraagt aandacht.'
+            : confirmed ? 'Beide nodes zijn in orde.' : 'Clusterstatus is nog niet volledig bevestigd.'));
         panel.dataset.state = problems ? 'fault' : confirmed ? 'active' : 'unknown';
     }
 
