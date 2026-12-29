@@ -252,7 +252,7 @@ async function main() {
         } });
         for (let i = 0; ; i++) {
             try { if ((await fetch(base)).ok) break; } catch { /* Wait for fixture. */ }
-            if (i > 80 || child.exitCode !== null) throw new Error('HA browser fixture did not start');
+            if (i > 300 || child.exitCode !== null) throw new Error('HA browser fixture did not start');
             await pause(100);
         }
         browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {});

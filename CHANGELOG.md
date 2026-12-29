@@ -8,6 +8,7 @@ Historical deployments are not assigned retrospective release tags.
 
 - Use the console with a screen reader more easily. Messages such as "Rule saved" are now read aloud, the buttons at a rule say which rule they are for, and a result is read once instead of two or three times. While you type a new rule, you hear the result when you stop typing, not after every letter.
 - Close a message with the keyboard. It stays while you read it: as long as the mouse moves over it or a button in it has the focus. Messages about something that failed stay for 10 seconds instead of 5.
+- Keep your place in the list of rules. After you edit, switch off or remove a rule with the keyboard, you stay at that rule or go to the next one, instead of starting at the top of the page.
 - Press Enter in a new rule that is not correct yet, and the console says what is wrong. Before, nothing happened.
 
 **Fixed:**

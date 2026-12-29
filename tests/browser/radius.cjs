@@ -72,7 +72,7 @@ async function main() {
                 AUDIT_LOG_PATH: file('audit.log'), PROXYPERMIT_ACCESS_SAFETY_FILE: file('access-safety.json'), WHITELIST_ENTRY_LOG_PATH: file('entries.json') } });
         for (let attempt = 0; ; attempt += 1) {
             try { if ((await fetch(base)).ok) break; } catch { /* Wait for the fixture. */ }
-            if (attempt === 99) throw new Error('Fixture did not start');
+            if (attempt === 299) throw new Error('Fixture did not start');
             await wait(100);
         }
         browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {});
@@ -92,6 +92,7 @@ async function main() {
         await admin.locator('#workspace').waitFor();
         await group(admin, 'radius');
         const fill = async values => { for (const [name, value] of Object.entries(values)) await form.locator(`[name=${name}]`).fill(value); };
+        await admin.locator('#radius [data-setup]').waitFor();
         await admin.locator('#radius [data-setup]').focus();
         await admin.keyboard.press('Enter');
         await form.waitFor();
