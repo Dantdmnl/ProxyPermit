@@ -48,6 +48,14 @@ clients had no proxy for 65 seconds.
 kept running, and [the documented recovery](protected-ha.md#after-an-interrupted-upgrade) took 2 seconds. **Corrected:** the installer tries
 failed checks once more, and it builds and checks a release before it reserves maintenance.
 
+**The second attempt** upgraded both nodes to a build of 1.5.0-dev.5, while the hypervisor stalled again during the upgrade of A:
+
+| Part | Result |
+| --- | --- |
+| Node A, during the stalls | Completed in 21 minutes. A client that sent requests through the virtual IP all the time had no proxy three times for about a minute, and more often for 2 to 10 seconds |
+| Node B, on a calm hypervisor | Completed in 6 minutes. At most one request failed, also when the virtual IP went back to A |
+| Afterwards | Both nodes ran the new version, the cluster was protected and no service had failed |
+
 **Upgrade while the rules are being changed**, on Debian 13 and Ubuntu 26.04 in containers. A script added a rule every 2 seconds:
 
 | Checked | Debian 13 | Ubuntu 26.04 |
@@ -56,7 +64,22 @@ failed checks once more, and it builds and checks a release before it reserves m
 | Changes saved | 37 of 39 | 35 of 37 |
 | Saved rules that were still there afterwards | All | All |
 
-The refused changes fell in the last 15 seconds, when the console itself restarts.
+The refused changes fell in the last 20 seconds, when the installer sets file permissions and the console itself restarts. An upgrade without changes
+interrupted the proxy for at most one request; the other refused requests fell exactly at a rule change.
+
+**A reload of the rules can crash Tinyproxy.** A script changed the rules and let the real Tinyproxy reload them while clients sent requests:
+
+| Rules | Clients at the same time | Crashes on Debian 13 (1.11.2) | Crashes on Ubuntu 26.04 (1.11.3) |
+| --- | --- | --- | --- |
+| 20 | 4 | 0 of 283 reloads | 0 of 283 reloads |
+| 500 | 4 | 4 of 237 | 2 of 248 |
+| 5,000 | 4 | 1 of 98 | 0 of 99 |
+| 20 | 60 | 2 of 53 | 1 of 54 |
+| 5,000 | 60 | 26 of 33 | 25 of 33 |
+
+**Corrected:** ProxyPermit no longer uses the reload; [a rule change restarts the proxy](administration.md#open-connections-during-a-rule-change).
+Tinyproxy also starts again by itself after a crash: it worked again within 1.5 seconds. A restart now refuses new connections for about
+0.08 seconds instead of 0.15.
 
 **Notation of the proxy configuration:** 2,609 lines went to the real Tinyproxy 1.11.2 and 1.11.3 and to the check of ProxyPermit. The earlier
 check accepted 223 lines with which Tinyproxy does not start; the new one accepts none. On both servers, six such changes were refused while the
