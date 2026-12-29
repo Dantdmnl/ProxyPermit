@@ -137,7 +137,8 @@ def drained(name):
     return len(owners) == 1 and owners[0].get('name') != name and peer_ready(name)
 
 
-def acquire():
+def require_ready():
+    """Refuse maintenance that cannot start now. Returns the name of this node; changes nothing."""
     require_root()
     if load() is not None:
         raise ConfigError('Unfinished cluster maintenance exists. Recover it through OS administration first.')
@@ -146,6 +147,11 @@ def acquire():
     name = local_name()
     if not peer_ready(name):
         raise ConfigError('The other cluster node must be online and available before maintenance.')
+    return name
+
+
+def acquire():
+    name = require_ready()
     token = secrets.token_hex(16)
     for _ in range(5):
         root = query()

@@ -23,7 +23,7 @@ from collections.abc import Callable
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, NamedTuple, TypedDict
 
 SOURCE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SOURCE))
@@ -405,6 +405,10 @@ def wait_for_package_manager(seconds=PACKAGE_WAIT_SECONDS, busy=package_manager_
             raise ValueError('Another package operation is still running. Nothing was installed. '
                              'Wait until automatic updates have finished and run the installer again.')
         time.sleep(3)
+
+
+PACKAGES_PHASE = 'Installing system packages'
+APPLY_PHASES = ('Building the new release', 'Checking the release', 'Configuring ProxyPermit', 'Switching to the new release and starting services')
 
 
 def run_release_checks(python, release, env, log_path, stream=None):
@@ -931,8 +935,7 @@ def apply(plan, args):
     upgrading = managed and plan['action'] == 'upgrade'
     if upgrading:
         require_policy_recovered(plan['configPath'], plan['whitelistPath'], 'changing the installed release')
-    from scripts.deploy.cluster_maintenance import rolling
-    with maintenance_lock(), (rolling(lambda: cluster_upgrade_health(plan['installDir']), plan['installDir']) if cluster_upgrade else nullcontext()):
+    with maintenance_lock(), built_first(plan, args) as built:
         if (getattr(args, 'reviewed_action', None) or getattr(args, 'enable_ufw', False)
                 or getattr(args, 'manager_tls', None)):
             existing = build_plan('/', args.install_dir, args.mode, args.server, plan.get('ha'))
@@ -962,14 +965,14 @@ def apply(plan, args):
                     with file_lock(lock_path) if upgrading and lock_path.exists() else nullcontext():
                         if upgrading:
                             require_policy_recovered(plan['configPath'], plan['whitelistPath'], 'changing the installed release')
-                        _apply_locked(plan, args, frozen=True, source=source)
+                        _apply_locked(plan, args, frozen=True, source=source, built=built)
             except BaseException:
                 if os.name != 'nt':
                     os.chown(directory, original.st_uid, original.st_gid)  # pylint: disable=no-member
                 raise
             os.chmod(directory, 0o775)
         else:
-            _apply_locked(plan, args, source=source)
+            _apply_locked(plan, args, source=source, built=built)
 
 
 def validate_cluster_upgrade(plan, args):
@@ -1001,7 +1004,100 @@ def release_ignore(directory, names):
     return PRIVATE_OR_LOCAL_FILES(directory, names) - {'.env.example'}
 
 
-def _apply_locked(plan, args, frozen=False, source=None):
+def build_release(plan, source, release, log_path, phases):
+    """Build a release and run its checks, next to the running one. Nothing that is in use changes."""
+    base, managed = Path(plan['installDir']), plan['mode'] == 'standalone' or plan.get('ha') or plan.get('managedHa')
+    phases.next('Building the new release')
+    release.parent.mkdir(parents=True, exist_ok=True)
+    if managed or HA_RETIRE_UNIT.is_file():
+        for directory in (base, *base.parents, release.parent):
+            require_trusted_path(directory, directory=True)
+        with tempfile.TemporaryDirectory(prefix='.release-', dir=release.parent) as directory:
+            staged = Path(directory) / release.name
+            shutil.copytree(source, staged, ignore=release_ignore)
+            prepare_release_permissions(staged)
+            secure_ha_helper_source(base, staged)
+            staged.rename(release)
+    else:
+        shutil.copytree(source, release, ignore=release_ignore)
+        prepare_release_permissions(release)
+    print('      Creating an isolated Python environment…', flush=True)
+    run(sys.executable, '-m', 'venv', str(release / '.venv'), umask=0o022)
+    python = str(release / '.venv/bin/python')
+    requirements = 'requirements/granian.txt' if plan['server'] == 'granian' else 'requirements/base.txt'
+    print('      Installing Python dependencies…', flush=True)
+    install_requirements(python, release / requirements)
+    test_env = dict(os.environ, FLASK_SECRET_KEY=secrets.token_hex(32), ENABLE_AUTH='false',
+                    DEMO_MODE='true', DEPLOYMENT_MODE='standalone',
+                    WHITELIST_PATH=str(release / '.test-data/filter'),
+                    SESSION_STATE_FILE=str(release / '.test-data/session.json'),
+                    AUDIT_LOG_PATH=str(release / '.test-data/audit.log'),
+                    TINYPROXY_CONFIG_PATH=str(release / '.test-data/tinyproxy.conf'))
+    (release / '.test-data').mkdir()
+    phases.next('Checking the release')
+    run_release_checks(python, release, test_env, log_path)
+
+
+class Built(NamedTuple):
+    stamp: str
+    release: Path
+    log: Path
+    phases: Phases
+
+
+def can_build_first(plan):
+    """Whether an upgrade can build the release before it touches anything.
+
+    A fresh installation, and an upgrade after a new version of the operating system, first need its packages.
+    """
+    return (plan['action'] == 'upgrade' and bool(plan['mode'] == 'standalone' or plan.get('managedHa'))
+            and subprocess.run([sys.executable, '-c', 'import ensurepip, venv'], capture_output=True, check=False).returncode == 0)
+
+
+@contextmanager
+def built_first(plan, args):
+    """Build and check a release for an upgrade before anything is locked or reserved.
+
+    That takes minutes. Meanwhile rules can still be changed, and a node of a protected cluster can still
+    take over the virtual IP. Only the change itself needs cluster maintenance.
+    """
+    cluster_upgrade = bool(getattr(args, 'cluster_maintenance', False))
+    if not cluster_upgrade and not can_build_first(plan):
+        yield None
+        return
+    from scripts.deploy import cluster_maintenance
+    base, source = Path(plan['installDir']), SOURCE
+    if cluster_upgrade:
+        cluster_maintenance.require_ready()
+    if cluster_upgrade or getattr(args, 'upgrade', False):
+        installed_deployment('/', plan['installDir'])
+        verify_live_manager(plan['installDir'])
+    if cluster_upgrade and getattr(args, 'rollback', None):
+        source = cluster_rollback_release(plan['installDir'], args.rollback)
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    first, second, *rest = APPLY_PHASES
+    phases = Phases([first, second, *(() if cluster_upgrade else (PACKAGES_PHASE,)), *rest])
+    built = Built(stamp, base / 'releases' / stamp, base / 'release-checks.log', phases)
+    entered = False
+    try:
+        prepare_release_parent(built.release.parent)
+        built.log.unlink(missing_ok=True)
+        os.close(os.open(built.log, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        print('The current version stays in use until the new release has been built and checked.', flush=True)
+        build_release(plan, source, built.release, built.log, built.phases)
+        built.phases.done()
+        with (cluster_maintenance.rolling(lambda: cluster_upgrade_health(plan['installDir']), plan['installDir'])
+              if cluster_upgrade else nullcontext()):
+            entered = True
+            yield built
+    finally:
+        if not entered:
+            shutil.rmtree(built.release, ignore_errors=True)
+            if not cluster_upgrade or cluster_maintenance.load() is None:
+                print('Nothing was changed. The current version stays in use.', flush=True)
+
+
+def _apply_locked(plan, args, frozen=False, source=None, built=None):
     from scripts.deploy import management_tls
     source = SOURCE if source is None else source
     cluster_upgrade = bool(getattr(args, 'cluster_maintenance', False))
@@ -1012,7 +1108,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
     remote_listener = plan['action'] == 'install' and args.manager_bind != '127.0.0.1'
     tls_profile = fingerprint = None
     base = Path(plan['installDir'])
-    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    stamp = built.stamp if built else datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     current = base / 'current'
     if current.exists() and not current.is_symlink():
         raise ValueError('The current path already exists and is not a release symlink. Move it manually first.')
@@ -1144,11 +1240,10 @@ def _apply_locked(plan, args, frozen=False, source=None):
                 print(f'  {issue} Try again, or press Ctrl+C to cancel.')
         if len(password) < 12:
             raise ValueError('Use a password of at least 12 characters.')
-    phases = Phases([*(() if cluster_upgrade else ('Installing system packages',)), 'Building the new release',
-                     'Checking the release', 'Configuring ProxyPermit', 'Switching to the new release and starting services'])
+    phases = built.phases if built else Phases([PACKAGES_PHASE, *APPLY_PHASES])
     try:
         if not cluster_upgrade:
-            phases.next('Installing system packages')
+            phases.next(PACKAGES_PHASE)
             wait_for_package_manager()
             print('      Updating package lists…', flush=True)
             run_captured('apt-get', '-qq', 'update', env=APT_ENV)
@@ -1173,35 +1268,11 @@ def _apply_locked(plan, args, frozen=False, source=None):
                 transaction.track(path)
             service_snapshot['ufw'] = True
             atomic_write(transaction.directory / 'service-state.json', json.dumps(service_snapshot))
-        phases.next('Building the new release')
-        release.parent.mkdir(parents=True, exist_ok=True)
-        if managed or HA_RETIRE_UNIT.is_file():
-            for directory in (base, *base.parents, release.parent):
-                require_trusted_path(directory, directory=True)
-            with tempfile.TemporaryDirectory(prefix='.release-', dir=release.parent) as directory:
-                staged = Path(directory) / release.name
-                shutil.copytree(source, staged, ignore=release_ignore)
-                prepare_release_permissions(staged)
-                secure_ha_helper_source(base, staged)
-                staged.rename(release)
+        if built:
+            shutil.move(built.log, transaction.directory / 'release-checks.log')
         else:
-            shutil.copytree(source, release, ignore=release_ignore)
-            prepare_release_permissions(release)
-        print('      Creating an isolated Python environment…', flush=True)
-        run(sys.executable, '-m', 'venv', str(release / '.venv'), umask=0o022)
+            build_release(plan, source, release, transaction.directory / 'release-checks.log', phases)
         python = str(release / '.venv/bin/python')
-        requirements = 'requirements/granian.txt' if plan['server'] == 'granian' else 'requirements/base.txt'
-        print('      Installing Python dependencies…', flush=True)
-        install_requirements(python, release / requirements)
-        test_env = dict(os.environ, FLASK_SECRET_KEY=secrets.token_hex(32), ENABLE_AUTH='false',
-                        DEMO_MODE='true', DEPLOYMENT_MODE='standalone',
-                        WHITELIST_PATH=str(release / '.test-data/filter'),
-                        SESSION_STATE_FILE=str(release / '.test-data/session.json'),
-                        AUDIT_LOG_PATH=str(release / '.test-data/audit.log'),
-                        TINYPROXY_CONFIG_PATH=str(release / '.test-data/tinyproxy.conf'))
-        (release / '.test-data').mkdir()
-        phases.next('Checking the release')
-        run_release_checks(python, release, test_env, transaction.directory / 'release-checks.log')
         phases.next('Configuring ProxyPermit')
         if subprocess.run(['id', '-u', 'proxypermit'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode:
             run('useradd', '--system', '--home-dir', '/var/lib/proxypermit', '--shell', '/usr/sbin/nologin', 'proxypermit')
@@ -2590,11 +2661,15 @@ def main(argv=None):
             if plan['mode'] != 'ha' or not plan.get('managedHa') or plan.get('ha'):
                 raise ValueError('Cluster maintenance requires an existing managed HA installation.')
             plan['steps'] = [step for step in plan['steps'] if not step.startswith(('Install Python venv', 'Upgrade the recognized empty-connect'))]
-            plan['steps'].insert(0, 'Require protected quorum and fencing; reserve cluster-wide maintenance and verify VIP takeover before local changes.')
+            plan['steps'].insert(0, 'Require protected quorum and fencing before anything else.')
+            built = next(index for index, step in enumerate(plan['steps']) if step.startswith('Build a new release'))
+            # The node still takes part in the cluster while the release is built and checked.
+            plan['steps'].insert(1, plan['steps'].pop(built))
+            plan['steps'].insert(2, 'Reserve cluster-wide maintenance and verify VIP takeover before local changes.')
             plan['steps'].append('Update the native VIP agent if it matches the previous release; keep customized agents.')
             plan['steps'].append('Verify manager and native proxy health, then atomically restore the original standby setting and release maintenance.')
             plan['notes'] = [note for note in plan['notes'] if not note.startswith('Logging activation restarts')]
-            plan['notes'].append('OS packages, Keepalived and cluster configuration are preserved. Failure leaves the node in standby with a root recovery checkpoint; maintenance never expires automatically.')
+            plan['notes'].append('OS packages, Keepalived and cluster configuration are preserved. A failure while building or checking changes nothing. A later failure leaves the node in standby with a root recovery checkpoint; maintenance never expires automatically.')
         if args.apply and args.reviewed_action:
             # The wizard already showed this plan for review before requesting sudo.
             print(f"Applying the reviewed {'upgrade' if plan['action'] == 'upgrade' else 'installation'} plan.", flush=True)

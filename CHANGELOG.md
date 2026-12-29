@@ -17,6 +17,7 @@ Historical deployments are not assigned retrospective release tags.
 **Improved:**
 
 - See and change the proxy settings without the text of the configuration file. **Proxy configuration → Current settings** shows in plain words who may use the proxy, which ports are open, and which other proxy is used. Remove a client network or port there, or change the order. Passwords stay hidden, and everything goes through your draft as before.
+- Keep working during an upgrade. The installer now builds and checks the new version before it locks anything, so rules can still be changed and temporary rules end on time. A node of a protected cluster stays in service meanwhile, instead of being in maintenance for several minutes. If the checks fail, nothing has changed and there is nothing to recover.
 - Turn on the recording of blocked destinations with fewer steps. Where ProxyPermit says that the proxy does not record them, **Prepare this change** puts the setting in your draft, and you publish it. **Proxy configuration → Choose what is recorded** explains each level in plain words. New installations still record no destinations.
 - Keep the log readable while node A is off. Node B repeated the same warning three times a minute and marked its synchronization job as failed. It now reports the problem when it starts, then every hour, and once when it is over.
 

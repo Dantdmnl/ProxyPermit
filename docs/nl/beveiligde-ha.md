@@ -558,8 +558,9 @@ aanmeldpagina toont of dat A of B is.
 
 ### De nodes bijwerken
 
-Werk één node tegelijk bij. De installer verplaatst het VIP eerst naar de andere node, zodat clients
-hooguit één korte onderbreking merken.
+Werk één node tegelijk bij. De installer bouwt en controleert de nieuwe release eerst, terwijl de node
+gewoon in dienst blijft. Daarna verplaatst hij het VIP naar de andere node en voert hij de wijziging uit.
+Clients merken hooguit één korte onderbreking.
 
 1. Controleer onder **Instellingen → Hoge beschikbaarheid → Bescherming bij overname** of het cluster gezond is.
 2. Pak de nieuwe release uit op de node en start de installer. Voeg `--install-dir /jouw/pad` toe als
@@ -572,7 +573,7 @@ hooguit één korte onderbreking merken.
 
 3. Wacht tot **Bescherming bij overname** weer gezond is en werk dan de andere node bij.
 
-Tijdens het bijwerken kan maar één node het VIP bedienen. Een fout op die node, bijvoorbeeld doordat een
+Tijdens de wijziging kan maar één node het VIP bedienen. Een fout op die node, bijvoorbeeld doordat een
 overbelaste hypervisor hem even stilzet, stopt het VIP dan tot de fout na
 [1 minuut](#fouttime-out-en-automatische-updates) verloopt. Werk bij op een rustig moment en geef de hypervisor intussen geen ander zwaar werk. Wil je het eerder opnieuw
 proberen, zie dan [De oorzaak zoeken en opnieuw proberen](#de-oorzaak-zoeken-en-opnieuw-proberen). Meldt
