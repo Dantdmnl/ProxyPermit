@@ -2724,128 +2724,91 @@ importFile.addEventListener('change', async () => {
     }
 });
 
+// The server reads the text exactly as the import does, also in the notation of other programs.
+let importPreviewTimer = 0;
+let importPreviewNumber = 0;
+let importPreviewData = null;
 function previewImportContent() {
-    const contentEl = document.getElementById('importContent');
-    const previewEl = document.getElementById('importPreview');
-    const modeEl = document.getElementById('importMode');
-
-    if (!contentEl || !previewEl) {
+    const number = ++importPreviewNumber;
+    clearTimeout(importPreviewTimer);
+    importPreviewData = null;
+    if (!importContent.value.trim()) {
+        document.getElementById('importPreview').hidden = true;
         return;
     }
+    importPreviewTimer = setTimeout(async () => {
+        try {
+            const response = await fetchWithTimeout('/api/import/check', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content: importContent.value, mode: importMode.value })
+            }, 20);
+            const data = await parseJsonSafe(response);
+            if (number !== importPreviewNumber) return;
+            document.getElementById('importPreview').hidden = !data?.success;
+            if (!data?.success) return;
+            importPreviewData = { ...data, mode: importMode.value };
+            showImportPreview(importPreviewData);
+            setImportErrors(data.errors);
+        } catch {
+            // The import itself reports the problem.
+            if (number === importPreviewNumber) document.getElementById('importPreview').hidden = true;
+        }
+    }, 250);
+}
 
-    const raw = contentEl.value || '';
-    const trimmed = raw.trim();
-    if (!trimmed) {
-        previewEl.hidden = true;
-        previewEl.innerHTML = '';
-        return;
-    }
-
-    const mode = modeEl ? modeEl.value : 'append';
-    const lines = trimmed
-        .split(/\r?\n/)
-        .map(line => line.trim())
-        .filter(line => line.length > 0);
-
-    if (!lines.length) {
-        previewEl.hidden = true;
-        previewEl.innerHTML = '';
-        return;
-    }
-
-    const currentLines = Array.isArray(entries)
-        ? entries
-            .map(entry => {
-                if (!entry) return '';
-                const line = entry.original || entry.display || entry.content || '';
-                return String(line).trim();
-            })
-            .filter(line => line.length > 0)
-        : [];
-    const currentLineSet = new Set(currentLines);
-
-    let added = [];
-    let removed = [];
-
-    if (mode === 'replace') {
-        added = lines.filter(line => !currentLineSet.has(line));
-        const importSet = new Set(lines);
-        removed = currentLines.filter(line => !importSet.has(line));
-    } else {
-        const currentContentKeys = new Set(
-            (entries || [])
-                .filter(entry => entry && entry.type && entry.type !== 'comment')
-                .map(entry => (entry.content || '').trim().toLowerCase())
-                .filter(Boolean)
-        );
-
-        lines.forEach(line => {
-            const parsed = parseWhitelistLine(line);
-            if (parsed.isComment || !parsed.content) {
-                added.push(line);
-                return;
-            }
-            const key = parsed.content.toLowerCase();
-            if (currentContentKeys.has(key)) {
-                return;
-            }
-            currentContentKeys.add(key);
-            added.push(line);
-        });
-
-        removed = [];
-    }
-
-    const total = lines.length;
-    const commentCount = lines.filter(line => line.startsWith('#')).length;
-
+function showImportPreview({ mode, total, comments, skipped, added, removed }) {
     let inner = I18n.fragment('<div><strong>Verwachte wijzigingen</strong></div>');
     inner += `<div >${escapeHtml(I18n.msg`Regels: ${total}`)}`;
-    if (commentCount) {
-        inner += escapeHtml(I18n.msg`, commentaar: ${commentCount}`);
+    if (comments) {
+        inner += escapeHtml(I18n.msg`, commentaar: ${comments}`);
+    }
+    if (skipped) {
+        inner += escapeHtml(I18n.msg`, not used: ${skipped}`);
     }
     inner += I18n.html`</div>`;
 
     if (mode === 'replace') {
-        inner += `<div >${escapeHtml(I18n.msg`Toevoegen: ${added.length}, verwijderen: ${removed.length}`)}</div>`;
+        inner += `<div >${escapeHtml(I18n.msg`Toevoegen: ${added.count}, verwijderen: ${removed.count}`)}</div>`;
     } else {
-        inner += `<div >${escapeHtml(I18n.msg`Toevoegen (nieuw): ${added.length}`)}</div>`;
+        inner += `<div >${escapeHtml(I18n.msg`Toevoegen (nieuw): ${added.count}`)}</div>`;
     }
 
     const maxSample = _importPreviewExpanded ? 200 : 8;
-    const sampleAdded = added.slice(0, maxSample);
-    const sampleRemoved = removed.slice(0, maxSample);
+    const sampleAdded = added.sample.slice(0, maxSample);
+    const sampleRemoved = removed.sample.slice(0, maxSample);
 
     if (sampleAdded.length) {
         inner += I18n.html`<div ><strong>Toevoegen</strong></div>`;
-        inner += I18n.html`<pre>${sampleAdded.map(escapeHtml).join('\n')}${added.length > sampleAdded.length ? '\n...' : ''}</pre>`;
+        inner += I18n.html`<pre>${sampleAdded.map(escapeHtml).join('\n')}${added.count > sampleAdded.length ? '\n...' : ''}</pre>`;
     }
 
     if (sampleRemoved.length) {
         inner += I18n.html`<div ><strong>Verwijderen</strong></div>`;
-        inner += I18n.html`<pre>${sampleRemoved.map(escapeHtml).join('\n')}${removed.length > sampleRemoved.length ? '\n...' : ''}</pre>`;
+        inner += I18n.html`<pre>${sampleRemoved.map(escapeHtml).join('\n')}${removed.count > sampleRemoved.length ? '\n...' : ''}</pre>`;
     }
 
-    const remaining = Math.max(0, (added.length + removed.length) - (sampleAdded.length + sampleRemoved.length));
+    const remaining = Math.max(0, (added.count + removed.count) - (sampleAdded.length + sampleRemoved.length));
     inner += I18n.html`<div >`;
     if (!_importPreviewExpanded && remaining > 0) {
         inner += I18n.html`<button class="button button-secondary" type="button" id="importPreviewToggle" onclick="toggleImportPreviewExpanded(true)">${escapeHtml(I18n.msg`Toon alles (${remaining} meer)`)}</button>`;
-    } else if (_importPreviewExpanded && (added.length + removed.length) > 0) {
+    } else if (_importPreviewExpanded && (added.count + removed.count) > 0) {
         inner += I18n.html`<button class="button button-secondary" type="button" id="importPreviewToggle" onclick="toggleImportPreviewExpanded(false)">Verberg volledige lijst</button>`;
     }
     inner += I18n.html`</div>`;
 
-    previewEl.hidden = false;
-    previewEl.innerHTML = inner;
+    document.getElementById('importPreview').innerHTML = inner;
 }
 
 function toggleImportPreviewExpanded(expand) {
     _importPreviewExpanded = !!expand;
-    previewImportContent();
+    if (importPreviewData) showImportPreview(importPreviewData);
     document.getElementById("importPreviewToggle")?.focus();
 }
 async function executeImport() {
     importInProgress = true;
+    clearTimeout(importPreviewTimer);
+    importPreviewNumber += 1;
     document.getElementById('importFields').disabled = true;
     const closeButtons = importDialog.querySelectorAll('[data-close-import]');
     closeButtons.forEach(button => { button.disabled = true; });

@@ -41,8 +41,8 @@ from ..core.accounts import account_role, permits, account_for, consume_totp, is
 from ..core import oidc
 from ..core.audit import SharedAuditHandler, bounded_setting
 from ..core.files import file_lock
-from ..core import cluster, console_settings, rule_expiry, rule_state
-from ..core.tinyproxy import atomic_write
+from ..core import cluster, console_settings, rule_expiry, rule_import, rule_state
+from ..core.tinyproxy import atomic_write, summary as proxy_summary
 from ..core.validators import WhitelistValidator
 from .proxy import config_store, domain_editor_error, PENDING_CHANGES, ha_enabled, has_pending_changes, managed_ha, record_published_policy, rules_obstacle, register_proxy_api, validate_filter
 from .settings import register_settings
@@ -3526,229 +3526,67 @@ def export_whitelist():
         }), 500
 
 
+IMPORT_ERRORS = 1000  # Shown and sent back at most.
+
+
+def _is_allowlist():
+    path = config_store().path
+    return path.is_file() and proxy_summary(path.read_text(encoding='utf-8-sig'))['filterMode'] == 'allowlist'
+
+
+def _import_request():
+    """The text and the mode of an import, or the answer that refuses them."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get('content'), str):
+        return None, None, (jsonify(success=False, error='No filter content received.'), 400)
+    mode = data.get('mode', 'replace')
+    if mode not in ('replace', 'append'):
+        return None, None, (jsonify(success=False, error='Choose append or replace as the import mode.'), 400)
+    if not data['content'].strip():
+        return None, None, (jsonify(success=False, error='The import is empty.'), 400)
+    return data, mode, None
+
+
+@app.route('/api/import/check', methods=['POST'])
+@requires_auth
+def check_import():
+    """Show what an import would do, without changing anything."""
+    data, mode, refused = _import_request()
+    if refused:
+        return refused
+    found = rule_import.read(whitelist_manager, data['content'], mode, _is_allowlist())
+    return jsonify(success=True, total=found['total'], comments=sum(rule_state.split(line)[1].startswith('#') for line in found['entries']),
+                   errors=found['errors'][:IMPORT_ERRORS], skipped=len(found['errors']),
+                   **{name: dict(count=len(found[name]), sample=[rule_import.readable(whitelist_manager, line) for line in found[name][:200]])
+                      for name in ('added', 'removed')})
+
+
 @app.route('/api/import', methods=['POST'])
 @requires_auth
 @filter_mutation
 def import_whitelist():
-    """Normalize, validate, and import filter rules."""
-    try:
-        # Log incoming request for debugging import issues
-        raw_body = request.get_data(as_text=True)
-        logger.info(f"Import request from {request.remote_addr}: body_len={len(raw_body)}")
-        try:
-            data = request.get_json()
-        except Exception:
-            data = None
-            logger.debug("Failed to parse JSON body for import")
-        
-        if not isinstance(data, dict) or not isinstance(data.get('content'), str):
-            return jsonify({
-                'success': False,
-                'error': 'No filter content received.'
-            }), 400
-        
-        content = data.get('content', '').strip()
-        mode = data.get('mode', 'replace')  # replace or append
-        if mode not in ('replace', 'append'):
-            return jsonify(success=False, error='Choose append or replace as the import mode.'), 400
-        
-        if not content:
-            return jsonify({
-                'success': False,
-                'error': 'The import is empty.'
-            }), 400
-        
-        # Parse and validate filter rules.
-        lines = content.split('\n')
-        validated_entries = []
-        errors = []
-        skipped_count = 0
-        
-        # Only keep valid entries for deduplication and writing
-        def _normalize_key(e: str) -> Optional[str]:
-            e = e.split('#', 1)[0].strip()
-            if not e:
-                return None
-            is_valid, err, etype = validator.validate_whitelist_entry(e)
-            if not is_valid:
-                return None
-            if etype == 'domain':
-                nd = validator.normalize_domain_input(e)
-                return nd.lower() if nd else e.lower()
-            if etype == 'regex':
-                # Only the same rule is a duplicate, not another pattern around the same name.
-                name = whitelist_manager.domain_from_pattern(e)
-                return name.lower() if name else e
-            return e.lower()
-
-        for line_num, line in enumerate(lines, 1):
-            line = line.strip()
-            # Skip lege regels
-            if not line:
-                continue
-            # Comments: direct toevoegen
-            if line.startswith('#'):
-                validated_entries.append(line)
-                continue
-            # Accept inline descriptions after the pattern.
-            pattern_line = line
-            description = None
-            if re.search(r'\s+#', pattern_line):
-                parts = pattern_line.split('#', 1)
-                if len(parts) == 2:
-                    pattern_line = parts[0].strip()
-                    description = parts[1].strip()
-
-            if not pattern_line:
-                errors.append(f'Line {line_num}: empty comment.')
-                skipped_count += 1
-                continue
-            # Validate and normalize each rule.
-            try:
-                is_valid, error_msg, entry_type = validator.validate_whitelist_entry(pattern_line)
-                if is_valid and entry_type in ['regex', 'domain']:
-                    # Convert domains to regular expressions.
-                    if entry_type == 'domain':
-                        normalized = validator.normalize_domain_input(pattern_line)
-                        if normalized:
-                            regex_pattern = validator.domain_to_regex(normalized)
-                            if description:
-                                validated_entries.append(f"{regex_pattern}  # {description}")
-                            else:
-                                validated_entries.append(regex_pattern)
-                    else:
-                        # Rewrite a domain rule to the current form; keep every other pattern unchanged.
-                        name = whitelist_manager.domain_from_pattern(pattern_line)
-                        pattern = validator.domain_to_regex(name.lower()) if name else pattern_line
-                        validated_entries.append(f"{pattern}  # {description}" if description else pattern)
-                else:
-                    errors.append(f"Line {line_num}: {error_msg or 'Validatie gefaald'}")
-                    skipped_count += 1
-            except Exception as e:
-                errors.append(f'Line {line_num}: {str(e)}')
-                skipped_count += 1
-
-        seen = set()
-        deduped = []
-        for e in validated_entries:
-            k = _normalize_key(e)
-            if k is None and (e.strip() == '' or e.strip().startswith('#')):
-                deduped.append(e)
-                continue
-            if k is None:
-                continue
-            if k in seen:
-                # Duplicate inside uploaded content
-                errors.append(f"Duplicaat (upload): {e}")
-                skipped_count += 1
-                continue
-            seen.add(k)
-            deduped.append(e)
-
-        if not deduped:
-            return jsonify({
-                'success': False,
-                'error': 'No valid rules to import.',
-                'errors': errors
-            }), 400
-
-        # Keep import diagnostics limited to counts.
-        logger.info(f"Import validation: validated={len(validated_entries)}, skipped={skipped_count}, errors={len(errors)}")
-
-        # Apply the selected import mode.
-        if mode == 'replace':
-            # Vervang volledige whitelist (use deduped list)
-            logger.info(f"Import replace: deduped from {len(validated_entries)} to {len(deduped)} entries")
-            success, error = whitelist_manager.replace_all_entries(deduped)
-        else:  # append
-            # Append rules and skip duplicates.
-            current = whitelist_manager.read_whitelist()
-            existing_keys = set()
-            for c in current:
-                if c.get('type') in ('regex', 'domain'):
-                    nk = None
-                    try:
-                        nk = _normalize_key(c.get('content', ''))
-                    except Exception:
-                        nk = c.get('content', '').lower()
-                    if nk:
-                        existing_keys.add(nk)
-
-            to_append = []
-            for e in deduped:
-                k = _normalize_key(e)
-                if not k:
-                    to_append.append(e)
-                    continue
-                if k in existing_keys:
-                    logger.debug(f"Skipping duplicate append entry: {k}")
-                    errors.append(f"Duplicaat (bestaand): {e}")
-                    skipped_count += 1
-                    continue
-                to_append.append(e)
-
-            logger.info(f"Import append: will append {len(to_append)} of {len(deduped)} deduped entries")
-            if not to_append:
-                return jsonify({'success': True, 'imported_count': 0, 'skipped_count': skipped_count, 'errors': errors or None, 'mode': mode}), 200
-
-            success, error = whitelist_manager.append_entries(to_append)
-        
-        if not success:
-            return jsonify({
-                'success': False,
-                'error': error,
-                'errors': errors
-            }), 500
-        
-        # Restart Tinyproxy when requested.
-        restart_queued = False
-        restart_success = None
-        restart_error = None
-        
-        if data.get('auto_restart', False):
-            try:
-                # Start restart async to avoid blocking the HTTP request
-                restart_tinyproxy_async('policy')
-                restart_queued = True
-                restart_success = None
-                restart_error = None
-                logger.info('Tinyproxy restart queued (async)')
-            except Exception as e:
-                restart_queued = False
-                restart_success = False
-                restart_error = str(e)
-                logger.error(f'Failed to queue tinyproxy restart: {e}')
-        
-        # Determine imported_count based on mode and deduplication
-        # Include comments in the imported count so UI reflects actual lines written
-        if mode == 'replace':
-            imported_count = len([e for e in deduped if e.strip()])
-        else:
-            imported_count = len([e for e in to_append if e.strip()]) if 'to_append' in locals() else 0
-
-        total_skipped = skipped_count
-
-        logger.info(f'Imported {imported_count} filter rules, mode={mode}, skipped={total_skipped}')
-        _audit_event('whitelist_import', mode=mode, imported=imported_count, skipped=total_skipped,
-                     filter_version=whitelist_manager.last_version or '')
-
-        return jsonify({
-            'success': True,
-            'imported_count': imported_count,
-            'skipped_count': total_skipped,
-            'errors': errors if errors else None,
-            'restart_queued': restart_queued,
-            'restart_success': restart_success,
-            'restart_error': restart_error,
-            'mode': mode
-        })
-        
-    except Exception as e:
-        logger.error(f'Could not import filter: {e}')
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
+    """Translate, check and import filter rules."""
+    data, mode, refused = _import_request()
+    if refused:
+        return refused
+    found = rule_import.read(whitelist_manager, data['content'], mode, _is_allowlist())
+    entries, errors, skipped = found['entries'], found['errors'][:IMPORT_ERRORS], len(found['errors'])
+    # Only the numbers go into the log.
+    logger.info('Import (%s): %d lines, %d usable, %d skipped', mode, found['total'], len(entries), skipped)
+    if not entries:
+        if any(error.endswith('already in the filter list.') for error in found['errors']):  # Nothing left to do.
+            return jsonify(success=True, imported_count=0, skipped_count=skipped, errors=errors or None, mode=mode)
+        return jsonify(success=False, error='No valid rules to import.', errors=errors), 400
+    success, error = whitelist_manager.replace_all_entries(entries) if mode == 'replace' else whitelist_manager.append_entries(entries)
+    if not success:
+        return jsonify(success=False, error=error, errors=errors), 500
+    restart_queued = bool(data.get('auto_restart', False))
+    if restart_queued:
+        restart_tinyproxy_async('policy')
+    _audit_event('whitelist_import', mode=mode, imported=len(entries), skipped=skipped,
+                 filter_version=whitelist_manager.last_version or '')
+    return jsonify(success=True, imported_count=len(entries), skipped_count=skipped, errors=errors or None,
+                   restart_queued=restart_queued, mode=mode)
 
 
 @app.errorhandler(404)

@@ -1,0 +1,108 @@
+"""Importing rules: the notations of other programs keep their meaning, and the preview says what the import does."""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app.core import rule_import
+from app.core.filters import WhitelistManager
+from app.core.native_filter import matching_hosts
+from app.web import manager as main
+
+
+class TranslateTests(unittest.TestCase):
+    def test_other_notations_become_rules(self):
+        for line, rules in {
+                'example.com  # Ours': ['example.com  # Ours'], '^a|b$': ['^a|b$'], '# note': ['# note'],
+                '0.0.0.0 ads.example.com': ['ads.example.com'], '127.0.0.1\tlocalhost': [], '::1 localhost ip6-localhost ip6-loopback': [],
+                '127.0.0.1 a.example b.example # both': ['a.example # both', 'b.example # both'],
+                '||ads.example^': ['*.ads.example'], '||ads.example^$important': ['*.ads.example'],
+                '||ads.example^$script': ['||ads.example^$script'],
+                '! Title: a list': ['# Title: a list'], '!': [], '; note': ['# note'], '[Adblock Plus 2.0]': [],
+                'acl allowed dstdomain .example.com www.example.org': ['.example.com', 'www.example.org'],
+                'ACL x dstdomain -n .example.com # Office': ['.example.com # Office'],
+                'acl x dstdom_regex ^www': ['acl x dstdom_regex ^www'], 'http_access allow x': ['http_access allow x'],
+                'address=/ads.example/0.0.0.0': ['*.ads.example'], 'address=/ads.example/': ['*.ads.example']}.items():
+            with self.subTest(line=line):
+                self.assertEqual(rule_import.translate(line), rules)
+
+    def test_a_line_with_the_opposite_meaning_is_refused(self):
+        for line in ('0.0.0.0 ads.example', '||ads.example^', 'address=/ads.example/0.0.0.0'):
+            with self.subTest(line=line), self.assertRaisesRegex(rule_import.Opposite, 'is an allowlist'):
+                rule_import.translate(line, allowlist=True)
+        with self.assertRaisesRegex(rule_import.Opposite, 'is a blocklist'):
+            rule_import.translate('@@||good.example^')
+        self.assertEqual(rule_import.translate('@@||good.example^', allowlist=True), ['*.good.example'])
+        self.assertEqual(rule_import.translate('127.0.0.1 localhost', allowlist=True), [])
+        self.assertEqual(rule_import.translate('acl x dstdomain .a.example', allowlist=True), ['.a.example'])
+
+
+class ImportTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.filter = Path(temporary.name) / 'rules.txt'
+        self.filter.write_text('^old\\.example(:[0-9]+)?$  # Order system\n#[off] ^off\\.example(:[0-9]+)?$\n# Group\n')
+        self.manager = WhitelistManager(str(self.filter))
+        for patcher in (patch.object(main, 'ENABLE_AUTH', False), patch.object(main, 'whitelist_manager', self.manager),
+                        patch.object(main, 'restart_tinyproxy_async'), patch.object(main, '_audit_event'),
+                        patch.dict(os.environ, TINYPROXY_CONFIG_PATH=str(self.filter.with_name('missing.conf')), DEPLOYMENT_MODE='standalone')):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.client = main.app.test_client()
+        self.client.environ_base['HTTP_ACCEPT_LANGUAGE'] = 'en'
+
+    def post(self, path, content, mode='append'):
+        return self.client.post('/api/import' + path, json=dict(content=content, mode=mode))
+
+    def test_the_preview_changes_nothing_and_the_import_does_the_same(self):
+        content = '! From Squid\nacl ok dstdomain .shop.example api.example\nhttp_access allow ok\n0.0.0.0 ads.example\nold.example\noff.example\nAPI.example\n'
+        before = self.filter.read_bytes()
+        shown = self.post('/check', content).json
+        self.assertEqual(self.filter.read_bytes(), before)
+        self.assertEqual((shown['total'], shown['comments'], shown['skipped'], shown['removed']['count']), (7, 1, 4, 0))
+        self.assertEqual(shown['added'], dict(count=4, sample=['# From Squid', '*.shop.example', 'api.example', 'ads.example']))
+        self.assertEqual([error.split(':')[0] for error in shown['errors']], ['Line 3', 'Line 5', 'Line 6', 'Line 7'])
+        done = self.post('', content).json
+        self.assertEqual((done['imported_count'], done['skipped_count'], done['errors']), (4, 4, shown['errors']))
+        self.assertTrue(self.filter.read_text().startswith(before.decode().replace('\r\n', '\n')))
+        hosts = ['shop.example', 'www.shop.example', 'api.example', 'www.api.example', 'ads.example', 'off.example']
+        self.assertEqual(matching_hosts(self.filter.read_text(), 'ere', hosts), {'shop.example', 'www.shop.example', 'api.example', 'ads.example'})
+        self.assertEqual(self.post('', content.split('\n', 1)[1]).json['imported_count'], 0)
+
+    def test_an_allowlist_never_opens_what_a_list_blocks(self):
+        with patch.object(main, '_is_allowlist', return_value=True):
+            shown = self.post('/check', '0.0.0.0 bad.example\n||worse.example^\n@@||good.example^\nfine.example').json
+            self.assertEqual((shown['added']['sample'], shown['skipped']), (['*.good.example', 'fine.example'], 2))
+            self.assertIn('allowlist', shown['errors'][0])
+
+    def test_replacing_shows_what_goes(self):
+        shown = self.post('/check', 'old.example\nnew.example', 'replace').json
+        self.assertEqual((shown['added']['sample'], shown['removed']['sample']), (['new.example'], ['#[off] off.example', '# Group']))
+        self.assertEqual(self.post('', 'old.example\nnew.example', 'replace').json['imported_count'], 2)
+        self.assertEqual(self.filter.read_text().splitlines(), [r'^old\.example(:[0-9]+)?$', r'^new\.example(:[0-9]+)?$'])
+
+    def test_an_export_can_be_imported_again(self):
+        for style in ('domain', 'regex'):
+            before = self.filter.read_text()
+            content = self.client.get('/api/export?format=' + style).get_data(as_text=True)
+            self.assertEqual(self.post('/check', content, 'replace').json['added']['count'], 0)
+            self.assertEqual(self.post('', content, 'replace').status_code, 200)
+            self.assertEqual(self.filter.read_text(), before)
+
+    def test_a_leading_dot_includes_the_subdomains_everywhere(self):
+        self.assertEqual(self.client.post('/api/entries', json=dict(content='.dot.example')).status_code, 200)
+        self.assertEqual(matching_hosts(self.filter.read_text(), 'ere', ['dot.example', 'a.dot.example', 'xdot.example']), {'dot.example', 'a.dot.example'})
+        self.assertEqual(self.post('/check', '..\n.\nhttps://.x.example/').json['added']['count'], 1)
+
+    def test_unusable_input_is_refused(self):
+        for body in ({}, dict(content=3), dict(content=' \n'), dict(content='a.example', mode='other')):
+            for path in ('', '/check'):
+                self.assertEqual(self.client.post('/api/import' + path, json=body).status_code, 400, body)
+        refused = self.post('', '10.0.0.0/8')
+        self.assertEqual((refused.status_code, len(refused.json['errors'])), (400, 1))
+
+
+if __name__ == '__main__':
+    unittest.main()

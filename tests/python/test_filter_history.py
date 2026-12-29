@@ -172,9 +172,9 @@ class HistoryApiTests(unittest.TestCase):
         change = self.client.get('/api/entries/history/' + version).get_json()['change']
         self.assertNotEqual(change['added'][0]['text'], change['removed'][0]['text'])
 
-    def test_ad_blocker_list_is_not_imported(self):
-        response = self.client.post('/api/import', json=dict(mode='append', auto_restart=False,
-                                    content='||ads.example.com^\n10.0.0.0/24\ntwo.example\n'))
+    def test_lines_that_cannot_be_a_rule_are_not_imported(self):
+        response = self.client.post('/api/import', headers={'Accept-Language': 'nl'}, json=dict(mode='append', auto_restart=False,
+                                    content='||ads.example.com^$script\n10.0.0.0/24\ntwo.example\n'))
         self.assertEqual(response.json['imported_count'], 1)
         self.assertEqual(len(response.json['errors']), 2)
         self.assertIn('adblocker', response.json['errors'][0])

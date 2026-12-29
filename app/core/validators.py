@@ -82,10 +82,11 @@ class WhitelistValidator:
             if sep and after.isdigit():
                 host = before
 
-        # Strip surrounding dots and normalize the domain.
-        host = host.strip().strip('.').lower()
-
-        return host
+        host = host.strip().lower()
+        # Squid and other programs write .example.com for the domain and everything below it.
+        below = host.startswith('.') and '://' not in value and host.strip('.')
+        host = host.strip('.')
+        return '*.' + host if below else host
 
     @staticmethod
     def validate_domain(domain: str) -> Tuple[bool, Optional[str]]:

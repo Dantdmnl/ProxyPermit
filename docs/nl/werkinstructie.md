@@ -323,8 +323,9 @@ en probeer het opnieuw.
 1. Exporteer de huidige lijst voor een grote wijziging en bewaar de download veilig.
 2. Kies **Importeren** en plak regels of open een tekstbestand. Zet iedere regel
    op een eigen regel; opmerkingen beginnen met `#`.
-3. Bekijk het resultaat van de controle en kies of je de regels toevoegt of de lijst vervangt.
-   Vervangen verwijdert alle bestaande regels; kies dat alleen voor een complete lijst.
+3. Kies of je de regels toevoegt of de lijst vervangt. Vervangen verwijdert alle bestaande regels;
+   kies dat alleen voor een complete lijst. Bij **Verwachte wijzigingen** zie je welke regels erbij
+   komen en verdwijnen, en welke regels niet bruikbaar zijn.
 4. Kies of Tinyproxy herstart en bevestig. Controleer daarna het resultaat. Controleer bij HA op B
    of dezelfde revisie actief is.
 
@@ -340,11 +341,21 @@ github.com # Broncode
 Ongeldige regels worden overgeslagen en met hun regelnummer gemeld; de rest wordt
 geïmporteerd. Regels die al bestaan, worden ook overgeslagen.
 
-!!! warning "Lijsten voor adblockers en DNS-filters"
-    Een regel als `||ads.example.com^` of `0.0.0.0 ads.example.com` is geen
-    filterregel en wordt overgeslagen. Voeg het adres van zo'n lijst toe onder
-    **Filterlijsten**. ProxyPermit zet de lijst dan om en houdt die bij; zie
-    [Filterlijsten](filterlijsten.md).
+Je kunt ook regels uit een ander programma gebruiken. ProxyPermit zet ze om naar regels met dezelfde betekenis:
+
+| Regel | Gebruikt door | Wordt |
+| --- | --- | --- |
+| `.example.com` | Squid, een tekstbestand met domeinen | `*.example.com` |
+| `acl kantoor dstdomain .example.com www.example.org` | Squid | `*.example.com` en `www.example.org` |
+| `0.0.0.0 ads.example.com` | Hosts-bestand, Pi-hole | `ads.example.com` |
+| <code>&#124;&#124;ads.example.com^</code> | AdGuard, uBlock Origin | `*.ads.example.com` |
+| `address=/ads.example.com/0.0.0.0` | dnsmasq | `*.ads.example.com` |
+
+De laatste drie blokkeren een adres. Een allowlist weigert ze, omdat dezelfde regel dat adres daar juist
+zou openen. Regels over een pad, een bestand of een apparaat kunnen niet worden omgezet.
+
+!!! tip "Houdt iemand anders de lijst bij?"
+    Voeg het adres ervan dan toe onder [Filterlijsten](filterlijsten.md). ProxyPermit houdt de lijst dan bij.
 
 Een patroon wordt alleen als domeinnaam getoond en geëxporteerd als het precies
 dat domein of `*.domein` betekent. Elke andere reguliere expressie, zoals

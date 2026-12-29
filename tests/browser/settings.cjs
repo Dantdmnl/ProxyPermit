@@ -393,7 +393,7 @@ async function checkModeAndCapture(page, base, filterPath) {
             } finally { await signIn.close(); }
             await page.locator('button[onclick="openImportModal()"]').click();
             await page.locator('#importContent').fill('# Package repository\nupdates.example.com');
-            await page.locator('#importButton:not([disabled])').waitFor();
+            await page.locator('#importPreview').getByText('updates.example.com').waitFor();
             await page.locator('#importModal .modal-content').screenshot({ animations: 'disabled', path: path.join(directory, 'import.png') });
             page.once('dialog', prompt => prompt.accept());
             await page.keyboard.press('Escape');
@@ -3039,7 +3039,13 @@ async function main() {
             success: false, error: 'No valid rules', errors: ['Line 1: invalid rule']
         } }), { times: 1 });
         await page.locator('button[onclick="openImportModal()"]').click();
+        // The preview reads other notations as the import does, and names the lines it cannot use.
+        await importDialog.locator('#importContent').fill('acl office dstdomain .squid.example www.squid.example\ninvalid import input');
+        await importDialog.locator('#importPreview').getByText('*.squid.example').waitFor();
+        await importDialog.getByText('View import errors').click();
+        await importDialog.getByText(/^Line 2: /).waitFor();
         await importDialog.locator('#importContent').fill('invalid import input');
+        await importDialog.locator('#importPreview').getByText('Rules: 1, not used: 1').waitFor();
         await importDialog.locator('#importButton').click();
         await importDialog.getByText('No valid rules').waitFor();
         await importDialog.getByText('View import errors').click();

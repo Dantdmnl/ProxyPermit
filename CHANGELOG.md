@@ -6,6 +6,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Added:**
 
+- Import rules from Squid, a hosts file, Pi-hole, AdGuard or dnsmasq. ProxyPermit converts each line to a rule with the same meaning, and shows before the import what is added, what goes and which lines cannot be used. An allowlist refuses lines that block an address, because importing them would open it.
 - Receive a weekly summary by email or in Teams, Slack or Discord: open problems, how many requests the filter refused and for which destinations most, changes to the rules, rules that end soon or that nobody uses, and failed sign-ins. Choose the day under **Settings → Notifications and logs → Notifications**. It is off by default and never names devices or accounts.
 - Let a rule work only on certain days and hours, such as weekdays from 08:00 to 17:00. On an allowlist the website is open then, and on a blocklist it is blocked. The hours follow the clock of your time zone, also in summer.
 - Switch a rule off without losing it, and on again later, for one rule or many at once. **Check an address** now also tells when a rule exists but is off or outside its hours.
@@ -19,6 +20,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Fixed:**
 
+- Read `.example.com` as the domain and everything below it, as Squid and many lists mean it. ProxyPermit made a rule for `example.com` only, so on a blocklist the subdomains stayed open. Check rules that you added or imported in this way: they are now in the list as `example.com`, and need to be `*.example.com`.
 - Give the virtual IP back to the last remaining node after 1 minute instead of 10. When node A was off and the server of node B stalled for a moment, clients had no proxy for 10 minutes although B worked again. On an existing protected cluster, run the command under [Failure timeout](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/protected-ha.md#failure-timeout-and-automatic-updates) once, after both nodes have this version.
 - Recognize a rule that is already in the list when an earlier version wrote it in another notation. It could be added twice.
 - Keep the description of a rule on one line. A description with a line break, sent directly to the API of the console by a signed-in user, became an extra rule that nobody had checked.

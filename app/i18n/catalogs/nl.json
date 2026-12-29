@@ -2735,5 +2735,9 @@
   "Failed sign-ins: {0}. Blocked after repeated failures: {1}.": "Mislukte aanmeldingen: {0}. Geblokkeerd na herhaalde pogingen: {1}.",
   "Needs attention now: {0}.": "Heeft nu aandacht nodig: {0}.",
   "There are no known problems on this node.": "Er zijn geen bekende problemen op deze node.",
-  "Changes to the filter rules: at least {0}, with {1} added and {2} removed.": "Wijzigingen in de filterregels: minstens {0}, met {1} toegevoegd en {2} verwijderd."
+  "Changes to the filter rules: at least {0}, with {1} added and {2} removed.": "Wijzigingen in de filterregels: minstens {0}, met {1} toegevoegd en {2} verwijderd.",
+  ", not used: {0}": ", niet gebruikt: {0}",
+  "This rule occurs more than once in the import.": "Deze regel staat meer dan één keer in de import.",
+  "This line blocks an address, but this filter is an allowlist.": "Deze regel blokkeert een adres, maar dit filter is een allowlist.",
+  "This line allows an address, but this filter is a blocklist.": "Deze regel staat een adres toe, maar dit filter is een blocklist."
 }
