@@ -2753,5 +2753,15 @@
   "Choose what is recorded": "Kiezen wat wordt vastgelegd",
   "Decide whether the logs contain blocked or visited destinations.": "Bepaal of geblokkeerde of bezochte bestemmingen in de logs staan.",
   "Prepare this change": "Deze wijziging klaarzetten",
-  "The proxy does not record refused requests now, so the summary cannot count them.": "De proxy legt geweigerde verzoeken nu niet vast, dus het overzicht kan ze niet tellen."
+  "The proxy does not record refused requests now, so the summary cannot count them.": "De proxy legt geweigerde verzoeken nu niet vast, dus het overzicht kan ze niet tellen.",
+  "put the comment on a line of its own, above this setting.": "zet het commentaar op een eigen regel, boven deze instelling.",
+  "put only the destination between double quotes, not the address of the proxy.": "zet alleen de bestemming tussen dubbele aanhalingstekens, niet het adres van de proxy.",
+  "put each text or path between double quotes.": "zet elke tekst of elk pad tussen dubbele aanhalingstekens.",
+  "put the path between double quotes, and the number without quotes.": "zet het pad tussen dubbele aanhalingstekens, en het nummer zonder aanhalingstekens.",
+  "write the value without quotes.": "schrijf de waarde zonder aanhalingstekens.",
+  "use only letters, digits, dots, hyphens and underscores.": "gebruik alleen letters, cijfers, punten, streepjes en lage streepjes.",
+  "write the size of the network as a number, such as 10.0.0.0/8.": "schrijf de grootte van het netwerk als getal, zoals 10.0.0.0/8.",
+  "Tinyproxy does not accept a password with @ or a user name with a colon.": "Tinyproxy accepteert geen wachtwoord met @ en geen gebruikersnaam met een dubbele punt.",
+  "start the comment at the beginning of the line.": "begin het commentaar aan het begin van de regel.",
+  "The configuration has Windows line endings, and Tinyproxy does not accept them. Save the file with Unix line endings (LF).": "De configuratie heeft Windows-regeleinden, en die accepteert Tinyproxy niet. Sla het bestand op met Unix-regeleinden (LF)."
 }

@@ -154,6 +154,13 @@
         if (spec.name === 'LogLevel') $('choice').value = draftLevel();
         updateUpstreamFields();
     }
+    // Tinyproxy does not start when quotes are missing, or when they are around a number or network.
+    function notation(spec, value) {
+        const quoted = ['path', 'url'].includes(spec.kind) || (spec.kind === 'text' && !['User', 'Group'].includes(spec.name));
+        const bare = ['port', 'ip', 'positive', 'acl', 'connect_port', 'filter_type', 'log_level'].includes(spec.kind) || ['User', 'Group'].includes(spec.name);
+        if (quoted && !value.includes('"')) return '"' + value + '"';
+        return bare ? value.replace(/^"([^"]*)"$/, '$1') : value;
+    }
     function draftLevel() {
         const written = $('config').value.match(/^\s*LogLevel\s+"?(\w+)/im)?.[1].toLowerCase() || 'info';
         return LEVELS.find(([name]) => name.toLowerCase() === written)?.[0] || '';
@@ -273,7 +280,7 @@
             $('directive').value = 'Filter'; chooseDirective(); $('value').focus();
             return settingFeedback('Kies eerst een filterbestand om een allowlist of blocklist te gebruiken.', true);
         }
-        setDirective(spec.name, value, spec.repeatable);
+        setDirective(spec.name, notation(spec, value), spec.repeatable);
         settingFeedback('Instelling toegevoegd aan je concept. Controleer voordat je opslaat.');
     });
     $('validate').addEventListener('click', () => work(async () => {

@@ -52,6 +52,15 @@ for section, kind, repeatable, names in [
         DIRECTIVES[name.lower()] = dict(name=name, kind=kind, section=section, repeatable=repeatable)
 
 
+# How Tinyproxy 1.11 wants each value to be written. It does not start with another notation.
+BARE, QUOTED, ACCOUNT = r'[^\s"#]+', r'"[^"]+"', r'[a-z0-9._-]+'
+NOTATION = dict(path=QUOTED, url=QUOTED, text=QUOTED, pair=QUOTED + r'\s+' + QUOTED, reverse_path=QUOTED + r'\s+' + QUOTED,
+                error_file=r'[0-9]+\s+' + QUOTED, upstream=rf'(?:none\s+{QUOTED}|(?!none\s)[a-z0-9]+\s+[^\s"]+(?:\s+{QUOTED})?)')
+
+
+MASK = 'write the size of the network as a number, such as 10.0.0.0/8.'
+
+
 class ConfigError(ValueError):
     pass
 
@@ -90,9 +99,13 @@ def parse(content):
         raise ConfigError('Configuration contains invalid control characters.')
     rows = []
     for number, raw in enumerate(content.splitlines(), 1):
+        if raw.lstrip().startswith('#'):
+            continue
+        # As in Tinyproxy itself: only double quotes count, and # is an ordinary character further on in a line.
         lexer = shlex.shlex(raw, posix=True)
         lexer.whitespace_split = True
-        lexer.commenters = '#'
+        lexer.commenters = lexer.escape = ''
+        lexer.quotes = '"'
         try:
             tokens = list(lexer)
         except ValueError:
@@ -103,12 +116,37 @@ def parse(content):
     return rows
 
 
+def notation_error(spec, raw):
+    """What is wrong with the way a value is written, or None. The words never repeat the value, which can be secret."""
+    kind, written = spec['kind'], raw.strip().split(None, 1)[1:]
+    if kind == 'credentials' or not written:
+        return None
+    pattern = ACCOUNT if spec['name'] in ('User', 'Group') else NOTATION.get(kind, BARE)
+    if re.fullmatch(pattern, written[0], re.IGNORECASE):
+        return None
+    if re.search(r'\s#', written[0]):
+        return 'put the comment on a line of its own, above this setting.'
+    if kind == 'upstream':
+        complete = len(written[0].split()) == (2 if written[0].lower().startswith('none') else 3)
+        return 'put only the destination between double quotes, not the address of the proxy.' if complete or '"' in written[0] else None
+    if pattern not in (BARE, ACCOUNT):
+        return 'put each text or path between double quotes.' if kind != 'error_file' else 'put the path between double quotes, and the number without quotes.'
+    if '"' in written[0]:
+        return 'write the value without quotes.'
+    return 'use only letters, digits, dots, hyphens and underscores.' if pattern is ACCOUNT else None
+
+
 def validate(content):
     errors, warnings = [], []
     try:
         rows = parse(content)
     except ConfigError as exc:
         return dict(valid=False, errors=[str(exc)], warnings=[])
+    lines = content.splitlines()
+    if '\r' in content:
+        errors.append('The configuration has Windows line endings, and Tinyproxy does not accept them. Save the file with Unix line endings (LF).')
+    errors.extend(f'Line {number}: start the comment at the beginning of the line.' for number, raw in enumerate(lines, 1)
+                  if raw[:1].isspace() and raw.lstrip().startswith('#'))
     grouped = {}
     for row in rows:
         key, args, spec = row['name'].lower(), row['args'], row['spec']
@@ -118,6 +156,10 @@ def validate(content):
             errors.append(prefix + 'unknown directive for Tinyproxy 1.11.')
             continue
         kind = spec['kind']
+        wrong = notation_error(spec, lines[row['line'] - 1])
+        if wrong:
+            errors.append(prefix + wrong)
+            continue
         expected = 2 if kind in ('credentials', 'pair', 'reverse_path', 'error_file') else 1
         if kind != 'upstream' and len(args) != expected:
             errors.append(prefix + f'expected {expected} argument(s).')
@@ -139,8 +181,12 @@ def validate(content):
             if kind == 'acl':
                 if ':' in value or '/' in value or re.fullmatch(r'[0-9.]+', value):
                     ipaddress.ip_network(value, strict=False)
+                    if not re.fullmatch('[0-9]*', value.partition('/')[2]):
+                        raise ValueError(MASK)
                 elif not re.fullmatch(r'\.?[A-Za-z0-9][A-Za-z0-9.-]*', value):
                     raise ValueError('invalid network, IP address, or domain.')
+            if kind == 'credentials' and ('@' in args[1] or ':' in value):
+                raise ValueError('Tinyproxy does not accept a password with @ or a user name with a colon.')
             if kind == 'path' and not (value.startswith('/') or (os.name == 'nt' and re.match(r'^[A-Za-z]:[/\\]', value))):
                 raise ValueError('use an absolute Linux path.')
             if kind == 'filter_type' and value.lower() not in ('bre', 'ere', 'fnmatch'):
@@ -170,7 +216,7 @@ def validate(content):
                 raise ValueError('expected an HTTP error code and an absolute file path.')
         except ValueError as exc:
             # Never include argument values: BasicAuth/Upstream may hold secrets.
-            message = str(exc) if kind not in ('ip', 'acl') else 'invalid IP address, network or domain.'
+            message = str(exc) if kind not in ('ip', 'acl') or str(exc) == MASK else 'invalid IP address, network or domain.'
             errors.append(prefix + message)
     for key, occurrences in grouped.items():
         spec = DIRECTIVES.get(key)

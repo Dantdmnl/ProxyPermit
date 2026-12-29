@@ -52,6 +52,26 @@ ErrorFile 403 "/usr/share/tinyproxy/403.html"
             with self.subTest(extra=extra):
                 self.assertFalse(validate(BASE + extra)['valid'])
 
+    def test_notation_that_tinyproxy_refuses_is_explained(self):
+        # Verified with Tinyproxy 1.11.2 and 1.11.3, which do not start with any of the refused lines.
+        base = 'Port 3128\nAllow 127.0.0.1\n'
+        for line, reason in (('Allow 10.0.0.0/8 # office', 'comment on a line of its own'), ('Filter "/tmp/x" # c', 'comment on a line of its own'),
+                             (' # indented', 'beginning of the line'), ('Allow "10.0.0.0/8"', 'without quotes'), ('LogLevel "Notice"', 'without quotes'),
+                             ('Allow 10.0.0.0/255.0.0.0', '10.0.0.0/8'), ('Filter /tmp/x', 'between double quotes'), ('ViaProxyName proxy', 'between double quotes'),
+                             ('AddHeader X-A "b"', 'between double quotes'), ('ErrorFile "403" "/tmp/x"', 'the number without quotes'),
+                             ('Upstream http a.example:80 b.example', 'only the destination'), ('Upstream none b.example', 'only the destination'),
+                             ('Upstream http "a.example:80"', 'only the destination'), ('BasicAuth anna geheim@1', 'password with @'), ('User "proxy"', 'without quotes'),
+                             ('Group a/b', 'only letters'), ('Timeout 5\r', 'Windows line endings')):
+            with self.subTest(line=line):
+                errors = validate(base + line + '\n')['errors']
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(reason, errors[0])
+                self.assertNotIn('geheim', errors[0])
+        for line in ('# office', 'allow\t10.0.0.0/8  ', '  Timeout 5', 'ConnectPort 443', 'BasicAuth "anna" "ge heim"', "BasicAuth anna ge#h'eim\\", 'Filter "/tmp/a # b"',
+                     'Upstream HTTP u:p#w@a.example:80 ".b.example"', 'Upstream none "."', 'AddHeader "X"  "a # b"', 'FilterType ERE', 'User www-data', 'Allow 2001:DB8::/32'):
+            with self.subTest(line=line):
+                self.assertEqual(validate(base + line + '\n')['errors'], [])
+
     def test_open_proxy_is_rejected(self):
         self.assertFalse(validate('Port 3128\n')['valid'])
 
