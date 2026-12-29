@@ -187,8 +187,9 @@ class SharedAccountsTests(unittest.TestCase):
         order = []
         with patch.dict(main.app.extensions, ha_policy_reconcile=lambda: order.append('rules') or (_ for _ in ()).throw(OSError('down')),
                         receive_accounts=lambda: order.append('accounts')):
-            self.assertEqual(ha_reconcile.main(), 1)
-        with patch.dict(main.app.extensions, ha_policy_reconcile=lambda: None, receive_accounts=lambda: (_ for _ in ()).throw(OSError('full'))):
+            with self.on('b'):
+                self.assertEqual(ha_reconcile.main(), 0)
+        with patch.dict(main.app.extensions, ha_policy_reconcile=lambda: None, receive_accounts=lambda: (_ for _ in ()).throw(OSError('full'))), self.on('b'):
             self.assertEqual(ha_reconcile.main(), 0)
         self.assertEqual(order, ['rules', 'accounts'])
 
@@ -199,12 +200,45 @@ class SharedAccountsTests(unittest.TestCase):
             def step():
                 raise error
             return step
-        for error, code, level in ((LockTimeout('busy'), 0, 'INFO'), (TimeoutError('slow'), 1, 'WARNING'), (OSError('down'), 1, 'WARNING')):
-            with self.subTest(error=error), patch.dict(main.app.extensions, ha_policy_reconcile=refuse(error)), \
+        for error, level in ((LockTimeout('busy'), 'INFO'), (TimeoutError('slow'), 'WARNING'), (OSError('down'), 'WARNING')):
+            with self.subTest(error=error), self.on('b'), patch.dict(main.app.extensions, ha_policy_reconcile=refuse(error)), \
                     self.assertLogs(main.app.logger, 'INFO') as log:
-                self.assertEqual(ha_reconcile.reconcile_policy(), code)
+                ha_reconcile.reconcile_policy()
                 self.assertEqual(log.records[0].levelname, level)
                 self.assertNotIn(str(error), log.output[0])
+
+    def test_a_lasting_problem_is_logged_at_the_start_every_hour_and_at_the_end(self):
+        self.addCleanup(logging.disable, logging.root.manager.disable)
+        logging.disable(logging.NOTSET)
+        start = 1_800_000_000
+
+        def run(seconds, problem):
+            with patch.object(ha_reconcile.time, 'time', return_value=start + seconds), \
+                    self.assertLogs(main.app.logger, 'INFO') as log:
+                main.app.logger.info('-')
+                ha_reconcile.report('policy', problem)
+            return log.output[1:]
+
+        with self.on('b') as folder:
+            state = folder / 'ha-problem-policy.json'
+            self.assertEqual(run(0, None), [])
+            self.assertEqual(len(run(0, 'Down.')), 1)
+            self.assertEqual([line for second in range(15, 3600, 15) for line in run(second, 'Down.')], [])
+            self.assertEqual(len(run(3600, 'Down.')), 1)
+            self.assertEqual(len(run(3615, 'Other.')), 1)
+            self.assertEqual(run(3630, 'Other.'), [])
+            self.assertEqual(len(run(-60, 'Other.')), 1)  # The clock was set back.
+            line, = run(13 * 3600, None)
+            self.assertIn('Policy synchronization with node A works again after 780 minutes.', line)
+            self.assertFalse(state.exists())
+            self.assertEqual(run(13 * 3600, None), [])
+            for damaged in ('{', '[]', '{"since": "x", "reported": 1}'):
+                state.write_text(damaged)
+                self.assertEqual(len(run(0, 'Down.')), 1, damaged)
+                self.assertEqual(run(15, 'Down.'), [], damaged)
+            state.unlink()
+            with patch.object(replication, 'write_state', side_effect=OSError('full')):
+                self.assertEqual([len(run(second, 'Down.')) for second in (0, 15)], [1, 1])
 
     def test_records_hold_names_and_never_secrets(self):
         self.save('a', True)

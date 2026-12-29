@@ -4,6 +4,10 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+**Improved:**
+
+- Keep the log readable while node A is off. Node B repeated the same warning three times a minute and marked its synchronization job as failed. It now reports the problem when it starts, then every hour, and once when it is over.
+
 ## [1.5.0-dev.4] - 2026-12-28
 
 This fourth test version of 1.5 helps with daily work: see what the filter blocks, allow a website for a limited time, find rules
