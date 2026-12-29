@@ -9,9 +9,10 @@ from pathlib import Path
 from flask import Blueprint, jsonify, request, session
 
 from .._version import __version__
-from ..core import notifications
+from ..core import notifications, rule_state
 from ..core.files import file_lock
 from ..i18n import translate
+from ..runtime.notify import SUMMARY_REQUEST
 
 TIMER = Path('/etc/systemd/system/proxypermit-notify.timer')
 TEST_INTERVAL = 10
@@ -60,7 +61,9 @@ def register_notifications(app, requires_auth, folder, audit):
         problems = [notifications.CONDITIONS[key][3] for key, entry in state.get('conditions', {}).items()
                     if key in notifications.CONDITIONS and entry.get('since') is not None]
         delivery = {channel: result for channel, result in state.get('delivery', {}).items() if value.get(channel)}
-        return dict(settings=notifications.public(value), revision=revision(value), problems=problems, delivery=delivery,
+        now = time.time()
+        return dict(nextSummary=int(notifications.summary_times(value['summary'], now)[1]) if value['summary'] is not None else None,
+                    summaryRequested=(folder() / SUMMARY_REQUEST).exists(), settings=notifications.public(value), revision=revision(value), problems=problems, delivery=delivery,
                     waiting=len(state.get('outbox', [])), checked=state.get('checked'), scheduled=TIMER.is_file())
 
     @routes.get('/api/settings/notifications')
@@ -80,7 +83,7 @@ def register_notifications(app, requires_auth, folder, audit):
             if value != previous:
                 notifications.write(path(), value)
                 audit('notifications_changed', channels=' '.join(channel for channel in notifications.CHANNELS if value[channel]) or '-',
-                      topics=' '.join(value['topics']) or '-')
+                      topics=' '.join(value['topics']) or '-', summary='-' if value['summary'] is None else rule_state.DAYS[value['summary']])
         return jsonify(shown(value))
 
     @routes.post('/api/settings/notifications/test')
@@ -105,5 +108,18 @@ def register_notifications(app, requires_auth, folder, audit):
         audit('notification_test', 'warning' if any(results.values()) else 'info',
               delivered=' '.join(channel for channel in channels if not results[channel]) or '-')
         return jsonify(results=results)
+
+    @routes.post('/api/settings/notifications/summary')
+    @requires_auth
+    def summary():
+        value = notifications.read(path())
+        if not any(value[channel] for channel in notifications.CHANNELS):
+            return jsonify(error='Save an e-mail address or webhook first.'), 409
+        if not TIMER.is_file():
+            return jsonify(error='This installation has no automatic check yet. Upgrade it with the installer to receive messages.'), 409
+        # The minute timer collects and sends it, so a busy proxy does not hold up the console.
+        (folder() / SUMMARY_REQUEST).touch(mode=0o600)
+        audit('notification_summary_requested')
+        return jsonify(shown(value))
 
     app.register_blueprint(routes)

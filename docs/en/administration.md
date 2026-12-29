@@ -227,6 +227,28 @@ For **Other (JSON)**, each request has the headers `X-ProxyPermit-Timestamp` and
 `X-ProxyPermit-Signature`: `sha256=` followed by the HMAC-SHA256 of the timestamp, a
 period and the body. The key is the `key` value of the webhook in the settings file.
 
+### Receive a weekly summary
+
+Choose a day under **Weekly summary** to get one message with the past seven days. It goes to the same
+addresses as the other messages, around 08:00 in the time zone of the server. **Send summary now** sends
+one within a few minutes, so you can see what it looks like. For example:
+
+```text
+There are no known problems on this node.
+Refused requests: 1840, for 212 destinations.
+Refused most: ads[.]example[.]com (411), tracker[.]example[.]net (230).
+Changes to the filter rules: 3, with 4 added and 1 removed.
+Temporary rules that end within a week: 2.
+Rules that nobody used on 30 days with traffic: 5.
+Failed sign-ins: 6. Blocked after repeated failures: 1.
+```
+
+- A line without anything to report is left out. A new version is mentioned if the update check is on.
+- The names of destinations have brackets around the dots, so nobody opens them by accident and a mail server does not refuse the message.
+- The message never names a device or an account. The names of refused destinations do leave this node; keep that in mind before you send the summary to a chat service.
+- The proxy records refused requests only with `LogLevel Notice` or `Connect`. If traffic logs are kept for less than a week, the summary covers the days that are left.
+- On an HA pair, each node counts its own traffic and sends its own summary.
+
 ## Sign in with a company account
 
 People can sign in with their work account through OpenID Connect, for example

@@ -8,13 +8,13 @@ import secrets
 import subprocess
 import urllib.error
 import urllib.request
-from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import backup
 from .connection import FAILURES, NAME, REFUSED, SILENT, explain, probe
 from .notifications import HOST
+from .schedule import planned
 from .tinyproxy import atomic_write
 
 RETRY = 3600
@@ -130,18 +130,6 @@ def read_state(path):
         return value if isinstance(value, dict) else {}
     except (FileNotFoundError, ValueError):
         return {}
-
-
-def planned(settings, now):
-    """The last moment on or before now at which a backup was planned, and the next one. Local time of the server."""
-    moment = datetime.fromtimestamp(now)
-    last = moment.replace(hour=settings['hour'], minute=0, second=0, microsecond=0)
-    step = 1
-    if settings['every'] == 'week':
-        step, last = 7, last - timedelta(days=(moment.weekday() - settings['weekday']) % 7)
-    if last > moment:
-        last -= timedelta(days=step)
-    return last.timestamp(), (last + timedelta(days=step)).timestamp()
 
 
 def due(settings, state, now):

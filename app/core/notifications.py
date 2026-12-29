@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .connection import FAILURES, explain
+from .schedule import planned
 from .tinyproxy import atomic_write
 
 CATALOGS = Path(__file__).resolve().parents[1] / 'i18n' / 'catalogs'
@@ -23,7 +24,8 @@ TOPICS = ('service', 'ha', 'certificates', 'security', 'updates')
 CHANNELS = ('email', 'webhook')
 FORMATS = ('json', 'slack', 'teams', 'discord')
 SECURITY = ('starttls', 'tls', 'none')
-DEFAULT = dict(language='en', topics=list(TOPICS), email=None, webhook=None)
+DEFAULT = dict(language='en', topics=list(TOPICS), summary=None, email=None, webhook=None)
+SUMMARY_HOUR = 8
 MAX_RECIPIENTS = 10
 TIMEOUT = 10
 DAY = 86400
@@ -146,7 +148,10 @@ def clean(data, previous=None):
     topics = data.get('topics')
     if not isinstance(topics, list) or any(topic not in TOPICS for topic in topics):
         raise NotificationError('Invalid notification settings.')
-    result = dict(language=data['language'], topics=[topic for topic in TOPICS if topic in topics], email=None, webhook=None)
+    summary = data.get('summary')  # The day of the weekly summary, Monday is 0.
+    if summary is not None and (type(summary) is not int or not 0 <= summary <= 6):
+        raise NotificationError('Invalid notification settings.')
+    result = dict(language=data['language'], topics=[topic for topic in TOPICS if topic in topics], summary=summary, email=None, webhook=None)
     for channel, check in (('email', clean_email), ('webhook', clean_webhook)):
         if data.get(channel) is not None:
             if not isinstance(data[channel], dict):
@@ -166,7 +171,7 @@ def read(path):
 def public(value):
     """What the console may show: never a password, key or the secret part of a webhook address."""
     email, webhook = value['email'], value['webhook']
-    return dict(language=value['language'], topics=value['topics'],
+    return dict(language=value['language'], topics=value['topics'], summary=value['summary'],
                 email=email and {**{key: email[key] for key in email if key != 'password'}, 'hasPassword': bool(email['password'])},
                 webhook=webhook and dict(host=urlsplit(webhook['url']).hostname, format=webhook['format']))
 
@@ -199,9 +204,38 @@ def message(key, state, *, language, node, version, detail='', now=None):
         title = over if state == 'resolved' else start
         advice = '' if state == 'resolved' else advice
     lines = [render(words, detail), words.get(advice, advice)]
-    moment = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc)
     return dict(event=key, state=state, topic=topic, title=words.get(title, title), text=' '.join(filter(None, lines)),
-                node=node, version=version, time=moment.isoformat(timespec='seconds'))
+                node=node, version=version, time=_moment(now))
+
+
+def _moment(now):
+    return datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).isoformat(timespec='seconds')
+
+
+def summary_message(details, *, language, node, version, now=None):
+    """The weekly summary, with one line for each detail."""
+    words, title = translations(language), 'Weekly summary'
+    return dict(event='summary', state='info', topic='summary', title=words.get(title, title),
+                text='\n'.join(render(words, detail) for detail in details), node=node, version=version, time=_moment(now))
+
+
+def summary_times(day, now):
+    """The last planned moment of the weekly summary on or before now, and the next one."""
+    return planned(dict(every='week', weekday=day, hour=SUMMARY_HOUR), now)
+
+
+def summary_due(state, day, now):
+    """Whether the weekly summary has to be sent now. A new choice starts with the next planned moment."""
+    if day is None:
+        state.pop('summary', None)
+        return False
+    known = state.get('summary')
+    if not isinstance(known, dict) or known.get('day') != day:
+        state['summary'] = dict(day=day, after=int(now))
+        return False
+    last = summary_times(day, now)[0]
+    # After a long time off, a summary of the wrong week helps nobody.
+    return last > known['after'] and now - last < 2 * DAY
 
 
 def plain(item):
@@ -217,7 +251,7 @@ def payload(kind, item):
     if kind == 'teams':
         body = [dict(type='TextBlock', text=f"[{item['node']}] {item['title']}", weight='Bolder', wrap=True)]
         if item['text']:
-            body.append(dict(type='TextBlock', text=item['text'], wrap=True))
+            body += [dict(type='TextBlock', text=line, wrap=True, **(dict(spacing='Small') if number else {})) for number, line in enumerate(item['text'].split('\n'))]
         return dict(type='message', attachments=[dict(contentType='application/vnd.microsoft.card.adaptive', content={
             '$schema': 'http://adaptivecards.io/schemas/adaptive-card.json', 'type': 'AdaptiveCard', 'version': '1.4', 'body': body})])
     return item
