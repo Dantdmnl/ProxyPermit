@@ -14,7 +14,7 @@ import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -389,11 +389,17 @@ class RunTests(unittest.TestCase):
                 result = notify.standby()
                 self.assertEqual(None if result is None else bool(result), standby)
 
+    def test_a_crash_is_reported_and_a_rule_change_is_not(self):
+        for restarts, age, reported in (('0', 5, False), ('1', 5, True), ('3', 600, True), ('1', 3600, False)):
+            answer = f'NRestarts={restarts}\nActiveEnterTimestampMonotonic={int((time.monotonic() - age) * 1e6)}\n'
+            with self.subTest(restarts=restarts, age=age), patch.object(notify.subprocess, 'run', return_value=Mock(stdout=answer)):
+                self.assertEqual(notify.crash()[1:], [restarts] if reported else '')
+
     def test_one_failing_check_does_not_stop_the_others(self):
-        with patch.object(notify, 'proxy', side_effect=OSError), patch.object(notify, 'console', return_value=''), \
+        with patch.object(notify, 'proxy', side_effect=OSError), patch.object(notify, 'console', return_value=''), patch.object(notify, 'crash', return_value=''), \
                 patch.object(notify, 'disk', return_value=''), patch.object(notify, 'filter_lists', return_value=''), \
                 patch.object(notify, 'backup_failure', return_value=''), patch.object(notify.logger, 'warning') as warned:
-            self.assertEqual(notify.observe(self.now, ['service']), dict(proxy=None, console='', disk='', lists='', rules='', backup=''))
+            self.assertEqual(notify.observe(self.now, ['service']), dict(proxy=None, crash='', console='', disk='', lists='', rules='', backup=''))
             warned.assert_called_once()
 
 

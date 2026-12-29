@@ -89,9 +89,11 @@ Tinyproxy restarts when you publish a rule or setting:
 - Open connections end. Browsers open them again by themselves; a large download or a call can stop.
 - New connections are refused for less than a tenth of a second.
 - Changes that follow each other within a second share one restart.
+- This also happens when a temporary rule ends, and when a rule with hours opens or closes.
 
 Make a change that can wait at a quiet moment, and add many rules at once with [Import](user-guide.md#import-or-export-rules).
-If Tinyproxy crashes, for example without memory, it starts again after a second.
+If Tinyproxy crashes, for example without memory, it starts again after a second,
+and you get a message if you use [notifications](#receive-notifications).
 
 **Why no reload?** Tinyproxy can also reload its filter while connections stay open. ProxyPermit does not use this, because
 versions 1.11.1 to 1.11.3 [can crash while they do so](https://github.com/tinyproxy/tinyproxy/issues/659), and then *every* connection
@@ -199,7 +201,7 @@ daily reminder while it lasts, and one when it is over.
 
 | Subject | You get a message when |
 | --- | --- |
-| Proxy, console and disk space | Tinyproxy does not answer or the console is not running for two checks in a row, or less than 5% of the disk is free |
+| Proxy, console and disk space | Tinyproxy does not answer or the console is not running for two checks in a row, Tinyproxy crashed and started again, or less than 5% of the disk is free |
 | Filter lists (with the subject above) | a new version waits for you, a list could not be refreshed for a day, or the lists could not be applied |
 | Automatic backup (with the first subject) | the last backup could not be made or sent |
 | High availability | failover protection is incomplete, no standby node is available, or the nodes do not exchange policy |

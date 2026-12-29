@@ -2802,5 +2802,8 @@
   "Move up": "Move up",
   "Upstream": "Upstream",
   "Logging": "Logging",
-  "Reverse proxy": "Reverse proxy"
+  "Reverse proxy": "Reverse proxy",
+  "Tinyproxy stopped unexpectedly and started again": "Tinyproxy stopped unexpectedly and started again",
+  "Open connections were broken. Look for the cause with: journalctl -u tinyproxy": "Open connections were broken. Look for the cause with: journalctl -u tinyproxy",
+  "Automatic restarts since the last normal start: {0}.": "Automatic restarts since the last normal start: {0}."
 }
