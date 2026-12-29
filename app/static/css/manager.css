@@ -341,8 +341,9 @@ body {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-width: 300px;
-    max-width: 400px;
+    box-sizing: border-box;
+    min-width: min(300px, calc(100vw - 40px));
+    max-width: min(400px, calc(100vw - 40px));
     opacity: 0;
     transform: translateX(400px);
     transition: all 0.3s ease-out;
