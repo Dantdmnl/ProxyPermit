@@ -121,6 +121,14 @@ class ImportTests(unittest.TestCase):
         self.assertEqual((entry['content'], entry['description']), ('^x\\#y$', 'Ours'))
         self.test_an_export_can_be_imported_again()
 
+    def test_a_body_that_is_not_an_object_or_not_text_is_refused(self):
+        for method, path in (('POST', '/api/entries'), ('PUT', '/api/entries/0'), ('POST', '/api/entries/reorder'), ('POST', '/api/import'), ('POST', '/api/validate')):
+            for body in ('[1]', '3', '"x"', 'null', '{', '{"content": "\\ud800.example", "entry_ids": ["\\udfff"]}'):
+                answer = self.client.open(path, method=method, data=body, content_type='application/json')
+                self.assertEqual(answer.status_code, 400, (method, path, body))
+        whole = self.client.post('/api/entries', json=dict(content='smile.example', description='\U0001f600'))  # A complete pair is text.
+        self.assertEqual((whole.status_code, self.manager.read_whitelist()[-1]['description']), (200, '\U0001f600'))
+
     def test_unusable_input_is_refused(self):
         for body in ({}, dict(content=3), dict(content=' \n'), dict(content='a.example', mode='other')):
             for path in ('', '/check'):

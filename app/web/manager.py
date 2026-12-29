@@ -1,6 +1,7 @@
 """Flask application for ProxyPermit web management and cluster synchronization."""
 
 from flask.sessions import SecureCookieSessionInterface
+from flask.json.provider import DefaultJSONProvider
 from flask import Flask, g, render_template, request, jsonify, url_for, make_response, session, has_request_context
 import json
 import secrets
@@ -108,8 +109,18 @@ if not audit_logger.handlers:
 # Minimize logging of personal data.
 
 
+class TextJson(DefaultJSONProvider):
+    """JSON without half character pairs such as \\ud800: valid JSON, but not text that can be saved or sent on."""
+    def loads(self, s, **options):
+        value = super().loads(s, **options)
+        if (b'\\ud' if isinstance(s, bytes) else '\\ud') in s.lower():
+            json.dumps(value, ensure_ascii=False).encode('utf-8')  # The error is a ValueError, so Flask answers with 400.
+        return value
+
+
 # Initialiseer Flask app
 app = Flask(__name__, template_folder='../templates', static_folder='../static', static_url_path='/static')
+app.json = TextJson(app)
 try:
     app.config['MAX_CONTENT_LENGTH'] = max(
         1024,
@@ -2634,9 +2645,9 @@ def filter_mutation(handler):
 def add_entry():
     """Add a filter rule."""
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         
-        if not data:
+        if not isinstance(data, dict) or not data:
             return jsonify({
                 'success': False,
                 'error': 'No request data received.'
@@ -3114,9 +3125,9 @@ def get_status():
 def update_entry(entry_id):
     """Update a filter rule."""
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         
-        if not data:
+        if not isinstance(data, dict) or not data:
             return jsonify({
                 'success': False,
                 'error': 'No request data received.'
@@ -3283,9 +3294,9 @@ def delete_entry(entry_id):
 def reorder_entries():
     """Reorder filter rules."""
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         
-        if not data or 'entry_ids' not in data:
+        if not isinstance(data, dict) or 'entry_ids' not in data:
             return jsonify({
                 'success': False,
                 'error': 'entry_ids is required.'
