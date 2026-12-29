@@ -3,5 +3,3 @@ pylint==4.2.1
 pyright==1.1.414
 -r coverage.txt
 pip-audit==2.10.1
-# Linux has its own time zones.
-tzdata==2026.6; sys_platform == 'win32'
