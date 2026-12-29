@@ -2257,7 +2257,7 @@ function showToast(type, title, message, action = null) {
         ${action ? I18n.html`<button type="button" class="button button-secondary toast-action">${escapeHtml(I18n.t(action.label))}</button>` : ''}
         <button type="button" class="toast-close" aria-label="${escapeHtml(I18n.t('Sluiten'))}"><span aria-hidden="true">×</span></button>
     `;
-    let timer = null, from = null;
+    let timer = null, from = null, over = false;
     function close() {
         clearTimeout(timer);
         const inside = toast.contains(document.activeElement);
@@ -2268,14 +2268,19 @@ function showToast(type, title, message, action = null) {
     const hold = () => clearTimeout(timer);
     function release() {
         clearTimeout(timer);
-        if (toast.matches(':hover') || toast.contains(document.activeElement)) return;
+        if (over || toast.contains(document.activeElement)) return;
         timer = setTimeout(() => {
             toast.classList.remove('show');
             timer = setTimeout(close, 300);
         }, action || type === 'error' ? 10000 : 5000);
     }
-    toast.addEventListener('pointerenter', hold);
-    toast.addEventListener('pointerleave', release);
+    // It often appears under a mouse that just clicked a button there. Only one that really moves over it counts.
+    toast.addEventListener('pointermove', event => {
+        if (event.pointerType !== 'mouse' || !(event.movementX || event.movementY)) return;
+        over = true;
+        hold();
+    });
+    toast.addEventListener('pointerleave', () => { over = false; release(); });
     toast.addEventListener('focusin', event => {
         if (!toast.contains(event.relatedTarget)) from = event.relatedTarget;
         hold();

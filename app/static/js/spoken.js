@@ -15,3 +15,5 @@ window.spokenBy = element => {
         }, wait);
     };
 };
+// For a status that refreshes by itself: writing the same text again counts as a change, and would be read every time.
+window.setStatusText = (element, text) => { if (element.textContent !== text) element.textContent = text; };

@@ -780,6 +780,7 @@ async function checkSpoken(page, base) {
         }
         await page.keyboard.press('Enter');
         assert.equal(await page.evaluate(() => document.activeElement.id), 'openRuleDialog', 'Closing gives the focus back');
+        // The mouse is still where the button was clicked, under the messages. That does not keep them there.
         await page.waitForFunction(() => !document.querySelector('.toast'));
 
         const card = page.locator('.rule-card').filter({ hasText: 'spoken.example' });

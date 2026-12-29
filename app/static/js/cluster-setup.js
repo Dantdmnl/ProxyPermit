@@ -28,7 +28,7 @@
         function unknownPhase() {
             clearTimeout(expiry);
             showReference();
-            message.textContent = I18n.t('The local migration phase could not be confirmed.');
+            setStatusText(message, I18n.t('The local migration phase could not be confirmed.'));
         }
         async function refreshMigration() {
             const current = ++refreshSequence;
@@ -42,7 +42,7 @@
                     return;
                 }
                 clearTimeout(expiry);
-                message.textContent = I18n.t(labels[state.phase]);
+                setStatusText(message, I18n.t(labels[state.phase]));
                 showReference(state);
                 expiry = setTimeout(unknownPhase, Math.min(state.validFor, 20) * 1000);
             } catch {
@@ -111,7 +111,7 @@
         else if (checks.powerTest !== 'pass' || checks.authentication !== 'pass' || checks.agent !== 'pass') next = 'Test fencing with the command in step 3.';
         else next = 'This node is ready. Activate the cluster with the command in step 3 when the other node is ready too.';
         const text = I18n.t(next);
-        if (message.textContent !== text) message.textContent = text;
+        setStatusText(message, text);
     }
 
     function updateControls() {
@@ -142,7 +142,7 @@
             failed: 'Local cluster preparation stopped. Check the plan and the host service log.',
             complete: job.action === 'stage' ? 'The plan is saved on this node.' : 'Cluster packages are prepared on this node.'
         };
-        if (Object.hasOwn(labels, job.phase)) jobStatus.textContent = I18n.t(labels[job.phase]);
+        if (Object.hasOwn(labels, job.phase)) setStatusText(jobStatus, I18n.t(labels[job.phase]));
     }
 
     function clearPlan() {

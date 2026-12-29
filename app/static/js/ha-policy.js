@@ -82,7 +82,7 @@
         } else if (state !== 'unknown' && state !== 'not-configured' && evidence?.localFencingCredential === 'expiring') {
             reasons.push('Local Proxmox fencing credential expires within 7 days. Have it renewed.');
         }
-        protection.textContent = [protectionLabels[state], ...reasons].map(label => I18n.t(label)).join(' · ');
+        setStatusText(protection, [protectionLabels[state], ...reasons].map(label => I18n.t(label)).join(' · '));
         const checked = document.getElementById('ha-protection-checked');
         const dated = Boolean(unavailable) || (state !== 'unknown' && state !== 'not-configured');
         const fresh = dated && Number.isInteger(evidence?.checked);
@@ -121,12 +121,12 @@
             const synchronized = current?.state === 'synchronized';
             const certificate = result.paired ? result.certificate : null;
             const certificateExpired = certificate?.state === 'expired' || current?.reason === 'certificate-expired';
-            status.textContent = I18n.t(!result.paired ? 'Nodes zijn nog niet gekoppeld.'
+            setStatusText(status, I18n.t(!result.paired ? 'Nodes zijn nog niet gekoppeld.'
                 : current?.reason === 'local-recovery' ? 'Policy synchronization paused for recovery on this node.'
                 : current?.reason === 'stale-primary' ? 'Policy history does not match. Review recovery on A before synchronizing.'
                 : current?.reason === 'memory' ? 'This node does not have enough free memory for the filter lists of the other node. The previous rules stay active. Add memory, or use smaller lists.'
                 : result.paired && certificateExpired ? 'The internal HA certificate has expired. Replace it on A to resume synchronization.'
-                : synchronized ? 'Beleid gesynchroniseerd.' : 'Synchronisatie wacht op de andere node.');
+                : synchronized ? 'Beleid gesynchroniseerd.' : 'Synchronisatie wacht op de andere node.'));
             status.dataset.state = !result.paired ? '' : synchronized ? 'synchronized' : 'pending';
             for (const [name, value] of [['published', current?.primaryRevision ?? result.revision], ['applied', current?.revision]]) {
                 document.getElementById('ha-policy-' + name + '-row').hidden = !value;
@@ -142,7 +142,7 @@
             const keyLabels = { idle: 'Peer key active', prepared: 'Waiting for B to accept the new key',
                 committed: 'New key active; waiting for confirmation from B', complete: 'Peer key renewed',
                 expired: 'Key transition expired. Re-pair the nodes.', invalid: 'Peer credential state needs operator review.' };
-            document.getElementById('ha-key-state').textContent = I18n.t(keyLabels[credential] || keyLabels.invalid);
+            setStatusText(document.getElementById('ha-key-state'), I18n.t(keyLabels[credential] || keyLabels.invalid));
             if (rotate) {
                 rotate.hidden = !result.paired;
                 rotate.disabled = pending || !['idle', 'complete'].includes(credential);
@@ -165,7 +165,7 @@
         } catch {
             if (sequence !== statusSequence) return;
             status.dataset.state = '';
-            status.textContent = I18n.t('Synchronisatiestatus kon niet worden geladen.');
+            setStatusText(status, I18n.t('Synchronisatiestatus kon niet worden geladen.'));
             showProtection();
         }
     }
