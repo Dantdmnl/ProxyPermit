@@ -1166,7 +1166,8 @@ async function checkNotifications(page, base) {
             await form.locator('[name=host]').fill('127.0.0.1');
             await form.locator('[name=port]').fill(String(server.address().port));
             await form.locator('[value=updates]').uncheck();
-            assert.equal(await form.locator('[name=summary]').inputValue(), '');
+            // Off at first. The choice stays when the messages are turned off.
+            assert.equal(await form.locator('[name=summary]').inputValue(), locale === 'en' ? '' : '0');
             await form.locator('[name=summary]').selectOption({ label: words.monday });
             await page.locator('#notifySave').click();
             await message.filter({ hasText: words.saved }).waitFor();
