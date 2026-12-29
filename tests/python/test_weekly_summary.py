@@ -151,7 +151,7 @@ class ContentTests(Folder):
         tree = ast.parse(Path(weekly_summary.__file__).read_text(encoding='utf-8'))
         texts = {node.value for function in tree.body if isinstance(function, ast.FunctionDef) for part in function.body[bool(ast.get_docstring(function)):]
                  for node in ast.walk(part) if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value[:1].isupper() and node.value.endswith('.')}
-        self.assertEqual(len(texts), 13)
+        self.assertEqual(len(texts), 14)
         for text in texts | {'Weekly summary'}:
             self.assertNotEqual(words.get(text, text), text)
 

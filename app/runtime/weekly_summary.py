@@ -10,6 +10,7 @@ from collections import Counter
 from pathlib import Path
 
 from ..core import notifications, rule_usage
+from ..core.filter_history import KEEP
 from ..core.filter_lists import own_part
 from ..core.filters import WhitelistManager
 from ..core.native_filter import native_pattern
@@ -61,7 +62,9 @@ def refused(now):
 def changes(manager, now):
     found = [item for item in manager.history.changes(own_part(rules_path().read_text(encoding='utf-8-sig')))
              if now - item['time'].timestamp() <= WEEK]
-    return [['Changes to the filter rules: {0}, with {1} added and {2} removed.', str(len(found)),
+    # The history keeps a limited number, so a busy week can have had more.
+    text = 'Changes to the filter rules: at least {0}, with {1} added and {2} removed.' if len(found) >= KEEP else 'Changes to the filter rules: {0}, with {1} added and {2} removed.'
+    return [[text, str(len(found)),
              str(sum(len(item['added']) for item in found)), str(sum(len(item['removed']) for item in found))]] if found else []
 
 
