@@ -4,6 +4,26 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+## [1.5.0-dev.5] - 2026-12-29
+
+This fifth test version of 1.5 keeps the proxy running better, and gives you more control over rules: with hours, switched off for a
+while, from a script, or imported from another program. Devices can now fetch their proxy settings themselves.
+
+**Recommended if you record destinations.** With `LogLevel Notice` or `Connect`, Tinyproxy could crash during a rule change and stay off.
+This version fixes that. 1.4.4 has the same problem: until you use 1.5, set `TINYPROXY_RELOAD_ENABLED=false` in
+`/etc/proxypermit/.env` and restart the console with `sudo systemctl restart proxypermit`.
+
+**To try it:** a console with 1.5.0-dev.2 or later offers this version under **Settings → Updates**. From
+1.4.4, use the installer on a test server. On an HA pair, upgrade both nodes, one at a time. On a protected cluster, then run the
+command under [Failure timeout](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/protected-ha.md#failure-timeout-and-automatic-updates)
+once.
+
+**After the upgrade:** check rules that you once added as `.example.com`, and rules with a space or `#` in a pattern. They meant something
+else than the console showed. The details are under **Fixed**.
+
+**Not tested:** Microsoft Entra ID and NPS, Teams, Slack and Discord, Splunk and Microsoft Sentinel, a physical phone or
+tablet, and fencing on a real vCenter or on real physical servers.
+
 **Added:**
 
 - Import rules from Squid, a hosts file, Pi-hole, AdGuard or dnsmasq. ProxyPermit converts each line to a rule with the same meaning, and shows before the import what is added, what goes and which lines cannot be used. An allowlist refuses lines that block an address, because importing them would open it.

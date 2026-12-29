@@ -662,6 +662,15 @@ async function checkOverview(page, base) {
     for (const [language, words] of [['en', { remove: 'Remove: ', up: 'Move up: ', change: 'Change: ', fixed: /management keeps access/, every: /every port/, all: 'Everything through proxy.example:8080', none: '.intern.example: directly, without another proxy', mode: 'Filter mode', admin: /system administrator/ }],
         ['nl', { remove: 'Verwijderen: ', up: 'Omhoog: ', change: 'Wijzigen: ', fixed: /beheer toegang houdt/, every: /elke poort/, all: 'Alles via proxy.example:8080', none: '.intern.example: rechtstreeks, zonder andere proxy', mode: 'Filtermodus', admin: /systeembeheerder/ }]]) {
         more = {};
+        if (process.env.PP_DOC_SCREENSHOTS) {
+            const saved = lines.splice(0, lines.length, 'Port 3128', '# ProxyPermit anti-lockout BEGIN', 'Allow 192.0.2.10', '# ProxyPermit anti-lockout END', 'Allow 10.20.0.0/16', 'Allow 10.30.0.0/16',
+                'ConnectPort 443', 'ConnectPort 8443', 'FilterDefaultDeny Yes', 'LogLevel Notice', 'Upstream http proxy.example.com:8080', 'Upstream none ".intern.example"', '');
+            await page.setViewportSize({ width: 1000, height: 1000 });
+            await open(language);
+            await area.screenshot({ animations: 'disabled', path: path.join(root, 'docs/assets', language, 'current-settings.png') });
+            lines.splice(0, lines.length, ...saved);
+            await page.setViewportSize({ width: 1440, height: 900 });
+        }
         await open(language);
         assert.doesNotMatch(await area.innerText(), /geheim/);
         assert.doesNotMatch(await area.innerHTML(), /geheim/);

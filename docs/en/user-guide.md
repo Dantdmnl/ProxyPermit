@@ -171,7 +171,7 @@ window: `LogLevel Notice` is then ready in your draft under **Proxy configuratio
    on B refreshes by itself.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![New destination rule](../assets/en/new-rule.png){ loading=lazy width="520" height="640" }
+![New destination rule](../assets/en/new-rule.png){ loading=lazy width="520" height="720" }
 <figcaption>Add a domain, a description if you like, and how long the rule stays.</figcaption>
 </figure>
 
@@ -249,7 +249,7 @@ To remove several rules, or switch them off or on:
 2. Choose **Switch off**, **Switch on** or **Remove**. When you remove rules, check the number in the question.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Selecting several rules](../assets/en/select-rules.png){ loading=lazy width="770" height="923" }
+![Selecting several rules](../assets/en/select-rules.png){ loading=lazy width="770" height="967" }
 <figcaption>The bar above the list shows how many rules are selected.</figcaption>
 </figure>
 
@@ -467,7 +467,7 @@ System administrators can [receive a message](administration.md#receive-notifica
 when the proxy, the cluster or a certificate needs attention.
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Notification settings for e-mail and webhook](../assets/en/notifications.png){ loading=lazy width="850" height="1041" }
+![Notification settings for e-mail and webhook](../assets/en/notifications.png){ loading=lazy width="850" height="1172" }
 <figcaption>Choose where messages go and what they are about, then send a test message.</figcaption>
 </figure>
 

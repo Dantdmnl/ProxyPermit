@@ -31,7 +31,7 @@
 #activityMessage:empty { display: none; }
 
 .rules-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
-@media (min-width: 651px) { .rules-heading { flex-wrap: wrap; } .rules-heading > div:first-child { flex: 1 1 240px; } .rules-heading .rules-tools { flex: 0 1 auto; justify-content: flex-start; } }
+@media (min-width: 651px) { .rules-heading { flex-wrap: wrap; } .rules-heading > div:first-child { flex: 1 1 240px; } .rules-heading .rules-tools { flex: 0 1 auto; justify-content: flex-start; gap: 6px; } .rules-tools .button { padding-inline: 10px; } }
 .rules-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
 .rules-filter .search-box { flex: 1 1 260px; margin: 0; }
 .search-box input:placeholder-shown { text-overflow: ellipsis; }
