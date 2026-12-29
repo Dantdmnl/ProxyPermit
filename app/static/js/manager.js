@@ -1566,8 +1566,26 @@ function renderEntries() {
  const container = document.getElementById('entriesList');
  const narrowed = Boolean(searchQuery || ruleKind);
  const items = narrowed ? filteredEntries : entries;
+ const place = focusInRules(container);
  container.innerHTML = items.length ? items.map(entry => RuleView.render(entry, !rulesWritable())).join('') : '<p class="help-text">' + escapeHtml(I18n.t(narrowed ? 'Geen entries gevonden voor deze zoekopdracht' : 'Geen entries gevonden')) + '</p>';
  window.dispatchEvent(new Event('proxypermit:rules-shown'));
+ if (place && document.activeElement === document.body) place();
+}
+
+// Drawing the list again removes the button in focus. Returns how to go back to the same button of the same rule,
+// or to the rule that took its place when it was removed or renamed.
+function focusInRules(list) {
+    const parts = card => [...card.querySelectorAll('.entry-drag-handle, .rule-select, summary, button')];
+    const name = card => card.querySelector('.rule-title').textContent;
+    const card = document.activeElement?.closest?.('.rule-card');
+    if (!card || !list.contains(card)) return null;
+    const cards = [...list.querySelectorAll('.rule-card')], title = name(card), row = cards.indexOf(card);
+    const same = cards.filter(item => name(item) === title).indexOf(card), part = parts(card).indexOf(document.activeElement);
+    return () => {
+        const now = [...list.querySelectorAll('.rule-card')], kept = now.filter(item => name(item) === title)[same];
+        const target = kept ? parts(kept)[part] : now[Math.min(row, now.length - 1)]?.querySelector('[onclick^=editEntry]');
+        (target || document.getElementById('searchInput')).focus({ preventScroll: true });
+    };
 }
 
 // The counters above the list double as filters on the kind of rule.
@@ -2243,17 +2261,14 @@ function showAlert(type, message) {
     }, 5000);
 }
 
-// Show a message for a moment. Screen readers read it, because #toastContainer is a live region.
+// Show a message for a moment.
 function showToast(type, title, message, action = null) {
     const icons = { success: '✓', error: '✗', warning: '⚠', info: 'ℹ' };
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
     toast.innerHTML = I18n.html`
         <span class="toast-icon" aria-hidden="true">${icons[type] || icons.info}</span>
-        <div class="toast-content">
-            <div class="toast-title">${escapeHtml(I18n.t(title))}</div>
-            ${message ? I18n.html`<div class="toast-message">${escapeHtml(I18n.t(message))}</div>` : ''}
-        </div>
+        <div class="toast-content" aria-live="polite" aria-atomic="true"></div>
         ${action ? I18n.html`<button type="button" class="button button-secondary toast-action">${escapeHtml(I18n.t(action.label))}</button>` : ''}
         <button type="button" class="toast-close" aria-label="${escapeHtml(I18n.t('Sluiten'))}"><span aria-hidden="true">×</span></button>
     `;
@@ -2289,7 +2304,15 @@ function showToast(type, title, message, action = null) {
     toast.querySelector('.toast-close').addEventListener('click', close);
     toast.querySelector('.toast-action')?.addEventListener('click', () => { action.run(); close(); });
     document.getElementById('toastContainer').appendChild(toast);
-    setTimeout(() => toast.classList.add('show'), 10);
+    // Screen readers read text that appears in a region they already know. The pause lets a window
+    // that closes at the same moment give the focus back first, because that would interrupt them.
+    setTimeout(() => {
+        toast.querySelector('.toast-content').innerHTML = I18n.html`
+            <div class="toast-title">${escapeHtml(I18n.t(title))}</div>
+            ${message ? I18n.html`<div class="toast-message">${escapeHtml(I18n.t(message))}</div>` : ''}
+        `;
+        toast.classList.add('show');
+    }, 200);
     release();
 }
 
