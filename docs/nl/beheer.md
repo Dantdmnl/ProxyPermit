@@ -76,6 +76,8 @@ Heb je twee servers, publiceer dan op A. B haalt de wijziging zelf op en activee
 **Huidige instellingen** op die pagina toont alles in je concept in gewone woorden, zoals de clientnetwerken met
 toegang, de open poorten en de route via een andere proxy:
 
+![De huidige instellingen in gewone woorden: clientnetwerken met toegang, en open HTTPS-poorten, elk met een knop om ze te verwijderen.](../assets/nl/current-settings.png)
+
 - **Verwijderen** haalt een netwerk, poort of route uit het concept, en **Wijzigen** opent een enkele instelling in het formulier.
 - **Omhoog** staat waar de volgorde telt. Voor clients geldt het eerste netwerk dat past. Voor routes geldt de laatste.
 - Wachtwoorden worden nooit getoond. De regels die het beheer bereikbaar houden, staan vast.
@@ -108,7 +110,7 @@ klaar zijn, en per stap een knop naar de juiste plek. Het getal in het menu toon
 over zijn. De stappen zijn advies: ProxyPermit werkt ook zonder.
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Aan de slag met de aanbevolen stappen en de groepen](../assets/nl/settings-start.png){ loading=lazy width="1078" height="1068" }
+![Aan de slag met de aanbevolen stappen en de groepen](../assets/nl/settings-start.png){ loading=lazy width="1078" height="1109" }
 <figcaption>Bij elke stap staat waarom hij helpt. In het menu links staat al het andere.</figcaption>
 </figure>
 

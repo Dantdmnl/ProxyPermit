@@ -75,6 +75,8 @@ With two servers, publish on A. B receives and activates the change by itself.
 **Current settings** on that page lists everything in your draft in plain words, such as the client networks with
 access, the open ports and the route through another proxy:
 
+![The current settings in plain words: client networks with access, and open HTTPS ports, each with a button to remove it.](../assets/en/current-settings.png)
+
 - **Remove** takes a network, port or route out of the draft, and **Change** opens a single setting in the form.
 - **Move up** appears where the order matters. For clients, the first network that matches counts. For routes, the last one.
 - Passwords are never shown. The rules that keep management reachable are fixed.
@@ -107,7 +109,7 @@ done, and a button that opens the right place for each. The number in the menu s
 left. The steps are advice: ProxyPermit also works without them.
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Get started with the recommended steps and the groups](../assets/en/settings-start.png){ loading=lazy width="1078" height="1048" }
+![Get started with the recommended steps and the groups](../assets/en/settings-start.png){ loading=lazy width="1078" height="1068" }
 <figcaption>Each step says why it matters. The menu on the left holds everything else.</figcaption>
 </figure>
 

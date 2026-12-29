@@ -60,7 +60,7 @@ de functie gaat doen, wat je nu kunt gebruiken en wat de status is op de
 [roadmap](vervolgwerk.md).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1223" }
+![Overzicht van de beheerconsole](../assets/nl/overview.png){ loading=lazy width="1360" height="1178" }
 <figcaption>Het overzicht brengt nodestatus, serviceacties, bestemmingsregels en recente activiteit samen.</figcaption>
 </figure>
 
@@ -174,7 +174,7 @@ toestaat: `LogLevel Notice` staat dan klaar in je concept onder **Proxyconfigura
    die op B openstaat, ververst vanzelf.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Een nieuwe bestemmingsregel](../assets/nl/new-rule.png){ loading=lazy width="520" height="660" }
+![Een nieuwe bestemmingsregel](../assets/nl/new-rule.png){ loading=lazy width="520" height="740" }
 <figcaption>Voeg een domein toe, eventueel een omschrijving, en hoelang de regel blijft.</figcaption>
 </figure>
 
@@ -252,7 +252,7 @@ Regels verwijderen, uitzetten of aanzetten kan voor meerdere regels tegelijk:
 2. Kies **Uitzetten**, **Aanzetten** of **Verwijderen**. Controleer bij het verwijderen het aantal in de vraag.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
-![Meerdere regels kiezen](../assets/nl/select-rules.png){ loading=lazy width="770" height="969" }
+![Meerdere regels kiezen](../assets/nl/select-rules.png){ loading=lazy width="770" height="967" }
 <figcaption>De balk boven de lijst toont hoeveel regels je hebt gekozen.</figcaption>
 </figure>
 
@@ -466,7 +466,7 @@ waarmee je account is gebruikt. Systeembeheerders vinden de aanmeldingen van ied
 [aanmeldingen en IP-adressen](logging.md#aanmeldingen-en-ip-adressen).
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Recente aanmeldingen met tijd, adres en browser](../assets/nl/sign-ins.png){ loading=lazy width="850" height="319" }
+![Recente aanmeldingen met tijd, adres en browser](../assets/nl/sign-ins.png){ loading=lazy width="850" height="320" }
 <figcaption>Mislukte pogingen en een eerste aanmelding vanaf een ander adres vallen op.</figcaption>
 </figure>
 
@@ -474,7 +474,7 @@ Systeembeheerders kunnen [een bericht krijgen](beheer.md#meldingen-ontvangen) al
 proxy, het cluster of een certificaat aandacht nodig heeft.
 
 <figure class="docs-figure docs-figure--wide" markdown="span">
-![Meldingen instellen voor e-mail en een webhook](../assets/nl/notifications.png){ loading=lazy width="850" height="1068" }
+![Meldingen instellen voor e-mail en een webhook](../assets/nl/notifications.png){ loading=lazy width="850" height="1199" }
 <figcaption>Kies waar berichten naartoe gaan en waarover, en verstuur daarna een testbericht.</figcaption>
 </figure>
 
