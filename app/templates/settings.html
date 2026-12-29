@@ -86,8 +86,8 @@
         <a href="/">{{ _('Naar overzicht') }}</a>
     </section>
     {% else %}
-    <section class="card settings-panel" aria-labelledby="profile-title">
-        <header><div><h2 id="profile-title">{{ _('Mijn account') }}</h2><p>{{ actor }} · {{ _(role_labels.get(current_role, 'Monitor')) }}</p></div>
+    <section class="card settings-panel" aria-labelledby="profile-title profile-name">
+        <header><div><h2 id="profile-title">{{ _('Mijn account') }}</h2><p id="profile-name">{{ actor }} · {{ _(role_labels.get(current_role, 'Monitor')) }}</p></div>
             {% if company_user or radius_user %}<span class="settings-badge">{{ 'RADIUS' if radius_user else _('Company account') }}</span>{% elif own %}<span class="settings-badge" data-enabled="{{ 'true' if mfa else 'false' }}">{{ _('2FA aan') if mfa else _('2FA uit') }}</span>{% endif %}
         </header>
         {% if company_user or radius_user %}

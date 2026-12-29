@@ -106,6 +106,10 @@ The list now shows a warning at such a rule.
 characters, also with the right password. Two addresses answered with a general error, without saving anything. **Corrected:** each address
 now refuses such input with a reason.
 
+**Accessibility:** axe-core 4.14 checked every page and window against WCAG 2.2 level AA, in both themes, on a large screen and on the size of a phone.
+Grey text in the light theme had a contrast of 3.4 to 4.3 instead of 4.5, and the overview had no main landmark. **Corrected**, and part of the
+automated tests. An automated check does not find everything, and nobody has tested the console with a screen reader yet.
+
 **Notation of the proxy configuration:** 2,609 lines went to the real Tinyproxy 1.11.2 and 1.11.3 and to the check of ProxyPermit. The earlier
 check accepted 223 lines with which Tinyproxy does not start; the new one accepts none. On both servers, six such changes were refused while the
 proxy kept running.

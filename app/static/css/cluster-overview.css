@@ -2,7 +2,7 @@
     --state-ok: var(--success, #1f7a55);
     --state-warn: var(--warning, #9b6818);
     --state-bad: var(--danger, #b3392d);
-    --state-idle: var(--muted, #71818d);
+    --state-idle: var(--muted, #5c6c77);
     margin-top: 22px;
     padding: 18px 22px;
     border: 1px solid var(--line);

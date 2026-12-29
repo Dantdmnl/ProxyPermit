@@ -29,7 +29,7 @@
     <!-- Toast notifications container -->
     <div class="toast-container" id="toastContainer"></div>
 
-    <div class="container" id="workspace">
+    <main class="container" id="workspace">
         <p class="notice" id="rulesAccessNotice" role="status" hidden>{{ _('Deze backup ontvangt gedeeld beleid van node A. Voeg regels toe, wijzig, verwijder of verplaats ze op node A; ook wanneer deze node het VIP bedient.') }}</p>
         <!-- Header -->
         <div class="header">
@@ -214,7 +214,7 @@
                 <p class="help-text" id="activityMessage" role="status">{{ _('Laden...') }}</p>
             </aside>
         </div>
-    </div>
+    </main>
 
     {% from '_expiry.html' import expiry with context %}
     {% from '_hours.html' import hours with context %}
@@ -282,11 +282,11 @@
     </dialog>
 
     <!-- Edit Modal -->
-    <div class="modal" id="editModal">
+    <div class="modal" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle" tabindex="-1">
         <div class="modal-content">
             <div class="modal-header">
-                <h3>{{ _('Entry Bewerken') }}</h3>
-                <button class="modal-close-btn" onclick="closeEditModal()" title="{{ _('Sluiten') }}">×</button>
+                <h3 id="editModalTitle">{{ _('Entry Bewerken') }}</h3>
+                <button class="modal-close-btn" onclick="closeEditModal()" aria-label="{{ _('Sluiten') }}" title="{{ _('Sluiten') }}">×</button>
             </div>
             <div class="form-row" style="display: flex; gap: 16px;">
                 <div class="form-group" style="flex: 1;">
@@ -398,11 +398,11 @@
     <script defer src="{{ url_for('static', filename='js/rule-dialog.js', v=app_version) }}"></script>
 
     <!-- Merge Modal -->
-    <div class="modal" id="mergeModal">
+    <div class="modal" id="mergeModal" role="dialog" aria-modal="true" aria-labelledby="mergeModalTitle" tabindex="-1">
            <div class="modal-content modal-modern" style="max-width: 1200px; width: 96vw; max-height: 85vh; display: flex; flex-direction: column;">
             <div class="modal-header">
-                <h3>{{ _('🔄 Whitelist Merge') }}</h3>
-                <button class="modal-close-btn" onclick="closeMergeModal()" title="{{ _('Sluiten') }}">×</button>
+                <h3 id="mergeModalTitle">{{ _('🔄 Whitelist Merge') }}</h3>
+                <button class="modal-close-btn" onclick="closeMergeModal()" aria-label="{{ _('Sluiten') }}" title="{{ _('Sluiten') }}">×</button>
             </div>
 
             <div class="modal-body" style="overflow-y: auto; flex: 1; padding: 10px 0 20px;">
@@ -451,11 +451,11 @@
     </div>
 
     <!-- Export Modal -->
-    <div class="modal" id="exportModal">
+    <div class="modal" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle" tabindex="-1">
         <div class="modal-content" style="max-width: 500px;">
             <div class="modal-header">
-                <h3>{{ _('Whitelist Exporteren') }}</h3>
-                <button class="modal-close-btn" onclick="closeExportModal()" title="{{ _('Sluiten') }}">×</button>
+                <h3 id="exportModalTitle">{{ _('Whitelist Exporteren') }}</h3>
+                <button class="modal-close-btn" onclick="closeExportModal()" aria-label="{{ _('Sluiten') }}" title="{{ _('Sluiten') }}">×</button>
             </div>
             <div class="form-group">
                 <label for="exportFormat">{{ _('Exportformaat') }}</label>
@@ -473,12 +473,13 @@
     </div>
 
     <script defer src="{{ url_for('static', filename='js/manager-settings.js', v=app_version) }}"></script>
+    <script defer src="{{ url_for('static', filename='js/modal-focus.js', v=app_version) }}"></script>
 
     <!-- Confirm Modal (custom) -->
-    <div class="modal" id="confirmModal">
+    <div class="modal" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" tabindex="-1">
         <div class="modal-content" style="max-width:480px;">
             <div class="modal-header">
-                <h3>{{ _('Bevestiging') }}</h3>
+                <h3 id="confirmModalTitle">{{ _('Bevestiging') }}</h3>
             </div>
             <div style="padding-top:6px;">
                 <div id="confirmMessage" style="font-size:14px; color:var(--muted, #374151); margin-bottom:12px;"></div>
