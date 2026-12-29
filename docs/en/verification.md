@@ -98,6 +98,14 @@ that Tinyproxy reads differently:
 | `^intern portal$` | It used only `^intern`, and so matched every name that starts with it | Refused, with the reason |
 | A rule and description of more than 510 bytes | It read the end of the line as another rule | Refused, with the reason |
 
+**From 1.4.4 with such a rule** in the list, on Debian 13. In 1.4.4, `^intern portal$` also opened `internet.example`. The upgrade took
+125 seconds and left every rule as it was. Afterwards other rules could be added, and removing this one closed `internet.example` again.
+The list now shows a warning at such a rule.
+
+**Wrong input on every address of the console**, on Debian 13 and Ubuntu 26.04: thousands of requests with a wrong type, very long text or damaged
+characters, also with the right password. Two addresses answered with a general error, without saving anything. **Corrected:** each address
+now refuses such input with a reason.
+
 **Notation of the proxy configuration:** 2,609 lines went to the real Tinyproxy 1.11.2 and 1.11.3 and to the check of ProxyPermit. The earlier
 check accepted 223 lines with which Tinyproxy does not start; the new one accepts none. On both servers, six such changes were refused while the
 proxy kept running.

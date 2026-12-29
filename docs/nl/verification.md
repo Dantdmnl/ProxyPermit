@@ -99,6 +99,14 @@ regels accepteerde die Tinyproxy anders leest:
 | `^intern portal$` | Hij gebruikte alleen `^intern`, en paste dus op elke naam die zo begint | Geweigerd, met de reden |
 | Een regel met beschrijving van meer dan 510 bytes | Hij las het einde van de regel als een andere regel | Geweigerd, met de reden |
 
+**Van 1.4.4 met zo'n regel** in de lijst, op Debian 13. In 1.4.4 opende `^intern portal$` ook `internet.example`. De upgrade duurde
+125 seconden en liet elke regel zoals hij was. Daarna konden er andere regels bij, en na het verwijderen van deze regel was `internet.example`
+weer dicht. De lijst toont nu een waarschuwing bij zo'n regel.
+
+**Verkeerde invoer op elk adres van de console**, op Debian 13 en Ubuntu 26.04: duizenden verzoeken met een verkeerd type, heel lange tekst of
+beschadigde tekens, ook met het juiste wachtwoord. Twee adressen gaven een algemene fout, zonder iets op te slaan. **Verbeterd:** elk adres
+weigert zulke invoer nu met een reden.
+
 **Schrijfwijze van de proxyconfiguratie:** 2.609 regels gingen naar de echte Tinyproxy 1.11.2 en 1.11.3 en naar de controle van ProxyPermit. De
 eerdere controle accepteerde 223 regels waarmee Tinyproxy niet start; de nieuwe geen enkele. Op beide servers werden zes van zulke wijzigingen
 geweigerd terwijl de proxy bleef draaien.
