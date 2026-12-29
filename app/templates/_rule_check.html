@@ -11,11 +11,12 @@
                 <input type="text" id="ruleCheckAddress" name="address" maxlength="2048" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="www.example.com" required>
                 <button type="submit" class="button button-primary">{{ _('Check') }}</button>
             </div>
-            <div id="ruleCheckResult" role="status">
+            <div id="ruleCheckResult">
                 <p class="rule-check-outcome" id="ruleCheckOutcome"></p>
                 <p id="ruleCheckReason"></p>
                 <ul id="ruleCheckRules" class="rule-check-rules"></ul>
             </div>
+            <p class="sr-only" id="ruleCheckSpoken" role="status"></p>
             {% if permissions.proxy %}<button type="button" class="button button-secondary" id="ruleCheckAdd" hidden>{{ _('New rule for this address') }}</button>{% endif %}
         </div>
     </form>

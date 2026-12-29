@@ -730,6 +730,79 @@ async function checkAccessibility(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+// What a screen reader says: every result once, and with the name of what it is about.
+async function checkSpoken(page, base) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [language, words] of [['en', { short: /at least one dot/, valid: 'Rule is valid.', empty: 'Domain name cannot be empty', saved: /Added\s+Rule saved/, close: 'Close', edit: 'Edit: ', blocked: /^spoken\.example is / }],
+        ['nl', { short: /minimaal één punt/, valid: 'Regel is geldig.', empty: 'Domeinnaam mag niet leeg zijn', saved: /Toegevoegd\s+Regel opgeslagen/, close: 'Sluiten', edit: 'Bewerk: ', blocked: /^spoken\.example wordt / }]]) {
+        await page.goto(`${base}/?lang=${language}`);
+        await page.locator('.rule-card').first().waitFor();
+        await page.evaluate(() => {
+            window.said = [];
+            for (const region of document.querySelectorAll('[role=status], [role=alert], [aria-live]')) {
+                new MutationObserver(() => { const text = region.textContent.trim().replace(/\s+/g, ' '); if (text) window.said.push(`${region.id}: ${text}`); }).observe(region, { childList: true, characterData: true, subtree: true });
+            }
+        });
+        const said = id => page.evaluate(name => window.said.filter(item => item.startsWith(name + ': ')).map(item => item.slice(name.length + 2)), id);
+        const heard = async (id, count) => { await page.waitForFunction(([name, wanted]) => window.said.filter(item => item.startsWith(name + ': ')).length >= wanted, [id, count]); await wait(300); return said(id); };
+
+        await page.locator('#openRuleDialog').click();
+        const input = page.locator('#domainInput'), help = () => input.getAttribute('aria-describedby');
+        await input.press('Enter');
+        assert.deepEqual(await heard('ruleSpoken', 1), [words.empty]);
+        await input.pressSequentially('spoken', { delay: 60 });
+        let list = await heard('ruleSpoken', 2);
+        assert.equal(list.length, 2, 'The error is read once, after typing');
+        assert.match(list[1], words.short);
+        assert.equal(await help(), 'domainHelp', 'The help is not repeated while typing');
+        await input.press('Enter');
+        assert.equal((await heard('ruleSpoken', 3))[2], list[1], 'Enter says why nothing happens');
+        await page.locator('#descriptionInput').focus();
+        assert.equal(await help(), 'domainHelp regexPreview', 'Someone who comes back hears the error');
+        await input.focus();
+        await input.press('End');
+        await input.pressSequentially('.example', { delay: 60 });
+        list = await heard('ruleSpoken', 4);
+        assert.equal(list.length, 4);
+        assert.equal(list[3], words.valid);
+        await input.press('Enter');
+
+        // The message is read, and the keyboard can close it.
+        const toast = page.locator('.toast').first();
+        await toast.waitFor();
+        assert.equal(await page.locator('#toastContainer').getAttribute('aria-live'), 'polite');
+        assert.match((await said('toastContainer'))[0], words.saved);
+        await page.locator('#openRuleDialog').focus();
+        await toast.getByRole('button', { name: words.close }).focus();
+        if (language === 'en') {
+            await wait(5600);
+            assert.equal(await toast.isVisible(), true, 'A message stays while the keyboard is in it');
+        }
+        await page.keyboard.press('Enter');
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'openRuleDialog', 'Closing gives the focus back');
+        await page.waitForFunction(() => !document.querySelector('.toast'));
+
+        const card = page.locator('.rule-card').filter({ hasText: 'spoken.example' });
+        await card.getByRole('button', { name: words.edit + 'spoken.example', exact: true }).waitFor();
+        const names = await page.locator('.entry-actions button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+        assert.equal(names.every(name => /: ./.test(name)), true);
+
+        await page.locator('#openRuleCheck').click();
+        await page.locator('#ruleCheckAddress').fill('spoken.example');
+        await page.keyboard.press('Enter');
+        list = await heard('ruleCheckSpoken', 1);
+        assert.equal(list.length, 1, 'The result is read once');
+        assert.match(list[0], words.blocked);
+        await page.keyboard.press('Escape');
+
+        const { entries, revision } = await (await page.request.get(base + '/api/entries')).json();
+        const own = entries.filter(entry => entry.domain_hint === 'spoken.example').map(entry => entry.id);
+        assert.equal(own.length, 1);
+        assert.equal(await page.evaluate(async body => (await fetchWithTimeout('/api/entries/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).ok, { entry_ids: own, revision }), true);
+    }
+    await page.goto(base + '/?lang=en');
+}
+
 // What is in the draft in plain words, and how to change or remove it without the text of the file.
 async function checkOverview(page, base) {
     const endpoint = '**/api/proxy/config', lines = ['Port 3128', '# ProxyPermit anti-lockout BEGIN', 'Allow 192.0.2.10', '# ProxyPermit anti-lockout END', '# Offices', 'Allow 10.0.0.0/8', 'Deny 10.9.0.0/16',
@@ -2618,7 +2691,7 @@ async function main() {
         await home.click();
         await page.locator('#workspace').waitFor();
         // PP_BROWSER_PART runs a part, so that several can run at the same time:
-        // accessibility, console, workspace, or workspace-1, workspace-2 and workspace-3 for a third of the workspace each.
+        // accessibility, spoken, console, workspace, or workspace-1, workspace-2 and workspace-3 for a third of the workspace each.
         const part = process.env.PP_BROWSER_PART || 'all';
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings, checkSettingsGroups],
@@ -2626,8 +2699,9 @@ async function main() {
             [checkLogFile, checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkDeviceSetup, checkScriptAccess, checkNodeBackup, checkHouseStyle],
         ];
         if (part === 'accessibility' || part === 'all') await checkAccessibility(page, base);
-        if (part === 'accessibility') {
-            console.log('Playwright accessibility checks passed.');
+        if (part === 'spoken' || part === 'all') await checkSpoken(page, base);
+        if (part === 'accessibility' || part === 'spoken') {
+            console.log(`Playwright ${part} checks passed.`);
             return;
         }
         if (part !== 'console') {

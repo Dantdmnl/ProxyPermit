@@ -1288,9 +1288,7 @@ async function applyMerge() {
         refreshStatus();
         // offer undo (restore) action after successful merge
         if (window.lastMergeBackup) {
-            showUndoToast('success', I18n.t('Merge opgeslagen'), I18n.t('Whitelist is bijgewerkt'), 'Ongedaan maken', async () => {
-                await restoreLastMergeBackup();
-            });
+            showToast('success', I18n.t('Merge opgeslagen'), I18n.t('Whitelist is bijgewerkt'), { label: 'Ongedaan maken', run: restoreLastMergeBackup });
         }
         setTimeout(checkSyncConflicts, 600);
     } catch (error) {
@@ -2245,39 +2243,49 @@ function showAlert(type, message) {
     }, 5000);
 }
 
-// Show toast notification (modern alternative to showAlert)
-function showToast(type, title, message) {
-    title = I18n.t(title);
-    message = I18n.t(message);
-    const icons = {
-        'success': '✓',
-        'error': '✗',
-        'warning': '⚠',
-        'info': 'ℹ'
-    };
-
+// Show a message for a moment. Screen readers read it, because #toastContainer is a live region.
+function showToast(type, title, message, action = null) {
+    const icons = { success: '✓', error: '✗', warning: '⚠', info: 'ℹ' };
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
     toast.innerHTML = I18n.html`
-        <span class="toast-icon">${icons[type] || 'ℹ'}</span>
+        <span class="toast-icon" aria-hidden="true">${icons[type] || icons.info}</span>
         <div class="toast-content">
-            <div class="toast-title">${escapeHtml(title)}</div>
-            ${message ? I18n.html`<div class="toast-message">${escapeHtml(message)}</div>` : ''}
+            <div class="toast-title">${escapeHtml(I18n.t(title))}</div>
+            ${message ? I18n.html`<div class="toast-message">${escapeHtml(I18n.t(message))}</div>` : ''}
         </div>
-        <span class="toast-close" onclick="this.parentElement.remove()">×</span>
+        ${action ? I18n.html`<button type="button" class="button button-secondary toast-action">${escapeHtml(I18n.t(action.label))}</button>` : ''}
+        <button type="button" class="toast-close" aria-label="${escapeHtml(I18n.t('Sluiten'))}"><span aria-hidden="true">×</span></button>
     `;
-
-    const container = document.getElementById('toastContainer');
-    container.appendChild(toast);
-
-    // Trigger animation
+    let timer = null, from = null;
+    function close() {
+        clearTimeout(timer);
+        const inside = toast.contains(document.activeElement);
+        toast.remove();
+        if (inside && from?.isConnected) from.focus({ preventScroll: true });
+    }
+    // Someone who is reading it or going to a button in it gets the full time again afterwards.
+    const hold = () => clearTimeout(timer);
+    function release() {
+        clearTimeout(timer);
+        if (toast.matches(':hover') || toast.contains(document.activeElement)) return;
+        timer = setTimeout(() => {
+            toast.classList.remove('show');
+            timer = setTimeout(close, 300);
+        }, action || type === 'error' ? 10000 : 5000);
+    }
+    toast.addEventListener('pointerenter', hold);
+    toast.addEventListener('pointerleave', release);
+    toast.addEventListener('focusin', event => {
+        if (!toast.contains(event.relatedTarget)) from = event.relatedTarget;
+        hold();
+    });
+    toast.addEventListener('focusout', () => setTimeout(release));
+    toast.querySelector('.toast-close').addEventListener('click', close);
+    toast.querySelector('.toast-action')?.addEventListener('click', () => { action.run(); close(); });
+    document.getElementById('toastContainer').appendChild(toast);
     setTimeout(() => toast.classList.add('show'), 10);
-
-    // Auto remove after 5 seconds
-    setTimeout(() => {
-        toast.classList.remove('show');
-        setTimeout(() => toast.remove(), 300);
-    }, 5000);
+    release();
 }
 
 // Restore previous merge backup
@@ -2304,31 +2312,6 @@ async function restoreLastMergeBackup() {
     } catch (e) {
         showToast('error', I18n.t('Herstel fout'), e.message || String(e));
     }
-}
-
-// Show toast with undo action
-function showUndoToast(type, title, message, actionLabel, actionCb) {
-    const container = document.getElementById('toastContainer');
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-    toast.innerHTML = I18n.html`
-        <span class="toast-icon">✓</span>
-        <div class="toast-content">
-            <div class="toast-title">${escapeHtml(title)}</div>
-            ${message ? I18n.html`<div class="toast-message">${escapeHtml(message)}</div>` : ''}
-        </div>
-        <div style="display:flex; gap:8px; align-items:center; margin-left:8px;">
-            <button class="button button-secondary" style="padding:6px 10px;" id="undoAction">${escapeHtml(actionLabel)}</button>
-            <span class="toast-close">×</span>
-        </div>
-    `;
-    container.appendChild(toast);
-    // wire up
-    toast.querySelector('.toast-close').addEventListener('click', () => toast.remove());
-    const actionBtn = toast.querySelector('#undoAction');
-    if (actionBtn) actionBtn.addEventListener('click', () => { actionCb(); toast.remove(); });
-    setTimeout(() => toast.classList.add('show'), 10);
-    setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 10000);
 }
 
 // Escape HTML

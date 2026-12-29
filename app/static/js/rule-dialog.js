@@ -18,6 +18,7 @@
     };
     const expiry = RuleExpiry.field('ruleExpiry', () => updateControls());
     const hours = RuleHours.field('ruleHours', () => updateControls());
+    const say = spokenBy(document.getElementById('ruleSpoken'));
     let sequence = 0, timer, saving = false, valid = false;
 
     function feedback(state, message, pattern) {
@@ -28,6 +29,12 @@
             code.textContent = pattern;
             preview.append(code);
         }
+    }
+
+    // The field names its error only for someone who comes back to it. While typing, a screen reader would repeat it after every letter.
+    function describe(input, error) {
+        const help = input.getAttribute('aria-describedby').split(' ')[0];
+        input.setAttribute('aria-describedby', error ? `${help} ${preview.id}` : help);
     }
 
     function updateControls() {
@@ -58,6 +65,8 @@
         valid = false;
         retry.hidden = true;
         input.removeAttribute('aria-invalid');
+        describe(input, false);
+        say();
         saveError.textContent = '';
         updateControls();
         if (!content) {
@@ -72,13 +81,17 @@
                 valid = result.valid && result.entry_type === kind;
                 if (valid) {
                     feedback('valid', I18n.t(result.generated_regex ? 'Geldig. Patroon bij opslaan' : 'Regel is geldig.'), result.generated_regex);
+                    say(I18n.t('Regel is geldig.'), 900);
                 } else {
                     input.setAttribute('aria-invalid', 'true');
                     feedback('error', result.error || I18n.t('De invoer past niet bij het gekozen regeltype.'));
+                    say(preview.textContent, 900);
+                    if (document.activeElement !== input) describe(input, true);
                 }
             } catch (error) {
                 if (version !== sequence) return;
                 feedback('error', error.message);
+                say(error.message, 900);
                 retry.hidden = false;
             }
             updateControls();
@@ -128,7 +141,20 @@
         inputFor[type.value].focus();
         scheduleValidation();
     });
-    Object.values(inputFor).forEach(input => input.addEventListener('input', scheduleValidation));
+    Object.entries(inputFor).forEach(([kind, input]) => {
+        input.addEventListener('input', scheduleValidation);
+        input.addEventListener('blur', () => describe(input, input.hasAttribute('aria-invalid')));
+        // The browser ignores Enter while the button is off; say what is wrong instead.
+        input.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || event.isComposing || !submit.disabled || saving) return;
+            event.preventDefault();
+            if (!input.value.trim()) {
+                input.setAttribute('aria-invalid', 'true');
+                feedback('error', I18n.t({ domain: 'Domeinnaam mag niet leeg zijn', regex: 'Pattern mag niet leeg zijn', comment: 'Comment mag niet leeg zijn' }[kind]));
+            }
+            if (preview.dataset.state === 'error') say(preview.textContent);
+        });
+    });
 
     form.addEventListener('submit', async event => {
         event.preventDefault();
