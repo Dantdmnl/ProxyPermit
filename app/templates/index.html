@@ -26,8 +26,8 @@
 </head>
 <body data-role="{{ current_role }}">
 {% include "_shell.html" %}
-    <!-- Toast notifications container -->
-    <div class="toast-container" id="toastContainer"></div>
+    <!-- Messages such as "Saved". Screen readers read what appears here. -->
+    <div class="toast-container" id="toastContainer" aria-live="polite" aria-relevant="additions"></div>
 
     <main class="container" id="workspace">
         <p class="notice" id="rulesAccessNotice" role="status" hidden>{{ _('Deze backup ontvangt gedeeld beleid van node A. Voeg regels toe, wijzig, verwijder of verplaats ze op node A; ook wanneer deze node het VIP bedient.') }}</p>
@@ -240,7 +240,7 @@
                     <div class="form-group" id="domainGroup">
                         <label for="domainInput">{{ _('Domeinnaam') }}</label>
                         <input type="text" id="domainInput" placeholder="example.com" autocomplete="off"
-                               spellcheck="false" aria-describedby="domainHelp regexPreview" autofocus>
+                               spellcheck="false" aria-describedby="domainHelp" autofocus>
                         <p class="help-text" id="domainHelp">
                             <code>example.com</code> {{ _('voor één domein') }} ·
                             <code>*.example.com</code> {{ _('voor het domein en zijn subdomeinen') }}
@@ -249,15 +249,16 @@
                     <div class="form-group" id="regexGroup" hidden>
                         <label for="regexInput">{{ _('Reguliere expressie') }}</label>
                         <input type="text" id="regexInput" placeholder="^example[.]com$" spellcheck="false"
-                               autocomplete="off" aria-describedby="regexHelp regexPreview">
+                               autocomplete="off" aria-describedby="regexHelp">
                         <p class="help-text" id="regexHelp">{{ _('Gebruik een POSIX ERE-patroon voor geavanceerde regels.') }}</p>
                     </div>
                     <div class="form-group" id="commentGroup" hidden>
                         <label for="commentInput">{{ _('Commentaar') }}</label>
-                        <input type="text" id="commentInput" maxlength="200" autocomplete="off" aria-describedby="commentHelp regexPreview">
+                        <input type="text" id="commentInput" maxlength="200" autocomplete="off" aria-describedby="commentHelp">
                         <p class="help-text" id="commentHelp">{{ _('Een opmerking groepeert regels en verandert het proxybeleid niet.') }}</p>
                     </div>
-                    <div id="regexPreview" class="rule-validation" role="status" aria-atomic="true"></div>
+                    <div id="regexPreview" class="rule-validation"></div>
+                    <p class="sr-only" id="ruleSpoken" role="status"></p>
                     <button type="button" class="button button-secondary rule-retry" id="retryRuleValidation" hidden>{{ _('Opnieuw controleren') }}</button>
                     <div class="form-group" id="descriptionGroup">
                         <label for="descriptionInput">{{ _('Beschrijving (optioneel)') }}</label>
@@ -390,6 +391,7 @@
     <script defer src="{{ url_for('static', filename='js/activity.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-difference.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/history.js', v=app_version) }}"></script>
+    <script defer src="{{ url_for('static', filename='js/spoken.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-check.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/blocked.js', v=app_version) }}"></script>
     <script defer src="{{ url_for('static', filename='js/rule-selection.js', v=app_version) }}"></script>

@@ -12,10 +12,12 @@
     const reason = find('ruleCheckReason');
     const rules = find('ruleCheckRules');
     const add = find('ruleCheckAdd');
+    const say = spokenBy(find('ruleCheckSpoken'));
     let request = 0;
     let host = '';
 
     function clear() {
+        say();
         request += 1; // An answer that is still on its way belongs to the previous address.
         outcome.textContent = reason.textContent = '';
         delete outcome.dataset.state;
@@ -62,11 +64,13 @@
             reason.textContent = '';
             if (!response.ok || !data) throw new Error(data?.error || 'The address could not be checked. Review the system log.');
             show(data);
+            say([outcome, reason, ...rules.children].map(part => part.textContent.trim()).filter(Boolean).join(' '));
         } catch (error) {
             if (current !== request) return;
             outcome.dataset.state = 'error';
             outcome.textContent = t(error.message);
             reason.textContent = '';
+            say(outcome.textContent);
         }
     });
     address.addEventListener('input', clear);

@@ -32,14 +32,16 @@
         const idle = entry.state && entry.state !== 'on';
         const state = idle ? `<span class="entry-type idle">${escape(t(entry.state === 'off' ? 'Uit' : 'Outside its hours'))}</span>` : '';
         const hours = entry.hours ? `<p class="rule-until">${escape(window.RuleHours.text(entry.hours))}</p>` : '';
-        const power = entry.state ? `<button type="button" class="button button-secondary" ${readOnly ? 'aria-disabled="true"' : ''} onclick="switchRules([${id}], ${entry.state === 'off'})"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg><span>${escape(t(entry.state === 'off' ? 'Switch on' : 'Switch off'))}</span></button>` : '';
-        const edit = type !== 'empty' ? `<button type="button" class="button button-secondary" ${readOnly ? 'aria-disabled="true"' : ''} onclick="editEntry(${id})"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg><span>${escape(t('Bewerk'))}</span></button>` : '';
+        // Every rule has the same buttons, so their names say which rule they are for.
+        const named = text => escape(`${t(text)}: ${primary || t('Lege regel')}`);
+        const power = entry.state ? `<button type="button" class="button button-secondary" ${readOnly ? 'aria-disabled="true"' : ''} aria-label="${named(entry.state === 'off' ? 'Switch on' : 'Switch off')}" onclick="switchRules([${id}], ${entry.state === 'off'})"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg><span>${escape(t(entry.state === 'off' ? 'Switch on' : 'Switch off'))}</span></button>` : '';
+        const edit = type !== 'empty' ? `<button type="button" class="button button-secondary" ${readOnly ? 'aria-disabled="true"' : ''} aria-label="${named('Bewerk')}" onclick="editEntry(${id})"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg><span>${escape(t('Bewerk'))}</span></button>` : '';
         return `<article class="entry-item rule-card ${type}${entry.state === 'off' ? ' off' : ''}" draggable="${!readOnly}" data-entry-id="${id}">
             <span class="entry-drag-handle" role="button" tabindex="0" ${readOnly ? 'aria-disabled="true"' : ''} aria-keyshortcuts="ArrowUp ArrowDown Home End"
                 title="${escape(t('Drag to move, or use the arrow keys'))}" aria-label="${escape(window.I18n.msg`Move ${primary || t('Lege regel')}`)}">⠿</span>
             <div class="rule-body"><div class="rule-heading"><span class="entry-type ${type}">${escape(t(labels[type]))}</span>${state}<span class="rule-title">${escape(primary || t('Lege regel'))}</span></div>
             ${entry.description ? `<p class="rule-description">${escape(entry.description)}</p>` : ''}${hours}${until}${warning}${part}${pattern}</div>
-            <div class="entry-actions" aria-label="${escape(t('Regelacties'))}">${power}${edit}<button type="button" class="button button-danger" ${readOnly ? 'aria-disabled="true"' : ''} onclick="deleteEntry(${id})"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg><span>${escape(t('Verwijder'))}</span></button></div>
+            <div class="entry-actions">${power}${edit}<button type="button" class="button button-danger" ${readOnly ? 'aria-disabled="true"' : ''} aria-label="${named('Verwijder')}" onclick="deleteEntry(${id})"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg><span>${escape(t('Verwijder'))}</span></button></div>
         </article>`;
     }
     window.RuleView = Object.freeze({ render, domainFromPattern, kind });
