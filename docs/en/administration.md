@@ -72,6 +72,16 @@ opens says nothing about the proxy, so do not skip this step.
 
 With two servers, publish on A. B receives and activates the change by itself.
 
+**Current settings** on that page lists everything in your draft in plain words, such as the client networks with
+access, the open ports and the route through another proxy:
+
+- **Remove** takes a network, port or route out of the draft, and **Change** opens a single setting in the form.
+- **Move up** appears where the order matters. For clients, the first network that matches counts. For routes, the last one.
+- Passwords are never shown. The rules that keep management reachable are fixed.
+
+You can still edit the complete file under **Native configuration**. Before publishing, ProxyPermit checks
+whether Tinyproxy can read it, including quotes and comments.
+
 ## Optional filter reload
 
 A reload applies filter changes without closing existing connections. It is

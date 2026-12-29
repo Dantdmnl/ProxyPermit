@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v=app_version) }}">
     <script src="{{ url_for('static', filename='js/dialog-dismiss.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/dialog-drag.js', v=app_version) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/proxy-overview.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/proxy.js', v=app_version) }}" defer></script>
     <script src="{{ url_for('static', filename='js/version.js', v=app_version) }}"></script>
     <script id="locale-data" type="application/json">{{ {'locale': locale, 'messages': locale_catalog} | tojson }}</script>
@@ -55,6 +56,7 @@
     </section>
     <nav class="section-links" aria-label="{{ _('Op deze pagina') }}">
         <a href="#draft-panel">{{ _('Jouw concept') }}</a>
+        <a href="#draft-settings">{{ _('Current settings') }}</a>
         <a href="#settings">{{ _('Instellingen') }}</a>
         <a href="#filter-panel">{{ _('Filterbestand') }}</a>
         <a href="#native-config" id="native-link">{{ _('Native configuratie') }}</a>
@@ -81,6 +83,12 @@
             <footer class="workspace-dialog-footer actions"><button type="button" id="filter-policy-cancel" class="secondary">{{ _('Annuleren') }}</button><button value="apply" type="submit">{{ _('Toepassen op concept') }}</button></footer>
         </form>
     </dialog>
+    <section class="card" id="draft-settings" aria-labelledby="draft-settings-title">
+        <h2 id="draft-settings-title">{{ _('Current settings') }}</h2>
+        <p>{{ _('What is in your draft. Passwords are never shown. A change is active after you publish it.') }}</p>
+        <div id="draft-settings-list"></div>
+        <p class="notice" id="draft-settings-status" role="status"></p>
+    </section>
     <div class="settings-layout" id="settings">
     <section class="card task-list" aria-labelledby="quick-title">
         <h2 id="quick-title">{{ _('Wat wil je aanpassen?') }}</h2>

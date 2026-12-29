@@ -642,6 +642,88 @@ async function checkRecording(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+// What is in the draft in plain words, and how to change or remove it without the text of the file.
+async function checkOverview(page, base) {
+    const endpoint = '**/api/proxy/config', lines = ['Port 3128', '# ProxyPermit anti-lockout BEGIN', 'Allow 192.0.2.10', '# ProxyPermit anti-lockout END', '# Offices', 'Allow 10.0.0.0/8', 'Deny 10.9.0.0/16',
+        'BasicAuth anna geheim-1', 'ConnectPort 443', 'ConnectPort 8443', 'FilterDefaultDeny Yes', 'LogLevel Notice', 'Upstream http bob:geheim-2@proxy.example:8080', 'Upstream none ".intern.example"', 'StatHost "stats"', 'Syslog On', ''];
+    let more = {}, sent = 0;
+    await page.route(endpoint, async route => {
+        if (route.request().method() !== 'GET') { sent += 1; return route.abort(); }
+        const response = await route.fetch(), json = await response.json();
+        return route.fulfill({ response, json: { ...json, content: lines.join('\n'), activeContent: lines.join('\n'), staged: false, canActivate: true, ...(typeof more === 'function' ? more(json) : more) } });
+    });
+    const area = page.locator('#draft-settings'), status = page.locator('#draft-settings-status'), draft = async () => (await page.locator('#config').inputValue()).split('\n');
+    const row = text => area.locator('li').filter({ has: page.locator('code', { hasText: new RegExp('^' + text.replace(/[.]/g, '\\.') + '$') }) });
+    const open = async language => {
+        await page.goto('about:blank');
+        await page.goto(`${base}/proxy?lang=${language}`);
+        await page.waitForFunction(() => document.querySelector('#draft-settings-list li') && !document.querySelector('#validate').disabled);
+    };
+    for (const [language, words] of [['en', { remove: 'Remove: ', up: 'Move up: ', change: 'Change: ', fixed: /management keeps access/, every: /every port/, all: 'Everything through proxy.example:8080', none: '.intern.example: directly, without another proxy', mode: 'Filter mode', admin: /system administrator/ }],
+        ['nl', { remove: 'Verwijderen: ', up: 'Omhoog: ', change: 'Wijzigen: ', fixed: /beheer toegang houdt/, every: /elke poort/, all: 'Alles via proxy.example:8080', none: '.intern.example: rechtstreeks, zonder andere proxy', mode: 'Filtermodus', admin: /systeembeheerder/ }]]) {
+        more = {};
+        await open(language);
+        assert.doesNotMatch(await area.innerText(), /geheim/);
+        assert.doesNotMatch(await area.innerHTML(), /geheim/);
+        assert.deepEqual(await area.locator('details[data-section=Access] code').allTextContents(), ['192.0.2.10', '10.0.0.0/8', '10.9.0.0/16', 'anna', '443', '8443']);
+        // The rule that keeps management reachable cannot be touched here.
+        assert.match(await row('192.0.2.10').textContent(), words.fixed);
+        assert.equal(await row('192.0.2.10').locator('button').count(), 0);
+        for (const [theme, width] of [['light', 1440], ['dark', 390], ['light', 320]]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            await area.locator('details:not([open]) summary').evaluateAll(items => items.forEach(item => item.click()));
+            assert.deepEqual(await area.evaluate(section => {
+                const { left, right } = section.getBoundingClientRect();
+                return [...section.querySelectorAll('button, code, span, small')].filter(item => item.getBoundingClientRect().left < left || item.getBoundingClientRect().right > right).map(item => item.textContent);
+            }), [], `current settings at ${width}`);
+            // A value gets a readable width, also next to two buttons on a phone.
+            assert.deepEqual(await area.locator('code').evaluateAll(items => items.filter(item => item.offsetWidth < 90 && item.offsetHeight > 24).map(item => item.textContent)), [], `values at ${width}`);
+            if (process.env.PP_OV_SHOTS) await area.screenshot({ path: `${process.env.PP_OV_SHOTS}/${language}-${theme}-${width}.png` });
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        assert.equal(await row(words.all).count(), 1);
+        // For clients the first match counts, and for routes the last one: the order can be changed.
+        await row('10.9.0.0/16').getByRole('button', { name: words.up + '10.9.0.0/16' }).focus();
+        await page.keyboard.press('Enter');
+        assert.deepEqual((await draft()).filter(line => /^(Allow|Deny)/.test(line)), ['Allow 192.0.2.10', 'Deny 10.9.0.0/16', 'Allow 10.0.0.0/8']);
+        assert.equal(await row('10.9.0.0/16').getByRole('button', { name: words.up }).count(), 0);
+        await row(words.none).getByRole('button', { name: words.up }).click();
+        assert.match((await draft()).filter(line => /^Upstream/.test(line))[0], /none/);
+        // Removing keeps the keyboard in the same part of the list, and warns when that opens something.
+        await row('443').getByRole('button').click();
+        assert.match(await status.textContent(), /443/);
+        assert.equal(await page.evaluate(() => document.activeElement.closest('details')?.dataset.section), 'Access');
+        await row('8443').getByRole('button').click();
+        assert.match(await status.textContent(), words.every);
+        assert.equal((await draft()).some(line => /^ConnectPort/.test(line)), false);
+        await row('anna').getByRole('button').click();
+        assert.doesNotMatch(await page.locator('body').innerText(), /geheim-1/);
+        // A single setting opens in the form with its value.
+        await area.getByRole('button', { name: words.change + words.mode, exact: true }).click();
+        assert.deepEqual([await page.locator('#directive').inputValue(), await page.locator('#choice').inputValue()], ['FilterDefaultDeny', 'Yes']);
+        await area.locator('details[data-section=Network] button').first().click();
+        assert.deepEqual([await page.locator('#directive').inputValue(), await page.locator('#value').inputValue()], ['Port', '3128']);
+        await page.locator('#value').fill('8080');
+        await page.locator('#insert').click();
+        assert.equal(await row('8080').count(), 1);
+        // The overview follows the text of the file.
+        await page.locator('#config').evaluate(input => { input.value += 'ConnectPort 9443\n'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+        assert.equal(await row('9443').count(), 1);
+        assert.equal((await draft())[4], '# Offices');
+        page.once('dialog', dialog => dialog.accept());
+        // Without the right to change it, it is a list only. Settings of the system name who manages them.
+        more = json => ({ canEdit: false, canActivate: false, schema: json.schema.filter(spec => spec.section !== 'System') });
+        await open(language);
+        assert.equal(await area.locator('button').count(), 0);
+        await area.locator('details[data-section=System] summary').click();
+        assert.match(await area.locator('details[data-section=System]').innerText(), words.admin);
+    }
+    assert.equal(sent, 0, 'The overview changes the draft only');
+    await page.unroute(endpoint);
+    await page.goto(base + '/?lang=en');
+}
+
 // Refused destinations: from the list to a rule or an explanation, and back to the list.
 async function checkBlocked(page, base, filterPath) {
     const original = readFileSync(filterPath, 'utf8'), last = Math.floor(Date.now() / 1000) - 60, periods = [];
@@ -2457,6 +2539,7 @@ async function main() {
         await checkBackupAndStatus(page, base);
         await checkModeAndCapture(page, base, filter);
         await checkRecording(page, base);
+        await checkOverview(page, base);
         await checkStaleRuleActions(page, base);
         await checkBrand();
         const remove = page.locator('.entry-item .button-danger').first();
