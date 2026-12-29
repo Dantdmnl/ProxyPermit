@@ -18,6 +18,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Fixed:**
 
+- Give the virtual IP back to the last remaining node after 1 minute instead of 10. When node A was off and the server of node B stalled for a moment, clients had no proxy for 10 minutes although B worked again. On an existing protected cluster, run the command under [Failure timeout](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/protected-ha.md#failure-timeout-and-automatic-updates) once, after both nodes have this version.
 - Recognize a rule that is already in the list when an earlier version wrote it in another notation. It could be added twice.
 - Keep the description of a rule on one line. A description with a line break, sent directly to the API of the console by a signed-in user, became an extra rule that nobody had checked.
 - Keep the console working during an update on a busy server. Every page could give a general error when the system took longer than three seconds to report the state of the update.

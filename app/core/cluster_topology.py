@@ -128,7 +128,9 @@ def initial_configuration(cib, plan, fence_host, pve_node, targets=None):
     ET.SubElement(operations, 'op', id='proxypermit-fence-monitor', name='monitor', interval='30s', timeout='10s')
     vip = ET.SubElement(resources, 'primitive', {'id': 'proxypermit-vip', 'class': 'ocf', 'provider': 'proxypermit', 'type': 'vip'})
     metadata = ET.SubElement(vip, 'meta_attributes', id='proxypermit-vip-options')
-    for key, value in {'requires': 'fencing', 'migration-threshold': '1', 'failure-timeout': '10min',
+    # One failure excludes a node, also the only one that is left. The VIP stays where it works,
+    # so a short exclusion does not make it go back and forth.
+    for key, value in {'requires': 'fencing', 'migration-threshold': '1', 'failure-timeout': '1min',
                        'resource-stickiness': '1000', 'target-role': 'Stopped'}.items():
         ET.SubElement(metadata, 'nvpair', id='proxypermit-vip-' + key, name=key, value=value)
     operations = ET.SubElement(vip, 'operations')

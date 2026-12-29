@@ -306,14 +306,16 @@ class ClusterTopologyTests(unittest.TestCase):
         pairs = {p.get('name'):p.get('value') for p in cib.iter('nvpair')}
         self.assertEqual(pairs['target-role'], 'Stopped')
         self.assertEqual(pairs['requires'], 'fencing')
-        self.assertEqual(pairs['failure-timeout'], '10min')
+        self.assertEqual(pairs['failure-timeout'], '1min')
         self.assertEqual(pairs['no-quorum-policy'], 'stop')
         self.assertEqual(pairs['stonith-action'], 'off')
         self.assertEqual(pairs['pcmk_host_map'], 'node-a:101;node-b:102')
         self.assertFalse(any('password' in key or 'token' in key for key in pairs))
-        # A cluster set up before the failure timeout keeps matching; another timeout does not.
+        # A cluster set up with the earlier timeout, or before there was one, keeps matching; another timeout does not.
         options = cib.find("configuration/resources/primitive[@id='proxypermit-vip']/meta_attributes")
         timeout = options.find("nvpair[@name='failure-timeout']")
+        timeout.set('value', '10min')
+        self.assertTrue(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
         timeout.set('value', '1s')
         self.assertFalse(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
         options.remove(timeout)
@@ -353,7 +355,7 @@ class ClusterTopologyTests(unittest.TestCase):
         options.remove(timeout)
         primitive = cib.find("configuration/resources/primitive[@id='proxypermit-vip']")
         separate = ET.SubElement(primitive, 'meta_attributes', id='proxypermit-vip-meta_attributes')
-        ET.SubElement(separate, 'nvpair', id='proxypermit-vip-meta_attributes-failure-timeout', name='failure-timeout', value='10min')
+        ET.SubElement(separate, 'nvpair', id='proxypermit-vip-meta_attributes-failure-timeout', name='failure-timeout', value='1min')
         self.assertFalse(native.configuration_matches(cib, PLAN, 'pve.example', 'pve'))
 
     def test_existing_resources_constraints_and_admin_policy_are_never_adopted(self):

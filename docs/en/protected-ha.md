@@ -567,7 +567,8 @@ one short interruption at most.
 3. Wait until **Failover protection** is healthy again, then update the other node.
 
 During the update, only one node can serve the VIP. An error on that node, for example because the
-hypervisor is overloaded and pauses it, then stops the VIP until the error expires after 10 minutes.
+hypervisor is overloaded and pauses it, then stops the VIP until the error expires after
+[1 minute](#failure-timeout-and-automatic-updates).
 Update at a quiet moment and do not put other heavy work on the hypervisor. To retry sooner, see
 [Find the cause and retry](#find-the-cause-and-retry). If the installer reports **Cluster maintenance
 was not released**, wait until the VIP works and follow
@@ -814,16 +815,16 @@ VIP owner.
 ### Failure timeout and automatic updates
 
 A single VIP failure excludes that node from the VIP (`migration-threshold=1`).
-New clusters let that failure expire after 10 minutes (`failure-timeout=10min`),
-so one monitor timeout no longer excludes the node until someone cleans up the
-resource. On a cluster set up earlier, add the same timeout once on one node
-after capturing the evidence; ProxyPermit recognizes both layouts. Name the
-attribute set and attribute as shown. Without `--set-name`, Pacemaker creates a
-separate set that ProxyPermit does not recognize as its own configuration:
+That failure expires after 1 minute (`failure-timeout=1min`). If the other node is
+off, this decides how long clients have no proxy after an error on the node that is left.
+
+**Clusters set up before 1.5.0-dev.5** use 10 minutes, or no limit at all. Shorten this once.
+First update both nodes to 1.5.0-dev.5 or later, then run this on one of them. Use the names
+as shown, so that ProxyPermit still recognizes its own configuration:
 
 ```bash
 sudo crm_resource --resource proxypermit-vip --meta --set-name proxypermit-vip-options \
-  --nvpair proxypermit-vip-failure-timeout --set-parameter failure-timeout --parameter-value 10min
+  --nvpair proxypermit-vip-failure-timeout --set-parameter failure-timeout --parameter-value 1min
 ```
 
 The VIP monitor checks Keepalived, the address and the local proxy every
