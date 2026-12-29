@@ -552,8 +552,9 @@ page shows whether that is A or B.
 
 ### Update the nodes
 
-Update one node at a time. The installer moves the VIP to the other node first, so clients notice
-one short interruption at most.
+Update one node at a time. The installer first builds and checks the new release while the node stays in
+service. Then it moves the VIP to the other node and makes the change. Clients notice one short interruption
+at most.
 
 1. Check under **Settings → High availability → Failover protection** that the cluster is healthy.
 2. Extract the new release on the node and run its installer. Add `--install-dir /your/path` if
@@ -566,7 +567,7 @@ one short interruption at most.
 
 3. Wait until **Failover protection** is healthy again, then update the other node.
 
-During the update, only one node can serve the VIP. An error on that node, for example because the
+During the change, only one node can serve the VIP. An error on that node, for example because the
 hypervisor is overloaded and pauses it, then stops the VIP until the error expires after
 [1 minute](#failure-timeout-and-automatic-updates).
 Update at a quiet moment and do not put other heavy work on the hypervisor. To retry sooner, see

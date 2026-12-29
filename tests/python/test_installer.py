@@ -330,6 +330,79 @@ class InstallerTests(unittest.TestCase):
                     installer.prepare_filter_backups(backups, installer.Transaction(root / 'transaction'), 123, 456, chown)
                 chown.assert_not_called()
 
+    def test_a_protected_node_stays_in_service_until_the_release_is_checked(self):
+        from app.core.tinyproxy import ConfigError
+        from scripts.deploy import cluster_maintenance
+
+        steps, reserved = [], []
+
+        @contextmanager
+        def rolling(_health, _install_dir):
+            steps.append('reserve')
+            if fail == 'reserve':
+                raise ConfigError('The other cluster node must be online.')
+            reserved.append(True)
+            if fail == 'takeover':
+                raise ConfigError('The peer did not take over safely.')
+            yield
+            reserved.clear()
+            steps.append('release')
+
+        def ready():
+            steps.append('ready')
+            if fail == 'ready':
+                raise ConfigError('Maintenance requires healthy quorum.')
+
+        def build(_plan, _source, release, log, phases):
+            steps.append('build')
+            self.assertFalse(reserved)
+            release.mkdir(parents=True)
+            log.write_text('report', encoding='utf-8')
+            phases.next('Checking the release')
+            if fail == 'build':
+                raise RuntimeError('The release checks failed.')
+
+        for fail, expected, kept in ((None, ['ready', 'build', 'reserve', 'change', 'release'], True), ('ready', ['ready'], False), ('build', ['ready', 'build'], False),
+                                     ('reserve', ['ready', 'build', 'reserve'], False), ('takeover', ['ready', 'build', 'reserve'], False), ('change', ['ready', 'build', 'reserve', 'change'], True)):
+            steps.clear()
+            reserved.clear()
+            output = io.StringIO()
+            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as folder, redirect_stdout(output), \
+                    patch.multiple(cluster_maintenance, require_ready=ready, rolling=rolling, load=lambda: reserved[0] if reserved else None), \
+                    patch.multiple(installer, build_release=build, installed_deployment=Mock(), verify_live_manager=Mock(), prepare_release_parent=Mock()):
+                try:
+                    with installer.built_first(dict(installDir=folder), SimpleNamespace(cluster_maintenance=True, rollback=None)) as built:
+                        steps.append('change')
+                        self.assertEqual((built.release.name, built.log.read_text(encoding='utf-8')), (built.stamp, 'report'))
+                        if fail == 'change':
+                            raise OSError('disk full')
+                except (ConfigError, RuntimeError, OSError) as error:
+                    self.assertIsNotNone(fail, error)
+                self.assertEqual(steps, expected)
+                self.assertEqual(any(Path(folder).glob('releases/*')), kept)
+                # Only true when the cluster was left alone.
+                self.assertEqual('Nothing was changed' in output.getvalue(), fail in ('build', 'reserve'))
+
+    def test_an_upgrade_builds_first_when_the_packages_for_it_are_present(self):
+        def build(_plan, _source, release, _log, _phases):
+            release.mkdir(parents=True)
+            if fail:
+                raise RuntimeError('The release checks failed.')
+
+        upgrade = dict(mode='standalone', action='upgrade')
+        for plan, code, expected in ((upgrade, 0, True), (upgrade, 1, False), (dict(upgrade, action='install'), 0, False),
+                                     (dict(mode='ha', action='upgrade', managedHa=True), 0, True), (dict(mode='ha', action='upgrade'), 0, False)):
+            for fail in (False, True):
+                output = io.StringIO()
+                with self.subTest(plan=plan, code=code, fail=fail), tempfile.TemporaryDirectory() as folder, redirect_stdout(output), \
+                        patch.object(installer.subprocess, 'run', return_value=subprocess.CompletedProcess([], code)), \
+                        patch.multiple(installer, build_release=build, prepare_release_parent=Mock()):
+                    context = self.assertRaises(RuntimeError) if fail and expected else nullcontext()
+                    with context, installer.built_first(dict(plan, installDir=folder), SimpleNamespace()) as built:
+                        self.assertEqual(built is not None, expected)
+                    self.assertEqual(any(Path(folder).glob('releases/*')), expected and not fail)
+                    self.assertEqual('Nothing was changed' in output.getvalue(), expected and fail)
+
     def test_cluster_maintenance_is_restricted_to_protected_managed_upgrades(self):
         good = dict(action='upgrade', mode='ha', managedHa=True)
         with patch.object(installer.cluster, 'reserved', return_value=True):
