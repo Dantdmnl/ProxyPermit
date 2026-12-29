@@ -63,6 +63,61 @@ class ProgressEventTests(unittest.TestCase):
         self.assertIn('sample-error', failures['test_errors'])
 
 
+class SecondTryTests(unittest.TestCase):
+    """On a busy server a test that measures time can fail. The installer then tries only the failed tests again."""
+
+    def run_twice(self, case, runs=2):
+        events = io.StringIO()
+        result_class, _emit = test_runner.progress_result(events)
+        runner = unittest.TextTestRunner(stream=io.StringIO(), resultclass=result_class)
+        results = [runner.run(unittest.defaultTestLoader.loadTestsFromTestCase(case))]
+        again = test_runner.second_try(results[0])
+        if again:
+            results.append(runner.run(again))
+        self.assertEqual(len(results), runs)
+        return results
+
+    def test_only_the_failed_tests_run_again_with_a_fresh_start(self):
+        ran = []
+
+        class Slow(unittest.TestCase):
+            def setUp(self):
+                self.fresh = True
+
+            def test_quick(self):
+                ran.append('quick')
+
+            def test_slow(self):
+                ran.append('slow')
+                self.assertTrue(self.fresh)
+                self.fresh = False
+                self.assertGreater(ran.count('slow'), 1)
+
+            def test_parts(self):
+                ran.append('parts')
+                for part in range(3):
+                    with self.subTest(part=part):
+                        self.assertGreater(ran.count('parts'), 1)
+        first, second = self.run_twice(Slow)
+        self.assertEqual((len(first.failures), second.testsRun, second.wasSuccessful()), (4, 2, True))
+        self.assertEqual(sorted(ran), ['parts', 'parts', 'quick', 'slow', 'slow'])
+
+    def test_a_real_failure_stays_a_failure(self):
+        self.assertFalse(self.run_twice(sample_case())[1].wasSuccessful())
+
+    def test_a_class_that_cannot_be_prepared_or_many_failures_are_final(self):
+        class Broken(unittest.TestCase):
+            @classmethod
+            def setUpClass(cls):
+                raise OSError('missing')
+
+            def test_one(self):
+                pass
+        self.run_twice(Broken, runs=1)
+        many = type('Many', (unittest.TestCase,), {f'test_{number}': lambda self: self.fail() for number in range(test_runner.MOST_AGAIN + 1)})
+        self.run_twice(many, runs=1)
+
+
 class ProgressRenderingTests(unittest.TestCase):
     def feed(self, progress, lines):
         for line in lines:
@@ -85,6 +140,23 @@ class ProgressRenderingTests(unittest.TestCase):
         self.assertIn('All 3 release checks passed', text)
         self.assertIn('1 skipped', text)
         self.assertNotIn('stray output', text)
+
+    def test_a_second_attempt_is_shown(self):
+        output = io.StringIO()
+        progress = ReleaseCheckProgress(output, live=False)
+        one, two = 'test_tls.T.test_time', 'test_tls.T.test_other'
+        self.feed(progress, [
+            event('begin', total=2), event('start', test=two), event('result', test=two, outcome='ok'),
+            event('start', test=one), event('result', test=one, outcome='fail'), event('failure', test=one, outcome='fail', detail='AssertionError: 9 > 5'),
+            event('again', tests=1), event('start', test=one), event('result', test=one, outcome='ok'),
+        ])
+        progress.finish(True)
+        text = output.getvalue()
+        self.assertIn('test_tls: 2 tests, 1 failed (2/2)', text)
+        self.assertIn('Not passed: 1. Trying again', text)
+        self.assertIn('test_tls: 1 tests, ok (2/2)', text)
+        self.assertRegex(text, r'All 2 release checks passed in .*, 1 at the second attempt\.')
+        self.assertNotIn('9 > 5', text)
 
     def test_failure_summary_names_tests_and_points_to_the_report(self):
         output = io.StringIO()
