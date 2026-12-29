@@ -48,6 +48,14 @@ clients 65 seconden zonder proxy.
 draaien, en [het beschreven herstel](beveiligde-ha.md#na-een-onderbroken-upgrade) duurde 2 seconden. **Verbeterd:** de installer probeert
 mislukte controles nog één keer, en bouwt en controleert een release voordat hij onderhoud reserveert.
 
+**De tweede poging** werkte beide nodes bij naar een build van 1.5.0-dev.5, terwijl de hypervisor tijdens de upgrade van A opnieuw vastliep:
+
+| Onderdeel | Resultaat |
+| --- | --- |
+| Node A, tijdens het vastlopen | Klaar in 21 minuten. Een client die steeds verzoeken via het virtuele IP stuurde, had drie keer ongeveer een minuut geen proxy, en vaker 2 tot 10 seconden |
+| Node B, op een rustige hypervisor | Klaar in 6 minuten. Er mislukte hooguit één verzoek, ook toen het virtuele IP terugging naar A |
+| Daarna | Beide nodes draaiden de nieuwe versie, het cluster was beschermd en er was geen service mislukt |
+
 **Bijwerken terwijl de regels veranderen**, op Debian 13 en Ubuntu 26.04 in containers. Een script voegde elke 2 seconden een regel toe:
 
 | Gecontroleerd | Debian 13 | Ubuntu 26.04 |
@@ -56,7 +64,23 @@ mislukte controles nog één keer, en bouwt en controleert een release voordat h
 | Bewaarde wijzigingen | 37 van 39 | 35 van 37 |
 | Bewaarde regels die er daarna nog stonden | Alle | Alle |
 
-De geweigerde wijzigingen vielen in de laatste 15 seconden, waarin de console zelf herstart.
+De geweigerde wijzigingen vielen in de laatste 20 seconden, waarin de installer bestandsrechten zet en de console zelf herstart. Een upgrade zonder
+wijzigingen onderbrak de proxy voor hooguit één verzoek; de andere geweigerde verzoeken vielen precies samen met een regelwijziging.
+
+**Tinyproxy kan crashen als hij de regels herlaadt.** Een script wijzigde de regels en liet de echte Tinyproxy ze herladen terwijl clients
+verzoeken stuurden:
+
+| Regels | Clients tegelijk | Crashes op Debian 13 (1.11.2) | Crashes op Ubuntu 26.04 (1.11.3) |
+| --- | --- | --- | --- |
+| 20 | 4 | 0 van 283 keer herladen | 0 van 283 keer herladen |
+| 500 | 4 | 4 van 237 | 2 van 248 |
+| 5.000 | 4 | 1 van 98 | 0 van 99 |
+| 20 | 60 | 2 van 53 | 1 van 54 |
+| 5.000 | 60 | 26 van 33 | 25 van 33 |
+
+**Verbeterd:** ProxyPermit herlaadt niet meer; [bij een regelwijziging herstart de proxy](beheer.md#open-verbindingen-bij-een-regelwijziging).
+Tinyproxy start na een crash ook vanzelf weer: hij werkte binnen 1,5 seconde. Een herstart weigert nieuwe verbindingen nu ongeveer
+0,08 seconde in plaats van 0,15.
 
 **Schrijfwijze van de proxyconfiguratie:** 2.609 regels gingen naar de echte Tinyproxy 1.11.2 en 1.11.3 en naar de controle van ProxyPermit. De
 eerdere controle accepteerde 223 regels waarmee Tinyproxy niet start; de nieuwe geen enkele. Op beide servers werden zes van zulke wijzigingen
