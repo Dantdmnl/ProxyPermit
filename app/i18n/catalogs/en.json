@@ -2734,5 +2734,6 @@
   "Rules that nobody used on 30 days with traffic: {0}.": "Rules that nobody used on 30 days with traffic: {0}.",
   "Failed sign-ins: {0}. Blocked after repeated failures: {1}.": "Failed sign-ins: {0}. Blocked after repeated failures: {1}.",
   "Needs attention now: {0}.": "Needs attention now: {0}.",
-  "There are no known problems on this node.": "There are no known problems on this node."
+  "There are no known problems on this node.": "There are no known problems on this node.",
+  "Changes to the filter rules: at least {0}, with {1} added and {2} removed.": "Changes to the filter rules: at least {0}, with {1} added and {2} removed."
 }
