@@ -1060,6 +1060,7 @@ const LOG_AUDIT_LABELS = new Map([
     ['whitelist_reorder', 'Filterregels opnieuw geordend'],
     ['whitelist_import', 'Filter rules imported'],
     ['whitelist_restore', 'Earlier filter rules restored'],
+    ['whitelist_script_change', 'Filter rules changed by a script'],
     ['rule_expired', 'Temporary rule ended']
 ]);
 

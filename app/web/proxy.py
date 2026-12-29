@@ -437,6 +437,7 @@ def register_proxy_api(app, requires_auth, authenticated, manager, audit):
                 raise
 
     app.extensions['ha_policy_reconcile'] = reconcile_policy
+    app.extensions['rules_obstacle'] = rules_obstacle
     app.extensions['ha_policy_tools'] = dict(filter_store=filter_store, activate=activate_shared_policy)
 
     def replication_summary(role):

@@ -73,9 +73,12 @@ class ExposedRoutesTests(unittest.TestCase):
     # Requests between nodes have their own signature, checked by the handler.
     NODES = {'proxy.ha_peer', 'sync_clear_conflict', 'sync_download', 'sync_info', 'sync_set_conflict', 'sync_status', 'sync_upload'}
 
+    # Scripts send a token instead; test_api.py tries each of these without one.
+    SCRIPTS = {'api.status', 'api.rules', 'api.add', 'api.remove', 'api.check'}
+
     def test_every_other_route_requires_a_session(self):
         views = main.app.view_functions
-        self.assertEqual({name for name, view in views.items() if not getattr(view, 'requires_session', False)} - self.NODES - self.PUBLIC, set())
+        self.assertEqual({name for name, view in views.items() if not getattr(view, 'requires_session', False)} - self.NODES - self.SCRIPTS - self.PUBLIC, set())
 
     def test_nothing_for_development_is_exposed(self):
         self.assertFalse(main.app.debug)

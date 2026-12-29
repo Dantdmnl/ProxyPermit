@@ -113,7 +113,7 @@ left. The steps are advice: ProxyPermit also works without them.
 | Group | What you find there |
 | --- | --- |
 | **My account** | Your password, 2FA and theme |
-| **Users and sign-in** | Accounts and roles, sign-in protection, company account, RADIUS and recent sign-ins |
+| **Users and sign-in** | Accounts and roles, sign-in protection, company account, RADIUS, [access for scripts](scripts.md) and recent sign-ins |
 | **Console** | HTTPS, the redirect from `http://`, [automatic device setup](device-setup.md), the anti-lockout profile and the house style |
 | **High availability** | The second node, policy synchronization and failover protection |
 | **Notifications and logs** | Messages, monitoring, the central log server, and how long logs stay |
@@ -204,7 +204,7 @@ daily reminder while it lasts, and one when it is over.
 | Filter lists (with the subject above) | a new version waits for you, a list could not be refreshed for a day, or the lists could not be applied |
 | Automatic backup (with the first subject) | the last backup could not be made or sent |
 | High availability | failover protection is incomplete, no standby node is available, or the nodes do not exchange policy |
-| Expiring certificates | the certificate for management HTTPS or internal HA, or the fencing credential, expires soon (weekly reminder) |
+| Expiring certificates and tokens | the certificate for management HTTPS or internal HA, the fencing credential or a [token for a script](scripts.md) expires soon (weekly reminder) |
 | Blocked sign-ins | sign-in is blocked after repeated failures; at most one message per hour while it continues |
 | New versions | a newer release is available, if the update check is on |
 
@@ -366,7 +366,7 @@ measurements only, not to rules, logs or settings.
 
 | Measurement | Meaning |
 | --- | --- |
-| `proxypermit_check_ok{check="…"}` | 1 is good, 0 needs attention: `proxy`, `disk`, `certificate`, `lists`, `rules` (0 when a rule stays active after its end time), `backup`, `signins` (0 for 15 minutes after a lockout), and on HA nodes `protection`, `standby` and `sync` |
+| `proxypermit_check_ok{check="…"}` | 1 is good, 0 needs attention: `proxy`, `disk`, `certificate`, `token` (0 when a token for a script expires soon), `lists`, `rules` (0 when a rule stays active after its end time), `backup`, `signins` (0 for 15 minutes after a lockout), and on HA nodes `protection`, `standby` and `sync` |
 | `proxypermit_tinyproxy_requests_total` | Requests since Tinyproxy started |
 | `proxypermit_tinyproxy_denied_connections_total` | Requests blocked by the filter or the access list |
 | `proxypermit_tinyproxy_open_connections` | Connections that are open now |

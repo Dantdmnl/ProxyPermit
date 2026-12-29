@@ -49,29 +49,35 @@ def register_filter_check(app, requires_auth):
         except (OSError, ValueError):
             return []
 
+    def decide(text):
+        """(answer, status) for an address: whether the filter lets it through, and why."""
+        host = host_of(text) if isinstance(text, str) and len(text) <= 2048 else None
+        if not host:
+            return dict(error='Enter a host name or IP address, such as www.example.com.'), 400
+        try:
+            mode, content, options = read_policy(app)
+            if mode['filterMode'] == 'disabled':
+                return dict(host=host, allowed=True, mode='disabled', rules=[], more=False), 200
+            if mode['filterURLs']:
+                return dict(error='This proxy filters complete URLs, so a name alone cannot be checked.'), 409
+            found, more = matching_lines(own_part(content), mode['filterType'].lower(), host, **options)
+            listed = bool(matching_lines(possible_rules(generated_part(content), host), mode['filterType'].lower(), host, **options, limit=1)[0])
+        except ConfigError as error:
+            return dict(error=str(error)), 409
+        except (OSError, ValueError, TimeoutError):
+            app.logger.exception('The address could not be compared with the filter rules.')
+            return dict(error='The address could not be checked. Review the system log.'), 500
+        return dict(host=host, allowed=bool(found or listed) == (mode['filterMode'] == 'allowlist'), mode=mode['filterMode'],
+                    rules=[app.extensions['describe_rule'](line) for line in found], more=more,
+                    listed=listed, lists=origins(host, mode['filterMode']) if listed else []), 200
+
+    app.extensions['check_address'] = decide
+
     @routes.post('/api/filter/check')
     @requires_auth
     def check():
         data = request.get_json(silent=True)
-        text = data.get('address') if isinstance(data, dict) else None
-        host = host_of(text) if isinstance(text, str) and len(text) <= 2048 else None
-        if not host:
-            return jsonify(error='Enter a host name or IP address, such as www.example.com.'), 400
-        try:
-            mode, content, options = read_policy(app)
-            if mode['filterMode'] == 'disabled':
-                return jsonify(host=host, allowed=True, mode='disabled', rules=[], more=False)
-            if mode['filterURLs']:
-                return jsonify(error='This proxy filters complete URLs, so a name alone cannot be checked.'), 409
-            found, more = matching_lines(own_part(content), mode['filterType'].lower(), host, **options)
-            listed = bool(matching_lines(possible_rules(generated_part(content), host), mode['filterType'].lower(), host, **options, limit=1)[0])
-        except ConfigError as error:
-            return jsonify(error=str(error)), 409
-        except (OSError, ValueError, TimeoutError):
-            app.logger.exception('The address could not be compared with the filter rules.')
-            return jsonify(error='The address could not be checked. Review the system log.'), 500
-        return jsonify(host=host, allowed=bool(found or listed) == (mode['filterMode'] == 'allowlist'), mode=mode['filterMode'],
-                       rules=[app.extensions['describe_rule'](line) for line in found], more=more,
-                       listed=listed, lists=origins(host, mode['filterMode']) if listed else [])
+        answer, status = decide(data.get('address') if isinstance(data, dict) else None)
+        return jsonify(answer), status
 
     app.register_blueprint(routes)

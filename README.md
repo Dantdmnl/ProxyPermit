@@ -120,6 +120,7 @@ installation, upgrades and removal.
 | Use the console | [User guide](docs/en/user-guide.md) | [Werkinstructie](docs/nl/werkinstructie.md) |
 | Filter lists | [Filter lists](docs/en/filter-lists.md) | [Filterlijsten](docs/nl/filterlijsten.md) |
 | Set up devices | [Set up devices](docs/en/device-setup.md) | [Apparaten instellen](docs/nl/apparaten-instellen.md) |
+| Manage rules with a script | [Scripts and Ansible](docs/en/scripts.md) | [Scripts en Ansible](docs/nl/scripts.md) |
 | Requirements | [Requirements](docs/en/requirements.md) | [Vereisten](docs/nl/vereisten.md) |
 | Install, upgrade or remove | [Installation](docs/en/installation.md) | [Installatie](docs/nl/installatie.md) |
 | Manage a server | [Administrator guide](docs/en/administration.md) | [Beheerdershandleiding](docs/nl/beheer.md) |

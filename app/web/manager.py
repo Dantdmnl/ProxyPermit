@@ -295,7 +295,7 @@ def restart_tinyproxy_async(action='restart'):
             action = 'restart'
     identifier = secrets.token_hex(16)
     state_path = Path(SESSION_STATE_FILE).with_name('tinyproxy-activation.json')
-    actor = session.get('user', 'system') if has_request_context() else 'system'
+    actor = (g.get('api_actor') or session.get('user', 'system')) if has_request_context() else 'system'
     queued = dict(id=identifier, action=action, state='queued', created=int(time.time()), since=time.time())
     with file_lock(str(state_path) + '.lock'):
         waiting = activation_status() or {}
@@ -625,8 +625,8 @@ def _audit_event(event: str, level: str = 'info', *, actor: str | None = None, a
         'ip': _format_ip_for_logs(_client_ip()) if from_request else '-',
         'path': request.path if from_request else '-',
         'method': request.method if from_request else '-',
-        'role': current_role() if from_request else (actor_role or 'system'),
-        'username': (session.get('user') or '-') if from_request else (actor or 'proxypermit-system')
+        'role': (g.get('api_role') or current_role()) if from_request else (actor_role or 'system'),
+        'username': (g.get('api_actor') or session.get('user') or '-') if from_request else (actor or 'proxypermit-system')
     }
     for key, value in (details or {}).items():
         if key not in safe_details and not re.search(r'password|passwd|secret|token|cookie|authorization|otp', key, re.I):
@@ -3855,6 +3855,13 @@ from .audit_forward import register_audit_forward
 register_audit_forward(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_audit_event)
 from .http_redirect import register_http_redirect
 register_http_redirect(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_audit_event)
+from .api import register_api
+register_api(app, whitelist_manager, folder=lambda: Path(SESSION_STATE_FILE).parent, mutation=filter_mutation,
+             activate=lambda action: restart_tinyproxy_async(action), activation=lambda: activation_status(), audit=_audit_event,
+             entry_value=_audit_entry_value, client_address=_client_ip)
+from .api_tokens import register_api_tokens
+register_api_tokens(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent,
+                    accounts_path=lambda: Path(AUTH_ACCOUNTS_FILE) if ENABLE_AUTH and AUTH_ACCOUNTS_FILE else None, audit=_audit_event)
 from .device_setup import register_device_setup
 register_device_setup(app, requires_auth, folder=lambda: Path(SESSION_STATE_FILE).parent, audit=_audit_event)
 from .shared_accounts import register_shared_accounts

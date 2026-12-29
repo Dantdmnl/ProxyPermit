@@ -12,6 +12,7 @@
         ['whitelist_delete_many', I18n.t('Several filter rules removed')],
         ['whitelist_reorder', I18n.t('Filterregels opnieuw geordend')],
         ['whitelist_import', I18n.t('Filter rules imported')],
+        ['whitelist_script_change', I18n.t('Filter rules changed by a script')],
         ['rule_expired', I18n.t('Temporary rule ended')],
         ['whitelist_restore', I18n.t('Earlier filter rules restored')],
         ['tinyproxy_filter_saved', I18n.t('Filter file saved')],
@@ -32,6 +33,11 @@
         ['filter_list_exclusion_changed', I18n.t('Exclusion of the filter lists changed')],
         ['filter_list_reviewed', I18n.t('Filter list reviewed')],
         ['http_redirect_changed', I18n.t('Redirect to https changed')],
+        ['device_setup_changed', I18n.t('Automatic device setup changed')],
+        ['api_token_created', I18n.t('Access token for a script created')],
+        ['api_token_removed', I18n.t('Access token for a script removed')],
+        ['api_tokens_restored', I18n.t('Access tokens for scripts restored')],
+        ['api_access_refused', I18n.t('Script without access refused')],
         ['account_sharing_changed', I18n.t('Synchronizing accounts changed')],
         ['shared_accounts_updated', I18n.t('Accounts received from node A')],
         ['audit_forward_changed', I18n.t('Central log server changed')],
@@ -46,7 +52,7 @@
         ['logout', I18n.t('Signed out')]
     ]);
     window.activityLabels = labels;
-    const warnings = new Set(['login_failed', 'policy_takeover_queued', 'policy_handback_conflict']);
+    const warnings = new Set(['login_failed', 'api_access_refused', 'policy_takeover_queued', 'policy_handback_conflict']);
     const time = new Intl.DateTimeFormat(I18n.tag, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     let pending = false;
 

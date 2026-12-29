@@ -50,6 +50,8 @@ CONDITIONS = {
              'New filter rules do not reach both nodes. Check the cluster overview.'),
     'certificate': ('certificates', 1, 7, 'A certificate expires soon', 'The certificate has been renewed',
                     'Renew it before that date. Administrators see the steps under Settings.'),
+    'token': ('certificates', 1, 7, 'A token for a script expires soon', 'No token for a script expires soon',
+              'Create a new token under Access for scripts, use it in that script and remove the old one.'),
     'lists': ('service', 2, 1, 'A filter list needs attention', 'The filter lists are up to date again',
               'The last good version stays active. Open Filter lists in the console.'),
     'rules': ('service', 3, 1, 'A temporary rule is still active after its end time', 'The temporary rules have been removed',
