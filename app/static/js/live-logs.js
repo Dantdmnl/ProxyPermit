@@ -518,15 +518,13 @@ function downloadLogs() {
     });
 
     const header = [
-        `# ProxyPermit — Log export`,
-        `# Service : ${service}`,
-        `# Pagina  : ${currentPage} van ${totalPages}`,
-        `# Regels  : ${allLogs.length} (van totaal ~${logTotalCount})`,
-        `# Datum   : ${formatLogTimestamp(new Date().toISOString())}`,
-        `# Tijdzone: ${getTimezoneLabel()}`,
-        `# UTC range: ${logPeriod.since || 'retained history'} to ${logPeriod.until || logAnchor || 'now'}`,
-        '# Privacy: personal data may be present. Store securely and delete under your retention policy.',
-        totalPages > 1 ? `# Let op  : Dit zijn alleen de logs van pagina ${currentPage}. Gebruik paginering om andere pagina's te downloaden.` : null,
+        '# ProxyPermit',
+        `# ${I18n.msg`Logs: ${service}`}`,
+        `# ${I18n.msg`Page ${currentPage} of ${totalPages}, with ${allLogs.length} of about ${logTotalCount} lines`}`,
+        `# ${I18n.msg`Made on ${formatLogTimestamp(new Date().toISOString())}, ${getTimezoneLabel()}`}`,
+        `# ${I18n.msg`Period (UTC): ${logPeriod.since || '…'} – ${logPeriod.until || logAnchor || '…'}`}`,
+        `# ${I18n.t('This file can contain personal data. Store it safely, and delete it in time.')}`,
+        totalPages > 1 ? `# ${I18n.t('This is one page only. Download the other pages separately.')}` : null,
     ].filter(Boolean).join('\n') + '\n\n';
 
     const blob = new Blob([header + lines.join('\n')], { type: 'text/plain;charset=utf-8' });

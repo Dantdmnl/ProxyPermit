@@ -15,7 +15,7 @@ let peerHostnames = appConfig.peerHostnames || {};
                     return peerHostnames[ip];
                 } else {
                     // Toon waarschuwing in UI/log
-                    console.warn(`Geen hostname mapping voor peer ${ip} bij https. Gebruik een geldige hostname in appConfig.peerHostnames!`);
+                    console.warn(`No host name is known for ${ip} over https. Add it to appConfig.peerHostnames.`);
                     // Fallback: gebruik IP, maar browser zal dit blokkeren bij invalid cert
                     return ip;
                 }
@@ -1210,7 +1210,7 @@ async function applyMerge() {
     const addedCount = mergedNorm.filter(l => !localLines.includes(l)).length;
     const removedCount = localLines.filter(l => !mergedNorm.includes(l)).length;
     const msgParts = [];
-    if (addedCount) msgParts.push(`${addedCount} entries toevoegen`);
+    if (addedCount) msgParts.push(I18n.msg`Add ${addedCount} rules`);
     if (removedCount) msgParts.push(I18n.msg`${removedCount} entries verwijderen`);
     const summaryMsg = msgParts.length ? msgParts.join(' • ') : I18n.t('Geen wijzigingen');
     const remoteLines = Array.isArray(window.mergeRemoteLines) ? window.mergeRemoteLines.map(x => (x || '').trim()) : [];

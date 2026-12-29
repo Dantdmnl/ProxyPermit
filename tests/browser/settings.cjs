@@ -642,6 +642,20 @@ async function checkRecording(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+// The downloaded page of the logs is in the language of the reader, and shows harmful text as text.
+async function checkLogFile(page, base) {
+    for (const [language, words] of [['en', [/Page 1 of 3, with 1 of about 300 lines/, /one page only/, /personal data/]], ['nl', [/Pagina 1 van 3, met 1 van ongeveer 300 regels/, /maar één pagina/, /persoonsgegevens/]]]) {
+        await page.goto(`${base}/?lang=${language}`);
+        await page.locator('.rule-card').first().waitFor();
+        const [file] = await Promise.all([page.waitForEvent('download'),
+            page.evaluate("allLogs = [{ timestamp: '2026-12-29T12:00:00Z', level: 'INFO', service: 'audit', message: 'fixture <b>line</b>' }]; logTotalCount = 300; downloadLogs()")]);
+        const text = readFileSync(await file.path(), 'utf8');
+        for (const expected of [...words, /\[INFO\] \(audit\) fixture <b>line<\/b>$/]) assert.match(text, expected);
+        assert.doesNotMatch(text, /\{\d\}|undefined|null/);
+    }
+    await page.goto(base + '/?lang=en');
+}
+
 // WCAG 2.2 AA on every page and in the windows, in both themes and also on a phone.
 async function checkAccessibility(page, base) {
     const source = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'), found = new Map();
@@ -2609,7 +2623,7 @@ async function main() {
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings, checkSettingsGroups],
             [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkRuleHours, checkBlocked, checkUnused, checkBackupSchedule],
-            [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkDeviceSetup, checkScriptAccess, checkNodeBackup, checkHouseStyle],
+            [checkLogFile, checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkDeviceSetup, checkScriptAccess, checkNodeBackup, checkHouseStyle],
         ];
         if (part === 'accessibility' || part === 'all') await checkAccessibility(page, base);
         if (part === 'accessibility') {
