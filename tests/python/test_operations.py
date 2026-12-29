@@ -1,6 +1,7 @@
 """Queued administrative operations are audited once, with their requester and outcome."""
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -48,6 +49,9 @@ class OperationTests(unittest.TestCase):
         def broken(*_):
             raise ValueError('Untrusted HTTPS control metadata.')
         self.assertEqual(operations.settle(self.path, broken, self.audit, now=10), 0)
+        def slow(*_):
+            raise subprocess.TimeoutExpired('systemctl', 3)
+        self.assertEqual(operations.settle(self.path, slow, self.audit, now=10), 0)
         held, release = threading.Event(), threading.Event()
         def hold():
             with file_lock(str(self.path) + '.lock'):

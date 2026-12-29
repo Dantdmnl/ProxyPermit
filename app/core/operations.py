@@ -7,6 +7,7 @@ phase, so the audit log also records, exactly once and attributed to the
 requester, whether the operation completed or requires recovery.
 """
 import json
+import subprocess
 import time
 from pathlib import Path
 
@@ -69,8 +70,8 @@ def settle(path, outcome, audit, now=None):
                 age = now - item['queued']
                 try:
                     result = outcome(item['operation'], identifier, age)
-                except (OSError, ValueError, KeyError, TypeError):
-                    result = None
+                except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+                    result = None  # Ask again later: this runs before every page.
                 if result is None and age > ABANDONED:
                     result = RECOVERY
                 if result in (COMPLETED, RECOVERY):
