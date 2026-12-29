@@ -13,7 +13,7 @@ from .proxy import config_store
 
 def host_of(text):
     """The name a browser asks the proxy for, from an address, a URL or a name with special characters."""
-    host = WhitelistValidator.normalize_domain_input(text)
+    host = WhitelistValidator.normalize_domain_input(text.strip().lstrip('.'))
     if not host.isascii():
         try:
             host = host.encode('idna').decode('ascii')

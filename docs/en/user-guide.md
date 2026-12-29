@@ -317,8 +317,9 @@ window is open, nothing is restored: check the refreshed comparison and try agai
 1. Export the current list before a large change and store the download securely.
 2. Choose **Import** and paste rules or open a text file. Put one rule on each
    line; comments begin with `#`.
-3. Check the result of the validation and choose whether to add to the list or replace it.
-   Replacing removes all existing rules, so choose it only for a complete list.
+3. Choose whether to add to the list or replace it. Replacing removes all existing rules, so
+   choose it only for a complete list. **Expected changes** shows which rules are added and
+   removed, and which lines cannot be used.
 4. Choose whether Tinyproxy restarts and confirm. Then check the result. With HA, check on B
    that the same revision is active.
 
@@ -334,11 +335,21 @@ github.com # Source control
 Lines that are not valid are skipped and listed with their line number; the rest
 is imported. Rules that already exist are skipped too.
 
-!!! warning "Lists for ad blockers and DNS filters"
-    A line such as `||ads.example.com^` or `0.0.0.0 ads.example.com` is not a
-    filter rule and is skipped. Add the address of
-    such a list under **Filter lists** instead. ProxyPermit then converts it and keeps
-    it up to date; see [Filter lists](filter-lists.md).
+You can also use lines from another program. ProxyPermit converts them to rules with the same meaning:
+
+| Line | Used by | Becomes |
+| --- | --- | --- |
+| `.example.com` | Squid, a text file with domains | `*.example.com` |
+| `acl office dstdomain .example.com www.example.org` | Squid | `*.example.com` and `www.example.org` |
+| `0.0.0.0 ads.example.com` | Hosts file, Pi-hole | `ads.example.com` |
+| <code>&#124;&#124;ads.example.com^</code> | AdGuard, uBlock Origin | `*.ads.example.com` |
+| `address=/ads.example.com/0.0.0.0` | dnsmasq | `*.ads.example.com` |
+
+The last three block an address. An allowlist refuses them, because the same rule would open that
+address there. Rules about a path, a file or a device cannot be converted.
+
+!!! tip "Does someone else maintain the list?"
+    Add its address under [Filter lists](filter-lists.md) instead. ProxyPermit then keeps it up to date.
 
 A pattern is shown and exported as a domain name only when it means exactly that
 domain or `*.domain`. Every other regular expression, such as

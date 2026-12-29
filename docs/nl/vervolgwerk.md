@@ -44,6 +44,7 @@ Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander 
 - [Regels uitzetten](werkinstructie.md#een-regel-tijdelijk-uitzetten): gebruik een regel even niet, zonder hem kwijt te raken.
 - [Geblokkeerde bestemmingen](werkinstructie.md#bekijken-wat-is-geblokkeerd): zie wat het filter weigerde, en maak van daaruit een regel.
 - [Ongebruikte regels](werkinstructie.md#regels-vinden-die-niemand-gebruikt): vind en verwijder regels die niemand meer nodig heeft.
+- [Importeren uit andere programma's](werkinstructie.md#regels-importeren-of-exporteren): zet regels van Squid, een hosts-bestand of een adblocker om.
 - [Filterlijsten](filterlijsten.md): abonneer je op domeinlijsten die anderen bijhouden, ook tegen malware en phishing.
 - [Apparaten automatisch instellen](apparaten-instellen.md): browsers en apparaten halen het adres van de proxy zelf op.
 - [Toegang voor scripts](scripts.md): Ansible, een ticketsysteem of je eigen script leest en wijzigt regels.
