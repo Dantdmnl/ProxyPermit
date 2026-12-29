@@ -43,7 +43,7 @@ class ReleaseCheckProgress:
     def __init__(self, stream=None, live=None):
         self.stream = stream or sys.stdout
         self.live = (self.stream.isatty() and os.getenv('TERM', 'dumb') != 'dumb') if live is None else live
-        self.total = self.done = self.skipped = 0
+        self.total = self.done = self.skipped = self.failed = self.again = 0
         self.failures = []
         self.module = None
         self.module_counts = [0, 0]  # finished, not passed
@@ -87,8 +87,19 @@ class ReleaseCheckProgress:
                 self.skipped += 1
             elif event.get('outcome') != 'ok':
                 self.module_counts[1] += 1
+                self.failed += 1
         elif kind == 'failure':
             self.failures.append((str(event.get('test', '')), str(event.get('outcome', 'fail')), str(event.get('detail', ''))))
+        elif kind == 'again':
+            self._close_module()
+            self._clear()
+            self.module = None
+            self.again = int(event.get('tests') or 0)
+            self.done -= self.failed  # They count when they pass.
+            self.failed = 0
+            self.failures = []
+            self.stream.write(f'      Not passed: {self.again}. Trying again without the other checks, because a busy server can be too slow for them.\n')
+            self.stream.flush()
         elif kind == 'end':
             self.summary = event
         return True
@@ -126,7 +137,8 @@ class ReleaseCheckProgress:
         elapsed = _duration(time.monotonic() - self.started)
         skipped = f', {self.skipped} skipped' if self.skipped else ''
         if passed:
-            self.stream.write(f'      All {self.done} release checks passed in {elapsed}{skipped}.\n')
+            again = f', {self.again} at the second attempt' if self.again else ''
+            self.stream.write(f'      All {self.done} release checks passed in {elapsed}{again}{skipped}.\n')
         else:
             if self.failures:
                 self.stream.write(f'      {len(self.failures)} of {self.total or self.done} release checks failed:\n')

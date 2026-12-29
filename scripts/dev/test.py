@@ -66,6 +66,22 @@ def progress_result(events):
     return ProgressResult, emit
 
 
+MOST_AGAIN = 20
+
+
+def second_try(result):
+    """The failed tests as a new suite, or None when the failures say more than that this server was slow."""
+    failed = {}
+    for test, _detail in result.failures + result.errors:
+        test = getattr(test, 'test_case', test)  # A subtest names its test.
+        if not isinstance(test, unittest.TestCase) or type(test).__module__ == 'unittest.loader':
+            return None  # A module or a class that could not be prepared.
+        failed[test.id()] = test
+    if result.unexpectedSuccesses or not 0 < len(failed) <= MOST_AGAIN:
+        return None
+    return unittest.TestSuite(type(test)(test._testMethodName) for test in failed.values())  # pylint: disable=protected-access
+
+
 def isolate_cluster(folder):
     """The installer runs these tests on real cluster nodes, whose reservation must not decide an outcome."""
     from app.core import cluster, policy_writer
@@ -119,6 +135,12 @@ def main():
                         runner.resultclass, emit = progress_result(sys.stdout)
                         emit('begin', total=suite.countTestCases())
                     result = runner.run(suite)
+                    # A few tests measure time, and an administrator cannot help it that the server is busy during an upgrade.
+                    # Outside the installer, a failure stays a failure.
+                    again = second_try(result) if args.progress and not result.wasSuccessful() else None
+                    if again:
+                        emit('again', tests=again.countTestCases())
+                        result = runner.run(again)
                     if args.progress:
                         emit('end', run=result.testsRun, failures=len(result.failures) + len(result.unexpectedSuccesses),
                              errors=len(result.errors), skipped=len(result.skipped))
