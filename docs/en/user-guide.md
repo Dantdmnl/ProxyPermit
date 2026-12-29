@@ -152,8 +152,8 @@ Do not allow everything in the list. Much of it is advertising, tracking or soft
 with the names that belong to the website that does not work.
 
 **The list stays empty until Tinyproxy records refusals.** A new installation uses `LogLevel Warning` and does not
-keep the names of visited websites. Set `LogLevel` to `Notice` under **Proxy configuration** if your organization
-allows it. The log then contains the refused destination and not the client that asked for it, for 7 days unless you
+keep the names of visited websites. If your organization allows it, choose **Prepare this change** in the
+window: `LogLevel Notice` is then ready in your draft under **Proxy configuration**, and you publish it. The log then contains the refused destination and not the client that asked for it, for 7 days unless you
 [chose another period](logging.md). On HA, look on the node that has the virtual IP: each node only knows its own traffic.
 
 ## Add a destination rule

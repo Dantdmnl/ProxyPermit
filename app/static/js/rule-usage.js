@@ -5,6 +5,7 @@
     const dialog = document.getElementById('unusedDialog');
     if (!dialog) return;
     const [period, select, note, status, list] = ['unusedPeriod', 'unusedSelect', 'unusedNote', 'unusedStatus', 'unusedList'].map(id => document.getElementById(id));
+    const record = document.getElementById('unusedRecord');  // Only for who may change the proxy configuration.
     const { t } = I18n;
     const NOTES = {
         silent: { allowlist: 'This proxy does not record which allowed addresses are visited, so the use of rules cannot be counted. With LogLevel Connect it can, but the log then also contains the addresses of devices and the destinations they visit.',
@@ -32,6 +33,10 @@
         const reason = NOTES[data.obstacle];
         note.hidden = !reason;
         note.textContent = reason ? t(reason[data.mode] || reason) : '';
+        if (record) {
+            record.hidden = data.obstacle !== 'silent';
+            record.firstElementChild.hash = data.mode === 'allowlist' ? 'record-connect' : 'record-notice';
+        }
         list.replaceChildren(...unused.map(rule => item(rule, known.get(rule.id))));
         chosen = unused.map(rule => rule.id);
         select.hidden = !chosen.length || !rulesWritable();
@@ -45,6 +50,7 @@
         data = null;
         list.replaceChildren();
         select.hidden = note.hidden = true;
+        if (record) record.hidden = true;
         status.textContent = t('Laden...');
         try {
             const response = await fetchWithTimeout('/api/filter/usage', {}, 30);

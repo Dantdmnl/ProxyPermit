@@ -24,7 +24,7 @@ Dit zijn maxima: is een opslaglimiet bereikt, dan verdwijnen de oudste regels he
 regels verwijderd, ook uit archieven. Stond de server uit, dan gebeurt dat na de start. Alleen de logs van
 ProxyPermit worden opgeruimd, nooit die van andere programma's.
 
-**Welk verkeer wordt vastgelegd?** Dat hangt af van `LogLevel` onder **Proxyconfiguratie**:
+**Welk verkeer wordt vastgelegd?** Dat hangt af van `LogLevel`. Je wijzigt het onder **Proxyconfiguratie → Kiezen wat wordt vastgelegd**:
 
 | Niveau | Legt vast |
 | --- | --- |

@@ -2739,5 +2739,19 @@
   ", not used: {0}": ", niet gebruikt: {0}",
   "This rule occurs more than once in the import.": "Deze regel staat meer dan één keer in de import.",
   "This line blocks an address, but this filter is an allowlist.": "Deze regel blokkeert een adres, maar dit filter is een allowlist.",
-  "This line allows an address, but this filter is a blocklist.": "Deze regel staat een adres toe, maar dit filter is een blocklist."
+  "This line allows an address, but this filter is a blocklist.": "Deze regel staat een adres toe, maar dit filter is een blocklist.",
+  "Critical: only failures that stop the proxy": "Critical: alleen storingen waardoor de proxy stopt",
+  "Error: also other failures": "Error: ook andere storingen",
+  "Warning: also other problems": "Warning: ook andere problemen",
+  "Notice: also the names of blocked destinations": "Notice: ook de namen van geblokkeerde bestemmingen",
+  "Connect: also devices and what they visit": "Connect: ook apparaten en wat ze bezoeken",
+  "Info: also technical details": "Info: ook technische details",
+  "What the logs contain. Connect and Info record personal data.": "Wat er in de logs staat. Connect en Info leggen persoonsgegevens vast.",
+  "Recording blocked destinations is ready in your draft. Publish it to turn it on.": "Het vastleggen van geblokkeerde bestemmingen staat klaar in je concept. Publiceer het om het aan te zetten.",
+  "Recording visited destinations is ready in your draft. The log will then show which device visits what. Publish it to turn it on.": "Het vastleggen van bezochte bestemmingen staat klaar in je concept. Het log toont dan welk apparaat wat bezoekt. Publiceer het om het aan te zetten.",
+  "The proxy already records this.": "De proxy legt dit al vast.",
+  "Choose what is recorded": "Kiezen wat wordt vastgelegd",
+  "Decide whether the logs contain blocked or visited destinations.": "Bepaal of geblokkeerde of bezochte bestemmingen in de logs staan.",
+  "Prepare this change": "Deze wijziging klaarzetten",
+  "The proxy does not record refused requests now, so the summary cannot count them.": "De proxy legt geweigerde verzoeken nu niet vast, dus het overzicht kan ze niet tellen."
 }

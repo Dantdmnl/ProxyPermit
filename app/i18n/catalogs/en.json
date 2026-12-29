@@ -2739,5 +2739,19 @@
   ", not used: {0}": ", not used: {0}",
   "This rule occurs more than once in the import.": "This rule occurs more than once in the import.",
   "This line blocks an address, but this filter is an allowlist.": "This line blocks an address, but this filter is an allowlist.",
-  "This line allows an address, but this filter is a blocklist.": "This line allows an address, but this filter is a blocklist."
+  "This line allows an address, but this filter is a blocklist.": "This line allows an address, but this filter is a blocklist.",
+  "Critical: only failures that stop the proxy": "Critical: only failures that stop the proxy",
+  "Error: also other failures": "Error: also other failures",
+  "Warning: also other problems": "Warning: also other problems",
+  "Notice: also the names of blocked destinations": "Notice: also the names of blocked destinations",
+  "Connect: also devices and what they visit": "Connect: also devices and what they visit",
+  "Info: also technical details": "Info: also technical details",
+  "What the logs contain. Connect and Info record personal data.": "What the logs contain. Connect and Info record personal data.",
+  "Recording blocked destinations is ready in your draft. Publish it to turn it on.": "Recording blocked destinations is ready in your draft. Publish it to turn it on.",
+  "Recording visited destinations is ready in your draft. The log will then show which device visits what. Publish it to turn it on.": "Recording visited destinations is ready in your draft. The log will then show which device visits what. Publish it to turn it on.",
+  "The proxy already records this.": "The proxy already records this.",
+  "Choose what is recorded": "Choose what is recorded",
+  "Decide whether the logs contain blocked or visited destinations.": "Decide whether the logs contain blocked or visited destinations.",
+  "Prepare this change": "Prepare this change",
+  "The proxy does not record refused requests now, so the summary cannot count them.": "The proxy does not record refused requests now, so the summary cannot count them."
 }

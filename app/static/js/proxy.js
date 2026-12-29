@@ -11,8 +11,16 @@
         Upstream: ['http proxy.example.com:8080 ".example.com"', 'http, socks4, socks5, of none "domein". Laatste passende regel wint.'],
         AddHeader: ['"X-Company" "Example"', 'Verzoekheader toevoegen voor HTTP-verkeer.'], Anonymous: ['"Host"', 'Alleen genoemde headers doorlaten; herhaal per header.'],
         ReversePath: ['"/app/" "http://192.0.2.20/"', 'Koppel een lokaal pad aan een backend.'], ReverseOnly: ['Yes', 'Schakel forward proxy uit bij een reverse-proxyopstelling.'],
-        ReverseBaseURL: ['"https://proxy.example.com/"', 'Extern bereikbaar basisadres voor redirects.'], LogLevel: ['Connect', 'Critical, Error, Warning, Notice, Connect of Info.'],
+        ReverseBaseURL: ['"https://proxy.example.com/"', 'Extern bereikbaar basisadres voor redirects.'], LogLevel: ['Warning', 'What the logs contain. Connect and Info record personal data.'],
         Timeout: ['600', 'Maximale inactiviteit in seconden.'], MaxClients: ['100', 'Maximum gelijktijdige clients.'], ErrorFile: ['403 "/usr/share/tinyproxy/403.html"', 'HTML-pagina voor een HTTP-foutcode.']
+    };
+    // What each level puts in the logs, in the order of Tinyproxy: every level includes the ones before it.
+    const LEVELS = [['Critical', 'Critical: only failures that stop the proxy'], ['Error', 'Error: also other failures'], ['Warning', 'Warning: also other problems'],
+        ['Notice', 'Notice: also the names of blocked destinations'], ['Connect', 'Connect: also devices and what they visit'], ['Info', 'Info: also technical details']];
+    // Other pages link to a change that is ready to publish.
+    const PREPARED = {
+        '#record-notice': ['Notice', 'Recording blocked destinations is ready in your draft. Publish it to turn it on.'],
+        '#record-connect': ['Connect', 'Recording visited destinations is ready in your draft. The log will then show which device visits what. Publish it to turn it on.']
     };
     let activeContent = '';
     let schema = [], revision = '', original = '', csrf = document.querySelector('meta[name="csrf-token"]').content;
@@ -133,6 +141,7 @@
         $('value').type = spec.name === 'BasicAuth' ? 'password' : 'text';
         const options = spec.name === 'FilterDefaultDeny' ? [['', 'Kies een waarde'], ['Yes', 'Allowlist'], ['No', 'Blocklist']]
             : spec.kind === 'boolean' ? [['', 'Kies een waarde'], ['Yes', 'Aan'], ['No', 'Uit']]
+            : spec.name === 'LogLevel' ? [['', 'Kies een waarde'], ...LEVELS]
             : spec.name === 'Upstream' ? [['http', 'HTTP'], ['socks4', 'SOCKS4'], ['socks5', 'SOCKS5'], ['none', 'Direct verbinden']] : [];
         $('choice').replaceChildren(...options.map(([value, label]) => new Option(I18n.t(label), value)));
         $('choice').hidden = !options.length;
@@ -142,7 +151,36 @@
         $('upstream-fields').hidden = spec.name !== 'Upstream';
         $('upstream-target').value = '';
         $('upstream-site').value = '';
+        if (spec.name === 'LogLevel') $('choice').value = draftLevel();
         updateUpstreamFields();
+    }
+    function draftLevel() {
+        const written = $('config').value.match(/^\s*LogLevel\s+"?(\w+)/im)?.[1].toLowerCase() || 'info';
+        return LEVELS.find(([name]) => name.toLowerCase() === written)?.[0] || '';
+    }
+    function setDirective(name, value, repeatable) {
+        const lines = $('config').value.split('\n'), pattern = new RegExp('^\\s*' + name + '\\s+', 'i');
+        const index = repeatable ? -1 : lines.findIndex(line => pattern.test(line));
+        if (index >= 0) lines[index] = name + ' ' + value;
+        else { if (lines[lines.length - 1] === '') lines.pop(); lines.push(name + ' ' + value, ''); }
+        $('config').value = lines.join('\n');
+        markDirty();
+    }
+    // Prepares the draft only; the user still reviews and publishes it.
+    function prepare() {
+        const [level, text] = PREPARED[window.location.hash] || [];
+        if (!level) return;
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        if (recoveryRequired) return;
+        if (!canEdit) { message('Publish shared proxy policy on the primary HA node.', true); return; }
+        const rank = name => LEVELS.findIndex(entry => entry[0] === name);
+        if (rank(draftLevel()) >= rank(level)) {
+            message(staged || filterStaged ? 'Er staat een opgeslagen concept klaar om te publiceren.' : 'The proxy already records this.');
+            return;
+        }
+        setDirective('LogLevel', level);
+        message(text);
+        $('draft-panel').scrollIntoView({ block: 'center' });
     }
     function updateUpstreamFields() {
         const direct = $('choice').value === 'none';
@@ -231,16 +269,11 @@
         if (!value || /[\r\n]/.test(value)) {
             return settingFeedback(spec.name === 'Upstream' ? 'Gebruik host:poort en eventueel een bestemming. Direct verbinden vereist een bestemming.' : 'Vul één regel met geldige argumenten in.', true);
         }
-        const lines = $('config').value.split('\n'), pattern = new RegExp('^\\s*' + spec.name + '\\s+', 'i');
-        if (spec.name === 'FilterDefaultDeny' && !lines.some(line => /^\s*Filter\s+\S/i.test(line))) {
+        if (spec.name === 'FilterDefaultDeny' && !/^\s*Filter\s+\S/im.test($('config').value)) {
             $('directive').value = 'Filter'; chooseDirective(); $('value').focus();
             return settingFeedback('Kies eerst een filterbestand om een allowlist of blocklist te gebruiken.', true);
         }
-        const index = spec.repeatable ? -1 : lines.findIndex(line => pattern.test(line));
-        if (index >= 0) lines[index] = spec.name + ' ' + value;
-        else { if (lines[lines.length - 1] === '') lines.pop(); lines.push(spec.name + ' ' + value, ''); }
-        $('config').value = lines.join('\n');
-        markDirty();
+        setDirective(spec.name, value, spec.repeatable);
         settingFeedback('Instelling toegevoegd aan je concept. Controleer voordat je opslaat.');
     });
     $('validate').addEventListener('click', () => work(async () => {
@@ -311,5 +344,9 @@
     $('discard').addEventListener('click', () => discard('config', revision, load));
     $('filter-discard').addEventListener('click', () => discard('filter', filterRevision, loadFilter));
     window.addEventListener('beforeunload', event => { if (dirty() || filterDirty()) { event.preventDefault(); event.returnValue = ''; } });
-    work(load);
+    work(load).then(() => {
+        if (!revision) return;
+        prepare();
+        if (dirty()) $('draft-publish').focus({ preventScroll: true });
+    });
 })();

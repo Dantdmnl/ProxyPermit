@@ -24,7 +24,7 @@ These are maximums: when a storage limit is reached, the oldest lines go first. 
 expired lines, also from archives. If the server was off, it catches up after the start. Only the logs of
 ProxyPermit are cleaned up, never those of other programs.
 
-**Which traffic is recorded?** That depends on `LogLevel` under **Proxy configuration**:
+**Which traffic is recorded?** That depends on `LogLevel`. Change it under **Proxy configuration → Choose what is recorded**:
 
 | Level | Records |
 | --- | --- |

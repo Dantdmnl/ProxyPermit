@@ -11,8 +11,11 @@ from flask import Blueprint, jsonify, request, session
 from .._version import __version__
 from ..core import notifications, rule_state
 from ..core.files import file_lock
+from ..core.tinyproxy import log_level
 from ..i18n import translate
 from ..runtime.notify import SUMMARY_REQUEST
+from .blocked import SILENT
+from .proxy import config_store
 
 TIMER = Path('/etc/systemd/system/proxypermit-notify.timer')
 TEST_INTERVAL = 10
@@ -51,6 +54,13 @@ def register_notifications(app, requires_auth, folder, audit):
         app.logger.exception('The notification settings could not be read or saved.')
         return jsonify(error='The notification settings could not be read or saved. Review the system log.'), 500
 
+    def refusals_recorded():
+        """Whether the weekly summary can count refused requests; None when the configuration cannot be read."""
+        try:
+            return log_level(config_store().path.read_text(encoding='utf-8-sig')) not in SILENT
+        except (OSError, ValueError):
+            return None
+
     def shown(value):
         state = {}
         try:
@@ -62,7 +72,7 @@ def register_notifications(app, requires_auth, folder, audit):
                     if key in notifications.CONDITIONS and entry.get('since') is not None]
         delivery = {channel: result for channel, result in state.get('delivery', {}).items() if value.get(channel)}
         now = time.time()
-        return dict(nextSummary=int(notifications.summary_times(value['summary'], now)[1]) if value['summary'] is not None else None,
+        return dict(refusalsRecorded=refusals_recorded(), nextSummary=int(notifications.summary_times(value['summary'], now)[1]) if value['summary'] is not None else None,
                     summaryRequested=(folder() / SUMMARY_REQUEST).exists(), settings=notifications.public(value), revision=revision(value), problems=problems, delivery=delivery,
                     waiting=len(state.get('outbox', [])), checked=state.get('checked'), scheduled=TIMER.is_file())
 
