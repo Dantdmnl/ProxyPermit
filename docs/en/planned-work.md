@@ -40,6 +40,8 @@ Local accounts always keep working, so you can still sign in when another system
 **Daily management**
 
 - [Temporary rules](user-guide.md#let-a-rule-end-by-itself): allow a website for an hour, a week or until a date.
+- [Rules with hours](user-guide.md#let-a-rule-work-only-at-certain-times): allow or block a website only on certain days and hours.
+- [Switch rules off](user-guide.md#switch-a-rule-off-for-a-while): stop using a rule without losing it.
 - [Blocked destinations](user-guide.md#see-what-was-blocked): see what the filter refused, and make a rule from there.
 - [Unused rules](user-guide.md#find-rules-that-nobody-uses): find and remove the rules that nobody needs any more.
 - [Filter lists](filter-lists.md): subscribe to lists of domains that others keep up to date, also against malware and phishing.

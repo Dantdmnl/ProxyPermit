@@ -17,6 +17,7 @@
         comment: document.getElementById('commentInput')
     };
     const expiry = RuleExpiry.field('ruleExpiry', () => updateControls());
+    const hours = RuleHours.field('ruleHours', () => updateControls());
     let sequence = 0, timer, saving = false, valid = false;
 
     function feedback(state, message, pattern) {
@@ -30,7 +31,7 @@
     }
 
     function updateControls() {
-        submit.disabled = saving || !valid || type.value !== 'comment' && !expiry.valid();
+        submit.disabled = saving || !valid || type.value !== 'comment' && !(expiry.valid() && hours.valid());
         fields.disabled = saving;
         closeButtons.forEach(button => { button.disabled = saving; });
     }
@@ -92,6 +93,7 @@
         document.getElementById('descriptionGroup').hidden = type.value === 'comment';
         document.getElementById('restartGroup').hidden = type.value === 'comment';
         document.getElementById('ruleExpiryGroup').hidden = type.value === 'comment';
+        document.getElementById('ruleHoursGroup').hidden = type.value === 'comment';
         scheduleValidation();
     }
 
@@ -102,6 +104,7 @@
         after = closed;
         inputFor.domain.value = offered = host;
         expiry.load(null);
+        hours.load(null);
         showType();
         dialog.showModal();
         inputFor[type.value].focus();
@@ -140,7 +143,7 @@
                 is_comment: comment,
                 auto_restart: !comment && document.getElementById('autoRestart').checked,
                 description: comment ? null : document.getElementById('descriptionInput').value.trim() || null,
-                ...(comment ? {} : expiry.request())
+                ...(comment ? {} : { ...expiry.request(), ...hours.request() })
             });
             if (!result.success) throw new Error(result.error || I18n.t('Onbekende fout'));
             form.reset();

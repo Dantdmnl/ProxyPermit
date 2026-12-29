@@ -137,9 +137,9 @@ def assets(release, values):
         '[Unit]\nDescription=Look for ProxyPermit filter lists to refresh\n'
         '[Timer]\nOnCalendar=*:0/10\nRandomizedDelaySec=2min\n'
         '[Install]\nWantedBy=timers.target\n')
-    # Runs every minute and stops at once when no rule has ended; keep its routine starts out of the journal.
+    # Runs every minute and stops at once when no rule has to change; keep its routine starts out of the journal.
     result[Path('/etc/systemd/system/proxypermit-rule-expiry.service')] = MARKER + (
-        '[Unit]\nDescription=Remove ProxyPermit filter rules whose end time has passed\n'
+        '[Unit]\nDescription=End, open and close ProxyPermit filter rules on time\n'
         'After=tinyproxy.service\n'
         '[Service]\nType=oneshot\nUser=proxypermit\nGroup=proxypermit\n'
         'EnvironmentFile=/etc/proxypermit/.env\n'
@@ -147,7 +147,7 @@ def assets(release, values):
         'LogNamespace=proxypermit\nSyslogLevel=notice\nLogLevelMax=notice\n'
         'UMask=0027\nPrivateTmp=true\nProtectHome=true\nTimeoutStartSec=300\n')
     result[Path('/etc/systemd/system/proxypermit-rule-expiry.timer')] = MARKER + (
-        '[Unit]\nDescription=Look for ProxyPermit filter rules that have ended\n'
+        '[Unit]\nDescription=Look for ProxyPermit filter rules that end, open or close\n'
         '[Timer]\nOnCalendar=minutely\nAccuracySec=5s\n'
         '[Install]\nWantedBy=timers.target\n')
     # Only reads something when Tinyproxy records the destinations that can say which rules are used.

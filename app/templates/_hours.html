@@ -1,0 +1,20 @@
+{# On which days and hours a rule works: used in the windows to add and to edit a rule. #}
+{% macro hours(id) %}
+<div class="form-group rule-hours" id="{{ id }}Group">
+    <label for="{{ id }}">{{ _('Active') }}</label>
+    <select id="{{ id }}">
+        <option value="always" selected>{{ _('Always') }}</option>
+        <option value="hours">{{ _('On certain days and hours…') }}</option>
+    </select>
+    <div id="{{ id }}Fields" hidden>
+        <div class="rule-days" role="group" aria-label="{{ _('Days') }}">
+            {% for day in range(7) %}<label><input type="checkbox" value="{{ day }}"><span></span></label>{% endfor %}
+        </div>
+        <div class="rule-times">
+            <label>{{ _('From') }}<input type="time" data-time="start" aria-describedby="{{ id }}Help" required></label>
+            <label>{{ _('Until') }}<input type="time" data-time="end" aria-describedby="{{ id }}Help" required></label>
+        </div>
+        <p class="help-text" id="{{ id }}Help"></p>
+    </div>
+</div>
+{% endmacro %}

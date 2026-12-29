@@ -1579,8 +1579,11 @@ document.querySelectorAll('[data-rule-kind]').forEach(button => button.addEventL
     document.querySelectorAll('[data-rule-kind]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.ruleKind === ruleKind)));
     filterEntries();
 }));
+// A rule that is switched off, or that waits for its hours.
+const isIdle = entry => Boolean(entry.state) && entry.state !== 'on';
 function matchesRuleKind(entry) {
     if (!ruleKind) return true;
+    if (ruleKind === 'idle') return isIdle(entry);
     return ruleKind === 'rule' ? entry.type !== 'comment' : RuleView.kind(entry) === ruleKind;
 }
 
@@ -1708,6 +1711,9 @@ function editEntry(id) {
     editExpiry ??= RuleExpiry.field('editExpiry', validateEditFields);
     document.getElementById('editExpiryGroup').hidden = entry.type === 'comment';
     editExpiry.load(entry.expires);
+    editHours ??= RuleHours.field('editHours', validateEditFields);
+    document.getElementById('editHoursGroup').hidden = entry.type === 'comment';
+    editHours.load(entry.hours);
     document.getElementById('editPreview').innerHTML = '';
     document.getElementById('editPreview').className = 'domain-hint';
     document.getElementById('saveEditButton').disabled = false;
@@ -1723,6 +1729,7 @@ function editEntry(id) {
 let _editModalEscHandler = null;
 let initialEditFields = '';
 let editExpiry = null;
+let editHours = null;
 
 function editFields() {
     return JSON.stringify([...document.querySelectorAll('#editModal input, #editModal textarea, #editModal select')]
@@ -1790,7 +1797,7 @@ async function saveEdit() {
                 description: description || null,
                 is_comment: isComment,
                 entry_type: entryType,
-                ...(isComment ? {} : editExpiry.request()),
+                ...(isComment ? {} : { ...editExpiry.request(), ...editHours.request() }),
                 revision: currentEditRevision
             })
         }, 20);
@@ -1998,6 +2005,12 @@ function validateEditFields() {
         saveButtonEl.disabled = true;
         return;
     }
+    if (currentEditType !== 'comment' && editHours && !editHours.valid()) {
+        previewEl.textContent = I18n.t('Choose at least one day and both times.');
+        previewEl.className = 'domain-hint error';
+        saveButtonEl.disabled = true;
+        return;
+    }
     // Allow if regexToDomain(regex) matches the domain, even if the regex is not exactly what domainToRegex(domain) would generate
     if (domain && regex) {
         const derived = regexToDomain(regex);
@@ -2150,6 +2163,24 @@ async function deleteEntry(id) {
     }
 }
 
+// Switch rules off or on. A rule that is off stays in the list.
+async function switchRules(ids, active) {
+    if (!requireRulesWritable()) return false;
+    const result = await apiRequest('/api/entries/switch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry_ids: ids, active, revision: entriesRevision })
+    }, { timeoutSeconds: 30 });
+    const done = Boolean(result.ok && result.data?.success);
+    if (done) {
+        const text = active ? I18n.msg`Rules switched on: ${ids.length}.` : I18n.msg`Rules switched off: ${ids.length}. They stay in the list.`;
+        showToast('success', active ? 'Switched on' : 'Switched off', text);
+        pollTinyproxyStatus(10, I18n.t('Config herladen'), I18n.t('Tinyproxy config is herladen'));
+    } else {
+        showToast('error', I18n.t('The rule could not be switched'), I18n.t(result.error || 'Onbekende fout'));
+    }
+    loadEntriesDebounced(done ? 0 : 500);
+    return done;
+}
+
 // Restart service
 async function restartService() {
     if (appConfig.canManageProxy === false) { requireRulesWritable(); return; }
@@ -2192,6 +2223,9 @@ function updateStats() {
         value.textContent = count;
         value.nextElementSibling.textContent = I18n.t(count === 1 ? singular : plural);
     }
+    const idle = entries.filter(isIdle).length, counter = document.getElementById('idleEntries');
+    counter.textContent = idle;
+    counter.closest('button').hidden = !idle && ruleKind !== 'idle';
 }
 
 // Show alert

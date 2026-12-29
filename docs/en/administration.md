@@ -366,11 +366,11 @@ measurements only, not to rules, logs or settings.
 
 | Measurement | Meaning |
 | --- | --- |
-| `proxypermit_check_ok{check="…"}` | 1 is good, 0 needs attention: `proxy`, `disk`, `certificate`, `token` (0 when a token for a script expires soon), `lists`, `rules` (0 when a rule stays active after its end time), `backup`, `signins` (0 for 15 minutes after a lockout), and on HA nodes `protection`, `standby` and `sync` |
+| `proxypermit_check_ok{check="…"}` | 1 is good, 0 needs attention: `proxy`, `disk`, `certificate`, `token` (0 when a token for a script expires soon), `lists`, `rules` (0 when a rule stays active after its end time or does not follow its hours), `backup`, `signins` (0 for 15 minutes after a lockout), and on HA nodes `protection`, `standby` and `sync` |
 | `proxypermit_tinyproxy_requests_total` | Requests since Tinyproxy started |
 | `proxypermit_tinyproxy_denied_connections_total` | Requests blocked by the filter or the access list |
 | `proxypermit_tinyproxy_open_connections` | Connections that are open now |
-| `proxypermit_filter_rules`, `proxypermit_filter_changed_timestamp_seconds` | Number of rules and the last change |
+| `proxypermit_filter_rules`, `proxypermit_filter_changed_timestamp_seconds` | Number of rules that work now, and the last change |
 | `proxypermit_filter_list_domains` | Active domains from [filter lists](filter-lists.md) |
 | `proxypermit_certificate_expires_timestamp_seconds` | End of the console certificate and the internal HA certificate |
 | `proxypermit_disk_free_ratio` | Free part of the disk, from 0 to 1 |

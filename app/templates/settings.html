@@ -32,6 +32,8 @@
     <script src="{{ url_for('static', filename='js/signins.js', v=app_version) }}" defer></script>
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/server-settings.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/branding.js', v=app_version) }}" defer></script>{% endif %}
+    {% if permissions.admin %}<script src="{{ url_for('static', filename='js/rule-expiry.js', v=app_version) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/rule-hours.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/rule-difference.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/backup.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/notifications.js', v=app_version) }}" defer></script>{% endif %}

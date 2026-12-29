@@ -4,6 +4,7 @@ import stat
 import re
 import subprocess
 import logging
+import time
 import ipaddress
 from typing import List, Dict, Optional, Tuple, Any
 from pathlib import Path
@@ -12,13 +13,13 @@ from functools import wraps
 from .validators import WhitelistValidator
 from .tinyproxy import atomic_write
 from .files import DurabilityError, file_lock
-from . import filter_lists, rule_expiry
+from . import filter_lists, rule_expiry, rule_state
 from .filter_history import FilterHistory
 from .native_filter import validate_filter
 
 
 logger = logging.getLogger(__name__)
-KEEP = object()  # Leave the end time of a rule as it is.
+KEEP = object()  # Leave the end time, hours or state of a rule as it is.
 
 
 def serialized_change(method):
@@ -139,7 +140,7 @@ class WhitelistManager:
         checks = validate_filter(content, 'ere')
         if not checks['valid']:
             return False, checks['errors'][0]
-        return self.write_content(content)
+        return self.write_content(rule_state.settle(content, time.time())[0])
 
     def read_whitelist(self) -> List[Dict[str, Any]]:
         """Read and parse the filter file."""
@@ -163,8 +164,9 @@ class WhitelistManager:
                 if not line.strip():
                     continue
 
+                state, pattern_line = rule_state.split(line)
                 # Standalone comment entry (organisatorische comment)
-                if line.strip().startswith('#'):
+                if pattern_line.startswith('#'):
                     comment_text = line.strip()[1:].strip()
                     entries.append({
                         'id': len(entries),
@@ -178,7 +180,6 @@ class WhitelistManager:
                     continue
 
                 # Look for an inline description after a domain or pattern.
-                pattern_line = line.strip()
                 description = None
                 # Split on inline description marker: space+#, tab+#, or double-space+#
                 import re as _re
@@ -198,12 +199,16 @@ class WhitelistManager:
                 elif entry_type == 'regex':
                     # None unless the pattern means exactly this domain or IP address.
                     domain_for_edit = self.domain_from_pattern(pattern_line)
+                hours, plain = rule_state.hours(rule_expiry.split(description)[1])
                 entries.append({
                     'id': len(entries),
                     'type': entry_type,
+                    # Without hours nothing brings a waiting rule back.
+                    'state': rule_state.OFF if state == rule_state.WAITING and hours is None else state,
+                    'hours': hours,
                     'content': pattern_line,
                     'display': pattern_line,
-                    'description': rule_expiry.split(description)[1],
+                    'description': plain,
                     'expires': rule_expiry.split(description)[0],
                     'domain_hint': domain_for_edit,
                     'matches_everything': entry_type == 'regex' and self.validator.matches_everything(pattern_line),
@@ -306,7 +311,8 @@ class WhitelistManager:
                 continue
 
             # Validate the sanitized rule; its description is free text and not part of the pattern.
-            rule = entry if entry.lstrip().startswith('#') else re.split(r'\s+#', entry, maxsplit=1)[0]
+            rule = rule_state.split(entry)[1]
+            rule = rule if rule.startswith('#') else re.split(r'\s+#', rule, maxsplit=1)[0]
             is_valid, error, entry_type = self.validator.validate_whitelist_entry(rule)
             if not is_valid:
                 return False, f'Invalid rule on line {idx + 1}: {error}'
@@ -336,11 +342,33 @@ class WhitelistManager:
             is_valid, error = False, 'Content cannot be empty.'
         return entry, None if is_valid else error or 'This is not a usable rule.'
 
+    @staticmethod
+    def _line(pattern: str, description: Optional[str], expires: Optional[int] = None, hours: Optional[Dict[str, Any]] = None,
+              state: str = rule_state.ON) -> str:
+        """The line of a rule, active or not as its state and hours ask for."""
+        text = rule_expiry.join(rule_state.join(description, hours), expires)
+        line = pattern + (f'  # {text}' if text else '')
+        return rule_state.mark(rule_state.OFF, line) if state == rule_state.OFF else rule_state.wanted(line, time.time())
+
+    @serialized_change
+    def switch_entries(self, entry_ids: List[int], active: bool) -> Tuple[bool, Optional[str]]:
+        """Switch rules off or on without losing them. A rule with hours waits when it is not its time."""
+        entries = self.read_whitelist()
+        chosen = set(entry_ids)
+        if not chosen or not all(0 <= entry_id < len(entries) and entries[entry_id]['type'] != 'comment' for entry_id in chosen):
+            return False, 'Invalid rule ID.'
+        lines = [entry['original'] for entry in entries]
+        for entry_id in chosen:
+            if active != (entries[entry_id]['state'] != rule_state.OFF):
+                rule = rule_state.split(lines[entry_id])[1]
+                lines[entry_id] = rule_state.wanted(rule, time.time()) if active else rule_state.mark(rule_state.OFF, rule)
+        return self.write_whitelist(lines)
+
     @serialized_change
     def merge_rules(self, wanted: List[Dict[str, Any]], unwanted: List[str]) -> Tuple[Optional[str], List[str]]:
         """Make sure that rules exist or are gone, in one change. Returns an error, or what happened to each rule.
 
-        A description or end time that is not given stays as it is. Rules with the same meaning count as one,
+        A description, end time, hours or state that is not given stays as it is. Rules with the same meaning count as one,
         whatever notation an earlier release used. The caller passes each rule once.
         """
         meaning = lambda pattern: self.domain_from_pattern(pattern) or pattern
@@ -361,11 +389,12 @@ class WhitelistManager:
             description = self._description(item['description']) if 'description' in item else old.get('description')
             end = item['expires'] if 'expires' in item else old.get('expires')
             end = end and -(-int(end) // 60) * 60  # Whole minutes, as in the file.
-            if old and (description, end) == (old['description'], old['expires']):
+            hours = item['hours'] if 'hours' in item else old.get('hours')
+            state = (rule_state.ON if item['enabled'] else rule_state.OFF) if 'enabled' in item else old.get('state', rule_state.ON)
+            if old and (description, end, hours, state == rule_state.OFF) == (old['description'], old['expires'], old['hours'], old['state'] == rule_state.OFF):
                 results.append('unchanged')
                 continue
-            text = rule_expiry.join(description, end)
-            line = old.get('content', pattern) + (f'  # {text}' if text else '')
+            line = self._line(old.get('content', pattern), description, end, hours, state)
             if old:
                 lines[found[0]] = line
             else:
@@ -379,13 +408,10 @@ class WhitelistManager:
 
     @serialized_change
     def add_entry(self, domain_or_pattern: str, is_comment: bool = False, description: Optional[str] = None,
-                  expires: Optional[int] = None) -> Tuple[bool, Optional[str]]:
+                  expires: Optional[int] = None, hours: Optional[Dict[str, Any]] = None) -> Tuple[bool, Optional[str]]:
         """Add a domain, regular expression, or comment to the filter file."""
         entry = self.validator.sanitize_input(domain_or_pattern).strip()
         description = self._description(description)
-        if expires is not None:
-            description = rule_expiry.join(description, expires)
-
         if is_comment:
             entry = f"# {entry}"
             is_valid, error, _ = self.validator.validate_whitelist_entry(entry)
@@ -396,21 +422,18 @@ class WhitelistManager:
         if not is_valid:
             return False, error
         
-        # Append the description as an inline comment.
-        if description and not is_comment:
-            entry = f"{entry}  # {description}"
-        
         # Lees huidige entries
         current_entries = self.read_whitelist()
         
         # Check non-comment rules for duplicates.
         if not is_comment:
-            entry_without_desc = entry.split('#')[0].strip()
+            meaning = self.domain_from_pattern(entry) or entry
             for existing in current_entries:
-                if existing['type'] in ['regex', 'domain']:
-                    existing_without_desc = existing['content']
-                    if existing_without_desc == entry_without_desc:
-                        return False, 'This rule is already in the filter list.'
+                # An earlier release wrote the same rule in another notation.
+                if existing['type'] in ['regex', 'domain'] and meaning in (existing['content'], existing['domain_hint']):
+                    return False, ('This rule is already in the filter list, but it is switched off.' if existing['state'] == rule_state.OFF
+                                   else 'This rule is already in the filter list.')
+            entry = self._line(entry, description, expires, hours)
         
         # Add the rule.
         new_entries = [e['original'] for e in current_entries]
@@ -434,7 +457,7 @@ class WhitelistManager:
     
     @serialized_change
     def update_entry(self, entry_id: int, new_content: str, description: Optional[str] = None, is_comment: bool = False, domain_field: Optional[str] = None,
-                     expires: Any = KEEP) -> Tuple[bool, Optional[str]]:
+                     expires: Any = KEEP, hours: Any = KEEP) -> Tuple[bool, Optional[str]]:
         """Validate and update an existing filter rule."""
         # Sanitize input
         new_content = self.validator.sanitize_input(new_content).strip()
@@ -449,17 +472,13 @@ class WhitelistManager:
         current_entries = self.read_whitelist()
         if entry_id < 0 or entry_id >= len(current_entries):
             return False, 'Invalid rule ID.'
-        old_entry = current_entries[entry_id]['original'].strip()
-        if expires is not KEEP:
-            description = rule_expiry.join(description, expires)
-        elif current_entries[entry_id].get('expires') is not None:
-            description = rule_expiry.join(description, current_entries[entry_id]['expires'])
+        old = current_entries[entry_id]
+        expires = old.get('expires') if expires is KEEP else expires
+        hours = old.get('hours') if hours is KEEP else hours
+        state = old.get('state', rule_state.ON)
 
         # Skip the write when the rule has not changed.
-        candidate = new_content
-        if description and not is_comment:
-            candidate = f"{new_content}  # {description}"
-        if candidate == old_entry:
+        if (new_content if is_comment else self._line(new_content, description, expires, hours, state)) == old['original'].strip():
             return True, None
 
         if is_comment:
@@ -572,8 +591,7 @@ class WhitelistManager:
                 new_line = new_content
             else:
                 return False, 'Invalid rule type.'
-            if description:
-                new_line = f"{new_line}  # {description}"
+            new_line = self._line(new_line, description, expires, hours, state)
 
         # Update entry in whitelist
         new_entries = []

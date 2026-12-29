@@ -40,6 +40,8 @@ Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander 
 **Dagelijks beheer**
 
 - [Tijdelijke regels](werkinstructie.md#een-regel-vanzelf-laten-aflopen): sta een website toe voor een uur, een week of tot een datum.
+- [Regels met tijden](werkinstructie.md#een-regel-alleen-op-bepaalde-tijden-laten-werken): sta een website alleen op bepaalde dagen en tijden toe, of blokkeer die dan juist.
+- [Regels uitzetten](werkinstructie.md#een-regel-tijdelijk-uitzetten): gebruik een regel even niet, zonder hem kwijt te raken.
 - [Geblokkeerde bestemmingen](werkinstructie.md#bekijken-wat-is-geblokkeerd): zie wat het filter weigerde, en maak van daaruit een regel.
 - [Ongebruikte regels](werkinstructie.md#regels-vinden-die-niemand-gebruikt): vind en verwijder regels die niemand meer nodig heeft.
 - [Filterlijsten](filterlijsten.md): abonneer je op domeinlijsten die anderen bijhouden, ook tegen malware en phishing.

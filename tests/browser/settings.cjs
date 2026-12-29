@@ -1685,6 +1685,121 @@ async function checkOutsideClick(page, base) {
 }
 
 // Select rules, also through a search and with Shift, remove them in one change and look at the layout.
+// Rules that are switched off, and rules that work only on certain days and hours.
+async function checkRuleHours(page, base, filterPath) {
+    const original = readFileSync(filterPath, 'utf8'), stored = () => readFileSync(filterPath, 'utf8');
+    const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const later = (new Date().getDay() + 2) % 7;  // Monday is 0 here, so this is the day after tomorrow.
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    for (const [locale, words] of [['en', { off: 'Off', outside: 'Outside its hours', switchOff: 'Switch off', switchOn: 'Switch on', always: 'Every day 00:00–00:00', next: 'The rule ends on the next day.', asleep: 'does not work now', question: /No filter rules remain/, exists: /it is switched off/ }],
+        ['nl', { off: 'Uit', outside: 'Buiten de tijden', switchOff: 'Uitzetten', switchOn: 'Aanzetten', always: 'Elke dag 00:00–00:00', next: 'De regel stopt op de volgende dag.', asleep: 'werkt nu niet', question: /geen filterregels over/, exists: /maar is uitgezet/ }]]) {
+        writeFileSync(filterPath, '# Office\n^portal\\.example(:[0-9]+)?$  # Portal\n^mail\\.example(:[0-9]+)?$\n');
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(base + '/?lang=' + locale);
+        const card = name => page.locator('.rule-card').filter({ hasText: name }), idle = page.locator('[data-rule-kind=idle]');
+        const changed = async (path, action) => {
+            const answer = page.waitForResponse(response => response.request().method() !== 'GET' && response.url().includes(path));
+            await action();
+            assert.equal((await answer).status(), 200);
+        };
+        await card('portal.example').waitFor();
+        assert.equal(await idle.isVisible(), false);
+        assert.equal(await card('Office').getByRole('button', { name: words.switchOff }).count(), 0);
+
+        // One rule off with the keyboard: it stays in the list and explains a blocked address.
+        await changed('/api/entries/switch', () => card('portal.example').getByRole('button', { name: words.switchOff }).press('Enter'));
+        await card('portal.example').locator('.entry-type.idle').filter({ hasText: words.off }).waitFor();
+        assert.match(stored(), /\n#\[off\] \^portal.*\$ {2}# Portal\n/);
+        assert.equal(await idle.locator('.value').textContent(), '1');
+        await idle.click();
+        assert.equal(await page.locator('.rule-card').count(), 1);
+        await idle.click();
+        await page.locator('#openRuleCheck').click();
+        await page.locator('#ruleCheckAddress').fill('portal.example');
+        await page.keyboard.press('Enter');
+        await page.locator('#ruleCheckReason').filter({ hasText: words.asleep }).waitFor();
+        assert.match(await page.locator('#ruleCheckRules li').textContent(), new RegExp(`portal\\.example ${words.off} Portal`));
+        await page.keyboard.press('Escape');
+        await page.locator('#openRuleDialog').click();
+        await page.locator('#domainInput').fill('portal.example');
+        await page.locator('#submitButton:enabled').click();
+        await page.locator('#ruleSaveError').filter({ hasText: words.exists }).waitFor();
+
+        // A new rule with hours that are not now.
+        await page.locator('#domainInput').fill('games.example');
+        const day = number => page.locator('#ruleHoursFields [type=checkbox]').nth(number);
+        assert.equal(await page.locator('#ruleHoursFields').isVisible(), false);
+        await page.locator('#ruleHours').selectOption('hours');
+        assert.deepEqual(await page.locator('#ruleHoursFields [type=checkbox]').evaluateAll(items => items.map(item => item.checked)), [true, true, true, true, true, false, false]);
+        assert.ok((await page.locator('#ruleHoursHelp').textContent()).includes(zone));
+        await page.locator('#submitButton:enabled').waitFor();
+        for (let number = 0; number < 5; number += 1) await day(number).uncheck();
+        assert.equal(await page.locator('#submitButton').isDisabled(), true);
+        await day(later).focus();
+        await page.keyboard.press('Space');
+        await page.locator('#submitButton:enabled').waitFor();
+        await page.locator('#ruleHoursFields [data-time=end]').fill('06:00');
+        assert.ok((await page.locator('#ruleHoursHelp').textContent()).includes(words.next));
+        await page.locator('#ruleHoursFields [data-time=end]').fill('17:30');
+        assert.ok(!(await page.locator('#ruleHoursHelp').textContent()).includes(words.next));
+        for (const [theme, width] of [['light', 1440], ['dark', 390], ['light', 320], ['dark', 1440]]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            assert.equal(await page.locator('#ruleDialog').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1), true, `rule hours at ${width}`);
+            await page.locator('#ruleHoursFields').scrollIntoViewIfNeeded();
+            if (process.env.PP_DEVICE_SHOTS) await page.locator('#ruleDialog').screenshot({ path: `${process.env.PP_DEVICE_SHOTS}/h-${locale}-${theme}-${width}.png` });
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+        if (process.env.PP_DOC_SCREENSHOTS) {
+            await page.locator('#ruleHoursFields [data-time=end]').evaluate(input => input.blur());
+            await page.locator('#ruleHoursFields').screenshot({ animations: 'disabled', path: path.join(root, 'docs/assets', locale, 'rule-hours.png') });
+        }
+        await changed('/api/entries', () => page.locator('#submitButton').click());
+        await card('games.example').locator('.entry-type.idle').filter({ hasText: words.outside }).waitFor();
+        assert.ok(stored().includes(`#[waiting] ^games\\.example(:[0-9]+)?$  # [${names[later]} 08:00-17:30 ${zone}]\n`), stored());
+        assert.match(await card('games.example').locator('.rule-until').textContent(), /08:00–17:30$/);
+        for (const [theme, width] of [['light', 1440], ['dark', 390], ['light', 320], ['dark', 1440]]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `rules that are off at ${width}`);
+            if (process.env.PP_DEVICE_SHOTS) await page.locator('#filter-rules').screenshot({ path: `${process.env.PP_DEVICE_SHOTS}/o-${locale}-${theme}-${width}.png` });
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+
+        if (process.env.PP_DOC_SCREENSHOTS) await page.locator('#entriesList').screenshot({ animations: 'disabled', path: path.join(root, 'docs/assets', locale, 'rules-off.png') });
+
+        // Other hours: every day and night, so the rule works now.
+        await card('games.example').locator('button[onclick^=editEntry]').click();
+        assert.equal(await page.locator('#editHours').inputValue(), 'hours');
+        for (const box of await page.locator('#editHoursFields [type=checkbox]').all()) await box.check();
+        for (const time of await page.locator('#editHoursFields [type=time]').all()) await time.fill('00:00');
+        await page.locator('#saveEditButton:enabled').waitFor();
+        await changed('/api/entries/', () => page.locator('#saveEditButton').click());
+        await card('games.example').locator('.rule-until').filter({ hasText: words.always }).waitFor();
+        assert.equal(await card('games.example').locator('.entry-type.idle').count(), 0);
+
+        // Several rules at once; the last active rule asks first.
+        await page.waitForFunction(() => !document.getElementById('editModal').classList.contains('show'));
+        await page.locator('#openSelection').click();
+        await page.locator('#selectionAll').click();
+        await page.locator('#selectionOff').click();
+        assert.match(await page.locator('#confirmMessage').textContent(), words.question);
+        await changed('/api/entries/switch', () => page.locator('#confirmOk').click());
+        await page.waitForFunction(() => document.querySelectorAll('.rule-card .entry-type.idle').length === 3);
+        await page.locator('#openSelection').click();
+        await page.locator('#selectionAll').click();
+        assert.equal(await page.locator('#selectionOff').isDisabled(), true);
+        await changed('/api/entries/switch', () => page.locator('#selectionOn').click());
+        await page.waitForFunction(() => !document.querySelector('.rule-card .entry-type.idle'));
+        assert.ok(!stored().includes('#['), stored());
+        await page.locator('#activityList').filter({ hasText: locale === 'en' ? 'Filter rules switched on' : 'Filterregels aangezet' }).waitFor();
+    }
+    writeFileSync(filterPath, original);
+    await page.goto(base + '/?lang=en');
+}
+
 async function checkRuleSelection(page, base, filterPath) {
     const original = readFileSync(filterPath, 'utf8');
     const rule = name => `^${name}\\.example\\.org(:[0-9]+)?$`;
@@ -2232,7 +2347,7 @@ async function main() {
         const part = process.env.PP_BROWSER_PART || 'all';
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings, checkSettingsGroups],
-            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkBlocked, checkUnused, checkBackupSchedule],
+            [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkRuleHours, checkBlocked, checkUnused, checkBackupSchedule],
             [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkDeviceSetup, checkScriptAccess, checkNodeBackup, checkHouseStyle],
         ];
         if (part !== 'console') {

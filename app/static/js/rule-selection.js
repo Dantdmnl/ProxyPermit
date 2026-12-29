@@ -1,9 +1,9 @@
 'use strict';
 
-// Select several rules and remove them in one change. The selection survives a search, but not a changed list.
+// Select several rules and remove or switch them in one change. The selection survives a search, but not a changed list.
 (() => {
-    const [toggle, bar, count, all, none, remove, list] = ['openSelection', 'selectionBar', 'selectionCount', 'selectionAll', 'selectionNone',
-        'selectionRemove', 'entriesList'].map(id => document.getElementById(id));
+    const [toggle, bar, count, all, none, remove, off, on, list] = ['openSelection', 'selectionBar', 'selectionCount', 'selectionAll', 'selectionNone',
+        'selectionRemove', 'selectionOff', 'selectionOn', 'entriesList'].map(id => document.getElementById(id));
     if (!toggle || toggle.hidden) return;
     const chosen = new Set();
     let active = false, busy = false, revision = null, last = null;
@@ -11,7 +11,10 @@
 
     function update() {
         count.textContent = I18n.msg`${chosen.size} selected`;
+        const states = entries.filter(entry => chosen.has(entry.id) && entry.state).map(entry => entry.state === 'off');
         remove.disabled = busy || !chosen.size;
+        off.disabled = busy || !states.includes(false);
+        on.disabled = busy || !states.includes(true);
         none.disabled = busy || !chosen.size;
         all.disabled = busy || boxes().every(box => box.checked);
     }
@@ -94,5 +97,21 @@
         }
         loadEntriesDebounced(500);
     });
+    for (const [button, active] of [[off, false], [on, true]]) {
+        button.addEventListener('click', async () => {
+            // Comments and rules that already have this state stay as they are.
+            const ids = entries.filter(entry => chosen.has(entry.id) && entry.state && (entry.state === 'off') === active).map(entry => entry.id);
+            if (busy || !ids.length || !requireRulesWritable()) return;
+            const left = active || entries.some(entry => entry.state && entry.state !== 'off' && !ids.includes(entry.id));
+            if (!left && !await showConfirmModal(`<p>${escapeHtml(I18n.msg`Switch off the selected rules (${ids.length})?`)}</p>`
+                + `<p>${escapeHtml(I18n.t('No filter rules remain. The default action of the filter then applies to every destination.'))}</p>`)) return;
+            busy = true;
+            update();
+            const done = await switchRules(ids, active);
+            busy = false;
+            if (done) show(false);
+            else update();
+        });
+    }
     window.addEventListener('proxypermit:rules-shown', decorate);
 })();

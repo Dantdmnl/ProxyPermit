@@ -9,7 +9,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-from . import filter_lists
+from . import filter_lists, rule_state
 
 MARK = re.compile(r'\[until (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC\]\s*')
 RULE = re.compile(r'\S.*?\s+#(.*)')
@@ -55,10 +55,16 @@ def requested(data, now=None):
 
 def ended(line, now):
     """Whether this line is a rule whose time is over. A separate comment never ends."""
-    line = line.strip()
+    line = rule_state.split(line)[1]
     match = RULE.fullmatch(line) if not line.startswith('#') else None
     end = split(match[1])[0] if match else None
     return end is not None and end <= now
+
+
+def due(content, now=None):
+    """Whether the timer has something to do: a rule that ended, or one that opens or closes by its hours."""
+    now = time.time() if now is None else now
+    return bool(without_ended(content, now)[1] or rule_state.settle(content, now)[1])
 
 
 def without_ended(content, now=None):

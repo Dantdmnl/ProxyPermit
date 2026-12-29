@@ -377,11 +377,11 @@ toegang tot de meetwaarden, niet tot regels, logs of instellingen.
 
 | Meetwaarde | Betekenis |
 | --- | --- |
-| `proxypermit_check_ok{check="…"}` | 1 is goed, 0 vraagt aandacht: `proxy`, `disk`, `certificate`, `token` (0 als een token voor een script binnenkort verloopt), `lists`, `rules` (0 als een regel na zijn eindtijd actief blijft), `backup`, `signins` (0 tot 15 minuten na een blokkade), en op HA-nodes `protection`, `standby` en `sync` |
+| `proxypermit_check_ok{check="…"}` | 1 is goed, 0 vraagt aandacht: `proxy`, `disk`, `certificate`, `token` (0 als een token voor een script binnenkort verloopt), `lists`, `rules` (0 als een regel na zijn eindtijd actief blijft of zijn tijden niet volgt), `backup`, `signins` (0 tot 15 minuten na een blokkade), en op HA-nodes `protection`, `standby` en `sync` |
 | `proxypermit_tinyproxy_requests_total` | Verzoeken sinds de start van Tinyproxy |
 | `proxypermit_tinyproxy_denied_connections_total` | Verzoeken die het filter of de toegangslijst blokkeerde |
 | `proxypermit_tinyproxy_open_connections` | Verbindingen die nu open zijn |
-| `proxypermit_filter_rules`, `proxypermit_filter_changed_timestamp_seconds` | Aantal regels en de laatste wijziging |
+| `proxypermit_filter_rules`, `proxypermit_filter_changed_timestamp_seconds` | Aantal regels dat nu werkt, en de laatste wijziging |
 | `proxypermit_filter_list_domains` | Actieve domeinen uit [filterlijsten](filterlijsten.md) |
 | `proxypermit_certificate_expires_timestamp_seconds` | Einde van het consolecertificaat en het interne HA-certificaat |
 | `proxypermit_disk_free_ratio` | Vrij deel van de schijf, van 0 tot 1 |
