@@ -62,7 +62,8 @@ that we do not have. If you do, your experience helps:
 - [ ] company sign-in with Microsoft Entra ID, and RADIUS with Microsoft NPS;
 - [ ] notifications in Microsoft Teams, Slack or Discord;
 - [ ] the audit log in Splunk or Microsoft Sentinel. [Graylog has been tested](verification.md#25-december-2026-the-audit-log-on-a-central-log-server);
-- [ ] the console on a physical phone or tablet.
+- [ ] the console on a physical phone or tablet;
+- [ ] the console with a screen reader, such as NVDA or VoiceOver. [Automated checks passed](verification.md#29-december-2026-an-overloaded-cluster-and-new-functions).
 
 Without such a test, the release notes say so for that part.
 

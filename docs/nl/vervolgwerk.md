@@ -62,7 +62,8 @@ is een systeem nodig dat wij niet hebben. Heb jij dat wel, dan helpt jouw ervari
 - [ ] inloggen met een bedrijfsaccount van Microsoft Entra ID, en RADIUS met Microsoft NPS;
 - [ ] meldingen in Microsoft Teams, Slack of Discord;
 - [ ] het auditlog in Splunk of Microsoft Sentinel. [Graylog is getest](verification.md#25-december-2026-het-auditlog-op-een-centrale-logserver);
-- [ ] de console op een echte telefoon of tablet.
+- [ ] de console op een echte telefoon of tablet;
+- [ ] de console met een schermlezer, zoals NVDA of VoiceOver. [Automatische controles zijn geslaagd](verification.md#29-december-2026-een-overbelast-cluster-en-nieuwe-functies).
 
 Lukt zo'n test niet op tijd, dan staat dat bij dat onderdeel in de release notes.
 
