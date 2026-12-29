@@ -61,9 +61,9 @@ Only domain names are used, never expressions, paths or other instructions from 
 With [notifications](administration.md#receive-notifications), you get a message when a version waits for you, when a list
 could not be refreshed for a day or when the lists could not be applied.
 
-New rules can restart Tinyproxy, which ends open connections. That is why lists are refreshed **between 1:00 and 5:00**, in
+New rules restart Tinyproxy, which [ends open connections](administration.md#open-connections-during-a-rule-change). That is why lists are refreshed **between 1:00 and 5:00**, in
 the time zone of the server. Choose **Options → Refresh automatically** to change this. A version that you accept yourself
-is used immediately. With [filter reload](administration.md#optional-filter-reload), connections stay open.
+is used immediately.
 
 ## Exclude a domain
 

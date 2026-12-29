@@ -30,12 +30,56 @@ def wait_until(check, description, timeout=8):
     raise RuntimeError(description)
 
 
+def traffic(binary, reloads=200, rules=500):
+    """Reload while requests run. Tinyproxy 1.11.1 to 1.11.3 fail here: they free a filter that is still in use."""
+    with tempfile.TemporaryDirectory(prefix='proxypermit-reload-') as directory:
+        root, port, stop = Path(directory), available_port(), threading.Event()
+        filters, config = root / 'filters', root / 'tinyproxy.conf'
+        filters.write_text(''.join(f'(^|\\.)n{number}\\.example$\n' for number in range(rules)), encoding='utf-8')
+        config.write_text(f'Port {port}\nListen 127.0.0.1\nAllow 127.0.0.1\nMaxClients 200\nLogFile "{root / "log"}"\nLogLevel Warning\n'
+                          f'Filter "{filters}"\nFilterType ere\nFilterDefaultDeny Yes\n', encoding='utf-8')
+
+        def refused():
+            with closing(http.client.HTTPConnection('127.0.0.1', port, timeout=5)) as connection:
+                connection.request('GET', 'http://refused.invalid/')
+                return connection.getresponse().status == 403
+
+        def client():
+            while not stop.is_set():
+                try:
+                    refused()
+                except (OSError, http.client.HTTPException):
+                    pass
+
+        with subprocess.Popen([binary, '-d', '-c', str(config)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+            try:
+                time.sleep(1)
+                for _ in range(8):
+                    threading.Thread(target=client, daemon=True).start()
+                for number in range(reloads):
+                    process.send_signal(getattr(signal, 'SIGUSR1'))
+                    time.sleep(.05)
+                    if process.poll() is not None:
+                        raise RuntimeError(f'Tinyproxy stopped with status {process.returncode} after {number + 1} reloads under traffic.')
+                if not refused():
+                    raise RuntimeError('The filter does not work after the reloads.')
+            finally:
+                stop.set()
+                if process.poll() is None:
+                    process.terminate()
+    print(f'PASS: {reloads} reloads with {rules} rules under traffic.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', default='/usr/bin/tinyproxy')
+    parser.add_argument('--traffic', action='store_true', help='reload under traffic, needed before a version is added to SAFE_VERSIONS')
     args = parser.parse_args()
     if os.name == 'nt':
         parser.error('Run inside a disposable Linux/WSL environment with Tinyproxy installed.')
+    if args.traffic:
+        traffic(args.binary)
+        return 0
     stop = threading.Event()
 
     class Origin(BaseHTTPRequestHandler):

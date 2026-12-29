@@ -10,6 +10,10 @@ from .proxy_health import proxy_responsive
 from .native_filter import validate_filter
 
 FILTER_SETTINGS = frozenset({'filterdefaultdeny'})
+# Tinyproxy 1.11.1 to 1.11.3 free the old filter while other threads still read it, so a reload under
+# traffic can end the process (https://github.com/tinyproxy/tinyproxy/issues/659). Add a version only
+# after `scripts/dev/check_reload.py --traffic` passes with it.
+SAFE_VERSIONS = ()
 
 
 def activation_action(previous, proposed):
@@ -34,17 +38,17 @@ def reload_obstacle(content):
     Checked before choosing an action, so a package update or a quieter log level
     leads to an announced restart instead of failing every filter publication.
     """
+    try:
+        version = re.search(r'\btinyproxy\s+([\d.]+\d)', _run('/usr/bin/tinyproxy', '-v').stdout, re.I) if SAFE_VERSIONS else None
+    except (OSError, subprocess.SubprocessError):
+        version = None
+    if not version or version[1] not in SAFE_VERSIONS:
+        return 'This version of Tinyproxy can stop when it reloads its filter under traffic. Use a restart.'
     values = {row['name'].lower(): row['args'] for row in parse(content)}
     if values.get('loglevel', ['Info'])[0].lower() not in ('info', 'notice', 'connect'):
         return 'Reload confirmation requires Tinyproxy notice logging. Use an explicit restart.'
     if values.get('syslog', ['no'])[0].lower() not in ('yes', 'on'):
         return 'Reload confirmation requires managed journal logging. Use an explicit restart.'
-    try:
-        version = _run('/usr/bin/tinyproxy', '-v').stdout
-    except (OSError, subprocess.SubprocessError):
-        version = ''
-    if not re.search(r'\btinyproxy\s+1\.11\.[1-3]\b', version, re.I):
-        return 'Connection-preserving reload is currently verified for Tinyproxy 1.11.1 to 1.11.3 only.'
     return None
 
 

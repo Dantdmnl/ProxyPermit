@@ -64,7 +64,7 @@ kon worden ververst of als de lijsten niet konden worden toegepast.
 
 Nieuwe regels kunnen Tinyproxy herstarten, en dat verbreekt open verbindingen. Daarom worden lijsten **tussen 1:00 en 5:00**
 ververst, in de tijdzone van de server. Je wijzigt dit bij **Opties → Automatisch verversen**. Een versie die je zelf
-accepteert, wordt direct gebruikt. Met [filterherlading](beheer.md#optioneel-filters-herladen) blijven verbindingen open.
+accepteert, wordt direct gebruikt.
 
 ## Een domein uitzonderen
 

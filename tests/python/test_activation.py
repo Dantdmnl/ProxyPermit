@@ -12,6 +12,9 @@ from app.core.activation import acknowledged_reload, activation_action, service_
 
 class ActivationTests(unittest.TestCase):
     def setUp(self):
+        versions = patch('app.core.activation.SAFE_VERSIONS', ('1.11.4', '1.11.5'))
+        versions.start()
+        self.addCleanup(versions.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.config = Path(self.temp.name) / 'tinyproxy.conf'
@@ -25,7 +28,7 @@ class ActivationTests(unittest.TestCase):
     def command(self, *args):
         self.commands.append(args)
         if args[0] == '/usr/bin/tinyproxy':
-            value = 'tinyproxy 1.11.3\n'
+            value = 'tinyproxy 1.11.4\n'
         elif 'show' in args:
             value = 'MainPID=42\nInvocationID=test-invocation\n'
         elif args[0] == '/usr/bin/journalctl':
@@ -57,19 +60,29 @@ class ActivationTests(unittest.TestCase):
                 patch('app.core.activation._run', side_effect=self.command):
             self.assertEqual(service_activation_action(base, base), 'reload')
         with patch.dict('os.environ', {'TINYPROXY_RELOAD_ENABLED': 'true'}):
-            for version, action in (('1.11.0', 'restart'), ('1.11.1', 'reload'), ('1.11.2', 'reload')):
+            for version, action in (('1.11.0', 'restart'), ('1.11.3', 'restart'), ('1.11.4', 'reload'), ('1.11.5', 'reload'), ('1.11.40', 'restart')):
                 with self.subTest(version=version), patch('app.core.activation._run', return_value=SimpleNamespace(stdout='tinyproxy ' + version)):
                     self.assertEqual(service_activation_action(base, base), action)
 
     def test_a_reload_that_cannot_be_confirmed_is_planned_as_a_restart(self):
         base = self.config.read_text(encoding='utf-8')
-        version = SimpleNamespace(stdout='tinyproxy 1.11.3')
+        version = SimpleNamespace(stdout='tinyproxy 1.11.4')
         with patch.dict('os.environ', {'TINYPROXY_RELOAD_ENABLED': 'true'}):
             for content, result in ((base.replace('Connect', 'Warning'), version), (base.replace('Syslog Yes', 'Syslog No'), version),
-                                    (base, SimpleNamespace(stdout='tinyproxy 1.11.4')), (base, OSError('missing'))):
+                                    (base, SimpleNamespace(stdout='tinyproxy 1.11.6')), (base, OSError('missing'))):
                 with self.subTest(content=content, result=result), \
                         patch('app.core.activation._run', side_effect=[result]):
                     self.assertEqual(service_activation_action(content, content), 'restart')
+
+    def test_no_current_version_reloads(self):
+        # Released versions can stop when they reload under traffic, whatever the settings say.
+        base = self.config.read_text(encoding='utf-8')
+        from app.core import activation
+        with patch.dict('os.environ', {'TINYPROXY_RELOAD_ENABLED': 'true'}), patch.object(activation, 'SAFE_VERSIONS', ()):
+            for version in ('1.11.1', '1.11.2', '1.11.3'):
+                with patch('app.core.activation._run', return_value=SimpleNamespace(stdout='tinyproxy ' + version)):
+                    self.assertEqual(service_activation_action(base, base), 'restart')
+                    self.assertFalse(acknowledged_reload(self.config)[0])
 
     def test_acknowledgement_and_health_confirm_reload(self):
         self.assertEqual(self.reload(), (True, None))
@@ -126,7 +139,7 @@ class ActivationTests(unittest.TestCase):
         with patch('app.core.activation._run', return_value=SimpleNamespace(stdout='tinyproxy 1.10.0')) as command:
             success, error = acknowledged_reload(self.config)
         self.assertFalse(success)
-        self.assertIn('1.11.1 to 1.11.3 only', error)
+        self.assertIn('Use a restart', error)
         self.assertEqual(command.call_count, 1)
 
     def test_unreadable_filter_never_signals(self):

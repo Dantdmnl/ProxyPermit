@@ -20,10 +20,6 @@
 | Witness | `corosync-qnetd` en `libnss3-tools` op een eigen Linux-host. Gebruik wederzijdse TLS tussen qdevice en QNetd. De witness heeft geen proxy, beheerinterface of fencingtoken nodig. |
 | Ontwikkeling en documentatie | `requirements/dev.txt` bevat de ontwikkelafhankelijkheden. De browsertests gebruiken Node.js en Playwright met Chromium en WebKit. Voor het [bouwen van de docs](documentatiewebsite.md) gebruik je Python 3.11 of hoger, `requirements/docs.txt`, Node.js 24 en het npm-lockbestand in `scripts/docs`. Deze hulpmiddelen draaien op ontwikkelsystemen en in CI. |
 
-Voor sommige opties gelden extra versie-eisen. Het [herladen van filterregels
-met behoud van verbindingen](beheer.md) is getest met Tinyproxy **1.11.1, 1.11.2 en 1.11.3**.
-Ubuntu 22.04 heeft 1.11.0; daar herstart ProxyPermit de proxy na een regelwijziging.
-
 Beheerde HA heeft UFW **0.36.2 of hoger** nodig, omdat oudere versies VRRP niet kunnen toestaan. Gebruik Debian 12 of 13,
 of Ubuntu 24.04 of 26.04. Op Ubuntu 22.04 werkt alleen een zelfstandige server.
 

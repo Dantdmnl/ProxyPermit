@@ -1267,7 +1267,7 @@
   "Reload could not be verified. Check the private Tinyproxy journal; no restart was attempted.": "Herladen kon niet worden bevestigd. Controleer het private Tinyproxy-journal; er is geen herstart uitgevoerd.",
   "Apply changes": "Wijzigingen toepassen",
   "Activation requirements changed. Review the configuration again.": "De vereiste activering is veranderd. Controleer de configuratie opnieuw.",
-  "Connection-preserving reload is currently verified for Tinyproxy 1.11.1 to 1.11.3 only.": "Herladen zonder verbindingen te verbreken is voorlopig alleen gecontroleerd met Tinyproxy 1.11.1 tot en met 1.11.3.",
+  "This version of Tinyproxy can stop when it reloads its filter under traffic. Use a restart.": "Deze versie van Tinyproxy kan stoppen als hij onder verkeer zijn filter herlaadt. Gebruik een herstart.",
   "Filter lines must not exceed 510 bytes; Tinyproxy splits longer lines.": "Filterregels mogen niet langer zijn dan 510 bytes; Tinyproxy splitst langere regels.",
   "Could not write the filter file.": "Het filterbestand kon niet worden opgeslagen.",
   "Peer key": "Peersleutel",
