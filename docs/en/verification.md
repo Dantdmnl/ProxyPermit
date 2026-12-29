@@ -17,6 +17,8 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Filter lists, automatic backups and other functions of 1.5 | Ubuntu server, OpenSSH and Nextcloud | [Passed after corrections](#25-december-2026-filter-lists-backups-and-other-functions-of-15-on-a-server) |
 | Every function that connects to another server, with UFW closed in both directions, and large filter lists | Debian 13 and Ubuntu 26.04 in containers | [Passed after corrections](#28-december-2026-every-function-with-a-closed-firewall) |
 | Update to 1.5.0-dev.3, a list of 130,000 malware domains, temporary rules and blocked destinations | Debian 12 and 13, Ubuntu 24.04 and 26.04 in containers, and two nodes and a witness on Proxmox | [Passed after corrections](#28-december-2026-update-to-150-dev3-and-new-functions) |
+| Protected HA on an overloaded hypervisor | Two nodes and a witness on Proxmox | [Passed after corrections](#29-december-2026-an-overloaded-cluster-and-new-functions) |
+| Upgrade while rules change, device setup, access for scripts, rules with hours, weekly summary and import | Debian 13 and Ubuntu 26.04 in containers | [Passed after corrections](#29-december-2026-an-overloaded-cluster-and-new-functions) |
 | Upgrade from 1.5.0-dev.1 to 1.5.0-dev.2, also from the console | Ubuntu server, and two nodes and a witness on Proxmox | [Passed](#27-december-2026-upgrade-to-150-dev2) |
 | Shared accounts, filter lists and failover with 1.5 | Two nodes and a witness on Proxmox | [Passed](#25-december-2026-15-on-a-protected-ha-pair) |
 | Protected HA: complete setup with one command, with 1.5 | Two nodes and a new witness on Proxmox | [Passed after a correction](#25-december-2026-set-up-protected-ha-with-one-command) |
@@ -27,6 +29,51 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 
 **Not tested:** fencing on a real vCenter and on real physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 29 December 2026: an overloaded cluster and new functions
+
+**The hypervisor stopped responding** several times on 28 and 29 December. Every virtual machine was at 100% processor use without
+doing any work, because the machine underneath Proxmox was overloaded. This showed how protected HA behaves without a planned test:
+
+| Moment | What happened | Clients without a proxy |
+| --- | --- | --- |
+| 28 December | Node A stopped answering. The cluster switched it off and node B served clients for 13 hours. After a start by hand, A had the rules of B within 7 seconds, and the virtual IP went back to A | Not measured |
+| 29 December, morning | The virtual IP moved from A to B | Not measured |
+| 29 December, afternoon | A was switched off. B was then stopped for a moment as well, and the cluster kept the virtual IP away from B for 10 minutes | 9.5 minutes |
+
+**Corrected:** the last remaining node now gets the virtual IP back after 1 minute. With A off and Tinyproxy on B frozen for 14 seconds,
+clients had no proxy for 65 seconds.
+
+**An upgrade in that state** stopped after half an hour, because 4 of the 1,037 checks of the installer took too long. The previous version
+kept running, and [the documented recovery](protected-ha.md#after-an-interrupted-upgrade) took 2 seconds. **Corrected:** the installer tries
+failed checks once more, and it builds and checks a release before it reserves maintenance.
+
+**Upgrade while the rules are being changed**, on Debian 13 and Ubuntu 26.04 in containers. A script added a rule every 2 seconds:
+
+| Checked | Debian 13 | Ubuntu 26.04 |
+| --- | --- | --- |
+| Duration of the upgrade | 131 s | 128 s |
+| Changes saved | 37 of 39 | 35 of 37 |
+| Saved rules that were still there afterwards | All | All |
+
+The refused changes fell in the last 15 seconds, when the console itself restarts.
+
+**Notation of the proxy configuration:** 2,609 lines went to the real Tinyproxy 1.11.2 and 1.11.3 and to the check of ProxyPermit. The earlier
+check accepted 223 lines with which Tinyproxy does not start; the new one accepts none. On both servers, six such changes were refused while the
+proxy kept running.
+
+**New functions** on installed servers with Debian 13 and Ubuntu 26.04 in containers:
+
+| Function | Result |
+| --- | --- |
+| Set up devices with a PAC file | Windows (WinHTTP), Chromium and Firefox use the proxy and the exceptions. 3,000 requests for the file took 1.9 s |
+| Access for scripts | curl 8.18 and Ansible 2.22 add, repeat and remove rules. 1,000 rules took 0.3 s, and 30 changes at the same time were all saved |
+| Switch a rule off and on | In use by the proxy after 0.7 s |
+| Rules with hours | Opened and closed 2 to 5 seconds after the minute, in another time zone than the server |
+| Weekly summary | One email, from the timer and on request. 6,000 refused requests were counted in 0.9 s |
+| Import a list of 5,000 Squid rules | Checked in 0.6 s and imported in 1 s. Lines that block an address were refused on an allowlist |
+
+**Update from the console** to the published and signed 1.5.0-dev.4 on an Ubuntu server: completed in 585 seconds on the overloaded hypervisor.
 
 ## 28 December 2026: update to 1.5.0-dev.3 and new functions
 

@@ -46,6 +46,7 @@ Local accounts always keep working, so you can still sign in when another system
 - [Unused rules](user-guide.md#find-rules-that-nobody-uses): find and remove the rules that nobody needs any more.
 - [Import from other programs](user-guide.md#import-or-export-rules): convert the rules of Squid, a hosts file or an ad blocker.
 - [Filter lists](filter-lists.md): subscribe to lists of domains that others keep up to date, also against malware and phishing.
+- [Proxy settings in plain words](administration.md#change-the-proxy-configuration): see, change and remove them without the configuration file.
 - [Automatic device setup](device-setup.md): browsers and devices fetch the address of the proxy themselves.
 - [Access for scripts](scripts.md): Ansible, a ticket system or your own script reads and changes rules.
 - [Automatic backups](administration.md#make-backups-automatically): encrypted, and stored on another system if you want.

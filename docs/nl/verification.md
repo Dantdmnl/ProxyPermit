@@ -17,6 +17,8 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Filterlijsten, automatische back-ups en andere functies van 1.5 | Ubuntu-server, OpenSSH en Nextcloud | [Geslaagd na correcties](#25-december-2026-filterlijsten-back-ups-en-andere-functies-van-15-op-een-server) |
 | Elke functie die met een andere server verbindt, met UFW dicht in beide richtingen, en grote filterlijsten | Debian 13 en Ubuntu 26.04 in containers | [Geslaagd na correcties](#28-december-2026-elke-functie-met-een-gesloten-firewall) |
 | Update naar 1.5.0-dev.3, een lijst met 130.000 malwaredomeinen, tijdelijke regels en geblokkeerde bestemmingen | Debian 12 en 13, Ubuntu 24.04 en 26.04 in containers, en twee nodes en een witness op Proxmox | [Geslaagd na verbeteringen](#28-december-2026-update-naar-150-dev3-en-nieuwe-functies) |
+| Beveiligde HA op een overbelaste hypervisor | Twee nodes en een witness op Proxmox | [Geslaagd na verbeteringen](#29-december-2026-een-overbelast-cluster-en-nieuwe-functies) |
+| Bijwerken terwijl regels veranderen, apparaten instellen, toegang voor scripts, regels met tijden, weekoverzicht en import | Debian 13 en Ubuntu 26.04 in containers | [Geslaagd na verbeteringen](#29-december-2026-een-overbelast-cluster-en-nieuwe-functies) |
 | Bijwerken van 1.5.0-dev.1 naar 1.5.0-dev.2, ook vanuit de console | Ubuntu-server, en twee nodes en een witness op Proxmox | [Geslaagd](#27-december-2026-bijwerken-naar-150-dev2) |
 | Gedeelde accounts, filterlijsten en overname met 1.5 | Twee nodes en een witness op Proxmox | [Geslaagd](#25-december-2026-15-op-een-beveiligd-ha-paar) |
 | Beveiligde HA: volledige installatie met één commando, met 1.5 | Twee nodes en een nieuwe witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-beveiligde-ha-instellen-met-cluster_guide) |
@@ -27,6 +29,51 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 
 **Niet getest:** fencing op een echte vCenter en op echte fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 29 december 2026: een overbelast cluster en nieuwe functies
+
+**De hypervisor reageerde niet meer**, meerdere keren op 28 en 29 december. Elke virtuele machine stond op 100% processorgebruik zonder iets te
+doen, omdat de machine onder Proxmox overbelast was. Zo bleek zonder geplande test hoe beveiligde HA zich gedraagt:
+
+| Moment | Wat er gebeurde | Clients zonder proxy |
+| --- | --- | --- |
+| 28 december | Node A antwoordde niet meer. Het cluster zette hem uit en node B bediende de clients 13 uur lang. Na een start met de hand had A binnen 7 seconden de regels van B, en ging het virtuele IP terug naar A | Niet gemeten |
+| 29 december, ochtend | Het virtuele IP verhuisde van A naar B | Niet gemeten |
+| 29 december, middag | A werd uitgezet. Daarna stond ook B even stil, en hield het cluster het virtuele IP 10 minuten bij B weg | 9,5 minuut |
+
+**Verbeterd:** de laatste overgebleven node krijgt het virtuele IP nu na 1 minuut terug. Met A uit en Tinyproxy op B 14 seconden bevroren zaten
+clients 65 seconden zonder proxy.
+
+**Een upgrade in die toestand** stopte na een half uur, omdat 4 van de 1.037 controles van de installer te lang duurden. De vorige versie bleef
+draaien, en [het beschreven herstel](beveiligde-ha.md#na-een-onderbroken-upgrade) duurde 2 seconden. **Verbeterd:** de installer probeert
+mislukte controles nog één keer, en bouwt en controleert een release voordat hij onderhoud reserveert.
+
+**Bijwerken terwijl de regels veranderen**, op Debian 13 en Ubuntu 26.04 in containers. Een script voegde elke 2 seconden een regel toe:
+
+| Gecontroleerd | Debian 13 | Ubuntu 26.04 |
+| --- | --- | --- |
+| Duur van de upgrade | 131 s | 128 s |
+| Bewaarde wijzigingen | 37 van 39 | 35 van 37 |
+| Bewaarde regels die er daarna nog stonden | Alle | Alle |
+
+De geweigerde wijzigingen vielen in de laatste 15 seconden, waarin de console zelf herstart.
+
+**Schrijfwijze van de proxyconfiguratie:** 2.609 regels gingen naar de echte Tinyproxy 1.11.2 en 1.11.3 en naar de controle van ProxyPermit. De
+eerdere controle accepteerde 223 regels waarmee Tinyproxy niet start; de nieuwe geen enkele. Op beide servers werden zes van zulke wijzigingen
+geweigerd terwijl de proxy bleef draaien.
+
+**Nieuwe functies** op geïnstalleerde servers met Debian 13 en Ubuntu 26.04 in containers:
+
+| Functie | Resultaat |
+| --- | --- |
+| Apparaten instellen met een PAC-bestand | Windows (WinHTTP), Chromium en Firefox gebruiken de proxy en de uitzonderingen. 3.000 verzoeken om het bestand duurden 1,9 s |
+| Toegang voor scripts | curl 8.18 en Ansible 2.22 voegen regels toe, herhalen dat en verwijderen ze. 1.000 regels duurden 0,3 s, en 30 gelijktijdige wijzigingen werden allemaal bewaard |
+| Een regel uit- en aanzetten | Na 0,7 s in gebruik door de proxy |
+| Regels met tijden | Gingen 2 tot 5 seconden na de minuut open en dicht, in een andere tijdzone dan de server |
+| Weekoverzicht | Eén e-mail, via de timer en op verzoek. 6.000 geweigerde verzoeken werden in 0,9 s geteld |
+| Een lijst van 5.000 Squid-regels importeren | In 0,6 s gecontroleerd en in 1 s geïmporteerd. Regels die een adres blokkeren, werden op een allowlist geweigerd |
+
+**Bijwerken vanuit de console** naar de gepubliceerde en ondertekende 1.5.0-dev.4 op een Ubuntu-server: klaar in 585 seconden op de overbelaste hypervisor.
 
 ## 28 december 2026: update naar 1.5.0-dev.3 en nieuwe functies
 
