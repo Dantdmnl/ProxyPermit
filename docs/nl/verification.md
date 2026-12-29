@@ -56,6 +56,14 @@ mislukte controles nog één keer, en bouwt en controleert een release voordat h
 | Node B, op een rustige hypervisor | Klaar in 6 minuten. Er mislukte hooguit één verzoek, ook toen het virtuele IP terugging naar A |
 | Daarna | Beide nodes draaiden de nieuwe versie, het cluster was beschermd en er was geen service mislukt |
 
+**Een derde upgrade**, met de verbeteringen en op een rustige hypervisor, duurde 6 minuten per node. Een node was ongeveer 20 seconden buiten
+dienst in plaats van al die tijd, en 2 van de 3.008 verzoeken mislukten: één bij elke overname.
+
+| Ook gecontroleerd op dit paar | Resultaat |
+| --- | --- |
+| Met een script een regel toevoegen, uitzetten en tijden geven | Binnen 3 seconden in gebruik via het virtuele IP. De regel opende 4 seconden na de minuut en sloot 2 seconden erna. Node B volgde binnen 20 seconden |
+| Tinyproxy laten crashen op de actieve node, drie keer | Hij startte vanzelf weer. Clients misten de proxy 2 tot 3 seconden, en het virtuele IP bleef waar het was |
+
 **Bijwerken terwijl de regels veranderen**, op Debian 13 en Ubuntu 26.04 in containers. Een script voegde elke 2 seconden een regel toe:
 
 | Gecontroleerd | Debian 13 | Ubuntu 26.04 |
@@ -81,6 +89,15 @@ verzoeken stuurden:
 **Verbeterd:** ProxyPermit herlaadt niet meer; [bij een regelwijziging herstart de proxy](beheer.md#open-verbindingen-bij-een-regelwijziging).
 Tinyproxy start na een crash ook vanzelf weer: hij werkte binnen 1,5 seconde. Een herstart weigert nieuwe verbindingen nu ongeveer
 0,08 seconde in plaats van 0,15.
+
+**Eén verkeerde regel kon de proxy stoppen.** Willekeurige wijzigingen, en daarna elke regel op een geïnstalleerde server, lieten zien dat ProxyPermit
+regels accepteerde die Tinyproxy anders leest:
+
+| Regel | Wat Tinyproxy deed | Nu |
+| --- | --- | --- |
+| `(?i)abc[.]example`, `[[:foo:]]` of `zz\ y` | Hij startte niet, dus clients hadden geen proxy tot de regel weg was | Geweigerd, met de reden |
+| `^intern portal$` | Hij gebruikte alleen `^intern`, en paste dus op elke naam die zo begint | Geweigerd, met de reden |
+| Een regel met beschrijving van meer dan 510 bytes | Hij las het einde van de regel als een andere regel | Geweigerd, met de reden |
 
 **Schrijfwijze van de proxyconfiguratie:** 2.609 regels gingen naar de echte Tinyproxy 1.11.2 en 1.11.3 en naar de controle van ProxyPermit. De
 eerdere controle accepteerde 223 regels waarmee Tinyproxy niet start; de nieuwe geen enkele. Op beide servers werden zes van zulke wijzigingen

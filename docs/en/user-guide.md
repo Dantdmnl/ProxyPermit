@@ -108,7 +108,7 @@ else is blocked. On a blocklist it is the other way round.
 - **Prefer a domain name over regex.** Regex uses POSIX ERE: write `[0-9]`
   instead of `\d`, put a backslash before a dot, and use `^` and `$` to match
   the whole name. Without them, `example\.com` also matches
-  `example.com.attacker.test`.
+  `example.com.attacker.test`. A pattern cannot contain a space, and `#` only as `\#`.
 
 The console refuses a pattern that matches every destination. If such a rule is
 already in the file, for example because it was edited by hand, the list shows a

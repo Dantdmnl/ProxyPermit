@@ -19,7 +19,15 @@ class NativeFilterTests(unittest.TestCase):
     def test_white_space_ends_a_pattern(self):
         self.assertEqual(native_patterns('\t^a$ ^b$\n^c$\x0b^d$\r\n#\n\\#e#f\n'), ['^a$', '^c$', '\\#e'])
 
-    @unittest.skipIf(os.name == 'nt', 'Needs the grep of a Linux system.')
+    @unittest.skipIf(os.name == 'nt', 'Needs the regular expressions of a Linux system.')
+    def test_only_patterns_that_tinyproxy_can_read_are_valid(self):
+        # Each of these was given to the real Tinyproxy.
+        good = ['^a$', 'x**', '(^|\\.)a\\.example$', 'a{1,2}', 'é+', '^x\\#y$', '[(?]']
+        bad = ['a{1', '(a|*b)', '[[:foo:]]', '(', 'zz\\', 'a{2,1}', '[b-a]']
+        self.assertEqual(native_filter.broken_patterns(good + bad), set(bad))
+        self.assertEqual(native_filter.broken_patterns(['a{1', '\\(a'], 'bre'), {'\\(a'})
+
+    @unittest.skipIf(os.name == 'nt', 'Needs the regular expressions of a Linux system.')
     def test_a_long_filter_is_checked_in_parts(self):
         rules = [f'^host{number}\\.example$' for number in range(3 * native_filter.PART)]
         self.assertTrue(validate_filter('\n'.join(rules), 'ere')['valid'])

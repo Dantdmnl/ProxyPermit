@@ -56,6 +56,14 @@ failed checks once more, and it builds and checks a release before it reserves m
 | Node B, on a calm hypervisor | Completed in 6 minutes. At most one request failed, also when the virtual IP went back to A |
 | Afterwards | Both nodes ran the new version, the cluster was protected and no service had failed |
 
+**A third upgrade**, with the corrections and on a calm hypervisor, took 6 minutes for each node. A node was out of service for about 20 seconds
+instead of all that time, and 2 of 3,008 requests failed: one at each takeover.
+
+| Also checked on this pair | Result |
+| --- | --- |
+| Add a rule with a script, switch it off, and give it hours | In use through the virtual IP within 3 seconds. It opened 4 seconds after the minute and closed 2 seconds after it. Node B followed within 20 seconds |
+| Crash of Tinyproxy on the active node, three times | It started again by itself. Clients missed the proxy for 2 to 3 seconds, and the virtual IP stayed where it was |
+
 **Upgrade while the rules are being changed**, on Debian 13 and Ubuntu 26.04 in containers. A script added a rule every 2 seconds:
 
 | Checked | Debian 13 | Ubuntu 26.04 |
@@ -80,6 +88,15 @@ interrupted the proxy for at most one request; the other refused requests fell e
 **Corrected:** ProxyPermit no longer uses the reload; [a rule change restarts the proxy](administration.md#open-connections-during-a-rule-change).
 Tinyproxy also starts again by itself after a crash: it worked again within 1.5 seconds. A restart now refuses new connections for about
 0.08 seconds instead of 0.15.
+
+**One wrong rule could stop the proxy.** Random changes, and every rule after that on an installed server, showed that ProxyPermit accepted rules
+that Tinyproxy reads differently:
+
+| Rule | What Tinyproxy did | Now |
+| --- | --- | --- |
+| `(?i)abc[.]example`, `[[:foo:]]` or `zz\ y` | It did not start, so clients had no proxy until the rule was removed | Refused, with the reason |
+| `^intern portal$` | It used only `^intern`, and so matched every name that starts with it | Refused, with the reason |
+| A rule and description of more than 510 bytes | It read the end of the line as another rule | Refused, with the reason |
 
 **Notation of the proxy configuration:** 2,609 lines went to the real Tinyproxy 1.11.2 and 1.11.3 and to the check of ProxyPermit. The earlier
 check accepted 223 lines with which Tinyproxy does not start; the new one accepts none. On both servers, six such changes were refused while the

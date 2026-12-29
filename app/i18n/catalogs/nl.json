@@ -2805,5 +2805,8 @@
   "Reverse proxy": "Reverse proxy",
   "Tinyproxy stopped unexpectedly and started again": "Tinyproxy stopte onverwacht en is weer gestart",
   "Open connections were broken. Look for the cause with: journalctl -u tinyproxy": "Open verbindingen zijn verbroken. Zoek de oorzaak met: journalctl -u tinyproxy",
-  "Automatic restarts since the last normal start: {0}.": "Automatische herstarts sinds de laatste gewone start: {0}."
+  "Automatic restarts since the last normal start: {0}.": "Automatische herstarts sinds de laatste gewone start: {0}.",
+  "Tinyproxy reads a pattern only up to the first space or #. Leave those out.": "Tinyproxy leest een patroon maar tot de eerste spatie of het eerste #. Laat die weg.",
+  "Tinyproxy cannot read this regular expression.": "Tinyproxy kan deze reguliere expressie niet lezen.",
+  "A rule and its description can be at most 510 bytes long together.": "Een regel en zijn beschrijving mogen samen hooguit 510 bytes lang zijn."
 }

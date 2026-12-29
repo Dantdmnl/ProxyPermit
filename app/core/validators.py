@@ -4,6 +4,8 @@ import ipaddress
 from urllib.parse import urlparse
 from typing import Tuple, Optional
 
+from .native_filter import END
+
 
 class WhitelistValidator:
     """Validate Tinyproxy filter rules, including POSIX ERE patterns."""
@@ -60,7 +62,10 @@ class WhitelistValidator:
 
         # Strip the URL scheme and path.
         if '://' in value:
-            parsed = urlparse(value)
+            try:
+                parsed = urlparse(value)
+            except ValueError:  # For example a bracket without its pair.
+                return value
             host = parsed.netloc or parsed.path
         else:
             host = value.split('/', 1)[0]
@@ -204,9 +209,12 @@ class WhitelistValidator:
         if len(pattern) > WhitelistValidator.MAX_ENTRY_LENGTH:
             return False, f'Pattern is too long (maximum {WhitelistValidator.MAX_ENTRY_LENGTH} characters).'
 
-        # Tinyproxy uses ERE, which does not support noncapturing groups or lookarounds.
-        pcre_only_tokens = ['(?:', '(?=', '(?!', '(?<=', '(?<!']
-        if any(token in pattern for token in pcre_only_tokens):
+        if END.search(pattern):
+            # The rest would be shown here, but the rule would match much more or less than it says.
+            return False, 'Tinyproxy reads a pattern only up to the first space or #. Leave those out.'
+
+        # Tinyproxy uses ERE, which does not support noncapturing groups, lookarounds or flags.
+        if '(?' in WhitelistValidator._strip_regex_for_safety_checks(pattern):
             return False, 'Pattern contains PCRE syntax (e.g. (?:...)) unsupported by Tinyproxy ERE'
         
         if re.search(r'(?<!\\)(?:\\\\)*\\[dD]', pattern):
