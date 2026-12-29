@@ -127,6 +127,10 @@ proxy kept running.
 
 **Update from the console** to the published and signed 1.5.0-dev.4 on an Ubuntu server: completed in 585 seconds on the overloaded hypervisor.
 
+**Update from the console** from 1.5.0-dev.4 to the published 1.5.0-dev.5, on Debian 13 and Ubuntu 26.04 in containers, with UFW closed except
+for DNS, HTTP and HTTPS. While the release had no signature yet, the console refused it. After signing, the update took about two minutes. None of
+the 419 requests of a client failed, and the rules, settings, file permissions and firewall stayed the same.
+
 ## 28 December 2026: update to 1.5.0-dev.3 and new functions
 
 **Update from the console** from 1.5.0-dev.2 to the published and signed 1.5.0-dev.3, with UFW closed except for DNS, HTTP and
