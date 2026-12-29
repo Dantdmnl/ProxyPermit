@@ -45,8 +45,11 @@ def obstacle():
 
 
 def unit_busy():
-    result = subprocess.run(['/usr/bin/systemctl', 'show', '--property=ActiveState', '--value', UNIT],
-                            check=True, capture_output=True, text=True, timeout=3)
+    try:
+        result = subprocess.run(['/usr/bin/systemctl', 'show', '--property=ActiveState', '--value', UNIT],
+                                check=True, capture_output=True, text=True, timeout=3)
+    except subprocess.TimeoutExpired:
+        return True  # A server that is this busy is most likely still working on it.
     return result.stdout.strip() not in ('inactive', 'failed')
 
 

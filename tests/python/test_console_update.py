@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 from werkzeug.security import generate_password_hash
 
-from app.core import console_settings, console_update as control, update_check
+from app.core import console_settings, console_update as control, management_https, update_check
 from app.web import manager
 from scripts import release
 from scripts.deploy import console_update as job, release_package as package
@@ -333,6 +333,13 @@ class JobStatusTests(unittest.TestCase):
             self.assertEqual(control.job()['error'], 'interrupted')
         with patch.object(control, 'result', return_value=value), patch.object(control, 'unit_busy', return_value=True):
             self.assertEqual(control.job()['phase'], 'running')
+
+    def test_a_slow_answer_of_systemd_counts_as_busy(self):
+        value = dict(id='a' * 32, action='install', version=VERSION, phase='running', created=1)
+        with patch.object(control, 'result', return_value=value), \
+                patch.object(control.subprocess, 'run', side_effect=subprocess.TimeoutExpired('systemctl', 3)):
+            self.assertEqual(control.job()['phase'], 'running')
+            self.assertTrue(management_https.unit_busy())
 
 
 if __name__ == '__main__':

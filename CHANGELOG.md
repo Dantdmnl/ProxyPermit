@@ -8,6 +8,10 @@ Historical deployments are not assigned retrospective release tags.
 
 - Keep the log readable while node A is off. Node B repeated the same warning three times a minute and marked its synchronization job as failed. It now reports the problem when it starts, then every hour, and once when it is over.
 
+**Fixed:**
+
+- Keep the console working during an update on a busy server. Every page could give a general error when the system took longer than three seconds to report the state of the update.
+
 ## [1.5.0-dev.4] - 2026-12-28
 
 This fourth test version of 1.5 helps with daily work: see what the filter blocks, allow a website for a limited time, find rules
