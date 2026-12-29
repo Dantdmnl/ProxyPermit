@@ -124,7 +124,7 @@
         say(Object.entries(results).map(([channel, error]) => names[channel] + ': ' + (error || t('sent.'))).join(' '), failed ? 'error' : 'success');
     }));
     find('notifySummary').addEventListener('click', () => run(async () => {
-        show(await request('/summary', {}));
+        last = await request('/summary', {});  // An open form stays open.
         say(t('The summary is being made. It arrives within a few minutes.'), 'success');
     }));
     request().then(data => { say(); show(data); }, error => say(error.message, 'error'));
