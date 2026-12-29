@@ -204,11 +204,6 @@ def migrated_env(legacy, values, additions):
     return legacy.rstrip() + '\n\n# ProxyPermit installer migration\n' + ''.join(f'{key}={value}\n' for key, value in changed.items())
 
 
-def reload_by_default(existing_env, config_exists):
-    """Only a host without earlier ProxyPermit or Tinyproxy configuration gets reload enabled."""
-    return not existing_env and not config_exists
-
-
 def build_plan(root, install_dir, requested_mode=None, requested_server=None, ha=None):
     root = Path(root)
     def host(path):
@@ -256,12 +251,9 @@ def build_plan(root, install_dir, requested_mode=None, requested_server=None, ha
     plan: dict[str, Any] = dict(schemaVersion=1, mode=mode, server=server, action='upgrade' if existing_env else 'install',
                 installDir=install_dir, existingEnv=str(existing_env) if existing_env else None,
                 configPath=config, whitelistPath=whitelist, steps=steps, notes=notes)
-    new_reload = reload_by_default(existing_env, host(config).exists())
-    if new_reload:
-        notes.append('Filter reload is enabled for this new installation. It takes effect after an administrator sets LogLevel Notice; the default Warning keeps blocked destinations out of the logs and uses a restart.')
-    if new_reload or values.get('TINYPROXY_RELOAD_ENABLED', 'false').lower() == 'true':
+    if values.get('TINYPROXY_RELOAD_ENABLED', 'false').lower() == 'true':
         steps.append('Grant the native Tinyproxy account read-only ACLs on its configuration and filter file; verify native reads without management-group access.')
-        notes.append('Reload remains version-limited. Existing custom ACL masks are not broadened; review non-readable masks before opting in.')
+        notes.append('Reload stays off with Tinyproxy versions that can stop when they reload under traffic; rule changes then use a restart. Existing custom ACL masks are not broadened; review non-readable masks before opting in.')
     if mode == 'standalone' or ha or values.get('PROXYPERMIT_MANAGED_HA') == 'true':
         steps.append('Install private journal namespaces and hourly age/size retention for audit, management, and Tinyproxy logs.')
         notes.append('Logging activation restarts local Tinyproxy and managed Keepalived. Existing host journals and external log files keep their own retention policy.')
@@ -1306,8 +1298,6 @@ def _apply_locked(plan, args, frozen=False, source=None, built=None):
                              WHITELIST_ENTRY_LOG_PATH='/var/lib/proxypermit/entries.json',
                              SESSION_STATE_FILE='/var/lib/proxypermit/session-state.json',
                              SERVICE_CONTROL_SUDO='true')
-            if reload_by_default(legacy, config_existed):
-                additions['TINYPROXY_RELOAD_ENABLED'] = 'true'
             if not accounts_path.exists():
                 account = {args.admin_user: {'password_hash': result.stdout.strip(), 'revision': secrets.token_hex(16)}}
                 atomic_write(accounts_path, json.dumps(account), 0o640)

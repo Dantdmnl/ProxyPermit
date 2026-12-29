@@ -29,7 +29,7 @@ ProxyPermit are cleaned up, never those of other programs.
 | Level | Records |
 | --- | --- |
 | `Warning` | Problems only. Default for a new installation. |
-| `Notice` | Also the names of blocked destinations. Needed to [reload filters](administration.md#optional-filter-reload). |
+| `Notice` | Also the names of blocked destinations. |
 | `Connect` or `Info` | Also the addresses of devices and the destinations they visit. This is personal data. |
 
 An upgrade keeps your own level.

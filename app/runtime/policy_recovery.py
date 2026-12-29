@@ -16,12 +16,19 @@ MARKER = '# Managed by ProxyPermit policy recovery\n'
 
 def drop_in(base):
     # systemd stops a service for good after five starts in ten seconds. Several rule
-    # changes in a row reach that, so allow more; a crash loop still ends.
+    # changes in a row reach that, so allow more.
+    # Distributions leave a crashed Tinyproxy stopped. Start it again after a crash, but not
+    # after an error in its configuration (exit code): repeating that does not help.
+    # Clients have no proxy while ExecStartPre runs. Starting Python takes longer than the
+    # restart itself, so the shell first looks whether an interrupted publication left anything.
+    recover_now = (f'exec /usr/sbin/runuser -u proxypermit -- /usr/bin/env -C {base}/current '
+                   f'{base}/current/.venv/bin/python -B -m app.runtime.policy_recovery')
+    backups = '/etc/tinyproxy/.proxypermit-config-backups'
     return MARKER + (
         '[Unit]\nStartLimitIntervalSec=10\nStartLimitBurst=30\n'
-        '[Service]\n'
-        f'ExecStartPre=+/usr/sbin/runuser -u proxypermit -- /usr/bin/env -C {base}/current '
-        f'{base}/current/.venv/bin/python -B -m app.runtime.policy_recovery\n'
+        '[Service]\nRestart=on-abnormal\nRestartSec=1\n'
+        f"ExecStartPre=+/bin/sh -c 'for f in {backups}/pending-*; do [ ! -e \"$$f\" ] || {recover_now}; done; "
+        f"for f in {backups}/.[!.]* /etc/tinyproxy/.[!.]*; do [ ! -f \"$$f\" ] || {recover_now}; done'\n"
     )
 
 

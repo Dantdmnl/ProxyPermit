@@ -1,5 +1,7 @@
 import errno
 import os
+import re
+import subprocess
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +11,7 @@ from unittest.mock import Mock, patch
 from app.core.tinyproxy import (ConfigError, PolicyCheckpointError, PolicyCompletionError, RevisionConflict,
                                 TinyproxyConfigStore, parse, summary, validate)
 from app.core.files import file_lock
-from app.runtime.policy_recovery import recover
+from app.runtime.policy_recovery import drop_in, recover
 
 BASE = 'Port 3128\nAllow 127.0.0.1\nConnectPort 443\n'
 
@@ -266,6 +268,30 @@ ErrorFile 403 "/usr/share/tinyproxy/403.html"
             self.assertFalse(recover(config.path, filters.path))
             self.assertEqual([path for path in stale if path.exists()], [])
             self.assertEqual([path for path in kept if not path.exists()], [])
+
+    @unittest.skipIf(os.name == 'nt', 'The service runs this with the shell of Linux.')
+    def test_a_start_without_leftovers_does_not_wait_for_python(self):
+        command = re.search(r"^ExecStartPre=\+/bin/sh -c '(.*)'$", drop_in('/opt/proxypermit'), re.M)[1]
+        with tempfile.TemporaryDirectory() as directory:
+            store = TinyproxyConfigStore(Path(directory) / 'tinyproxy.conf')
+            store.backup_dir.mkdir()
+            script = re.sub(r'exec /usr/sbin/runuser .*?policy_recovery', 'exec echo recovery',
+                            command.replace('$$', '$').replace('/etc/tinyproxy', directory))
+            def starts_recovery():
+                result = subprocess.run(['/bin/sh', '-c', script], capture_output=True, text=True, check=True)
+                self.assertEqual(result.stderr, '')
+                return result.stdout == 'recovery\n'
+            store.path.write_text(BASE, encoding='utf-8')
+            store.draft_path.write_text('{}', encoding='utf-8')
+            store.backup_dir.joinpath('20261229T120000000000Z.conf').write_text(BASE, encoding='utf-8')
+            self.assertFalse(starts_recovery())
+            for path in (store.pending_path, store.rollback_path, store.path.with_name('.tinyproxy.confab12cd34'),
+                         store.backup_dir / ('.' + store.pending_path.name + 'ab12cd34')):
+                path.write_text('x', encoding='utf-8')
+                self.assertTrue(starts_recovery(), path)
+                path.unlink()
+            store.pending_path.mkdir()  # Not a checkpoint that ProxyPermit made: recovery must judge it.
+            self.assertTrue(starts_recovery())
 
     @unittest.skipIf(os.name == 'nt', 'Linux flock error check.')
     def test_prestart_does_not_mistake_flock_failure_for_an_active_publisher(self):

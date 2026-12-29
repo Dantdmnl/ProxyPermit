@@ -20,7 +20,7 @@ laatste regels.
 
 1. Een **concept** staat apart van de bestanden die Tinyproxy gebruikt.
 2. **Publiceren** controleert het concept, maakt een herstelpunt en vervangt de configuratie en de filterregels samen.
-3. Tinyproxy herstart, of [herlaadt alleen het filter](beheer.md#optioneel-filters-herladen). Mislukt dat, dan komen de vorige
+3. [Tinyproxy herstart](beheer.md#open-verbindingen-bij-een-regelwijziging). Mislukt dat, dan komen de vorige
    bestanden terug.
 4. Valt halverwege de stroom uit, dan wordt de laatst bevestigde versie hersteld voordat Tinyproxy start.
 

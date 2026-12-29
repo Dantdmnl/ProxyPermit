@@ -29,7 +29,7 @@ ProxyPermit worden opgeruimd, nooit die van andere programma's.
 | Niveau | Legt vast |
 | --- | --- |
 | `Warning` | Alleen problemen. Standaard bij een nieuwe installatie. |
-| `Notice` | Ook de namen van geblokkeerde bestemmingen. Nodig om [filters te herladen](beheer.md#optioneel-filters-herladen). |
+| `Notice` | Ook de namen van geblokkeerde bestemmingen. |
 | `Connect` of `Info` | Ook de adressen van apparaten en de bestemmingen die ze bezoeken. Dit zijn persoonsgegevens. |
 
 Een upgrade behoudt je eigen niveau.

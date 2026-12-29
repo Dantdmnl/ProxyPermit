@@ -67,8 +67,8 @@ de proxy, dus sla deze stap niet over.
 1. Noteer welke bestemmingen na de wijziging moeten werken.
 2. Open **Proxyconfiguratie** en maak de wijziging. Kies **Controleer concept**, los de
    meldingen op en kies daarna **Concept opslaan**. Er is nog niets actief.
-3. Kies **Publiceren en activeren** op een rustig moment. De bevestiging meldt of de proxy
-   herstart; dat kan verbindingen onderbreken.
+3. Kies **Publiceren en activeren** op een rustig moment. De proxy herstart, en dat
+   [verbreekt open verbindingen](#open-verbindingen-bij-een-regelwijziging).
 4. Test het verkeer opnieuw en zoek de wijziging op in **Live logs**.
 
 Heb je twee servers, publiceer dan op A. B haalt de wijziging zelf op en activeert die.
@@ -83,33 +83,22 @@ toegang, de open poorten en de route via een andere proxy:
 Je kunt nog steeds het hele bestand bewerken onder **Native configuratie**. Voor het publiceren controleert
 ProxyPermit of Tinyproxy het kan lezen, ook de aanhalingstekens en het commentaar.
 
-## Optioneel filters herladen
+## Open verbindingen bij een regelwijziging
 
-Een reload past filterwijzigingen toe zonder bestaande verbindingen te sluiten. De
-optie staat aan bij nieuwe installaties en is bij bestaande in te schakelen.
-ProxyPermit kiest alleen een reload als dit allemaal klopt. Anders kondigt het een
-herstart aan, die verbindingen kan verbreken:
+Tinyproxy herstart als je een regel of instelling publiceert:
 
-- alleen filterregels of de standaardactie van het filter zijn gewijzigd;
-- Tinyproxy heeft versie **1.11.1, 1.11.2 of 1.11.3**; die zijn getest;
-- de configuratie bevat `Syslog On` en `LogLevel Notice`, `Connect` of `Info`,
-  zodat Tinyproxy de reload kan bevestigen.
+- Open verbindingen worden verbroken. Browsers openen ze vanzelf opnieuw; een grote download of een gesprek kan stoppen.
+- Nieuwe verbindingen worden minder dan een tiende seconde geweigerd.
+- Wijzigingen die elkaar binnen een seconde opvolgen, delen één herstart.
 
-Nieuwe installaties gebruiken vanwege de privacy `LogLevel Warning`. Ze herstarten
-dus nog totdat je bij **Proxyconfiguratie** `Notice` kiest. `Notice` legt ook de
-namen van geblokkeerde bestemmingen vast in het private verkeersjournal, zonder het
-adres van de client. Zie de [loginstellingen](logging.md).
+Doe een wijziging die kan wachten op een rustig moment, en voeg veel regels in één keer toe met
+[Importeren](werkinstructie.md#regels-importeren-of-exporteren). Crasht Tinyproxy, bijvoorbeeld door te weinig geheugen, dan start
+hij na een seconde weer.
 
-Een mislukte reload wordt gemeld en leidt nooit vanzelf tot een herstart. Bestaande
-tunnels blijven open: een nieuwe blokkade sluit een bestaande verbinding niet.
-Herstart de service als een blokkade meteen moet gelden.
-
-Wil je dit bij een bestaande installatie inschakelen, zet dan `TINYPROXY_RELOAD_ENABLED=true`
-in `/etc/proxypermit/.env` en voer een [installerupgrade](installatie.md#beheerde-installatie-bijwerken)
-uit. De installer laat Tinyproxy daarna zijn configuratie en filterbestand lezen. Gebruik je
-eigen bestandsrechten (ACL's) of een ander account voor Tinyproxy, controleer dan of het die
-bestanden kan lezen. Wil je altijd een herstart, zet de optie dan op `false` en herstart de
-console.
+**Waarom geen reload?** Tinyproxy kan zijn filter ook herladen terwijl verbindingen openblijven. ProxyPermit gebruikt dat niet, omdat
+versie 1.11.1 tot en met 1.11.3 [daarbij kan crashen](https://github.com/tinyproxy/tinyproxy/issues/659), en dan wordt *elke* verbinding
+verbroken. In [onze test](verification.md#29-december-2026-een-overbelast-cluster-en-nieuwe-functies) gebeurde dat vaker bij meer regels
+en meer verkeer. De instelling `TINYPROXY_RELOAD_ENABLED` heeft daarom geen effect totdat een versie van Tinyproxy dit oplost.
 
 ## De weg vinden in Instellingen
 

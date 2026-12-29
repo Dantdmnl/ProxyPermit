@@ -66,8 +66,8 @@ opens says nothing about the proxy, so do not skip this step.
 1. Write down which destinations must work after the change.
 2. Open **Proxy configuration** and make the change. Choose **Validate draft**, solve what
    it reports, then choose **Save draft**. Nothing is active yet.
-3. Choose **Publish and activate** at a quiet moment. The confirmation tells you whether the
-   proxy restarts, which can interrupt connections.
+3. Choose **Publish and activate** at a quiet moment. The proxy restarts, which
+   [ends open connections](#open-connections-during-a-rule-change).
 4. Test the traffic again and look up the change in **Live logs**.
 
 With two servers, publish on A. B receives and activates the change by itself.
@@ -82,32 +82,21 @@ access, the open ports and the route through another proxy:
 You can still edit the complete file under **Native configuration**. Before publishing, ProxyPermit checks
 whether Tinyproxy can read it, including quotes and comments.
 
-## Optional filter reload
+## Open connections during a rule change
 
-A reload applies filter changes without closing existing connections. It is
-enabled for new installations and can be enabled on existing ones. ProxyPermit
-chooses a reload only when all of these apply; otherwise it announces a restart,
-which may interrupt connections:
+Tinyproxy restarts when you publish a rule or setting:
 
-- only filter rules or the filter's default action changed;
-- Tinyproxy is version **1.11.1, 1.11.2 or 1.11.3**, which have been tested;
-- the configuration has `Syslog On` and `LogLevel Notice`, `Connect` or `Info`,
-  so that Tinyproxy can confirm the reload.
+- Open connections end. Browsers open them again by themselves; a large download or a call can stop.
+- New connections are refused for less than a tenth of a second.
+- Changes that follow each other within a second share one restart.
 
-New installations use `LogLevel Warning` for privacy, so they still restart until
-you choose `Notice` under **Proxy configuration**. `Notice` also records the names
-of blocked destinations, without the client address, in the private traffic
-journal. See [log settings](logging.md).
+Make a change that can wait at a quiet moment, and add many rules at once with [Import](user-guide.md#import-or-export-rules).
+If Tinyproxy crashes, for example without memory, it starts again after a second.
 
-A reload that fails is reported and never falls back to a restart by itself.
-Existing tunnels remain open: a new block does not close a connection that is
-already established. Restart the service if a block must take effect at once.
-
-To turn it on for an existing installation, set `TINYPROXY_RELOAD_ENABLED=true` in
-`/etc/proxypermit/.env` and run an [installer upgrade](installation.md#upgrade-a-managed-installation).
-The installer then lets Tinyproxy read its configuration and filter file. If you use your
-own file permissions (ACLs) or another account for Tinyproxy, check that it can read them.
-To always restart instead, set the option to `false` and restart the console.
+**Why no reload?** Tinyproxy can also reload its filter while connections stay open. ProxyPermit does not use this, because
+versions 1.11.1 to 1.11.3 [can crash while they do so](https://github.com/tinyproxy/tinyproxy/issues/659), and then *every* connection
+ends. In [our test](verification.md#29-december-2026-an-overloaded-cluster-and-new-functions), this happened more often with more rules and
+more traffic. The setting `TINYPROXY_RELOAD_ENABLED` therefore has no effect until a version of Tinyproxy solves this.
 
 ## Find your way in Settings
 

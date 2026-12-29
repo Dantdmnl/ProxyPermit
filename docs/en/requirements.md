@@ -20,11 +20,6 @@
 | Witness | `corosync-qnetd` and `libnss3-tools` on its own Linux host. Use mutual TLS between qdevice and QNetd. The witness needs no proxy, web console or fencing token. |
 | Development and documentation | `requirements/dev.txt` lists development dependencies. Browser tests use Node.js and Playwright with Chromium and WebKit. The [docs build](documentation-site.md) uses Python 3.11 or later, `requirements/docs.txt`, Node.js 24 and the npm lockfile in `scripts/docs`. These tools run on development systems and CI. |
 
-Optional features have narrower compatibility requirements. In particular, the
-[connection-preserving filter reload](administration.md#optional-filter-reload)
-has been verified with Tinyproxy **1.11.1, 1.11.2 and 1.11.3**. Ubuntu 22.04 has 1.11.0; ProxyPermit restarts it
-after a rule change.
-
 Managed HA needs UFW **0.36.2 or later**, because older versions cannot allow VRRP. Use Debian 12 or 13, or
 Ubuntu 24.04 or 26.04. Ubuntu 22.04 supports a standalone server only.
 

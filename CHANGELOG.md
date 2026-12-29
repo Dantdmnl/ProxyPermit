@@ -16,6 +16,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Improved:**
 
+- Interrupt clients for less time when you change a rule. A restart of the proxy refused new connections for about 0.15 seconds, mostly because of a check that is rarely needed; it is now skipped when nothing was left behind.
 - See and change the proxy settings without the text of the configuration file. **Proxy configuration → Current settings** shows in plain words who may use the proxy, which ports are open, and which other proxy is used. Remove a client network or port there, or change the order. Passwords stay hidden, and everything goes through your draft as before.
 - Keep working during an upgrade. The installer now builds and checks the new version before it locks anything, so rules can still be changed and temporary rules end on time. A node of a protected cluster stays in service meanwhile, instead of being in maintenance for several minutes. If the checks fail, nothing has changed and there is nothing to recover.
 - Turn on the recording of blocked destinations with fewer steps. Where ProxyPermit says that the proxy does not record them, **Prepare this change** puts the setting in your draft, and you publish it. **Proxy configuration → Choose what is recorded** explains each level in plain words. New installations still record no destinations.
@@ -23,6 +24,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Fixed:**
 
+- Keep the proxy running after a rule change. With `LogLevel Notice` or `Connect`, ProxyPermit let Tinyproxy 1.11.1 to 1.11.3 reload its rules without a restart. Under traffic, Tinyproxy [can crash](https://github.com/tinyproxy/tinyproxy/issues/659) while it does so, and it then stayed off until somebody started it. ProxyPermit now always restarts it, which [ends open connections](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/administration.md#open-connections-during-a-rule-change), and Tinyproxy starts again by itself after a crash.
 - Refuse a proxy configuration that Tinyproxy cannot read, before it is published. The check accepted settings with missing or superfluous quotes, a comment after a value, or a network such as `10.0.0.0/255.0.0.0`. Tinyproxy then did not start, and clients had no proxy until the previous configuration was back. The message now says what to change, and the form for settings adds the right quotes itself.
 - Finish an upgrade on a busy server. Some of the checks that the installer runs before it changes anything measure time, and on an overloaded server they failed and stopped the upgrade. The installer now tries failed checks once more on their own, and says so. A check that fails twice still stops the upgrade.
 - Read `.example.com` as the domain and everything below it, as Squid and many lists mean it. ProxyPermit made a rule for `example.com` only, so on a blocklist the subdomains stayed open. Check rules that you added or imported in this way: they are now in the list as `example.com`, and need to be `*.example.com`.

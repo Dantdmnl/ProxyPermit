@@ -20,8 +20,7 @@ working with its last rules.
 
 1. A **draft** is stored apart from the files that Tinyproxy uses.
 2. **Publishing** checks the draft, makes a restore point and replaces the configuration and the filter rules together.
-3. Tinyproxy restarts, or [reloads only the filter](administration.md#optional-filter-reload). If that fails, the previous
-   files return.
+3. [Tinyproxy restarts](administration.md#open-connections-during-a-rule-change). If that fails, the previous files return.
 4. After a power failure halfway, the last confirmed version is restored before Tinyproxy starts.
 
 If two people change the same thing, the second one gets a message instead of overwriting the first.
