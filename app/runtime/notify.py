@@ -29,7 +29,7 @@ CONTACT_WINDOW = 90  # The same window as the cluster overview.
 MINIMUM_FREE = 0.05
 SUMMARY_REQUEST = 'notification-summary-now'  # An administrator asked for the weekly summary.
 AUDIT_TAIL = 512 * 1024
-BLOCKED_WINDOW = 15 * 60
+BLOCKED_WINDOW = CRASH_WINDOW = 15 * 60
 
 
 def folder():
@@ -41,6 +41,15 @@ def proxy():
     path = os.getenv('TINYPROXY_CONFIG_PATH', '/etc/tinyproxy/tinyproxy.conf')
     # A second attempt, so that a short restart is not a failure.
     return '' if proxy_responsive(path, 3) or proxy_responsive(path, 3) else 'There was no answer on the local proxy port.'
+
+
+def crash():
+    """systemd starts Tinyproxy again after a crash. It counts those starts until the next normal start or restart."""
+    result = subprocess.run(('/usr/bin/systemctl', 'show', 'tinyproxy.service', '--property=NRestarts,ActiveEnterTimestampMonotonic'),
+                            capture_output=True, text=True, timeout=5, check=True)
+    values = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+    recent = time.monotonic() - int(values['ActiveEnterTimestampMonotonic']) / 1e6 <= CRASH_WINDOW
+    return ['Automatic restarts since the last normal start: {0}.', values['NRestarts']] if int(values['NRestarts']) and recent else ''
 
 
 def console():
@@ -186,7 +195,7 @@ def update(now):
 
 
 def observe(now, topics):
-    checks = dict(proxy=proxy, console=console, disk=disk, protection=protection, standby=standby, sync=lambda: sync(now), lists=filter_lists, rules=ended_rules, forward=forwarding, backup=backup_failure,
+    checks = dict(proxy=proxy, crash=crash, console=console, disk=disk, protection=protection, standby=standby, sync=lambda: sync(now), lists=filter_lists, rules=ended_rules, forward=forwarding, backup=backup_failure,
                   certificate=lambda: certificate(now), token=lambda: token(now), signins=lambda: signins(now), update=lambda: update(now))
     result = {}
     for key, check in checks.items():

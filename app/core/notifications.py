@@ -40,6 +40,8 @@ HOST = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?|[0-9A-Fa-f:
 CONDITIONS = {
     'proxy': ('service', 2, 1, 'Tinyproxy does not respond', 'Tinyproxy responds again',
               'Clients cannot use this proxy. Check the service with: systemctl status tinyproxy'),
+    'crash': ('service', 1, 0, 'Tinyproxy stopped unexpectedly and started again', None,
+              'Open connections were broken. Look for the cause with: journalctl -u tinyproxy'),
     'console': ('service', 2, 1, 'The management console is not running', 'The management console is running again',
                 'The proxy can still be working. Check the service with: systemctl status proxypermit'),
     'disk': ('service', 2, 1, 'The disk is almost full', 'There is enough disk space again',

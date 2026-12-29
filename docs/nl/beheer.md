@@ -90,10 +90,11 @@ Tinyproxy herstart als je een regel of instelling publiceert:
 - Open verbindingen worden verbroken. Browsers openen ze vanzelf opnieuw; een grote download of een gesprek kan stoppen.
 - Nieuwe verbindingen worden minder dan een tiende seconde geweigerd.
 - Wijzigingen die elkaar binnen een seconde opvolgen, delen één herstart.
+- Dit gebeurt ook als een tijdelijke regel eindigt en als een regel met tijden opent of sluit.
 
 Doe een wijziging die kan wachten op een rustig moment, en voeg veel regels in één keer toe met
 [Importeren](werkinstructie.md#regels-importeren-of-exporteren). Crasht Tinyproxy, bijvoorbeeld door te weinig geheugen, dan start
-hij na een seconde weer.
+hij na een seconde weer en krijg je een bericht als je [meldingen](#meldingen-ontvangen) gebruikt.
 
 **Waarom geen reload?** Tinyproxy kan zijn filter ook herladen terwijl verbindingen openblijven. ProxyPermit gebruikt dat niet, omdat
 versie 1.11.1 tot en met 1.11.3 [daarbij kan crashen](https://github.com/tinyproxy/tinyproxy/issues/659), en dan wordt *elke* verbinding
@@ -203,7 +204,7 @@ een dagelijkse herinnering zolang het duurt, en een bericht als het voorbij is.
 
 | Onderwerp | Je krijgt bericht als |
 | --- | --- |
-| Proxy, console en schijfruimte | Tinyproxy twee controles achter elkaar niet antwoordt, de console dan niet draait, of minder dan 5% van de schijf vrij is |
+| Proxy, console en schijfruimte | Tinyproxy twee controles achter elkaar niet antwoordt, de console dan niet draait, Tinyproxy is gecrasht en weer gestart, of minder dan 5% van de schijf vrij is |
 | Filterlijsten (bij het onderwerp hierboven) | een nieuwe versie op je wacht, een lijst een dag lang niet kon worden ververst, of de lijsten niet konden worden toegepast |
 | Automatische back-up (bij het eerste onderwerp) | de laatste back-up niet kon worden gemaakt of verzonden |
 | Hoge beschikbaarheid | de failoverbescherming niet volledig is, er geen standby-node is, of de nodes geen beleid uitwisselen |
