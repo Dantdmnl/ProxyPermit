@@ -44,6 +44,7 @@ Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander 
 - [Ongebruikte regels](werkinstructie.md#regels-vinden-die-niemand-gebruikt): vind en verwijder regels die niemand meer nodig heeft.
 - [Filterlijsten](filterlijsten.md): abonneer je op domeinlijsten die anderen bijhouden, ook tegen malware en phishing.
 - [Apparaten automatisch instellen](apparaten-instellen.md): browsers en apparaten halen het adres van de proxy zelf op.
+- [Toegang voor scripts](scripts.md): Ansible, een ticketsysteem of je eigen script leest en wijzigt regels.
 - [Automatische back-ups](beheer.md#automatisch-back-ups-maken): versleuteld, en als je wilt op een ander systeem bewaard.
 - [Bewaartermijnen](beheer.md#inlogbeveiliging-logs-en-privacy): kies in de console hoelang logs blijven staan.
 - [Duidelijkere instellingen](beheer.md#de-weg-vinden-in-instellingen): aanbevolen stappen laten zien wat je eerst doet.

@@ -1375,6 +1375,69 @@ function proxyFor(text, host) {
     return new Function('isPlainHostName', 'isInNet', 'host', `${text}; return FindProxyForURL('http://' + host + '/', host);`)(name => !name.includes('.'), inNet, host);
 }
 
+async function checkScriptAccess(page, base) {
+    const card = page.locator('#script-access'), message = page.locator('#tokensMessage'), fresh = page.locator('#tokensNew');
+    const field = name => page.locator(`#tokensForm [name=${name}]`), rows = page.locator('#tokensList li');
+    const ask = (token, method = 'GET', body = null) => page.request.fetch(`${base}/api/v1/rules`, { method, headers: { Authorization: `Bearer ${token}` }, ...(body && { data: body }) });
+    for (const [locale, words] of [['en', { on: 'On', off: 'Off', name: 'Use a name of at most 40', ready: 'The token is ready.', facts: /^Read and change filter rules · valid until .+ · never used · made by /, only: 'only from 127.0.0.0/8', used: 'last used on', event: 'Filter rules changed by a script', gone: 'The token is gone.' }],
+        ['nl', { on: 'Aan', off: 'Uit', name: 'Gebruik een naam van maximaal 40', ready: 'Het token is klaar.', facts: /^Filterregels lezen en wijzigen · geldig tot .+ · nooit gebruikt · gemaakt door /, only: 'alleen vanaf 127.0.0.0/8', used: 'laatst gebruikt op', event: 'Filterregels gewijzigd door een script', gone: 'Het token is verwijderd.' }]]) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await openGroup(page, base, locale, 'script-access');
+        await page.locator('#tokensBadge').filter({ hasText: words.off }).waitFor();
+        await openForm(page, 'script-access');
+        await field('name').fill('ansible!');
+        await field('name').press('Enter');
+        await confirm(page, password);
+        await message.filter({ hasText: words.name }).waitFor();
+        await field('name').fill('ansible');
+        await field('access').selectOption('rules');
+        await field('networks').fill('127.0.0.1/8\n::1');
+        await page.locator('#tokensForm [type=submit]').click();
+        await confirm(page, password);
+        await message.filter({ hasText: words.ready }).waitFor();
+        await page.locator('#tokensBadge').filter({ hasText: words.on }).waitFor();
+        const token = await fresh.locator('input').inputValue();
+        assert.match(token, /^ppa_[A-Za-z0-9_-]{43}$/);
+        assert.equal(await fresh.locator('input').evaluate(input => document.activeElement === input), true);
+        assert.equal(await fresh.locator('code').textContent(), `curl -H 'Authorization: Bearer ${token}' ${base}/api/v1/rules`);
+        assert.equal(await page.locator('#tokensForm').isVisible(), false);
+        assert.match(await rows.locator('small').textContent(), words.facts);
+        assert.ok((await rows.locator('small').textContent()).includes(words.only));
+        for (const theme of ['light', 'dark']) for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.evaluate(name => { document.documentElement.dataset.theme = name; }, theme);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `script access at ${width}`);
+            if (process.env.PP_DEVICE_SHOTS) await card.screenshot({ path: `${process.env.PP_DEVICE_SHOTS}/s-${locale}-${theme}-${width}.png` });
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+        // The token works, and the change has the name of the script.
+        const answer = await ask(token, 'POST', { address: 'script.example', description: 'Ansible' });
+        assert.deepEqual([answer.status(), (await answer.json()).rules], [200, [{ rule: 'script.example', result: 'added' }]]);
+        assert.ok((await (await ask(token)).json()).rules.some(rule => rule.address === 'script.example'));
+        const removed = await page.request.delete(`${base}/api/v1/rules?address=script.example`, { headers: { Authorization: `Bearer ${token}` } });
+        assert.equal((await removed.json()).changed, 1);
+        await page.reload();
+        await rows.locator('small').filter({ hasText: words.used }).waitFor();
+        assert.equal(await fresh.isVisible(), false);
+        if (process.env.PP_DOC_SCREENSHOTS) {
+            await openForm(page, 'script-access');
+            await field('name').evaluate(input => input.blur());
+            await card.screenshot({ animations: 'disabled', path: path.join(root, 'docs/assets', locale, 'script-access.png') });
+            await page.reload();
+        }
+        await rows.getByRole('button').press('Enter');
+        await confirm(page, password);
+        await message.filter({ hasText: words.gone }).waitFor();
+        await page.locator('#tokensBadge').filter({ hasText: words.off }).waitFor();
+        assert.equal(await page.locator('#tokensList').isVisible(), false);
+        assert.equal((await ask(token)).status(), 404);
+        await page.goto(`${base}/?lang=${locale}`);
+        await page.locator('#activityList').filter({ hasText: words.event }).waitFor();
+    }
+    await page.goto(`${base}/settings?lang=en`);
+}
+
 async function checkDeviceSetup(page, base) {
     // The service on port 80 does not run here, so only its state is simulated.
     const card = page.locator('#device-setup'), state = page.locator('#devicesState'), message = page.locator('#devicesMessage');
@@ -2170,7 +2233,7 @@ async function main() {
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings, checkSettingsGroups],
             [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkBlocked, checkUnused, checkBackupSchedule],
-            [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkDeviceSetup, checkNodeBackup, checkHouseStyle],
+            [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkDeviceSetup, checkScriptAccess, checkNodeBackup, checkHouseStyle],
         ];
         if (part !== 'console') {
             for (const check of part.startsWith('workspace-') ? thirds[Number(part.slice(10)) - 1] : thirds.flat()) await check(page, base, filter);

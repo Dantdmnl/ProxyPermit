@@ -298,7 +298,9 @@ class WhitelistManager:
         for idx, entry in enumerate(entries):
             # Sanitize input
             entry = self.validator.sanitize_input(entry)
-            
+            if '\n' in entry.strip():
+                return False, 'A rule and its description must be on one line.'
+
             if entry.strip() in existing:
                 validated_entries.append(entry)
                 continue
@@ -316,20 +318,71 @@ class WhitelistManager:
             logger.info('Wrote %d rules to the filter file', len(validated_entries))
         return success, error
 
+    def _description(self, text: Optional[str]) -> Optional[str]:
+        text = self.validator.sanitize_input(text or '').strip()
+        return (text[1:].strip() if text.startswith('#') else text) or None
+
+    def rule_pattern(self, text: str) -> Tuple[str, Optional[str]]:
+        """The pattern for a domain or regular expression, and why it cannot be a rule."""
+        entry = self.validator.sanitize_input(text).strip()
+        is_valid, error, entry_type = self.validator.validate_whitelist_entry(entry)
+        if is_valid and entry_type == 'domain':
+            entry = self.validator.normalize_domain_input(entry) or entry
+            is_valid, error = self.validator.validate_domain(entry)
+            if is_valid:
+                entry = self.validator.domain_to_regex(entry)
+                is_valid, error = self.validator.validate_regex_pattern(entry)
+        if is_valid and entry_type not in ('domain', 'regex'):
+            is_valid, error = False, 'Content cannot be empty.'
+        return entry, None if is_valid else error or 'This is not a usable rule.'
+
+    @serialized_change
+    def merge_rules(self, wanted: List[Dict[str, Any]], unwanted: List[str]) -> Tuple[Optional[str], List[str]]:
+        """Make sure that rules exist or are gone, in one change. Returns an error, or what happened to each rule.
+
+        A description or end time that is not given stays as it is. Rules with the same meaning count as one,
+        whatever notation an earlier release used. The caller passes each rule once.
+        """
+        meaning = lambda pattern: self.domain_from_pattern(pattern) or pattern
+        entries = self.read_whitelist()
+        lines, places = [entry['original'] for entry in entries], {}
+        for index, entry in enumerate(entries):
+            if entry['type'] != 'comment':
+                places.setdefault(meaning(entry['content']), []).append(index)
+        gone, results = set(), []
+        for pattern in unwanted:
+            found = places.pop(meaning(pattern), [])
+            gone.update(found)
+            results.append('removed' if found else 'absent')
+        for item in wanted:
+            pattern = item['pattern']
+            found = places.get(meaning(pattern))
+            old = entries[found[0]] if found else {}
+            description = self._description(item['description']) if 'description' in item else old.get('description')
+            end = item['expires'] if 'expires' in item else old.get('expires')
+            end = end and -(-int(end) // 60) * 60  # Whole minutes, as in the file.
+            if old and (description, end) == (old['description'], old['expires']):
+                results.append('unchanged')
+                continue
+            text = rule_expiry.join(description, end)
+            line = old.get('content', pattern) + (f'  # {text}' if text else '')
+            if old:
+                lines[found[0]] = line
+            else:
+                lines.append(line)
+            results.append('changed' if old else 'added')
+        if gone or lines != [entry['original'] for entry in entries]:
+            success, error = self.write_whitelist([line for index, line in enumerate(lines) if index not in gone])
+            if not success:
+                return error, []
+        return None, results
+
     @serialized_change
     def add_entry(self, domain_or_pattern: str, is_comment: bool = False, description: Optional[str] = None,
                   expires: Optional[int] = None) -> Tuple[bool, Optional[str]]:
         """Add a domain, regular expression, or comment to the filter file."""
-        # Sanitize
         entry = self.validator.sanitize_input(domain_or_pattern).strip()
-        
-        # Sanitize description
-        if description:
-            description = self.validator.sanitize_input(description).strip()
-            # Remove a leading comment marker if one was included.
-            if description.startswith('#'):
-                description = description[1:].strip()
-        
+        description = self._description(description)
         if expires is not None:
             description = rule_expiry.join(description, expires)
 
@@ -337,23 +390,9 @@ class WhitelistManager:
             entry = f"# {entry}"
             is_valid, error, _ = self.validator.validate_whitelist_entry(entry)
         else:
-            # Determine whether the input is a domain or a regular expression.
-            is_valid, error, entry_type = self.validator.validate_whitelist_entry(entry)
-            
-            if is_valid and entry_type == 'domain':
-                # Normaliseer domein input (strip schema/pad/poort)
-                normalized = self.validator.normalize_domain_input(entry)
-                if normalized:
-                    entry = normalized
-                
-                # Hervalideer na normalisatie
-                is_valid, error = self.validator.validate_domain(entry)
-                if is_valid:
-                    # Convert the domain to a regular expression.
-                    entry = self.validator.domain_to_regex(entry)
-                    # Validate the generated pattern.
-                    is_valid, error = self.validator.validate_regex_pattern(entry)
-        
+            entry, error = self.rule_pattern(entry)
+            is_valid = error is None
+
         if not is_valid:
             return False, error
         

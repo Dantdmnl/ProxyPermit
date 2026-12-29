@@ -7,6 +7,7 @@ Historical deployments are not assigned retrospective release tags.
 **Added:**
 
 - Let browsers and devices set up the proxy themselves. Turn on **Settings → Console → Automatic device setup** and enter one address on your devices (a PAC file). You choose what they reach without the proxy. On an HA pair, both nodes offer the same file. It is off by default, because it opens port 80.
+- Let another system manage filter rules, such as Ansible or your ticket system. Create a token under **Settings → Users and sign-in → Access for scripts**; you choose whether it only reads or also changes rules, how long it is valid, and from which addresses it works. The audit log shows the name of the token with every change. The guide [Manage rules with a script](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/scripts.md) has examples for curl, Ansible and PowerShell.
 - Read how to set up Windows, macOS, phones, Linux servers and Docker, by hand or centrally, in the new guide [Set up devices](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/device-setup.md).
 
 **Improved:**
@@ -15,6 +16,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Fixed:**
 
+- Keep the description of a rule on one line. A description with a line break, sent directly to the API of the console by a signed-in user, became an extra rule that nobody had checked.
 - Keep the console working during an update on a busy server. Every page could give a general error when the system took longer than three seconds to report the state of the update.
 
 ## [1.5.0-dev.4] - 2026-12-28

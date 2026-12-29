@@ -14,6 +14,7 @@ happens in the logs. With two servers, one takes over when the other fails.
 | I want to add a website, import rules or change settings | [Using the console](user-guide.md) |
 | I want to block or allow lists of domains that others maintain | [Filter lists](filter-lists.md) |
 | I want browsers and devices to use the proxy | [Set up devices](device-setup.md) |
+| I want Ansible, a ticket system or a script to manage rules | [Manage rules with a script](scripts.md) |
 | I want to install, update or remove ProxyPermit | [Installation](installation.md) |
 | I want to check dependencies or platform coverage | [Requirements and tested platforms](requirements.md) |
 | I want to know what each account may do | [Users and roles](roles.md) |

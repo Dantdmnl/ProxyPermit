@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from .. import __version__
-from ..core import cluster, ha_certificates, management_tls, notifications, rule_expiry, update_check
+from ..core import api_tokens, cluster, ha_certificates, management_tls, notifications, rule_expiry, update_check
 from ..core.accounts import load_accounts
 from ..core.audit import open_audit, record_time
 from ..core.files import file_lock
@@ -144,6 +144,12 @@ def certificate(now):
     return ''
 
 
+def token(now):
+    """The first token for a script that ends soon, with its date."""
+    item = api_tokens.expiring(api_tokens.read(folder() / api_tokens.FILE), now)
+    return ['Token {0}: valid until {1}.', item['name'], time.strftime('%Y-%m-%d', time.gmtime(item['expires']))] if item else ''
+
+
 def signins(now):
     """Recent lockouts. A typed name is shown only when it is an account: it can be a password."""
     path = os.getenv('AUDIT_LOG_PATH', '/var/log/proxypermit/audit.log')
@@ -177,7 +183,7 @@ def update(now):
 
 def observe(now, topics):
     checks = dict(proxy=proxy, console=console, disk=disk, protection=protection, standby=standby, sync=lambda: sync(now), lists=filter_lists, rules=ended_rules, forward=forwarding, backup=backup_failure,
-                  certificate=lambda: certificate(now), signins=lambda: signins(now), update=lambda: update(now))
+                  certificate=lambda: certificate(now), token=lambda: token(now), signins=lambda: signins(now), update=lambda: update(now))
     result = {}
     for key, check in checks.items():
         if notifications.CONDITIONS[key][0] in topics:

@@ -44,6 +44,7 @@ Local accounts always keep working, so you can still sign in when another system
 - [Unused rules](user-guide.md#find-rules-that-nobody-uses): find and remove the rules that nobody needs any more.
 - [Filter lists](filter-lists.md): subscribe to lists of domains that others keep up to date, also against malware and phishing.
 - [Automatic device setup](device-setup.md): browsers and devices fetch the address of the proxy themselves.
+- [Access for scripts](scripts.md): Ansible, a ticket system or your own script reads and changes rules.
 - [Automatic backups](administration.md#make-backups-automatically): encrypted, and stored on another system if you want.
 - [Retention periods](administration.md#sign-in-protection-logs-and-privacy): choose in the console how long logs stay.
 - [Clearer settings](administration.md#find-your-way-in-settings): recommended steps show what to do first.

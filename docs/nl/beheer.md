@@ -115,7 +115,7 @@ over zijn. De stappen zijn advies: ProxyPermit werkt ook zonder.
 | Groep | Wat je er vindt |
 | --- | --- |
 | **Mijn account** | Je wachtwoord, 2FA en thema |
-| **Gebruikers en inloggen** | Accounts en rollen, inlogbeveiliging, bedrijfsaccount, RADIUS en recente aanmeldingen |
+| **Gebruikers en inloggen** | Accounts en rollen, inlogbeveiliging, bedrijfsaccount, RADIUS, [toegang voor scripts](scripts.md) en recente aanmeldingen |
 | **Console** | HTTPS, het doorsturen van `http://`, [apparaten automatisch instellen](apparaten-instellen.md), het anti-lockoutprofiel en de huisstijl |
 | **Hoge beschikbaarheid** | De tweede node, het synchroniseren van beleid en bescherming bij overname |
 | **Meldingen en logs** | Berichten, monitoring, de centrale logserver en hoelang logs blijven |
@@ -208,7 +208,7 @@ een dagelijkse herinnering zolang het duurt, en een bericht als het voorbij is.
 | Filterlijsten (bij het onderwerp hierboven) | een nieuwe versie op je wacht, een lijst een dag lang niet kon worden ververst, of de lijsten niet konden worden toegepast |
 | Automatische back-up (bij het eerste onderwerp) | de laatste back-up niet kon worden gemaakt of verzonden |
 | Hoge beschikbaarheid | de failoverbescherming niet volledig is, er geen standby-node is, of de nodes geen beleid uitwisselen |
-| Verlopende certificaten | het certificaat voor HTTPS-beheer of interne HA, of de fencing-toegang, binnenkort verloopt (wekelijkse herinnering) |
+| Verlopende certificaten en tokens | het certificaat voor HTTPS-beheer of interne HA, de fencing-toegang of een [token voor een script](scripts.md) binnenkort verloopt (wekelijkse herinnering) |
 | Geblokkeerde aanmeldingen | aanmelden is geblokkeerd na herhaalde mislukte pogingen; hooguit één bericht per uur zolang dit doorgaat |
 | Nieuwe versies | er een nieuwere release is, als de updatecontrole aanstaat |
 
@@ -377,7 +377,7 @@ toegang tot de meetwaarden, niet tot regels, logs of instellingen.
 
 | Meetwaarde | Betekenis |
 | --- | --- |
-| `proxypermit_check_ok{check="…"}` | 1 is goed, 0 vraagt aandacht: `proxy`, `disk`, `certificate`, `lists`, `rules` (0 als een regel na zijn eindtijd actief blijft), `backup`, `signins` (0 tot 15 minuten na een blokkade), en op HA-nodes `protection`, `standby` en `sync` |
+| `proxypermit_check_ok{check="…"}` | 1 is goed, 0 vraagt aandacht: `proxy`, `disk`, `certificate`, `token` (0 als een token voor een script binnenkort verloopt), `lists`, `rules` (0 als een regel na zijn eindtijd actief blijft), `backup`, `signins` (0 tot 15 minuten na een blokkade), en op HA-nodes `protection`, `standby` en `sync` |
 | `proxypermit_tinyproxy_requests_total` | Verzoeken sinds de start van Tinyproxy |
 | `proxypermit_tinyproxy_denied_connections_total` | Verzoeken die het filter of de toegangslijst blokkeerde |
 | `proxypermit_tinyproxy_open_connections` | Verbindingen die nu open zijn |

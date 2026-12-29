@@ -38,6 +38,7 @@
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/metrics.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/http-redirect.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/device-setup.js', v=app_version) }}" defer></script>{% endif %}
+    {% if permissions.admin %}<script src="{{ url_for('static', filename='js/api-tokens.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/backup-schedule.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin %}<script src="{{ url_for('static', filename='js/audit-forward.js', v=app_version) }}" defer></script>{% endif %}
     {% if permissions.admin and sharing_role %}<script src="{{ url_for('static', filename='js/shared-accounts.js', v=app_version) }}" defer></script>{% endif %}
@@ -149,6 +150,7 @@
     {% include "_server_settings.html" %}
     {% if editable %}{% include "_company.html" %}{% endif %}
     {% if editable %}{% include "_radius.html" %}{% endif %}
+    {% if editable %}{% include "_api_tokens.html" %}{% endif %}
     {% include "_settings_sign_ins.html" %}
     </section>
     {% endif %}

@@ -1,0 +1,26 @@
+{# Tokens with which scripts read and change filter rules. #}
+<section class="card settings-panel" id="script-access" aria-labelledby="script-access-title" data-csrf="{{ csrf }}">
+    <header><div><h2 id="script-access-title">{{ _('Access for scripts') }}</h2>
+        <p>{{ _('Let another system read or change the filter rules, such as Ansible or your ticket system. Each system gets its own token.') }}</p></div>
+        <div class="settings-header-actions"><span class="settings-badge" id="tokensBadge" hidden></span>
+            <button type="button" class="button button-secondary" data-setup aria-expanded="false" aria-controls="tokensForm" aria-describedby="script-access-title" hidden></button></div></header>
+    <ul class="token-list" id="tokensList" hidden></ul>
+    <div id="tokensNew" class="metrics-token" hidden>
+        <label>{{ _('Copy this token now. It is not shown again.') }}<input type="text" readonly spellcheck="false"></label>
+        <p>{{ _('Try it:') }}</p>
+        <pre tabindex="0"><code></code></pre>
+    </div>
+    <form id="tokensForm" autocomplete="off" hidden>
+        <div class="notify-fields">
+            <label>{{ _('Name') }}<input name="name" type="text" maxlength="40" spellcheck="false" placeholder="ansible" aria-describedby="tokensNameHelp" required></label>
+            <label>{{ _('What may it do?') }}<select name="access">
+                <option value="read">{{ _('Only read') }}</option><option value="rules">{{ _('Read and change filter rules') }}</option></select></label>
+            <label>{{ _('Valid for') }}<select name="days">
+                <option value="30">{{ _('30 days') }}</option><option value="90">{{ _('90 days') }}</option><option value="365" selected>{{ _('1 year') }}</option><option value="">{{ _('No end date') }}</option></select></label>
+            <small class="notify-wide" id="tokensNameHelp">{{ _('The audit log shows this name with every change.') }}</small>
+            <label class="notify-wide">{{ _('Only from these addresses (optional)') }}<textarea name="networks" rows="2" spellcheck="false" placeholder="192.0.2.10&#10;192.0.2.0/24"></textarea></label>
+        </div>
+        <div class="settings-actions"><button type="submit" class="button button-primary">{{ _('Create token') }}</button></div>
+    </form>
+    <p id="tokensMessage" role="status">{{ _('Laden...') }}</p>
+</section>

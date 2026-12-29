@@ -287,6 +287,18 @@
 #metricsMessage { margin-top: 10px; }
 #metricsMessage[data-state="error"] { color: var(--danger, #923428); }
 
+/* Access for scripts */
+.token-list { padding: 0; margin: 14px 0 0; list-style: none; }
+.token-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: 10px 0; }
+.token-list li > div { min-width: 0; }
+.token-list strong, .token-list small { display: block; overflow-wrap: anywhere; }
+.token-list small { color: var(--muted); }
+.token-list li[data-state="expired"] small { color: var(--danger, #923428); }
+.token-list button { flex-shrink: 0; }
+#tokensMessage { margin-top: 10px; }
+#tokensMessage:empty { display: none; }
+#tokensMessage[data-state="error"] { color: var(--danger, #923428); }
+
 /* Automatic device setup */
 #devicesMessage { margin-top: 10px; }
 #devicesMessage:empty { display: none; }
