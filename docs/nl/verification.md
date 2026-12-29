@@ -107,6 +107,10 @@ weer dicht. De lijst toont nu een waarschuwing bij zo'n regel.
 beschadigde tekens, ook met het juiste wachtwoord. Twee adressen gaven een algemene fout, zonder iets op te slaan. **Verbeterd:** elk adres
 weigert zulke invoer nu met een reden.
 
+**Toegankelijkheid:** axe-core 4.14 controleerde elke pagina en elk venster op WCAG 2.2 niveau AA, in beide thema's, op een groot scherm en op het formaat
+van een telefoon. Grijze tekst in het lichte thema had een contrast van 3,4 tot 4,3 in plaats van 4,5, en het overzicht had geen hoofdgebied.
+**Verbeterd**, en onderdeel van de automatische tests. Zo'n controle vindt niet alles, en niemand heeft de console nog met een schermlezer getest.
+
 **Schrijfwijze van de proxyconfiguratie:** 2.609 regels gingen naar de echte Tinyproxy 1.11.2 en 1.11.3 en naar de controle van ProxyPermit. De
 eerdere controle accepteerde 223 regels waarmee Tinyproxy niet start; de nieuwe geen enkele. Op beide servers werden zes van zulke wijzigingen
 geweigerd terwijl de proxy bleef draaien.

@@ -2085,7 +2085,7 @@ async function validateEditInput() {
     }
 
     // Toon loading state
-    previewEl.innerHTML = 'Valideren...';
+    previewEl.textContent = I18n.t('Checking…');
     previewEl.className = 'domain-hint';
 
     try {

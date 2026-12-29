@@ -30,7 +30,7 @@ async function exportWhitelistWithFormat() {
     if (appConfig.canManageProxy === false) { requireRulesWritable(); return; }
     const btn = document.getElementById('exportDownloadBtn');
     try {
-        if (btn) { btn.disabled = true; btn.textContent = '⏳ Exporteren...'; }
+        if (btn) { btn.disabled = true; btn.textContent = I18n.t('Exporting…'); }
         const fmt = document.getElementById('exportFormat')?.value || 'domain';
         showToast('info', I18n.t('Exporting…'), I18n.t('Whitelist wordt geëxporteerd'));
 

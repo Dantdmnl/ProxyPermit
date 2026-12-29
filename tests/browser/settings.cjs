@@ -642,6 +642,80 @@ async function checkRecording(page, base) {
     await page.goto(base + '/?lang=en');
 }
 
+// WCAG 2.2 AA on every page and in the windows, in both themes and also on a phone.
+async function checkAccessibility(page, base) {
+    const source = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'), found = new Map();
+    const inspect = async (where, page) => {
+        // Colours fade in; measure what stays.
+        await page.evaluate(() => Promise.all(document.getAnimations().filter(item => item.effect?.getComputedTiming().iterations !== Infinity).map(item => item.finished.catch(() => {}))));
+        if (!await page.evaluate(() => Boolean(window.axe))) await page.evaluate(source);
+        const { violations } = await page.evaluate(() => axe.run(document, {
+            runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'],
+            // It counts the key combination and the tagline, which are not part of the name on purpose.
+            rules: { 'label-content-name-mismatch': { enabled: false } },
+        }));
+        for (const { id, nodes } of violations) for (const { target, html } of nodes) {
+            const key = `${id}: ${target.join(' ')}`;
+            if (!found.has(key)) found.set(key, `${where}: ${html.slice(0, 160)}`);
+        }
+    };
+    const start = async (address, theme) => {
+        await page.goto('about:blank');
+        await page.goto(`${base}${address}?lang=en`);
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        if (address === '/') await page.locator('.rule-card').first().waitFor();
+    };
+    for (const [theme, width] of [['light', 1440], ['dark', 390], ['light', 390], ['dark', 1440]]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const address of ['/', '/proxy', '/lists', '/settings']) {
+            await start(address, theme);
+            if (address === '/settings') {
+                // Every group and every form, also those that are closed at first.
+                await page.evaluate(() => document.querySelectorAll('.settings-group').forEach(group => { group.hidden = false; }));
+            }
+            await page.evaluate(() => document.querySelectorAll('main details:not([open]) > summary').forEach(summary => summary.click()));
+            await inspect(`${address} ${theme} ${width}`, page);
+        }
+        for (const button of ['#openImport', '#openExport', '#openRuleCheck', '#openBlocked', '#openHistory', '.rule-card button[onclick^=editEntry]', '.rule-card button[onclick^=deleteEntry]']) {
+            await start('/', theme);
+            await page.locator(button).first().click();
+            await page.locator('dialog[open], .modal.show').first().waitFor();
+            await inspect(`${button} ${theme} ${width}`, page);
+        }
+    }
+    const visitor = await page.context().browser().newContext({ viewport: { width: 390, height: 800 } });
+    const outside = await visitor.newPage();
+    for (const theme of ['light', 'dark']) for (const [address, field] of [['/', '#loginUsername'], ['/missing', 'h1']]) {
+        await outside.goto(`${base}${address}?lang=nl`);
+        await outside.locator(field).waitFor();
+        await outside.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        await inspect(`visitor ${address} ${theme}`, outside);
+    }
+    await visitor.close();
+    assert.deepEqual([...found].map(item => item.join(' in ')), []);
+
+    // The older windows keep the keyboard inside, and give it back.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const [opener, id, title] of [['.rule-card button[onclick^=editEntry]', 'editModal', 'Edit rule'], ['#openExport', 'exportModal', 'Export filter rules'], ['.rule-card button[onclick^=deleteEntry]', 'confirmModal', 'Confirmation']]) {
+        await start('/', 'light');
+        const button = page.locator(opener).first();
+        await button.focus();
+        await page.keyboard.press('Enter');
+        await page.locator(`#${id}.show`).waitFor();
+        const inside = () => page.evaluate(name => document.getElementById(name).contains(document.activeElement), id);
+        assert.equal(await inside(), true, `${title} takes the focus`);
+        for (let count = 0; count < 25; count += 1) {
+            await page.keyboard.press('Tab');
+            assert.equal(await page.evaluate(name => document.activeElement === document.body || document.getElementById(name).contains(document.activeElement), id), true, `${title} keeps the focus`);
+        }
+        await page.keyboard.press('Escape');
+        await page.locator(`#${id}.show`).waitFor({ state: 'detached' });
+        assert.equal(await button.evaluate(element => element === document.activeElement), true, `${title} gives the focus back`);
+        assert.equal(await page.evaluate(() => [...document.body.children].some(element => element.inert)), false);
+    }
+    await page.goto(base + '/?lang=en');
+}
+
 // What is in the draft in plain words, and how to change or remove it without the text of the file.
 async function checkOverview(page, base) {
     const endpoint = '**/api/proxy/config', lines = ['Port 3128', '# ProxyPermit anti-lockout BEGIN', 'Allow 192.0.2.10', '# ProxyPermit anti-lockout END', '# Offices', 'Allow 10.0.0.0/8', 'Deny 10.9.0.0/16',
@@ -2530,13 +2604,18 @@ async function main() {
         await home.click();
         await page.locator('#workspace').waitFor();
         // PP_BROWSER_PART runs a part, so that several can run at the same time:
-        // console, workspace, or workspace-1, workspace-2 and workspace-3 for a third of the workspace each.
+        // accessibility, console, workspace, or workspace-1, workspace-2 and workspace-3 for a third of the workspace each.
         const part = process.env.PP_BROWSER_PART || 'all';
         const thirds = [
             [checkWorkspaceTools, checkConsoleUpdate, checkUpdateServer, checkServerSettings, checkSettingsGroups],
             [checkRuleSelection, checkAddress, checkOutsideClick, checkFilterHistory, checkRegexRule, checkTemporaryRule, checkRuleHours, checkBlocked, checkUnused, checkBackupSchedule],
             [checkSignIns, checkNotifications, checkMonitoring, checkAuditForward, checkHttpRedirect, checkDeviceSetup, checkScriptAccess, checkNodeBackup, checkHouseStyle],
         ];
+        if (part === 'accessibility' || part === 'all') await checkAccessibility(page, base);
+        if (part === 'accessibility') {
+            console.log('Playwright accessibility checks passed.');
+            return;
+        }
         if (part !== 'console') {
             for (const check of part.startsWith('workspace-') ? thirds[Number(part.slice(10)) - 1] : thirds.flat()) await check(page, base, filter);
         }
