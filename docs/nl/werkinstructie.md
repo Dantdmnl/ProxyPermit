@@ -9,6 +9,8 @@ lezen. De schermafbeeldingen komen uit een voorbeeldinstallatie.
 | --- | --- |
 | Uitzoeken waarom een website niet werkt | [Een adres controleren](#een-adres-controleren) |
 | Een bestemming toestaan of blokkeren | [Een regel toevoegen](#een-bestemmingsregel-toevoegen) |
+| Iets alleen op bepaalde tijden toestaan of blokkeren | [Een regel alleen op bepaalde tijden laten werken](#een-regel-alleen-op-bepaalde-tijden-laten-werken) |
+| Een regel een tijdje niet gebruiken | [Een regel tijdelijk uitzetten](#een-regel-tijdelijk-uitzetten) |
 | Een wijziging terugdraaien | [Wijzigingen bekijken en terugdraaien](#regelwijzigingen-bekijken-en-terugdraaien) |
 | Veel regels tegelijk toevoegen | [Regels importeren of exporteren](#regels-importeren-of-exporteren) |
 | Wijzigen wat een match betekent | [Wisselen tussen allowlist en blocklist](#wisselen-tussen-allowlist-en-blocklist) |
@@ -199,18 +201,55 @@ In het filterbestand, een export of een import staat de eindtijd vooraan in de o
 `example.com # [until 2026-12-29 10:00 UTC] Installatie van de printer`. Oudere versies van ProxyPermit
 lezen dit als een gewone omschrijving en verwijderen de regel niet.
 
+### Een regel alleen op bepaalde tijden laten werken
+
+Mag een website alleen tijdens kantooruren open zijn, of moet die juist tijdens de les dicht? Kies bij **Actief** voor
+**Op bepaalde dagen en tijden…**, kies de dagen en vul beide tijden in.
+
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![De dagen en tijden van een regel](../assets/nl/rule-hours.png){ loading=lazy width="474" height="176" }
+<figcaption>De tijdzone is die van je browser. Die blijft bij de regel horen, ook in zomer- en wintertijd.</figcaption>
+</figure>
+
+- **Op een allowlist** is de bestemming tijdens deze uren open. **Op een blocklist** is die tijdens deze uren geblokkeerd.
+- Ligt het einde vóór het begin, dan is dat op de volgende dag: vrijdag 22:00 tot 06:00 eindigt op zaterdagochtend.
+- Twee keer dezelfde tijd, zoals 00:00 en 00:00, betekent de hele dag.
+- De lijst toont de tijden. Daarbuiten heeft de regel het label **Buiten de tijden**.
+- De regel gaat binnen een minuut open en dicht. Een verbinding die op dat moment open is, blijft open totdat de browser of de
+  website die sluit. Een video of chat kan dus nog even doorgaan.
+- **Geschiedenis** toont alleen wat mensen wijzigen, niet elke keer dat een regel open of dicht gaat. Het auditlog legt beide vast.
+- Staan er wijzigingen klaar in **Proxyconfiguratie**? Dan wachten de tijden ook. [Meldingen](beheer.md#meldingen-ontvangen)
+  geven het door. Bij HA opent en sluit de node die de regels beheert ze, en de andere node volgt. Zolang die node uit
+  staat, verandert er op de andere niets.
+
+Je kunt dit combineren met een eindtijd, bijvoorbeeld voor een cursus van vier weken.
+
 ## Regels bewerken, verwijderen en ordenen
 
 Zoek op domein, patroon of omschrijving. Met **Bewerk** wijzig je de gekozen regel.
 **Verwijder** toont eerst om welke regel het gaat. Een wijziging kan direct gevolgen
 hebben voor wie de proxy gebruikt.
 
-Meerdere regels verwijderen doe je in één keer:
+### Een regel tijdelijk uitzetten
+
+Wil je testen of een regel nog nodig is, of een website volgende maand weer toestaan? Kies **Uitzetten**. De regel blijft in de lijst
+staan met de omschrijving, tijden en eindtijd, maar de proxy gebruikt hem niet meer. Met **Aanzetten** werkt hij weer.
+
+<figure class="docs-figure" markdown="span">
+![Regels die uit staan of buiten hun tijden vallen](../assets/nl/rules-off.png){ loading=lazy width="796" height="320" }
+<figcaption>Een regel die uit staat is doorgestreept. De teller "Niet actief" boven de lijst toont alleen deze regels.</figcaption>
+</figure>
+
+Een regel die je uitzet blijft uit, ook als hij tijden heeft. **Adres controleren** vertelt je wanneer er wel een regel is, maar die nu niet werkt.
+
+### Meerdere regels tegelijk wijzigen
+
+Regels verwijderen, uitzetten of aanzetten kan voor meerdere regels tegelijk:
 
 1. Kies **Kiezen** boven de lijst en vink de regels aan. Met Shift vink je alles
    tussen twee regels aan. Zoek eerst en kies **Alles in beeld selecteren** om alle
    gevonden regels te nemen; eerdere keuzes blijven staan als je opnieuw zoekt.
-2. Kies **Verwijderen** en controleer het aantal in de vraag.
+2. Kies **Uitzetten**, **Aanzetten** of **Verwijderen**. Controleer bij het verwijderen het aantal in de vraag.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
 ![Meerdere regels kiezen](../assets/nl/select-rules.png){ loading=lazy width="770" height="969" }
@@ -234,7 +273,7 @@ een regel ongebruikt moet zijn. **Deze … regels selecteren** vinkt ze aan in d
   ongebruikt. Het tellen begint bij de installatie van deze versie, dus de eerste regels verschijnen na 7 dagen met verkeer.
 - **Controleer voordat je verwijdert.** Sommige regels zijn maar eens per jaar nodig, bijvoorbeeld voor een aangifte. De
   omschrijving helpt daarbij. Op een heel drukke proxy kan het log ook een verzoek missen.
-- **Tijdelijke regels en filterlijsten** staan er niet bij: die houden zichzelf al bij.
+- **Tijdelijke regels, regels met tijden, regels die uit staan en filterlijsten** staan er niet bij.
 - **Bij HA** kent elke node alleen zijn eigen verkeer. Kijk op de node die normaal het virtuele IP heeft.
 
 ProxyPermit kan alleen tellen wat Tinyproxy vastlegt. Voor een blocklist is `LogLevel Notice` nodig. Voor een allowlist is dat

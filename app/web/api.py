@@ -11,7 +11,7 @@ from datetime import datetime
 from flask import Blueprint, g, jsonify, request
 
 from .._version import __version__
-from ..core import api_tokens as tokens, rule_expiry
+from ..core import api_tokens as tokens, rule_expiry, rule_state
 from ..core.tinyproxy import ConfigError
 from .api_tokens import moment
 from .filter_check import read_policy
@@ -94,7 +94,20 @@ def register_api(app, manager, *, folder, mutation, activate, activation, audit,
         return jsonify(rules=[shown(entry) for entry in manager.read_whitelist() if entry['type'] != 'comment'])
 
     def shown(entry):
-        return dict(address=entry['domain_hint'], pattern=entry['content'], description=entry['description'], expires=moment(entry['expires']))
+        hours = entry['hours'] and dict(entry['hours'], days=[rule_state.DAYS[day] for day in entry['hours']['days']])
+        return dict(address=entry['domain_hint'], pattern=entry['content'], description=entry['description'], expires=moment(entry['expires']),
+                    enabled=entry['state'] != rule_state.OFF, hours=hours, active=entry['state'] == rule_state.ON)
+
+    def times(value):
+        """The requested hours, with the names of days as in the answer."""
+        if isinstance(value, dict) and isinstance(value.get('days'), list):
+            unknown = [day for day in value['days'] if day not in rule_state.DAYS]
+            if unknown:
+                raise ValueError('Write days as ' + ', '.join(rule_state.DAYS) + '.')
+            value = dict(value, days=[rule_state.DAYS.index(day) for day in value['days']])
+        elif value is not None:
+            raise ValueError('Write hours as {"days": ["Mon"], "start": "08:00", "end": "17:00", "zone": "Europe/Amsterdam"}.')
+        return rule_state.clean(value)
 
     def named(item):
         """The pattern that a request means: an address, or a regular expression that is marked as one."""
@@ -128,7 +141,7 @@ def register_api(app, manager, *, folder, mutation, activate, activation, audit,
         items = data['rules'] if 'rules' in data else [data]
         if not isinstance(items, list) or not 1 <= len(items) <= MAX_RULES or any(not isinstance(item, dict) for item in items):
             raise ValueError(f'Send between 1 and {MAX_RULES} rules.')
-        allowed = {'address', 'pattern', 'description', 'expires', 'expires_in'}
+        allowed = {'address', 'pattern', 'description', 'expires', 'expires_in', 'hours', 'enabled'}
         result, seen = [], set()
         for item in items:
             unknown = sorted(set(item) - allowed)
@@ -136,12 +149,15 @@ def register_api(app, manager, *, folder, mutation, activate, activation, audit,
                 raise ValueError(f'Unknown field: {unknown[0][:40]}')
             if not isinstance(item.get('description', ''), (str, type(None))) or len(item.get('description') or '') > 500:
                 raise ValueError('A description is a text of at most 500 characters.')
+            if type(item.get('enabled', True)) is not bool:
+                raise ValueError('Write enabled as true or false.')
             pattern = named(item)
             meaning = manager.domain_from_pattern(pattern) or pattern
             if meaning in seen:
                 raise ValueError(f'The same rule appears twice: {meaning[:100]}')
             seen.add(meaning)
-            result.append(dict(pattern=pattern, **({'description': ' '.join((item['description'] or '').split())} if 'description' in item else {}), **end(item)))
+            result.append(dict(pattern=pattern, **({'description': ' '.join((item['description'] or '').split())} if 'description' in item else {}), **end(item),
+                               **({'hours': times(item['hours'])} if 'hours' in item else {}), **({'enabled': item['enabled']} if 'enabled' in item else {})))
         return result
 
     def change(wanted, unwanted):

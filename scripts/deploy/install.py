@@ -1152,7 +1152,7 @@ def _apply_locked(plan, args, frozen=False, source=None):
             wait_for_package_manager()
             print('      Updating package lists…', flush=True)
             run_captured('apt-get', '-qq', 'update', env=APT_ENV)
-            packages = ['python3-venv', 'tinyproxy', 'sudo', 'logrotate', 'ufw', 'acl', 'openssh-client']
+            packages = ['python3-venv', 'tinyproxy', 'sudo', 'logrotate', 'ufw', 'acl', 'openssh-client', 'tzdata']
             if direct_tls:
                 packages.append('openssl')
             if ha:

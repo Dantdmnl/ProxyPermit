@@ -6,6 +6,8 @@ Historical deployments are not assigned retrospective release tags.
 
 **Added:**
 
+- Let a rule work only on certain days and hours, such as weekdays from 08:00 to 17:00. On an allowlist the website is open then, and on a blocklist it is blocked. The hours follow the clock of your time zone, also in summer.
+- Switch a rule off without losing it, and on again later, for one rule or many at once. **Check an address** now also tells when a rule exists but is off or outside its hours.
 - Let browsers and devices set up the proxy themselves. Turn on **Settings → Console → Automatic device setup** and enter one address on your devices (a PAC file). You choose what they reach without the proxy. On an HA pair, both nodes offer the same file. It is off by default, because it opens port 80.
 - Let another system manage filter rules, such as Ansible or your ticket system. Create a token under **Settings → Users and sign-in → Access for scripts**; you choose whether it only reads or also changes rules, how long it is valid, and from which addresses it works. The audit log shows the name of the token with every change. The guide [Manage rules with a script](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/scripts.md) has examples for curl, Ansible and PowerShell.
 - Read how to set up Windows, macOS, phones, Linux servers and Docker, by hand or centrally, in the new guide [Set up devices](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/device-setup.md).
@@ -16,6 +18,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Fixed:**
 
+- Recognize a rule that is already in the list when an earlier version wrote it in another notation. It could be added twice.
 - Keep the description of a rule on one line. A description with a line break, sent directly to the API of the console by a signed-in user, became an extra rule that nobody had checked.
 - Keep the console working during an update on a busy server. Every page could give a general error when the system took longer than three seconds to report the state of the update.
 

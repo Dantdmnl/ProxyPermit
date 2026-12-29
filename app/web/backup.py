@@ -8,7 +8,7 @@ import socket
 from flask import Blueprint, Response, jsonify, request, session
 
 from .. import __version__
-from ..core import backup, branding, console_settings, notifications
+from ..core import backup, branding, console_settings, notifications, rule_state
 from ..core.access_safety import ensure_access
 from ..core.accounts import is_company, is_shared, load_accounts
 from ..core.files import file_lock
@@ -167,7 +167,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                 checks = proxy.validate_filter(parts['rules'], document['filterType'])
                 blocked = None if checks['valid'] else checks['errors'][0]
             result['rules'] = dict(changed=differs(change), blocked=blocked, change=describe(change), needsProxy=not meaning,
-                                   total=sum(not line.startswith('#') for line in parts['rules'].splitlines() if line.strip()))
+                                   total=sum(not rule_state.split(line)[1].startswith('#') for line in parts['rules'].splitlines() if line.strip()))
         if 'lists' in parts:
             before, after = ({source['id']: source for source in value['sources']} for value in (subscribed, parts['lists']))
             result['lists'] = dict(changed=parts['lists'] != subscribed, blocked=lists_obstacle(), exclusions=len(parts['lists']['exclusions']),

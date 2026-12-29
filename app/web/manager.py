@@ -41,7 +41,7 @@ from ..core.accounts import account_role, permits, account_for, consume_totp, is
 from ..core import oidc
 from ..core.audit import SharedAuditHandler, bounded_setting
 from ..core.files import file_lock
-from ..core import cluster, console_settings, rule_expiry
+from ..core import cluster, console_settings, rule_expiry, rule_state
 from ..core.tinyproxy import atomic_write
 from ..core.validators import WhitelistValidator
 from .proxy import config_store, domain_editor_error, PENDING_CHANGES, ha_enabled, has_pending_changes, managed_ha, record_published_policy, rules_obstacle, register_proxy_api, validate_filter
@@ -2668,14 +2668,14 @@ def add_entry():
             }), 400
         
         try:
-            expires = rule_expiry.requested(data)
+            expires, hours = rule_expiry.requested(data), rule_state.clean(data.get('hours'))
         except ValueError as problem:
             return jsonify(success=False, error=str(problem)), 400
-        if expires is not None and is_comment:
-            return jsonify(success=False, error='A separate comment cannot have an end time.'), 400
+        if (expires is not None or hours is not None) and is_comment:
+            return jsonify(success=False, error='A separate comment cannot have an end time or hours.'), 400
 
         # Add the filter rule.
-        success, error = whitelist_manager.add_entry(content, is_comment, description, expires)
+        success, error = whitelist_manager.add_entry(content, is_comment, description, expires, hours)
         
         if not success:
             return jsonify({
@@ -3155,14 +3155,15 @@ def update_entry(entry_id):
         except Exception:
             pass
         
-        # Without these fields the rule keeps its end time; null removes it.
+        # Without these fields the rule keeps its end time and hours; null removes them.
         try:
+            hours = rule_state.clean(data['hours']) if not is_comment and 'hours' in data else KEEP
             expires = rule_expiry.requested(data) if not is_comment and {'expires_in', 'expires_at'} & data.keys() else KEEP
         except ValueError as problem:
             return jsonify(success=False, error=str(problem)), 400
 
         # Update entry
-        success, error = whitelist_manager.update_entry(entry_id, content, description, is_comment=is_comment, expires=expires)
+        success, error = whitelist_manager.update_entry(entry_id, content, description, is_comment=is_comment, expires=expires, hours=hours)
         
         if not success:
             logger.warning(f"Update entry rejected (id={entry_id}): {error}")
@@ -3829,7 +3830,7 @@ from .rule_expiry import register_rule_expiry
 register_rule_expiry(app, whitelist_manager, audit=_audit_event, entry=_audit_entry_value)
 from .rule_selection import register_rule_selection
 register_rule_selection(app, requires_auth, whitelist_manager, mutation=filter_mutation,
-                        activate=lambda action: restart_tinyproxy_async(action), audit=_audit_event)
+                        activate=lambda action: restart_tinyproxy_async(action), audit=_audit_event, entry=_audit_entry_value)
 from .server_settings import register_server_settings
 register_server_settings(app, requires_auth, _audit_event, settings_path=lambda: console_settings.location(SESSION_STATE_FILE))
 from .filter_check import register_filter_check

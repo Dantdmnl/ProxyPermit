@@ -115,8 +115,12 @@ A rule has these fields:
 | `description` | Optional, at most 500 characters |
 | `expires_in` | Optional: the number of seconds until the rule ends, from 60 to one year |
 | `expires` | Optional: the end time in the form `2027-01-31T18:00:00Z`, or `null` for a rule without an end |
+| `hours` | Optional: when the rule works, such as `{"days": ["Mon", "Tue"], "start": "08:00", "end": "17:00", "zone": "Europe/Amsterdam"}`, or `null` for always |
+| `enabled` | Optional: `false` switches the rule off, `true` switches it on |
 
-If you leave out the description or the end time, an existing rule keeps the one it has.
+If you leave out a field, an existing rule keeps what it has. A rule that someone switched off therefore stays off.
+
+The answer to `GET` also has `active`: whether the proxy uses the rule at this moment.
 
 Whether a rule allows or blocks an address depends on [the filter mode](user-guide.md#switch-between-allowlist-and-blocklist) of the proxy. `status` shows that mode as
 `allowlist` or `blocklist`, or as `disabled` when the filter is off.

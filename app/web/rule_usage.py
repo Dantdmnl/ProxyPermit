@@ -30,8 +30,8 @@ def register_rule_usage(app, requires_auth, manager, *, folder):
             return jsonify(error='The filter rules could not be read.'), 503
         rules = []
         for entry in entries:
-            # A comment is not a rule, and a temporary rule ends by itself.
-            if entry['type'] not in ('regex', 'domain') or entry.get('expires'):
+            # A comment is not a rule, a temporary rule ends by itself, and the others do not work all the time.
+            if entry['type'] not in ('regex', 'domain') or entry.get('expires') or entry['state'] != 'on' or entry['hours']:
                 continue
             seen, used, days = rule_usage.unused_days(state, native_pattern(entry['original']))
             rules.append(dict(id=entry['id'], seen=seen, used=used, days=days))

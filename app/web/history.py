@@ -5,6 +5,7 @@ import time
 
 from flask import Blueprint, jsonify, request
 
+from ..core import rule_expiry, rule_state
 from ..core.filter_lists import own_part
 from ..core.filter_history import MAX_LINES, NAME, differences
 from .logs import audit_records, policy
@@ -27,12 +28,15 @@ def register_filter_history(app, requires_auth, manager, *, mutation, activate, 
         return own_part(raw.decode('utf-8')), hashlib.sha256(raw).hexdigest()
 
     def describe(line):
+        state, line = rule_state.split(line)
         if line.startswith('#'):
             return dict(kind='comment', text=line[1:].strip(), description='')
         parts = re.split(r'\s+#', line, maxsplit=1)
         pattern = parts[0].strip()
-        return dict(kind='rule', text=manager.domain_from_pattern(pattern) or pattern,
-                    description=parts[1].strip() if len(parts) > 1 else '')
+        end, description = rule_expiry.split(parts[1].strip() if len(parts) > 1 else '')
+        hours, description = rule_state.hours(description)
+        facts = dict(state=None if state == 'on' else state, hours=hours, expires=end)
+        return dict(kind='rule', text=manager.domain_from_pattern(pattern) or pattern, description=description or '', **{key: value for key, value in facts.items() if value})
 
     def present(result):
         """Readable lines, limited in number. Rules that differ only in notation stay recognizable."""
@@ -41,7 +45,7 @@ def register_filter_history(app, requires_auth, manager, *, mutation, activate, 
             same = [dict(item) for item in shown[other]]
             for index, item in enumerate(shown[side]):
                 if item in same:
-                    shown[side][index] = dict(item, text=re.split(r'\s+#', result[side][index], maxsplit=1)[0].strip())
+                    shown[side][index] = dict(item, text=re.split(r'\s+#', rule_state.split(result[side][index])[1], maxsplit=1)[0].strip())
         return dict(shown, reordered=result['reordered'],
                     removedCount=len(result['removed']), addedCount=len(result['added']))
 

@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from .. import __version__
-from ..core import api_tokens, cluster, ha_certificates, management_tls, notifications, rule_expiry, update_check
+from ..core import api_tokens, cluster, ha_certificates, management_tls, notifications, rule_expiry, rule_state, update_check
 from ..core.accounts import load_accounts
 from ..core.audit import open_audit, record_time
 from ..core.files import file_lock
@@ -71,13 +71,16 @@ def filter_lists():
 
 
 def ended_rules():
-    """Rules that should have been removed: a draft or a failed publication holds them."""
+    """Rules that should have been removed, opened or closed: a draft or a failed publication holds them."""
     try:
         text = Path(os.getenv('WHITELIST_PATH', '/etc/tinyproxy/whitelist.txt')).read_text(encoding='utf-8-sig')
     except FileNotFoundError:
         return ''
-    count = len(rule_expiry.without_ended(text, time.time() - 60)[1])
-    return ['Rules past their end time: {0}.', str(count)] if count else ''
+    now = time.time()
+    count, late = len(rule_expiry.without_ended(text, now - 60)[1]), rule_state.late(text, now)
+    if count:
+        return ['Rules past their end time: {0}.', str(count)]
+    return ['Rules that do not follow their hours: {0}.', str(late)] if late else ''
 
 
 def forwarding():

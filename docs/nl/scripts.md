@@ -115,8 +115,12 @@ Een regel heeft deze velden:
 | `description` | Optioneel, maximaal 500 tekens |
 | `expires_in` | Optioneel: het aantal seconden totdat de regel stopt, van 60 tot een jaar |
 | `expires` | Optioneel: de eindtijd in de vorm `2027-01-31T18:00:00Z`, of `null` voor een regel zonder einde |
+| `hours` | Optioneel: wanneer de regel werkt, zoals `{"days": ["Mon", "Tue"], "start": "08:00", "end": "17:00", "zone": "Europe/Amsterdam"}`, of `null` voor altijd |
+| `enabled` | Optioneel: `false` zet de regel uit, `true` zet hem aan |
 
-Laat je de omschrijving of de eindtijd weg, dan houdt een bestaande regel wat hij had.
+Laat je een veld weg, dan houdt een bestaande regel wat hij had. Een regel die iemand heeft uitgezet, blijft dus uit.
+
+Het antwoord op `GET` heeft ook `active`: of de proxy de regel op dit moment gebruikt.
 
 Of een regel een adres toestaat of blokkeert, hangt af van [de filtermodus](werkinstructie.md#wisselen-tussen-allowlist-en-blocklist) van de proxy. `status` toont die modus als
 `allowlist` of `blocklist`, of als `disabled` als het filter uit staat.

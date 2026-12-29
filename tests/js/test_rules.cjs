@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
 function renderer(locale) {
     const messages = JSON.parse(fs.readFileSync(path.join(root, 'app/i18n/catalogs', locale + '.json'), 'utf8'));
-    const context = { window: {}, document: { getElementById: () => ({ textContent: JSON.stringify({ locale, messages }) }) } };
+    const context = { window: { RuleHours: { text: hours => 'hours ' + hours.start } }, document: { getElementById: () => ({ textContent: JSON.stringify({ locale, messages }) }) } };
     vm.createContext(context);
     for (const name of ['i18n.js', 'rules.js']) vm.runInContext(fs.readFileSync(path.join(root, 'app/static/js', name), 'utf8'), context);
     return context.window.RuleView;
@@ -31,6 +31,10 @@ for (const locale of ['nl', 'en']) {
     assert.ok(expression.includes('class="entry-type regex"'));
     assert.ok(!expression.includes('rule-warning'));
     assert.ok(render({ id: 3, type: 'regex', display: '||ads^', matches_everything: true }).includes('rule-warning'));
+    const off = render({ id: 4, type: 'regex', display: 'x', state: 'off', hours: { start: '08:00' } });
+    assert.ok(off.includes('rule-card regex off') && off.includes(locale === 'en' ? '>Off</span>' : '>Uit</span>') && off.includes('switchRules([4], true)') && off.includes('hours 08:00'));
+    assert.ok(render({ id: 5, type: 'regex', display: 'x', state: 'waiting' }).includes('switchRules([5], false)'));
+    assert.ok(!render({ id: 6, type: 'comment', content: 'x' }).includes('switchRules'));
     assert.throws(() => render({ id: '1);alert(1)', type: 'regex' }), /Invalid rule ID/);
 }
 console.log('Rule layout, localization and escaping checks passed.');

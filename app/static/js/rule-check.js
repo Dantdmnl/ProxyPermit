@@ -35,14 +35,17 @@
         } else if (!data.rules.length) reason.textContent = t(data.mode === 'allowlist' ? 'No rule matches, and an allowlist blocks everything else.'
             : 'No rule matches, and a blocklist allows everything else.');
         else reason.textContent = t(data.more ? 'The first matching rules:' : 'Matching rules:');
-        rules.replaceChildren(...data.rules.map(rule => {
+        // A rule that is off, or outside its hours, is often the answer to "but there is a rule for this".
+        const idle = data.idle || [];
+        if (idle.length && !data.rules.length) reason.textContent += ' ' + t('A rule for this address does not work now:');
+        rules.replaceChildren(...[...data.rules, ...idle].map(rule => {
             const item = document.createElement('li');
             const code = document.createElement('code');
             code.textContent = rule.text;
-            item.append(code, rule.description ? ' ' + rule.description : '');
+            item.append(code, ruleNotes(rule));
             return item;
         }));
-        if (add) add.hidden = data.mode === 'disabled' || data.rules.length > 0 || data.listed || !rulesWritable();
+        if (add) add.hidden = data.mode === 'disabled' || data.rules.length + idle.length > 0 || data.listed || !rulesWritable();
     }
 
     form.addEventListener('submit', async event => {

@@ -3,6 +3,7 @@ import ipaddress
 
 from flask import Blueprint, jsonify, request
 
+from ..core import rule_state
 from ..core.filter_lists import generated_part, own_part, possible_rules
 from ..core.native_filter import matching_lines
 from ..core.tinyproxy import ConfigError, option_on, summary
@@ -61,6 +62,10 @@ def register_filter_check(app, requires_auth):
             if mode['filterURLs']:
                 return dict(error='This proxy filters complete URLs, so a name alone cannot be checked.'), 409
             found, more = matching_lines(own_part(content), mode['filterType'].lower(), host, **options)
+            # Rules that match but do not work now: switched off, or outside their hours.
+            idle = [line for line in map(str.strip, own_part(content).splitlines()) if rule_state.MARK.match(line)]
+            asleep = {rule_state.split(line)[1]: line for line in idle}
+            waiting = matching_lines('\n'.join(asleep), mode['filterType'].lower(), host, **options)[0] if asleep else []
             listed = bool(matching_lines(possible_rules(generated_part(content), host), mode['filterType'].lower(), host, **options, limit=1)[0])
         except ConfigError as error:
             return dict(error=str(error)), 409
@@ -69,7 +74,7 @@ def register_filter_check(app, requires_auth):
             return dict(error='The address could not be checked. Review the system log.'), 500
         return dict(host=host, allowed=bool(found or listed) == (mode['filterMode'] == 'allowlist'), mode=mode['filterMode'],
                     rules=[app.extensions['describe_rule'](line) for line in found], more=more,
-                    listed=listed, lists=origins(host, mode['filterMode']) if listed else []), 200
+                    idle=[app.extensions['describe_rule'](asleep[line]) for line in waiting if line in asleep], listed=listed, lists=origins(host, mode['filterMode']) if listed else []), 200
 
     app.extensions['check_address'] = decide
 

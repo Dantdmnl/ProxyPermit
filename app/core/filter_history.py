@@ -2,7 +2,7 @@
 
 Each stored file holds the rules as they were before one change. Its name records
 the moment in UTC and the start of the SHA-256 digest of the rules that replaced
-them. Names of users stay in the audit log, so its retention also applies here.
+them. Rules that open and close by their hours are no change here. Names of users stay in the audit log, so its retention also applies here.
 """
 import hashlib
 import re
@@ -10,6 +10,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import rule_state
 from .files import sync_directory
 from .tinyproxy import atomic_write
 
@@ -20,11 +21,11 @@ NAME = re.compile(r'whitelist_(?P<id>(?P<time>\d{8}_\d{6})(?:_(?P<micro>\d{6})Z_
 
 
 def digest(content):
-    return hashlib.sha256(content.encode('utf-8')).hexdigest()
+    return hashlib.sha256(rule_state.steady(content).encode('utf-8')).hexdigest()
 
 
 def rule_lines(content):
-    return [line.strip() for line in content.lstrip('\ufeff').splitlines() if line.strip()]
+    return [line.strip() for line in rule_state.steady(content.lstrip('\ufeff')).splitlines() if line.strip()]
 
 
 def differences(before, after):
@@ -65,7 +66,7 @@ class FilterHistory:
 
     def record(self, before, after, mode=0o640):
         """Store the rules from before a change and return the new version, or None without a change."""
-        if before == after:
+        if rule_state.steady(before) == rule_state.steady(after):
             return None
         moment = datetime.now(timezone.utc)
         identifier = f'{moment:%Y%m%d_%H%M%S_%f}Z_{digest(after)[:16]}'
@@ -101,7 +102,7 @@ class FilterHistory:
                 before = self.content(version)
             except (OSError, UnicodeError):
                 continue
-            if before == following:
+            if rule_state.steady(before) == rule_state.steady(following):
                 continue  # An interrupted change, or one that was undone outside the rule list.
             result.append(dict(version, exact=version['after'] == digest(following)[:16],
                                before=before, **differences(before, following)))

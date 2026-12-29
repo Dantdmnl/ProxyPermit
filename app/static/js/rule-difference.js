@@ -9,6 +9,15 @@
         return node;
     };
 
+    // What belongs to a rule besides its pattern: whether it works now, its hours, its end and its description.
+    window.ruleNotes = rule => {
+        const notes = document.createDocumentFragment();
+        const add = (className, text) => { if (text) notes.append(' ', element('span', className, text)); };
+        add('entry-type idle', rule.state && I18n.t(rule.state === 'off' ? 'Uit' : 'Outside its hours'));
+        add('history-description', [rule.hours && RuleHours.text(rule.hours), rule.expires && I18n.msg`Until ${RuleExpiry.moment(rule.expires)}`, rule.description].filter(Boolean).join(' · '));
+        return notes;
+    };
+
     function difference(result) {
         const box = element('div', 'history-diff');
         if (result.reordered) box.append(element('p', 'history-meta', I18n.t('Only the order of the rules changed.')));
@@ -21,7 +30,7 @@
                 mark.setAttribute('aria-hidden', 'true');
                 row.dataset.side = side;
                 row.append(mark, element('span', 'sr-only', label + ': '), element('code', '', line.kind === 'comment' ? '# ' + line.text : line.text));
-                if (line.description) row.append(element('span', 'history-description', line.description));
+                row.append(ruleNotes(line));
                 rows.append(row);
             }
             const hidden = result[side + 'Count'] - result[side].length;

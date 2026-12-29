@@ -63,7 +63,7 @@ def gather(filters, now):
     folders = {notify.folder(), Path(os.getenv('AUDIT_LOG_PATH', '/var/log/proxypermit/audit.log')).parent}
     folder = notify.folder()
     return samples + [
-        ('filter_rules', {}, safely(lambda: sum(entry['type'] != 'comment' for entry in filters.read_whitelist()))),
+        ('filter_rules', {}, safely(lambda: sum(entry['type'] != 'comment' and entry['state'] == 'on' for entry in filters.read_whitelist()))),
         ('filter_list_domains', {}, safely(lambda: FilterSources(folder).state()['applied'].get('count'))),
         ('filter_changed_timestamp_seconds', {}, safely(lambda: int(Path(filters.whitelist_path).stat().st_mtime))),
         ('disk_free_ratio', {}, safely(lambda: round(min(usage.free / usage.total for usage in map(shutil.disk_usage, folders)), 4))),

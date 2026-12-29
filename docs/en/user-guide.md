@@ -9,6 +9,8 @@ reading logs. The screenshots come from an example installation.
 | --- | --- |
 | Find out why a website does not work | [Check an address](#check-an-address) |
 | Allow or block a destination | [Add a destination rule](#add-a-destination-rule) |
+| Allow or block something only at certain times | [Let a rule work only at certain times](#let-a-rule-work-only-at-certain-times) |
+| Stop using a rule for a while | [Switch a rule off](#switch-a-rule-off-for-a-while) |
 | Undo a change | [Review and undo rule changes](#review-and-undo-rule-changes) |
 | Add many rules at once | [Import or export rules](#import-or-export-rules) |
 | Change what a match means | [Switch between allowlist and blocklist](#switch-between-allowlist-and-blocklist) |
@@ -196,18 +198,55 @@ In the filter file, an export or an import, the end time is the first part of th
 `example.com # [until 2026-12-29 10:00 UTC] Installation of the printer`. Older versions of ProxyPermit
 read this as an ordinary description and do not remove the rule.
 
+### Let a rule work only at certain times
+
+Should a website be open only during office hours, or blocked during lessons? Choose **On certain days and hours…** under
+**Active**, mark the days and enter both times.
+
+<figure class="docs-figure docs-figure--dialog" markdown="span">
+![The days and hours of a rule](../assets/en/rule-hours.png){ loading=lazy width="474" height="176" }
+<figcaption>The time zone is that of your browser. It stays with the rule, also in summer and winter.</figcaption>
+</figure>
+
+- **On an allowlist**, the destination is open during these hours. **On a blocklist**, it is blocked during these hours.
+- An end that is earlier than the start is on the next day: Friday 22:00 to 06:00 ends on Saturday morning.
+- Twice the same time, such as 00:00 and 00:00, means a whole day.
+- The list shows the hours. Outside them, the rule has the label **Outside its hours**.
+- The rule opens and closes within a minute. A connection that is open at that moment stays open until the browser or the
+  website closes it, so a video or a chat can continue for a while.
+- **History** shows only what people change, not each opening and closing. The audit log records both.
+- Do changes wait in **Proxy configuration**? Then the hours wait too. [Notifications](administration.md#receive-notifications)
+  report it. On HA, the node that manages the rules opens and closes them, and the other node follows. While that node
+  is off, nothing changes on the other one.
+
+You can combine this with an end time, for example for a course of four weeks.
+
 ## Edit, delete and arrange rules
 
 Use the search box to find a domain, pattern or description. **Edit** updates
 the selected rule. **Remove** first shows which rule it is about. A change can have
 an immediate effect on the people who use the proxy.
 
-To remove several rules at once:
+### Switch a rule off for a while
+
+Do you want to test whether a rule is still needed, or allow a website again next month? Choose **Switch off**. The rule stays in
+the list with its description, hours and end time, but the proxy no longer uses it. **Switch on** brings it back.
+
+<figure class="docs-figure" markdown="span">
+![Rules that are off or outside their hours](../assets/en/rules-off.png){ loading=lazy width="796" height="320" }
+<figcaption>A rule that is off is crossed out. The counter "Not active" above the list shows only these rules.</figcaption>
+</figure>
+
+A rule that you switch off stays off, also when it has hours. **Check an address** tells you when a rule exists but does not work now.
+
+### Change several rules at once
+
+To remove several rules, or switch them off or on:
 
 1. Choose **Select** above the list and mark the rules. Hold Shift to mark everything
    between two rules. Search first and choose **Select all shown** to take every rule
    that was found; earlier choices stay when you search again.
-2. Choose **Remove** and check the number in the question.
+2. Choose **Switch off**, **Switch on** or **Remove**. When you remove rules, check the number in the question.
 
 <figure class="docs-figure docs-figure--dialog" markdown="span">
 ![Selecting several rules](../assets/en/select-rules.png){ loading=lazy width="770" height="923" }
@@ -230,7 +269,7 @@ have been unused. **Select these … rules** marks them in the list; look at the
   Counting starts when you install this version, so the first rules appear after 7 days with traffic.
 - **Check before you remove.** Some rules are needed once a year, for example for a tax return. The description helps.
   On a very busy proxy, the log can also miss a request.
-- **Temporary rules and filter lists** are not shown: they already look after themselves.
+- **Temporary rules, rules with hours, rules that are off, and filter lists** are not shown.
 - **On HA**, each node only knows its own traffic. Look on the node that normally has the virtual IP.
 
 ProxyPermit can only count what Tinyproxy records. A blocklist needs `LogLevel Notice`. An allowlist needs `Connect` or
