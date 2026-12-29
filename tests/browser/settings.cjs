@@ -609,6 +609,14 @@ async function checkRecording(page, base) {
         await page.locator('#choice').selectOption('Connect');
         await page.locator('#insert').click();
         assert.deepEqual(await level(), ['LogLevel Connect']);
+        // Tinyproxy wants quotes around a text and none around a network. The form takes care of that.
+        for (const [section, name, typed, stored] of [['Headers', 'ViaProxyName', 'proxy', 'ViaProxyName "proxy"'], ['Headers', 'AddHeader', '"X-A" "b"', 'AddHeader "X-A" "b"'], ['Access', 'Allow', '"192.0.2.0/24"', 'Allow 192.0.2.0/24']]) {
+            await page.locator('#section').selectOption(section);
+            await page.locator('#directive').selectOption(name);
+            await page.locator('#value').fill(typed);
+            await page.locator('#insert').click();
+            assert.ok((await page.locator('#config').inputValue()).split('\n').includes(stored), stored);
+        }
         for (const [theme, width] of [['light', 1440], ['dark', 390], ['light', 320]]) {
             await page.setViewportSize({ width, height: 800 });
             await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);

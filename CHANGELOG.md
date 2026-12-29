@@ -21,6 +21,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Fixed:**
 
+- Refuse a proxy configuration that Tinyproxy cannot read, before it is published. The check accepted settings with missing or superfluous quotes, a comment after a value, or a network such as `10.0.0.0/255.0.0.0`. Tinyproxy then did not start, and clients had no proxy until the previous configuration was back. The message now says what to change, and the form for settings adds the right quotes itself.
 - Read `.example.com` as the domain and everything below it, as Squid and many lists mean it. ProxyPermit made a rule for `example.com` only, so on a blocklist the subdomains stayed open. Check rules that you added or imported in this way: they are now in the list as `example.com`, and need to be `*.example.com`.
 - Give the virtual IP back to the last remaining node after 1 minute instead of 10. When node A was off and the server of node B stalled for a moment, clients had no proxy for 10 minutes although B worked again. On an existing protected cluster, run the command under [Failure timeout](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/protected-ha.md#failure-timeout-and-automatic-updates) once, after both nodes have this version.
 - Recognize a rule that is already in the list when an earlier version wrote it in another notation. It could be added twice.

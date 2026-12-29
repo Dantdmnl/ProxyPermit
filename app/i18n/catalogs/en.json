@@ -2753,5 +2753,15 @@
   "Choose what is recorded": "Choose what is recorded",
   "Decide whether the logs contain blocked or visited destinations.": "Decide whether the logs contain blocked or visited destinations.",
   "Prepare this change": "Prepare this change",
-  "The proxy does not record refused requests now, so the summary cannot count them.": "The proxy does not record refused requests now, so the summary cannot count them."
+  "The proxy does not record refused requests now, so the summary cannot count them.": "The proxy does not record refused requests now, so the summary cannot count them.",
+  "put the comment on a line of its own, above this setting.": "put the comment on a line of its own, above this setting.",
+  "put only the destination between double quotes, not the address of the proxy.": "put only the destination between double quotes, not the address of the proxy.",
+  "put each text or path between double quotes.": "put each text or path between double quotes.",
+  "put the path between double quotes, and the number without quotes.": "put the path between double quotes, and the number without quotes.",
+  "write the value without quotes.": "write the value without quotes.",
+  "use only letters, digits, dots, hyphens and underscores.": "use only letters, digits, dots, hyphens and underscores.",
+  "write the size of the network as a number, such as 10.0.0.0/8.": "write the size of the network as a number, such as 10.0.0.0/8.",
+  "Tinyproxy does not accept a password with @ or a user name with a colon.": "Tinyproxy does not accept a password with @ or a user name with a colon.",
+  "start the comment at the beginning of the line.": "start the comment at the beginning of the line.",
+  "The configuration has Windows line endings, and Tinyproxy does not accept them. Save the file with Unix line endings (LF).": "The configuration has Windows line endings, and Tinyproxy does not accept them. Save the file with Unix line endings (LF)."
 }
