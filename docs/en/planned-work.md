@@ -33,7 +33,7 @@ Local accounts always keep working, so you can still sign in when another system
 **Know what happens**
 
 - [Notifications](administration.md#receive-notifications): an email or chat message when something needs attention, such as
-  an expiring certificate or a proxy that stopped.
+  an expiring certificate or a proxy that stopped. If you want, also a [weekly summary](administration.md#receive-a-weekly-summary).
 - [Monitoring](administration.md#monitor-with-prometheus): let Prometheus read the state of the proxy, certificates and HA.
 - [Audit log elsewhere](logging.md#send-the-audit-log-to-a-log-server): send it to a central log server or SIEM.
 

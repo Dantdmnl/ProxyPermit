@@ -27,6 +27,7 @@ FOLDER = Path('/var/lib/proxypermit')
 SETTINGS, STATE = 'notifications.json', 'notification-state.json'
 CONTACT_WINDOW = 90  # The same window as the cluster overview.
 MINIMUM_FREE = 0.05
+SUMMARY_REQUEST = 'notification-summary-now'  # An administrator asked for the weekly summary.
 AUDIT_TAIL = 512 * 1024
 BLOCKED_WINDOW = 15 * 60
 
@@ -225,7 +226,20 @@ def run(now=None, observed=None, senders=None):
             atomic_write(base / STATE, json.dumps(state))  # A crash during delivery must not lose the message.
         notifications.deliver(state, settings, now, senders, save=lambda: atomic_write(base / STATE, json.dumps(state)))
         state['checked'] = int(now)
+        due = notifications.summary_due(state, settings['summary'], now) | (base / SUMMARY_REQUEST).exists()
+        if due:
+            # Before the work: a summary that cannot be made must not start again every minute.
+            state['summary'] = dict(day=settings['summary'], after=int(now))
+            (base / SUMMARY_REQUEST).unlink(missing_ok=True)
         atomic_write(base / STATE, json.dumps(state))
+        if due:
+            # The other messages have been sent by now, and do not wait for this one.
+            from . import weekly_summary
+            details = weekly_summary.lines(state, base, update, now)
+            notifications.queue(state, [notifications.summary_message(details, language=settings['language'], node=socket.gethostname(), version=__version__, now=now)], channels, now)
+            atomic_write(base / STATE, json.dumps(state))
+            notifications.deliver(state, settings, now, senders, save=lambda: atomic_write(base / STATE, json.dumps(state)))
+            atomic_write(base / STATE, json.dumps(state))
     for channel, result in state.get('delivery', {}).items():
         if result['error'] and result['time'] == int(now):
             logger.warning('Notification by %s failed: %s', channel, result['error'])

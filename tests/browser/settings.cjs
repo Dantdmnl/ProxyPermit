@@ -252,7 +252,7 @@ async function captureFeatures(page, base, locale) {
     await page.locator('#signInList li').first().waitFor();
     await shot(page.locator('#sign-ins'), 'sign-ins.png');
     await answer('/api/settings/notifications', { revision: 'example', problems: [], waiting: 0, scheduled: true, checked: Date.UTC(2026, 11, 14, 9, 30) / 1000,
-        delivery: { email: { time: Date.UTC(2026, 11, 14, 9, 2) / 1000, error: null } }, settings: { language: locale, topics: ['service', 'ha', 'certificates', 'security'],
+        delivery: { email: { time: Date.UTC(2026, 11, 14, 9, 2) / 1000, error: null } }, nextSummary: Date.UTC(2026, 11, 21, 8, 0) / 1000, summaryRequested: false, settings: { language: locale, summary: 0, topics: ['service', 'ha', 'certificates', 'security'],
             email: { host: 'smtp.example.com', port: 587, security: 'starttls', username: 'proxypermit', hasPassword: true, sender: 'proxypermit@example.com', recipients: [nl ? 'beheer@example.com' : 'admin@example.com'] },
             webhook: { host: 'example.webhook.office.com', format: 'teams' } } });
     await page.reload();
@@ -1146,8 +1146,8 @@ async function checkNotifications(page, base) {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const form = page.locator('#notifyForm'), message = page.locator('#notifyMessage');
     try {
-        for (const [locale, words] of [['en', { saved: /^Saved\. Send/, sent: 'E-mail: sent.', subject: 'Test message from ProxyPermit', off: /are off/ }],
-            ['nl', { saved: /^Opgeslagen\. Verstuur/, sent: 'E-mail: verstuurd.', subject: 'Testbericht van ProxyPermit', off: /staan uit/ }]]) {
+        for (const [locale, words] of [['en', { saved: /^Saved\. Send/, sent: 'E-mail: sent.', subject: 'Test message from ProxyPermit', off: /are off/, monday: 'Monday', next: /Next weekly summary: /, asked: /summary is being made/ }],
+            ['nl', { saved: /^Opgeslagen\. Verstuur/, sent: 'E-mail: verstuurd.', subject: 'Testbericht van ProxyPermit', off: /staan uit/, monday: 'maandag', next: /Volgend weekoverzicht: /, asked: /overzicht wordt gemaakt/ }]]) {
             await page.setViewportSize({ width: 1440, height: 900 });
             // The recommended step opens the form at once, and is done after saving.
             await openGroup(page, base, locale, 'start');
@@ -1166,6 +1166,8 @@ async function checkNotifications(page, base) {
             await form.locator('[name=host]').fill('127.0.0.1');
             await form.locator('[name=port]').fill(String(server.address().port));
             await form.locator('[value=updates]').uncheck();
+            assert.equal(await form.locator('[name=summary]').inputValue(), '');
+            await form.locator('[name=summary]').selectOption({ label: words.monday });
             await page.locator('#notifySave').click();
             await message.filter({ hasText: words.saved }).waitFor();
             assert.equal(await step.getAttribute('data-done'), 'true');
@@ -1175,6 +1177,15 @@ async function checkNotifications(page, base) {
             await form.locator('[name=useEmail]:checked').waitFor();
             assert.equal(await form.locator('[name=recipients]').inputValue(), 'one@example.com, two@example.com');
             assert.equal(await form.locator('[value=updates]').isChecked(), false);
+            assert.equal(await form.locator('[name=summary]').inputValue(), '0');
+            assert.match(await page.locator('#notifyStatus').textContent(), words.next);
+            // The timer of the server makes the summary, and this test server has none.
+            const saved = await page.evaluate(() => fetch('/api/settings/notifications').then(answer => answer.json()));
+            await page.route('**/notifications/summary', route => route.fulfill({ json: { ...saved, summaryRequested: true } }));
+            await page.locator('#notifySummary').click();
+            await message.filter({ hasText: words.asked }).waitFor();
+            assert.deepEqual([await page.locator('#notifySummary').isDisabled(), await page.locator('#notifyTest').isDisabled()], [true, false]);
+            await page.unroute('**/notifications/summary');
             // The server allows one test message every ten seconds, for all sessions together.
             for (let attempt = 0; ; attempt += 1) {
                 const answer = page.waitForResponse(response => response.url().endsWith('/notifications/test'));

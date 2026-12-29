@@ -11,6 +11,8 @@
     const names = { email: t('E-mail'), webhook: t('Webhook') };
     const ports = { starttls: '587', tls: '465', none: '25' };
     const time = new Intl.DateTimeFormat(I18n.tag, { dateStyle: 'medium', timeStyle: 'short' });
+    // Monday first, as the server counts.
+    for (let day = 0; day < 7; day += 1) fields.summary.add(new Option(new Intl.DateTimeFormat(I18n.tag, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + day))), day));
     let revision = '', saved = null, last = null, dirty = false, busy = false;
 
     const feature = settingsFeature(card, { step: 'notifications', restore() { say(); show(last); } });
@@ -40,6 +42,7 @@
         fields.url.required = !saved?.webhook;
         fields.url.placeholder = saved?.webhook ? I18n.msg`Saved: ${saved.webhook.host}` : 'https://…';
         find('notifyTest').disabled = busy || dirty || !(saved?.email || saved?.webhook);
+        find('notifySummary').disabled = find('notifyTest').disabled || Boolean(last?.summaryRequested);
         find('notifySave').disabled = busy;
     }
 
@@ -58,6 +61,7 @@
         }
         if (settings.webhook) fields.format.value = settings.webhook.format;
         for (const box of form.querySelectorAll('[name=topic]')) box.checked = settings.topics.includes(box.value);
+        fields.summary.value = settings.summary ?? '';
         fields.language.value = settings.email || settings.webhook ? settings.language : I18n.locale;
         const active = Boolean(settings.email || settings.webhook);
         feature.show(active);
@@ -69,6 +73,7 @@
         const lines = [...data.problems.map(problem => t(problem) + '.')];
         if (active && !data.scheduled) lines.push(t('This installation has no automatic check yet. Upgrade it with the installer to receive messages.'));
         else if (active && data.checked) lines.push(I18n.msg`Last check: ${time.format(new Date(data.checked * 1000))}.`);
+        if (active && data.nextSummary) lines.push(I18n.msg`Next weekly summary: ${time.format(new Date(data.nextSummary * 1000))}.`);
         for (const [channel, result] of Object.entries(data.delivery)) {
             const when = time.format(new Date(result.time * 1000));
             lines.push(result.error ? I18n.msg`${names[channel]} failed on ${when}: ${t(result.error)}` : I18n.msg`${names[channel]} last sent on ${when}.`);
@@ -103,7 +108,7 @@
             say(t('Saving…'));
             const text = name => fields[name].value.trim();
             show(await request('', {
-                revision, language: fields.language.value,
+                revision, language: fields.language.value, summary: fields.summary.value === '' ? null : Number(fields.summary.value),
                 topics: [...form.querySelectorAll('[name=topic]:checked')].map(box => box.value),
                 email: fields.useEmail.checked ? { host: text('host'), port: Number(fields.port.value), security: fields.security.value, username: text('username'),
                     password: fields.password.value, sender: text('sender'), recipients: text('recipients').split(/[\s,;]+/).filter(Boolean) } : null,
@@ -117,6 +122,10 @@
         const { results } = await request('/test', {});
         const failed = Object.values(results).some(Boolean);
         say(Object.entries(results).map(([channel, error]) => names[channel] + ': ' + (error || t('sent.'))).join(' '), failed ? 'error' : 'success');
+    }));
+    find('notifySummary').addEventListener('click', () => run(async () => {
+        show(await request('/summary', {}));
+        say(t('The summary is being made. It arrives within a few minutes.'), 'success');
     }));
     request().then(data => { say(); show(data); }, error => say(error.message, 'error'));
 })();

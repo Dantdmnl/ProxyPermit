@@ -33,7 +33,7 @@ Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander 
 **Weten wat er gebeurt**
 
 - [Meldingen](beheer.md#meldingen-ontvangen): een e-mail of chatbericht als iets aandacht vraagt, zoals een certificaat dat
-  verloopt of een proxy die is gestopt.
+  verloopt of een proxy die is gestopt. Als je wilt ook een [weekoverzicht](beheer.md#een-weekoverzicht-ontvangen).
 - [Bewaking](beheer.md#bewaken-met-prometheus): laat Prometheus de status van de proxy, certificaten en HA uitlezen.
 - [Auditlog elders](logging.md#het-auditlog-naar-een-logserver-sturen): stuur het naar een centrale logserver of SIEM.
 

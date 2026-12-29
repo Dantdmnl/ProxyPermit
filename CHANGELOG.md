@@ -6,6 +6,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Added:**
 
+- Receive a weekly summary by email or in Teams, Slack or Discord: open problems, how many requests the filter refused and for which destinations most, changes to the rules, rules that end soon or that nobody uses, and failed sign-ins. Choose the day under **Settings → Notifications and logs → Notifications**. It is off by default and never names devices or accounts.
 - Let a rule work only on certain days and hours, such as weekdays from 08:00 to 17:00. On an allowlist the website is open then, and on a blocklist it is blocked. The hours follow the clock of your time zone, also in summer.
 - Switch a rule off without losing it, and on again later, for one rule or many at once. **Check an address** now also tells when a rule exists but is off or outside its hours.
 - Let browsers and devices set up the proxy themselves. Turn on **Settings → Console → Automatic device setup** and enter one address on your devices (a PAC file). You choose what they reach without the proxy. On an HA pair, both nodes offer the same file. It is off by default, because it opens port 80.

@@ -39,6 +39,8 @@
             <label class="branding-check"><input type="checkbox" name="topic" value="security"> {{ _('Blocked sign-ins') }}</label>
             <label class="branding-check"><input type="checkbox" name="topic" value="updates"> {{ _('New versions') }}</label>
         </fieldset>
+        <label class="notify-language">{{ _('Weekly summary') }}<select name="summary" aria-describedby="notifySummaryHelp"><option value="">{{ _('Do not send') }}</option></select></label>
+        <p class="settings-source-help" id="notifySummaryHelp">{{ _('Around 08:00 in the time of the server: open problems, the destinations that were refused most, changes to the rules, and failed sign-ins. Without devices or accounts.') }}</p>
         <label class="notify-language">{{ _('Language of the messages') }}<select name="language"><option value="nl">Nederlands</option><option value="en">English</option></select></label></div>
         <div class="settings-actions">
             <button type="submit" class="button button-primary" id="notifySave">{{ _('Save notifications') }}</button>
@@ -46,5 +48,6 @@
     </form>
     <p id="notifyMessage" role="status">{{ _('Laden...') }}</p>
     <p class="settings-source-help" id="notifyStatus"></p>
-    <div class="settings-actions" id="notifyActions" hidden><button type="button" class="button-secondary" id="notifyTest" disabled>{{ _('Send test message') }}</button></div>
+    <div class="settings-actions" id="notifyActions" hidden><button type="button" class="button-secondary" id="notifyTest" disabled>{{ _('Send test message') }}</button>
+        <button type="button" class="button-secondary" id="notifySummary" disabled>{{ _('Send summary now') }}</button></div>
 </section>

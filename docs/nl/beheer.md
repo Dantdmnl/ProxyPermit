@@ -232,6 +232,28 @@ Bij **Anders (JSON)** heeft elk verzoek de headers `X-ProxyPermit-Timestamp` en
 `X-ProxyPermit-Signature`: `sha256=` gevolgd door de HMAC-SHA256 van het tijdstip, een
 punt en de inhoud. De sleutel is de waarde `key` van de webhook in het instellingenbestand.
 
+### Een weekoverzicht ontvangen
+
+Kies een dag bij **Weekoverzicht** voor één bericht over de afgelopen zeven dagen. Het gaat naar dezelfde
+adressen als de andere berichten, rond 08:00 in de tijdzone van de server. **Overzicht nu versturen** stuurt
+er binnen enkele minuten een, zodat je ziet hoe het eruitziet. Bijvoorbeeld:
+
+```text
+Er zijn geen bekende problemen op deze node.
+Geweigerde verzoeken: 1840, voor 212 bestemmingen.
+Meest geweigerd: ads[.]example[.]com (411), tracker[.]example[.]net (230).
+Wijzigingen in de filterregels: 3, met 4 toegevoegd en 1 verwijderd.
+Tijdelijke regels die binnen een week aflopen: 2.
+Regels die op 30 dagen met verkeer niet zijn gebruikt: 5.
+Mislukte aanmeldingen: 6. Geblokkeerd na herhaalde pogingen: 1.
+```
+
+- Een regel waar niets over te melden is, blijft weg. Een nieuwe versie staat erin als de updatecontrole aanstaat.
+- In de namen van bestemmingen staan haakjes om de punten. Zo opent niemand ze per ongeluk en weigert een mailserver het bericht niet.
+- Het bericht noemt nooit een apparaat of account. De namen van geweigerde bestemmingen verlaten deze node wel; denk daaraan voordat je het overzicht naar een chatdienst stuurt.
+- De proxy legt geweigerde verzoeken alleen vast met `LogLevel Notice` of `Connect`. Worden verkeerslogs korter dan een week bewaard, dan gaat het overzicht over de dagen die er nog zijn.
+- Bij een HA-paar telt elke node zijn eigen verkeer en stuurt elke node een eigen overzicht.
+
 ## Aanmelden met een bedrijfsaccount
 
 Mensen kunnen zich via OpenID Connect aanmelden met hun werkaccount, bijvoorbeeld van

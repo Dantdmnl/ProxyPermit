@@ -120,7 +120,8 @@ def assets(release, values):
         'EnvironmentFile=/etc/proxypermit/.env\n'
         f'WorkingDirectory={release}\nExecStart={release}/.venv/bin/python -m app.runtime.notify\n'
         'LogNamespace=proxypermit\nUMask=0027\nPrivateTmp=true\nProtectHome=true\nProtectSystem=strict\n'
-        'ReadWritePaths=/var/lib/proxypermit\nNoNewPrivileges=true\nTimeoutStartSec=120\n')
+        # The lock of the audit log, for the weekly summary.
+        'ReadWritePaths=/var/lib/proxypermit /var/log/proxypermit\nNoNewPrivileges=true\nTimeoutStartSec=300\n')
     result[Path('/etc/systemd/system/proxypermit-notify.timer')] = MARKER + (
         '[Unit]\nDescription=Check this ProxyPermit node every minute\n'
         '[Timer]\nOnBootSec=2min\nOnUnitActiveSec=1min\nAccuracySec=5s\n'
