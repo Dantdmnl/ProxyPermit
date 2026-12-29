@@ -1581,6 +1581,7 @@ async function checkAuditForward(page, base) {
             await page.setViewportSize({ width: 1440, height: 900 });
             await openGroup(page, base, locale, 'audit-forward');
             const setup = page.locator('#audit-forward [data-setup]');
+            await setup.waitFor();
             await setup.focus();
             assert.equal(await field('host').isVisible(), false);
             await page.keyboard.press('Space');
@@ -2574,7 +2575,7 @@ async function main() {
         });
         for (let attempt = 0; ; attempt++) {
             try { if ((await fetch(base)).ok) break; } catch { /* Wait for the fixture. */ }
-            if (attempt === 49) throw new Error('Fixture did not start');
+            if (attempt === 299) throw new Error('Fixture did not start');
             await wait(100);
         }
         browser = await chromium.launch(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {});

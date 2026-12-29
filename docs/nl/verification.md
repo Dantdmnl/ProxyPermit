@@ -12,6 +12,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Vanuit de console bijwerken naar de gepubliceerde 1.4.4, en oude versies opruimen | Ubuntu-server | [Geslaagd](#25-december-2026-de-gepubliceerde-144-en-oude-versies) |
 | Instellingen, updateserver en adrescontrole | Ubuntu-server met twee webworkers | [Geslaagd](#24-december-2026-instellingen-en-adrescontrole-op-een-zelfstandige-server) |
 | Back-up en terugzetten | Ubuntu-server | [Geslaagd](#23-december-2026-een-node-back-uppen-en-terugzetten) |
+| Console met een schermlezer | NVDA met Chrome op Windows, bediend door een script | [Geslaagd na verbeteringen](#29-december-2026-de-console-met-een-schermlezer) |
 | Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
 | Beveiligde HA: regelwijzigingen terwijl de proxy in gebruik is | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-regelwijzigingen-op-een-beveiligd-ha-paar) |
 | Filterlijsten, automatische back-ups en andere functies van 1.5 | Ubuntu-server, OpenSSH en Nextcloud | [Geslaagd na correcties](#25-december-2026-filterlijsten-back-ups-en-andere-functies-van-15-op-een-server) |
@@ -27,8 +28,25 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Beveiligde HA: uitval van Pacemaker | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#24-december-2026-pacemaker-stopt-terwijl-een-node-het-vip-heeft) |
 | Beveiligde HA: overname, stroomuitval, verlopen certificaat | Hetzelfde Proxmox-lab | [Geslaagd](#23-december-2026) |
 
-**Niet getest:** fencing op een echte vCenter en op echte fysieke servers, nodes op aparte hypervisors, en de console op een echte telefoon of tablet. Bij de
+**Niet getest:** fencing op een echte vCenter en op echte fysieke servers, nodes op aparte hypervisors, de console op een echte telefoon of tablet, en de console door iemand die elke dag een schermlezer gebruikt. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 29 december 2026: de console met een schermlezer
+
+Een script bediende de console met het toetsenbord op Windows en legde alles vast wat de schermlezer NVDA 2026.3 uitsprak. Het logde in, voegde regels toe,
+controleerde ze, zette ze uit, wijzigde en verwijderde ze, en liep door de instellingen, de proxyconfiguratie en de filterlijsten.
+
+| Wat er misging in 1.5.0-dev.5 | Nu |
+| --- | --- |
+| "Regel opgeslagen" en andere meldingen werden niet voorgelezen | Voorgelezen zodra het venster dicht is |
+| Tijdens het typen van een nieuwe regel klonken de uitleg en de uitslag na elke letter opnieuw | De uitslag klinkt één keer, na het typen |
+| Enter bij een regel die niet klopt gaf geen reactie | Zegt wat er mis is |
+| De uitslag van **Adres controleren** klonk drie keer | Eén keer |
+| De knoppen bij elke regel heetten alleen "Bewerk" of "Verwijder" | Ze noemen de regel |
+| Na het uitzetten of verwijderen van een regel begon het toetsenbord weer bovenaan de pagina | Het blijft bij dezelfde regel, of gaat naar de volgende |
+
+Een browsertest controleert dit nu bij elke wijziging. De proef gebruikte de Engelse console en vervangt niet de ervaring van iemand die elke dag een
+schermlezer gebruikt.
 
 ## 29 december 2026: een overbelast cluster en nieuwe functies
 
@@ -109,7 +127,7 @@ weigert zulke invoer nu met een reden.
 
 **Toegankelijkheid:** axe-core 4.14 controleerde elke pagina en elk venster op WCAG 2.2 niveau AA, in beide thema's, op een groot scherm en op het formaat
 van een telefoon. Grijze tekst in het lichte thema had een contrast van 3,4 tot 4,3 in plaats van 4,5, en het overzicht had geen hoofdgebied.
-**Verbeterd**, en onderdeel van de automatische tests. Zo'n controle vindt niet alles, en niemand heeft de console nog met een schermlezer getest.
+**Verbeterd**, en onderdeel van de automatische tests. Zo'n controle vindt niet alles, dus daarna volgde [een schermlezer](#29-december-2026-de-console-met-een-schermlezer).
 
 **Schrijfwijze van de proxyconfiguratie:** 2.609 regels gingen naar de echte Tinyproxy 1.11.2 en 1.11.3 en naar de controle van ProxyPermit. De
 eerdere controle accepteerde 223 regels waarmee Tinyproxy niet start; de nieuwe geen enkele. Op beide servers werden zes van zulke wijzigingen

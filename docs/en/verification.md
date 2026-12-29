@@ -12,6 +12,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Update from the console to the published 1.4.4, and removal of old versions | Ubuntu server | [Passed](#25-december-2026-the-published-144-and-old-versions) |
 | Settings, update server and address check | Ubuntu server with two web workers | [Passed](#24-december-2026-settings-and-address-check-on-a-standalone-server) |
 | Backup and restore | Ubuntu server | [Passed](#23-december-2026-backup-and-restore-of-a-node) |
+| Console with a screen reader | NVDA with Chrome on Windows, operated by a script | [Passed after corrections](#29-december-2026-the-console-with-a-screen-reader) |
 | Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
 | Protected HA: rule changes while the proxy is in use | Two nodes and a witness on Proxmox | [Passed after a correction](#25-december-2026-rule-changes-on-a-protected-ha-pair) |
 | Filter lists, automatic backups and other functions of 1.5 | Ubuntu server, OpenSSH and Nextcloud | [Passed after corrections](#25-december-2026-filter-lists-backups-and-other-functions-of-15-on-a-server) |
@@ -27,8 +28,25 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Protected HA: failure of Pacemaker | Two nodes and a witness on Proxmox | [Passed after a correction](#24-december-2026-pacemaker-stops-while-a-node-has-the-vip) |
 | Protected HA: failover, power loss, expired certificate | The same Proxmox lab | [Passed](#23-december-2026) |
 
-**Not tested:** fencing on a real vCenter and on real physical servers, nodes on separate hypervisors, and the console on a physical phone or tablet. The
+**Not tested:** fencing on a real vCenter and on real physical servers, nodes on separate hypervisors, the console on a physical phone or tablet, and the console by someone who uses a screen reader every day. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 29 December 2026: the console with a screen reader
+
+A script operated the console with the keyboard on Windows, and recorded everything that the screen reader NVDA 2026.3 said. It signed in, added, checked,
+switched off, edited and removed rules, and went through the settings, the proxy configuration and the filter lists.
+
+| What was wrong in 1.5.0-dev.5 | Now |
+| --- | --- |
+| "Rule saved" and other messages were not read | Read after the window closes |
+| While typing a new rule, the explanation and the result were read again after every letter | The result is read once, after typing |
+| Enter in a rule that is not correct said nothing | Says what is wrong |
+| The result of **Check an address** was read three times | Once |
+| The buttons at every rule were only called "Edit" or "Remove" | They name the rule |
+| After switching off or removing a rule, the keyboard started again at the top of the page | It stays at the same rule, or goes to the next one |
+
+A browser test now checks this at every change. The trial used the English console and does not replace the experience of someone who uses a screen reader
+every day.
 
 ## 29 December 2026: an overloaded cluster and new functions
 
@@ -108,7 +126,7 @@ now refuses such input with a reason.
 
 **Accessibility:** axe-core 4.14 checked every page and window against WCAG 2.2 level AA, in both themes, on a large screen and on the size of a phone.
 Grey text in the light theme had a contrast of 3.4 to 4.3 instead of 4.5, and the overview had no main landmark. **Corrected**, and part of the
-automated tests. An automated check does not find everything, and nobody has tested the console with a screen reader yet.
+automated tests. An automated check does not find everything, so [a screen reader](#29-december-2026-the-console-with-a-screen-reader) came next.
 
 **Notation of the proxy configuration:** 2,609 lines went to the real Tinyproxy 1.11.2 and 1.11.3 and to the check of ProxyPermit. The earlier
 check accepted 223 lines with which Tinyproxy does not start; the new one accepts none. On both servers, six such changes were refused while the

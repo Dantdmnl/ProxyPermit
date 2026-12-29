@@ -63,7 +63,7 @@ is een systeem nodig dat wij niet hebben. Heb jij dat wel, dan helpt jouw ervari
 - [ ] meldingen in Microsoft Teams, Slack of Discord;
 - [ ] het auditlog in Splunk of Microsoft Sentinel. [Graylog is getest](verification.md#25-december-2026-het-auditlog-op-een-centrale-logserver);
 - [ ] de console op een echte telefoon of tablet;
-- [ ] de console met een schermlezer, zoals NVDA of VoiceOver. [Automatische controles zijn geslaagd](verification.md#29-december-2026-een-overbelast-cluster-en-nieuwe-functies).
+- [ ] de console door iemand die elke dag een schermlezer gebruikt, zoals NVDA of VoiceOver. [Een proef met NVDA is geslaagd na verbeteringen](verification.md#29-december-2026-de-console-met-een-schermlezer).
 
 Lukt zo'n test niet op tijd, dan staat dat bij dat onderdeel in de release notes.
 
