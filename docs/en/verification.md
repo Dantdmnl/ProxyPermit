@@ -82,6 +82,9 @@ The logs show what it did:
 The logs of both nodes show that one node always stopped before the other started, 1 or 2 seconds later. After the last failure, A ran alone with the witness and
 was still protected. When B was started again three hours later, the cluster was complete within a minute. Nobody measured how long clients had no proxy.
 
+Three hours later, both nodes were upgraded to the code of 1.5.0, except for the correction of the session cookie. Installing took 7 minutes on A and 6 minutes on B. Clients had no proxy for 2 seconds during the
+upgrade of B. During that of A, everything on the hypervisor stalled again, and the interruption was 25 seconds.
+
 At 04:41, the console on A warned for 22 seconds that both nodes might have the virtual IP. That was not so: Pacemaker had just restarted and did not know
 yet that A had it. The warning stays, because in that state the console cannot tell the difference. The guide now
 [explains what to do](protected-ha.md#both-nodes-may-have-the-virtual-ip).

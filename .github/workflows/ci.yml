@@ -2,7 +2,7 @@ name: ProxyPermit CI
 
 on:
   push:
-    branches: ['**']
+    branches: [main]  # Other branches are checked through their pull request.
     tags: ['v*']
   pull_request:
   workflow_dispatch:
