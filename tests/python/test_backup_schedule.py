@@ -7,10 +7,11 @@ import ssl
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -43,6 +44,15 @@ class PlanTests(unittest.TestCase):
         # 23 December 2026 is a Wednesday.
         self.assertEqual(schedule.planned(weekly, at('2026-12-25T12:00')), (at('2026-12-23T02:00'), at('2026-12-30T02:00')))
         self.assertEqual(schedule.planned(weekly, at('2026-12-23T01:00')), (at('2026-12-16T02:00'), at('2026-12-23T02:00')))
+
+    @unittest.skipUnless(hasattr(time, 'tzset'), 'Needs a system on which the time zone can be changed.')
+    def test_the_hour_that_returns_in_autumn_counts_once(self):
+        self.addCleanup(time.tzset)  # pylint: disable=no-member
+        with patch.dict(os.environ, TZ='Europe/Amsterdam'):
+            time.tzset()  # pylint: disable=no-member
+            first = datetime(2027, 10, 31, 0, 0, tzinfo=timezone.utc).timestamp()  # 02:00 in summer time; 02:00 returns an hour later.
+            for later in (0, 1800, 3600, 5400, 7200):
+                self.assertEqual(schedule.planned(dict(BASE), first + later)[0], first)
 
     def test_when_a_backup_is_due(self):
         now = at('2026-12-25T12:00')

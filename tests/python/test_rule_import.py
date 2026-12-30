@@ -83,6 +83,14 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(self.post('', 'old.example\nnew.example', 'replace').json['imported_count'], 2)
         self.assertEqual(self.filter.read_text().splitlines(), [r'^old\.example(:[0-9]+)?$', r'^new\.example(:[0-9]+)?$'])
 
+    def test_a_comment_after_a_tab_does_not_become_a_rule(self):
+        with tempfile.TemporaryDirectory() as folder:
+            manager = WhitelistManager(str(Path(folder) / 'filter.txt'))
+            for line in ('0.0.0.0\tads.example\t# see mail.example', 'acl bad dstdomain .ads.example\t# see mail.example', '||ads.example^\t# see mail.example'):
+                found = rule_import.read(manager, line, 'append')
+                self.assertEqual((len(found['entries']), found['errors']), (1, []), line)
+                self.assertTrue(found['entries'][0].endswith('$  # see mail.example'), found['entries'])
+
     def test_an_export_can_be_imported_again(self):
         for style in ('domain', 'regex'):
             before = self.filter.read_text()

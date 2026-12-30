@@ -17,6 +17,7 @@ from ..core.tinyproxy import ConfigError, MemoryShortage, PolicyCompletionError,
 from . import proxy
 
 SAMPLE = 200
+REFRESH_WAIT = 10  # Seconds that a saved change waits for a refresh that is running.
 KIND = {'allowlist': 'allow', 'blocklist': 'block'}
 MODE_CHANGE = 'Subscribed lists are active, and their rules would get the opposite meaning. Turn them off under Filter lists first.'
 
@@ -266,8 +267,11 @@ def register_filter_lists(app, requires_auth, authenticated, manager, *, folder,
                                                                 {'limit': data['limit'], 'night': data['night']}))
         result = None
         if saved and action != 'remove' and saved['enabled']:
-            with sources.refreshing():
-                result = refresh(sources, saved)
+            try:
+                with sources.refreshing(REFRESH_WAIT):
+                    result = refresh(sources, saved)
+            except LockTimeout:
+                result = dict(error='The list was saved, but another refresh is still running. Choose Refresh now in a few minutes.')
         apply(sources)
         return shown(sources, saved=saved.get('id'), failed=(result or {}).get('error') or None)
 

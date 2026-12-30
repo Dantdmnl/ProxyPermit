@@ -2304,6 +2304,7 @@
   "The list {0} could not be refreshed for a day.": "The list {0} could not be refreshed for a day.",
   "Saved.": "Saved.",
   "Another change is still running. Try again in a moment.": "Another change is still running. Try again in a moment.",
+  "The list was saved, but another refresh is still running. Choose Refresh now in a few minutes.": "The list was saved, but another refresh is still running. Choose Refresh now in a few minutes.",
   "Filter lists need a single node or a cluster with managed synchronization.": "Filter lists need a single node or a cluster with managed synchronization.",
   "Options": "Options",
   "Refresh automatically": "Refresh automatically",

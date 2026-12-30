@@ -263,7 +263,7 @@ class WhitelistManager:
 
         export_lines = []
         with open(self.whitelist_path, 'r', encoding='utf-8') as handle:
-            for raw_line in filter_lists.own_part(handle.read()).splitlines():
+            for raw_line in filter_lists.file_lines(filter_lists.own_part(handle.read())):
                 line = raw_line.rstrip('\n\r')
                 stripped = line.strip()
 
@@ -299,6 +299,9 @@ class WhitelistManager:
         existing = {entry['original'].strip() for entry in self.read_whitelist()}
         validated_entries, expressions = [], {}
         for idx, entry in enumerate(entries):
+            if '\n' not in entry and entry.strip() in existing:
+                validated_entries.append(entry)
+                continue
             # Sanitize input
             entry = self.validator.sanitize_input(entry)
             if '\n' in entry.strip():
@@ -403,12 +406,17 @@ class WhitelistManager:
             end = end and -(-int(end) // 60) * 60  # Whole minutes, as in the file.
             hours = item['hours'] if 'hours' in item else old.get('hours')
             state = (rule_state.ON if item['enabled'] else rule_state.OFF) if 'enabled' in item else old.get('state', rule_state.ON)
-            if old and (description, end, hours, state == rule_state.OFF) == (old['description'], old['expires'], old['hours'], old['state'] == rule_state.OFF):
+            # Another copy of this rule may not go on doing what this request ends.
+            asked = {key: value for key, value in (('expires', end), ('hours', hours)) if key in item}
+            copies = [entries[index] for index in found or [] if any(entries[index][key] != value for key, value in asked.items())
+                      or 'enabled' in item and (entries[index]['state'] == rule_state.OFF) == item['enabled']]
+            if old and not copies and (description, end, hours, state == rule_state.OFF) == (old['description'], old['expires'], old['hours'], old['state'] == rule_state.OFF):
                 results.append('unchanged')
                 continue
             line = self._line(old.get('content', pattern), description, end, hours, state)
             if old:
                 lines[found[0]] = line
+                gone.update(found[1:])
             else:
                 lines.append(line)
             results.append('changed' if old else 'added')
@@ -605,6 +613,10 @@ class WhitelistManager:
                 new_line = new_content
             else:
                 return False, 'Invalid rule type.'
+            meaning = self.domain_from_pattern(new_line) or new_line
+            if meaning not in (old['content'], old['domain_hint']) and any(
+                    entry['type'] != 'comment' and meaning in (entry['content'], entry['domain_hint']) for entry in current_entries):
+                return False, 'This rule is already in the filter list.'
             new_line = self._line(new_line, description, expires, hours, state)
 
         # Update entry in whitelist

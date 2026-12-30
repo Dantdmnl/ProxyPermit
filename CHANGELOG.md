@@ -73,6 +73,12 @@ All changes are listed under 1.5.0-dev.1 to 1.5.0-dev.5 in the [changelog](https
 **Fixed:**
 
 - Stay signed out after you sign out. If another tab asked for the status at that very moment, its answer could open the session again, also in 1.4.4. In the same way, a sign-in with a company account could end as "expired", and you could be signed out after changing your own password.
+- Leave nothing behind when a temporary rule ends. If its description held an invisible line break, for example pasted from a word processor, the text after it stayed in the filter as a rule of its own. On an allowlist, that rule could permit other addresses. If you used temporary rules in a test version, look in the list for rules that you do not recognize.
+- Import a hosts file, Squid list or ad blocker list with a tab before its comments. Addresses in such a comment became rules too.
+- Switch off every copy of a rule when a script asks for it. If an earlier version had saved the same rule twice, the second copy kept working. Editing a rule can no longer make a copy of another one either.
+- Save a change to a filter list while another list is being refreshed. The console showed an error, although it had saved the change.
+- Switch off only the rules you selected. If someone else changed the list while the question "Switch off the selected rules?" was open, other rules could be switched off. The console now refuses this and shows the new list. It also reads the list again if it changes while an older answer is still on its way.
+- Make one automatic backup in the night that the clock goes back, instead of two.
 - On an HA pair, a screen reader could read the unchanged state of the cluster again every ten seconds.
 
 ## [1.5.0-dev.5] - 2026-12-29

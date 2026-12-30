@@ -2304,6 +2304,7 @@
   "The list {0} could not be refreshed for a day.": "De lijst {0} kon een dag lang niet worden ververst.",
   "Saved.": "Opgeslagen.",
   "Another change is still running. Try again in a moment.": "Er loopt nog een andere wijziging. Probeer het zo opnieuw.",
+  "The list was saved, but another refresh is still running. Choose Refresh now in a few minutes.": "De lijst is opgeslagen, maar er loopt nog een andere verversing. Kies over een paar minuten Nu verversen.",
   "Filter lists need a single node or a cluster with managed synchronization.": "Filterlijsten werken op één losse node of op een cluster met beheerde synchronisatie.",
   "Options": "Opties",
   "Refresh automatically": "Automatisch verversen",

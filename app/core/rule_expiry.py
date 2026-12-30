@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from . import filter_lists, rule_state
 
 MARK = re.compile(r'\[until (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC\]\s*')
-RULE = re.compile(r'\S.*?\s+#(.*)')
+RULE = re.compile(r'\S.*?\s+#(.*)', re.DOTALL)
 FORMAT = '%Y-%m-%d %H:%M'
 SHORTEST, LONGEST = 60, 366 * 24 * 3600
 
@@ -73,7 +73,7 @@ def without_ended(content, now=None):
     own = filter_lists.own_part(content)
     if '[until ' not in own:
         return content, []
-    lines = own.splitlines(keepends=True)
+    lines = filter_lists.file_lines(own)
     gone = [line for line in lines if ended(line, now)]
     if not gone:
         return content, []

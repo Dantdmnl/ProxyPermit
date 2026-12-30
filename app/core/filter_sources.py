@@ -172,9 +172,9 @@ class FilterSources:
     def lock(self, timeout=15):
         return file_lock(str(self.settings_path) + '.lock', timeout)
 
-    def refreshing(self):
+    def refreshing(self, timeout=0):
         """One refresh at a time, so that two processes do not overwrite each other's result."""
-        return file_lock(str(self.folder / 'filter-lists-refresh.lock'), 0)
+        return file_lock(str(self.folder / 'filter-lists-refresh.lock'), timeout)
 
     def settings(self):
         value = _json(self.settings_path, None)

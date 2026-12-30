@@ -164,6 +164,7 @@ document.addEventListener('visibilitychange', () => {
 let searchQuery = '';
 let loadEntriesTimer = null;
 let isLoadingEntries = false;
+let entriesOutdated = false;
 let consecutiveFailures = 0;
 let manualSyncPollTimer = null;
 let isAuthenticated = !authEnabled;
@@ -1507,6 +1508,8 @@ async function loadEntries() {
     }
     // Voorkom overlappende requests
     if (isLoadingEntries || window.RuleOrder?.busy()) {
+        // The answer that is on its way can be older than the change that asks for this one.
+        entriesOutdated = isLoadingEntries;
         return;
     }
 
@@ -1548,6 +1551,8 @@ async function loadEntries() {
         showAlert('danger', I18n.t('Kan entries niet laden. Probeer opnieuw.'));
     } finally {
         isLoadingEntries = false;
+        if (entriesOutdated) loadEntriesDebounced(0);
+        entriesOutdated = false;
     }
 }
 
@@ -2180,10 +2185,10 @@ async function deleteEntry(id) {
 }
 
 // Switch rules off or on. A rule that is off stays in the list.
-async function switchRules(ids, active) {
+async function switchRules(ids, active, revision = entriesRevision) {
     if (!requireRulesWritable()) return false;
     const result = await apiRequest('/api/entries/switch', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry_ids: ids, active, revision: entriesRevision })
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry_ids: ids, active, revision })
     }, { timeoutSeconds: 30 });
     const done = Boolean(result.ok && result.data?.success);
     if (done) {

@@ -102,12 +102,13 @@
             // Comments and rules that already have this state stay as they are.
             const ids = entries.filter(entry => chosen.has(entry.id) && entry.state && (entry.state === 'off') === active).map(entry => entry.id);
             if (busy || !ids.length || !requireRulesWritable()) return;
+            const known = revision;  // The list can change while the question is open, and then these numbers mean other rules.
             const left = active || entries.some(entry => entry.state && entry.state !== 'off' && !ids.includes(entry.id));
             if (!left && !await showConfirmModal(`<p>${escapeHtml(I18n.msg`Switch off the selected rules (${ids.length})?`)}</p>`
                 + `<p>${escapeHtml(I18n.t('No filter rules remain. The default action of the filter then applies to every destination.'))}</p>`)) return;
             busy = true;
             update();
-            const done = await switchRules(ids, active);
+            const done = await switchRules(ids, active, known);
             busy = false;
             if (done) show(false);
             else update();

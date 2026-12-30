@@ -138,6 +138,15 @@ def rules(names):
     return lines
 
 
+def file_lines(content):
+    """The lines of a filter file with their endings, as Tinyproxy reads them.
+
+    str.splitlines() also ends a line at characters such as U+2028, which text from a word processor can contain.
+    The rest of a description would then count as a rule.
+    """
+    return re.findall(r'[^\n]*\n|[^\n]+', content)
+
+
 def split(content):
     """The administrator's own part of a filter file and the generated part."""
     start = re.search(rf'^{re.escape(BEGIN)}[ \t]*\r?$', content, re.MULTILINE)

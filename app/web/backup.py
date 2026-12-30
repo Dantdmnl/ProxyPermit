@@ -13,7 +13,7 @@ from ..core.access_safety import ensure_access
 from ..core.accounts import is_company, is_shared, load_accounts
 from ..core.files import file_lock
 from ..core.filter_history import MAX_LINES, differences
-from ..core.filter_lists import generated_part, join, own_part
+from ..core.filter_lists import file_lines, generated_part, join, own_part
 from ..core.filter_sources import ListError
 from ..core.ha_policy import POLICY, merge_policy, portable_config
 from ..core.tinyproxy import ConfigError, PolicyCompletionError, atomic_write, summary
@@ -167,7 +167,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
                 checks = proxy.validate_filter(parts['rules'], document['filterType'])
                 blocked = None if checks['valid'] else checks['errors'][0]
             result['rules'] = dict(changed=differs(change), blocked=blocked, change=describe(change), needsProxy=not meaning,
-                                   total=sum(not rule_state.split(line)[1].startswith('#') for line in parts['rules'].splitlines() if line.strip()))
+                                   total=sum(not rule_state.split(line)[1].startswith('#') for line in file_lines(parts['rules']) if line.strip()))
         if 'lists' in parts:
             before, after = ({source['id']: source for source in value['sources']} for value in (subscribed, parts['lists']))
             result['lists'] = dict(changed=parts['lists'] != subscribed, blocked=lists_obstacle(), exclusions=len(parts['lists']['exclusions']),
