@@ -19,6 +19,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Every function that connects to another server, with UFW closed in both directions, and large filter lists | Debian 13 and Ubuntu 26.04 in containers | [Passed after corrections](#28-december-2026-every-function-with-a-closed-firewall) |
 | Update to 1.5.0-dev.3, a list of 130,000 malware domains, temporary rules and blocked destinations | Debian 12 and 13, Ubuntu 24.04 and 26.04 in containers, and two nodes and a witness on Proxmox | [Passed after corrections](#28-december-2026-update-to-150-dev3-and-new-functions) |
 | Protected HA on an overloaded hypervisor | Two nodes and a witness on Proxmox | [Passed after corrections](#29-december-2026-an-overloaded-cluster-and-new-functions) |
+| Protected HA during a day with stalls | Two nodes and a witness on Proxmox | [One owner at a time](#30-december-2026-a-day-with-stalls-on-protected-ha) |
 | Upgrade while rules change, device setup, access for scripts, rules with hours, weekly summary and import | Debian 13 and Ubuntu 26.04 in containers | [Passed after corrections](#29-december-2026-an-overloaded-cluster-and-new-functions) |
 | Upgrade from 1.5.0-dev.1 to 1.5.0-dev.2, also from the console | Ubuntu server, and two nodes and a witness on Proxmox | [Passed](#27-december-2026-upgrade-to-150-dev2) |
 | Shared accounts, filter lists and failover with 1.5 | Two nodes and a witness on Proxmox | [Passed](#25-december-2026-15-on-a-protected-ha-pair) |
@@ -30,6 +31,28 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 
 **Not tested:** fencing on a real vCenter and on real physical servers, nodes on separate hypervisors, the console on a physical phone or tablet, and the console by someone who uses a screen reader every day. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 30 December 2026: a day with stalls on protected HA
+
+The machine underneath Proxmox stalled at least eight times, sometimes for minutes. Nobody touched the cluster, which ran a build of 1.5.0-dev.5.
+The log of node A shows what it did:
+
+| Time (UTC) | What happened |
+| --- | --- |
+| 02:24 | The virtual IP moved from A to B |
+| 03:43 | Back to A. The move took 3 seconds |
+| 04:32 to 04:41 | A stalled, and Pacemaker restarted there. A kept the virtual IP |
+| 06:21 | From A to B |
+| 10:24 to 10:33 | A stalled again. B kept the virtual IP |
+| 12:36 | From B to A, after B failed its checks |
+| 14:57 | B stopped answering. A switched it off, and had the virtual IP again after 21 seconds |
+
+In this log, never more than one node had the virtual IP. After the last failure, A ran alone with the witness and was still protected. B stays off until
+someone starts it. Its own log has therefore not been checked, and nobody measured how long clients had no proxy.
+
+At 04:41, the console on A warned for 22 seconds that both nodes might have the virtual IP. That was not so: Pacemaker had just restarted and did not know
+yet that A had it. The warning stays, because in that state the console cannot tell the difference. The guide now
+[explains what to do](protected-ha.md#both-nodes-may-have-the-virtual-ip).
 
 ## 29 December 2026: the console with a screen reader
 

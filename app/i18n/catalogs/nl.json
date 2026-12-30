@@ -1308,7 +1308,7 @@
   "Cluster policy could not be verified": "Clusterbeleid kon niet worden gecontroleerd",
   "Virtual IP ownership or resource health could not be verified": "VIP-bezit of de werking van de VIP-service kon niet worden bevestigd",
   "Cluster resource is stopped": "De clusterresource is gestopt",
-  "Conflicting cluster ownership detected": "Tegenstrijdig clusterbezit gedetecteerd",
+  "Both nodes may have the virtual IP": "Mogelijk hebben beide nodes het virtuele IP",
   "Cluster protection could not be confirmed": "De clusterbescherming kon niet worden bevestigd",
   "Confirm HA pairing revocation before continuing.": "Bevestig dat je de HA-koppeling wilt intrekken.",
   "Management HTTPS": "HTTPS voor beheer",

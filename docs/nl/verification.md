@@ -19,6 +19,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Elke functie die met een andere server verbindt, met UFW dicht in beide richtingen, en grote filterlijsten | Debian 13 en Ubuntu 26.04 in containers | [Geslaagd na correcties](#28-december-2026-elke-functie-met-een-gesloten-firewall) |
 | Update naar 1.5.0-dev.3, een lijst met 130.000 malwaredomeinen, tijdelijke regels en geblokkeerde bestemmingen | Debian 12 en 13, Ubuntu 24.04 en 26.04 in containers, en twee nodes en een witness op Proxmox | [Geslaagd na verbeteringen](#28-december-2026-update-naar-150-dev3-en-nieuwe-functies) |
 | Beveiligde HA op een overbelaste hypervisor | Twee nodes en een witness op Proxmox | [Geslaagd na verbeteringen](#29-december-2026-een-overbelast-cluster-en-nieuwe-functies) |
+| Beveiligde HA op een dag met haperingen | Twee nodes en een witness op Proxmox | [Steeds één eigenaar](#30-december-2026-een-dag-met-haperingen-op-beveiligde-ha) |
 | Bijwerken terwijl regels veranderen, apparaten instellen, toegang voor scripts, regels met tijden, weekoverzicht en import | Debian 13 en Ubuntu 26.04 in containers | [Geslaagd na verbeteringen](#29-december-2026-een-overbelast-cluster-en-nieuwe-functies) |
 | Bijwerken van 1.5.0-dev.1 naar 1.5.0-dev.2, ook vanuit de console | Ubuntu-server, en twee nodes en een witness op Proxmox | [Geslaagd](#27-december-2026-bijwerken-naar-150-dev2) |
 | Gedeelde accounts, filterlijsten en overname met 1.5 | Twee nodes en een witness op Proxmox | [Geslaagd](#25-december-2026-15-op-een-beveiligd-ha-paar) |
@@ -30,6 +31,28 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 
 **Niet getest:** fencing op een echte vCenter en op echte fysieke servers, nodes op aparte hypervisors, de console op een echte telefoon of tablet, en de console door iemand die elke dag een schermlezer gebruikt. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 30 december 2026: een dag met haperingen op beveiligde HA
+
+De machine onder Proxmox liep minstens acht keer vast, soms minutenlang. Niemand zat aan het cluster, dat een build van 1.5.0-dev.5 draaide.
+Het log van node A laat zien wat het deed:
+
+| Tijd (UTC) | Wat er gebeurde |
+| --- | --- |
+| 02:24 | Het virtuele IP verhuisde van A naar B |
+| 03:43 | Terug naar A. De verhuizing duurde 3 seconden |
+| 04:32 tot 04:41 | A liep vast en Pacemaker startte daar opnieuw. A hield het virtuele IP |
+| 06:21 | Van A naar B |
+| 10:24 tot 10:33 | A liep weer vast. B hield het virtuele IP |
+| 12:36 | Van B naar A, nadat de controles op B mislukten |
+| 14:57 | B antwoordde niet meer. A zette hem uit en had het virtuele IP na 21 seconden weer |
+
+In dit log had nooit meer dan één node het virtuele IP. Na de laatste storing draaide A alleen met de witness, en was nog steeds beschermd. B blijft uit
+totdat iemand hem start. Het log van B is daarom niet bekeken, en niemand heeft gemeten hoelang clients geen proxy hadden.
+
+Om 04:41 waarschuwde de console op A 22 seconden lang dat beide nodes misschien het virtuele IP hadden. Dat was niet zo: Pacemaker was net opnieuw gestart en
+wist nog niet dat A het had. De waarschuwing blijft, omdat de console het verschil op dat moment niet kan zien. De handleiding
+[legt nu uit wat je doet](beveiligde-ha.md#mogelijk-hebben-beide-nodes-het-virtuele-ip).
 
 ## 29 december 2026: de console met een schermlezer
 

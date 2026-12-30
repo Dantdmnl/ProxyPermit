@@ -708,6 +708,23 @@ tegelijk hun stroom verliezen, of als de Proxmox-host uit staat.
 De werkende node neemt binnen ongeveer een minuut over. Bevestig je dit terwijl de server nog draait, dan kunnen beide nodes
 hetzelfde adres gebruiken.
 
+### Mogelijk hebben beide nodes het virtuele IP
+
+Op de pagina Overzicht staat **Mogelijk hebben beide nodes het virtuele IP** als Pacemaker twee eigenaren meldt, of als een node het adres
+heeft terwijl Pacemaker dat niet weet. Dat tweede gebeurt ook korter dan een minuut nadat Pacemaker opnieuw is gestart op de node met het VIP:
+het moet dan nog nagaan wat er draait. De waarschuwing verdwijnt dan vanzelf en er is niets mis.
+
+Blijft hij langer dan een minuut staan, voer dan dit uit op beide nodes, met je eigen virtuele IP:
+
+```bash
+sudo crm_mon --one-shot
+ip -4 address show | grep -F VIRTUEEL_IP
+```
+
+- **Maar één node toont het adres:** laat Pacemaker opnieuw kijken met `sudo pcs resource refresh proxypermit-vip`.
+- **Beide nodes tonen het adres:** zet de node uit die `crm_mon` niet als eigenaar noemt, of B als hij beide noemt. Voer `sudo pcs stonith fence NODE --off` uit
+  op de andere node. Zoek de oorzaak voordat je hem weer start.
+
 ### Pacemaker is gestopt na een storing
 
 Pacemaker blijft uit na een fatale fout, bijvoorbeeld als de hypervisor een node
