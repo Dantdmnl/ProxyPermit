@@ -7,6 +7,7 @@ Historical deployments are not assigned retrospective release tags.
 - Try the console on your own computer with the new demo, `scripts/dev/demo.py`. The Windows demo now shows every function: you sign in as a
   system administrator, and all data stays in the folder of the demo.
 - The guides explain how to check a download with its signature, and how to maintain the project.
+- An encrypted backup with damaged content now gives a clear message instead of a general error.
 
 ## [1.5.0] - 2026-12-30
 

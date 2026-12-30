@@ -3,6 +3,7 @@ import os
 import tempfile
 import time
 import unittest
+import zlib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -99,6 +100,13 @@ class BackupFileTests(unittest.TestCase):
     def test_large_content_is_limited_after_decompression(self):
         with patch.object(backup, 'MAX_TEXT', 200), self.assertRaisesRegex(backup.BackupError, 'too large'):
             backup.unseal(backup.seal(document(), PASSPHRASE), PASSPHRASE)
+
+    def test_encrypted_content_that_cannot_be_unpacked_is_damaged(self):
+        for packed in (b'not compressed', b'', zlib.compress(b'{"parts": {}}')[:-9]):
+            with self.subTest(packed=packed), patch.object(backup.zlib, 'compress', return_value=packed):
+                text = backup.seal({}, PASSPHRASE)
+            with self.subTest(packed=packed), self.assertRaisesRegex(backup.BackupError, 'damaged'):
+                backup.unseal(text, PASSPHRASE)
 
     def test_the_restoring_account_and_unchanged_accounts_keep_their_session(self):
         same = dict(password_hash=HASH, revision='r1')

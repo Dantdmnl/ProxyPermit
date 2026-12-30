@@ -119,7 +119,10 @@ def _decrypt(envelope, passphrase, key=None):
     except InvalidTag:
         raise BackupError('The passphrase is incorrect, or the file is damaged.') from None
     reader = zlib.decompressobj()
-    text = reader.decompress(packed, MAX_TEXT)
+    try:
+        text = reader.decompress(packed, MAX_TEXT)
+    except zlib.error:
+        raise BackupError('This backup file is damaged.') from None
     if reader.unconsumed_tail:
         raise BackupError('This backup file is too large.')
     return text

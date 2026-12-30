@@ -173,7 +173,6 @@ The repository contains no secrets, and GitHub does not need any to publish: a w
 
 - After you restore older rules or a backup, a temporary rule that had already ended works again for at most a minute.
 - If the console restarts within half a second after you save a rule, Tinyproxy can miss that change. Restart Tinyproxy from the console.
-- A deliberately damaged backup file can give a general error instead of a clear message. Nothing is restored.
 
 ## If you stop
 

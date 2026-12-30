@@ -175,7 +175,6 @@ De repository bevat geen geheimen, en GitHub heeft er geen nodig om te publicere
 - Zet je oudere regels of een back-up terug, dan werkt een tijdelijke regel die al was afgelopen nog hooguit een minuut.
 - Herstart de console binnen een halve seconde nadat je een regel opslaat, dan kan Tinyproxy die wijziging missen. Herstart Tinyproxy vanuit de
   console.
-- Een met opzet beschadigd back-upbestand kan een algemene fout geven in plaats van een duidelijke melding. Er wordt niets teruggezet.
 
 ## Als je stopt
 
