@@ -92,6 +92,52 @@ class CompanyCase(unittest.TestCase):
         return client.get('/api/auth/me', base_url='https://proxy.example.com').json
 
 
+class LateAnswerTests(CompanyCase):
+    """A status request that began before a change is answered after it, as in an open page or another tab."""
+    BASE = 'https://proxy.example.com'
+
+    def signed_in(self):
+        client = self.visitor()
+        self.assertEqual(client.post('/api/auth/login', json=dict(username='admin', password=PASSWORD), base_url=self.BASE).status_code, 200)
+        return client
+
+    def late(self, client, change):
+        """The answer to a request with the cookie from before the change, received after it."""
+        early = client.get_cookie('session', domain='proxy.example.com').value
+        result = change()
+        answer = manager.app.test_client(use_cookies=False).get('/api/auth/me', base_url=self.BASE, headers={'Cookie': 'session=' + early})
+        self.assertTrue(answer.json['authenticated'])
+        for value in answer.headers.getlist('Set-Cookie'):  # What a browser does with the answer.
+            if value.startswith('session='):
+                client.set_cookie('session', value.split(';')[0].split('=', 1)[1], domain='proxy.example.com')
+        return result
+
+    def test_a_late_answer_does_not_undo_a_sign_out(self):
+        client = self.signed_in()
+        self.late(client, lambda: self.assertEqual(client.post('/api/auth/logout', base_url=self.BASE, headers={'Origin': self.BASE}).status_code, 200))
+        self.assertFalse(self.me(client)['authenticated'])
+
+    def test_a_late_answer_does_not_stop_a_company_sign_in(self):
+        client = self.signed_in()
+        away = self.late(client, lambda: client.get('/auth/company/start?confirm=1', base_url=self.BASE))
+        page = client.get(self.provider.authorize(away.location), base_url=self.BASE)
+        self.assertEqual(page.status_code, 200)  # The small window shows the result; it was a redirect to the overview.
+        self.assertIn('data-result="failed"', page.text)
+
+    def test_an_active_session_stays_open_and_an_idle_one_ends(self):
+        client, start = self.signed_in(), time.time()
+        def at(minutes):
+            with patch('time.time', return_value=start + minutes * 60):
+                answer = client.get('/api/auth/me', base_url=self.BASE)
+            return answer.json['authenticated'], any(value.startswith('session=') for value in answer.headers.getlist('Set-Cookie'))
+        self.assertEqual(at(10), (True, False))
+        self.assertEqual(at(20), (True, True))
+        self.assertEqual(at(30), (True, False))
+        self.assertEqual(at(20 + 7 * 60), (True, True))
+        self.assertEqual(at(20 + 14 * 60), (True, True))
+        self.assertFalse(at(20 + 23 * 60)[0])
+
+
 class SignInTests(CompanyCase):
     def test_a_directory_role_opens_a_session_with_that_role(self):
         client, answer = self.sign_in()
