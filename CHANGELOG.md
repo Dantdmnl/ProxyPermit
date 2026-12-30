@@ -10,6 +10,7 @@ Historical deployments are not assigned retrospective release tags.
 - Close a message with the keyboard. It stays while you read it: as long as the mouse moves over it or a button in it has the focus. Messages about something that failed stay for 10 seconds instead of 5.
 - Keep your place in the list of rules. After you edit, switch off or remove a rule with the keyboard, you stay at that rule or go to the next one, instead of starting at the top of the page.
 - Press Enter in a new rule that is not correct yet, and the console says what is wrong. Before, nothing happened.
+- On protected HA, the warning about conflicting ownership now says what it means: "Both nodes may have the virtual IP". The guide explains when it is harmless and what to do when it stays.
 
 **Fixed:**
 

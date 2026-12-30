@@ -13,7 +13,7 @@
         protected: 'Quorum confirmed; fencing configured',
         degraded: 'Cluster protection needs attention',
         stopped: 'Cluster resource is stopped',
-        unsafe: 'Conflicting cluster ownership detected',
+        unsafe: 'Both nodes may have the virtual IP',
         unknown: 'Cluster protection could not be confirmed'
     };
     let node = null;

@@ -612,7 +612,7 @@ async function main() {
         assert.ok(!(await page.locator('#ha-protection-status').textContent()).includes('Geen standby'));
         writeFileSync(file('cluster-status.json'), JSON.stringify({ state: 'unsafe', validFor: 20 }));
         await page.reload();
-        await page.locator('#ha-protection-status').filter({ hasText: 'Tegenstrijdig clusterbezit gedetecteerd' }).waitFor();
+        await page.locator('#ha-protection-status').filter({ hasText: 'Mogelijk hebben beide nodes het virtuele IP' }).waitFor();
         // The start page shows both nodes from A's point of view.
         const nodeStatus = { configured_role: 'MASTER', current_state: 'MASTER', hostname: 'fixture-a', tinyproxy_active: true,
             tinyproxy_check_status: 'active', vip_active: true, vip_address: '192.0.2.10', canEditRules: true };

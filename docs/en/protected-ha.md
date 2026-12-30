@@ -702,6 +702,23 @@ or when the Proxmox host is down.
 The working node takes over within about a minute. If you confirm this while the server still runs, both nodes can use the
 same address.
 
+### Both nodes may have the virtual IP
+
+The Overview page shows **Both nodes may have the virtual IP** when Pacemaker reports two owners, or when a node has the address
+while Pacemaker does not know that. The second case also happens for less than a minute after Pacemaker restarts on the node with the VIP:
+it still has to check what is running. The warning then disappears by itself, and nothing is wrong.
+
+If it stays for longer than a minute, run this on both nodes, with your own virtual IP:
+
+```bash
+sudo crm_mon --one-shot
+ip -4 address show | grep -F VIRTUAL_IP
+```
+
+- **Only one node shows the address:** let Pacemaker check again with `sudo pcs resource refresh proxypermit-vip`.
+- **Both nodes show the address:** switch off the node that `crm_mon` does not name as the owner, or B if it names both. Run `sudo pcs stonith fence NODE --off`
+  on the other node. Find the cause before you start it again.
+
 ### Pacemaker stopped after a failure
 
 Pacemaker stays down after a fatal error, for example when the hypervisor pauses
