@@ -82,6 +82,9 @@ De logs laten zien wat het deed:
 Uit de logs van beide nodes blijkt dat de ene node steeds stopte voordat de andere startte, 1 of 2 seconden later. Na de laatste storing draaide A alleen met de
 witness, en was nog steeds beschermd. Toen B drie uur later weer werd gestart, was het cluster binnen een minuut compleet. Niemand heeft gemeten hoelang clients geen proxy hadden.
 
+Drie uur later zijn beide nodes bijgewerkt naar de code van 1.5.0, zonder de verbetering van de sessiecookie. Dat duurde 7 minuten op A en 6 minuten op B. Tijdens de upgrade van B zaten clients 2 seconden zonder proxy.
+Tijdens die van A liep alles op de hypervisor opnieuw vast, en duurde de onderbreking 25 seconden.
+
 Om 04:41 waarschuwde de console op A 22 seconden lang dat beide nodes misschien het virtuele IP hadden. Dat was niet zo: Pacemaker was net opnieuw gestart en
 wist nog niet dat A het had. De waarschuwing blijft, omdat de console het verschil op dat moment niet kan zien. De handleiding
 [legt nu uit wat je doet](beveiligde-ha.md#mogelijk-hebben-beide-nodes-het-virtuele-ip).
