@@ -4,6 +4,64 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
+This release connects ProxyPermit to the systems your organization already uses, gives you more control over filter rules, and keeps
+the proxy running better. Everything new is off until you turn it on.
+
+**How to upgrade:** a console with 1.4.4 offers this version under **Settings → Updates**. On an HA pair, upgrade both nodes, one at a time.
+The installer makes a backup first, and you can return to 1.4.4 with it.
+
+**Check after the upgrade:**
+
+- **Your rules.** Look in the list for warnings: Tinyproxy reads some rules differently than they look, for example `^intern portal$` with a space. Also check
+  rules that you once added as `.example.com`. They are in the list as `example.com`, and need to be `*.example.com` to include the subdomains.
+- **Open connections.** Every rule change now restarts Tinyproxy, which
+  [ends open connections](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/administration.md#open-connections-during-a-rule-change).
+  Reloading without a restart could make Tinyproxy crash and stay off.
+- **A protected cluster** that you set up before 1.5: run the commands under
+  [Try fencing again sooner](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/protected-ha.md#try-fencing-again-sooner) and
+  [Failure timeout](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/protected-ha.md#failure-timeout-and-automatic-updates) once, after both nodes
+  have this version.
+
+**Not tested:** Microsoft Entra ID and NPS, messages in Teams, Slack and Discord, Splunk and Microsoft Sentinel, a physical phone or
+tablet, and fencing on a real vCenter or on real physical servers. Protected HA remains experimental. The
+[verification report](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/verification.md) shows what was tested.
+
+**New for filter rules:**
+
+- Subscribe to lists of domains that others keep up to date, for example against advertising, malware or phishing, up to 150,000 domains. Your own rules stay separate, and a new list or a large change waits for your approval.
+- Let a rule end by itself, work only on certain days and hours, or switch it off without losing it.
+- See which destinations the filter blocked, and find rules that nobody uses. The proxy must record its traffic for this, which is off by default.
+- Import rules from Squid, a hosts file, Pi-hole, AdGuard or dnsmasq.
+- Let Ansible, a ticket system or your own script read and change rules with a token.
+- Let browsers and devices fetch the proxy settings themselves. The new guide [Set up devices](https://github.com/Dantdmnl/ProxyPermit/blob/main/docs/en/device-setup.md) also covers setting them up by hand.
+
+**New for your organization:**
+
+- Sign in with a company account through OpenID Connect, or through a RADIUS server. Local accounts keep working.
+- Receive a message by email or chat when something needs attention, and a weekly summary if you want.
+- Read measurements with Prometheus, and send the audit log to a central log server.
+- Make encrypted backups automatically, and keep a copy on another system.
+- Use the same accounts on both nodes of an HA pair.
+- Set up protected HA with one guided command.
+
+**Improved:**
+
+- Find settings more easily. They are divided into groups, recommended steps show what to do first, and you enter your password only when you save.
+- See and change the proxy settings in plain words instead of the text of the configuration file.
+- Keep working during an upgrade. The installer checks the new version before it locks anything.
+- Install on Ubuntu 22.04 and 26.04 too, next to Debian 12 and 13 and Ubuntu 24.04. Ubuntu 22.04 supports a standalone server only.
+
+**Fixed, also in 1.4.4:**
+
+- Keep the proxy running after a rule change with `LogLevel Notice` or `Connect`. Tinyproxy could crash while it reloaded its rules. It now also starts again by itself after a crash.
+- Refuse rules and proxy settings that Tinyproxy cannot read, before they are published.
+- Bring ProxyPermit back from the backup of a removal. This stopped with `No such file or directory`.
+- Never offer a test version to a stable installation.
+
+All changes are listed under 1.5.0-dev.1 to 1.5.0-dev.5 in the [changelog](https://github.com/Dantdmnl/ProxyPermit/blob/main/CHANGELOG.md). New since 1.5.0-dev.5:
+
 **Improved:**
 
 - Use the console with a screen reader more easily. Messages such as "Rule saved" are now read aloud, the buttons at a rule say which rule they are for, and a result is read once instead of two or three times. While you type a new rule, you hear the result when you stop typing, not after every letter.
@@ -14,6 +72,7 @@ Historical deployments are not assigned retrospective release tags.
 
 **Fixed:**
 
+- Stay signed out after you sign out. If another tab asked for the status at that very moment, its answer could open the session again, also in 1.4.4. In the same way, a sign-in with a company account could end as "expired", and you could be signed out after changing your own password.
 - On an HA pair, a screen reader could read the unchanged state of the cluster again every ten seconds.
 
 ## [1.5.0-dev.5] - 2026-12-29
