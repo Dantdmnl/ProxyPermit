@@ -2,7 +2,7 @@
   "name": "proxypermit-docs-tools",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=20.19" },
   "scripts": { "test": "node --test highlight.test.mjs" },
-  "dependencies": { "parse5": "8.0.0", "shiki": "4.6.0" }
+  "dependencies": { "parse5": "8.1.1", "shiki": "4.6.0" }
 }
