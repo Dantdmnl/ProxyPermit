@@ -6,7 +6,7 @@ import re
 import secrets
 import time
 
-from .tinyproxy import ConfigError, parse, revision
+from .tinyproxy import ConfigError, config_lines, parse, revision
 from .access_safety import safety_lines, without_safety
 
 
@@ -25,7 +25,7 @@ def baseline(config, filters):
 
 
 def portable_config(content, names=PORTABLE):
-    lines = content.splitlines()
+    lines = config_lines(content)
     protected = safety_lines(content)
     return '\n'.join(lines[row['line'] - 1] for row in parse(content) if row['name'].lower() in names and row['line'] not in protected)
 
@@ -35,17 +35,17 @@ def merge_policy(local_config, portable, names=PORTABLE):
         raise ConfigError('The transfer contains a host-specific Tinyproxy directive.')
     if portable == portable_config(local_config, names):
         return local_config
-    lines = local_config.splitlines()
+    lines = config_lines(local_config)
     protected = safety_lines(local_config)
     positions = {row['line'] for row in parse(local_config) if row['name'].lower() in names and row['line'] not in protected}
     first = min(positions, default=len(lines) + 1)
     before = lines[:first - 1]
     after = [line for number, line in enumerate(lines[first - 1:], first) if number not in positions]
-    merged = '\n'.join(before + portable.splitlines() + after) + '\n'
+    merged = '\n'.join(before + config_lines(portable) + after) + '\n'
     if protected:
         # Shared settings can precede the original local block (for example
         # Timeout). Keep the local ACL exception before the newly merged ACLs.
-        remaining = without_safety(merged).splitlines()
+        remaining = config_lines(without_safety(merged))
         start = next((row['line'] - 1 for row in parse('\n'.join(remaining))
                       if row['name'].lower() in ('allow', 'deny')), 0)
         block = [line for number, line in enumerate(lines, 1) if number in protected]

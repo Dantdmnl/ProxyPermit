@@ -334,6 +334,8 @@ def restart_tinyproxy_async(action='restart'):
             queued['since'] = waiting['since']
             if waiting.get('action') == 'restart':
                 queued['action'] = action = 'restart'
+        # Counts the changes, and up to which one a finished restart or reload has applied them.
+        queued.update(number=waiting.get('number', 0) + 1, restarted=waiting.get('restarted', 0), reloaded=waiting.get('reloaded', 0))
         atomic_write(state_path, json.dumps(queued))
 
     def replaced():
@@ -341,11 +343,20 @@ def restart_tinyproxy_async(action='restart'):
         current = activation_status() or {}
         return current.get('id') != identifier and current.get('state') == 'queued' and current.get('since') == queued['since']
 
-    def update(state, error=None):
+    def applied():
+        """Whether an activation that began after this change already applied it, while this one waited for its turn."""
+        current = activation_status() or {}
+        done = current.get('restarted', 0)
+        return queued['number'] <= (done if action == 'restart' else max(done, current.get('reloaded', 0)))
+
+    def update(state, error=None, covered=0):
         with file_lock(str(state_path) + '.lock'):
-            current = activation_status()
-            if current and current.get('id') == identifier:
-                atomic_write(state_path, json.dumps({**queued, 'state': state, 'error': error}))
+            current = activation_status() or {}
+            changed = dict(state=state, error=error) if current.get('id') == identifier else {}
+            if covered:
+                changed['restarted' if action == 'restart' else 'reloaded'] = covered
+            if changed:
+                atomic_write(state_path, json.dumps({**current, **changed}))
 
     def _run():
         filter_path = whitelist_manager.whitelist_path
@@ -354,10 +365,14 @@ def restart_tinyproxy_async(action='restart'):
             with file_lock(str(filter_path) + '.lock'):
                 if replaced():
                     return
+                if applied():
+                    update('succeeded')
+                    return
                 if has_pending_changes(filter_path):
                     update('failed', PENDING_CHANGES)
                     return
                 update('running')
+                newest = (activation_status() or {}).get('number', 0)
                 success, error = (whitelist_manager.reload_tinyproxy() if action == 'reload'
                                   else whitelist_manager.restart_tinyproxy())
                 if not success:
@@ -365,7 +380,7 @@ def restart_tinyproxy_async(action='restart'):
                     update('failed', error if action == 'reload' else 'Service activation failed. Check the host service log.')
                 else:
                     record_published_policy(filter_path, logger)
-                    update('succeeded')
+                    update('succeeded', covered=newest)
                 _audit_event('tinyproxy_activation', actor=actor, action=action, success=success)
         except OSError:
             logger.exception('Tinyproxy activation could not acquire its lock or update state')

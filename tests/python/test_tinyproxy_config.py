@@ -10,7 +10,9 @@ from unittest.mock import Mock, patch
 
 from app.core.tinyproxy import (ConfigError, PolicyCheckpointError, PolicyCompletionError, RevisionConflict,
                                 TinyproxyConfigStore, parse, summary, validate)
+from app.core.access_safety import without_safety
 from app.core.files import file_lock
+from app.core.ha_policy import merge_policy, portable_config
 from app.runtime.policy_recovery import drop_in, recover
 
 BASE = 'Port 3128\nAllow 127.0.0.1\nConnectPort 443\n'
@@ -76,6 +78,19 @@ ErrorFile 403 "/usr/share/tinyproxy/403.html"
 
     def test_open_proxy_is_rejected(self):
         self.assertFalse(validate('Port 3128\n')['valid'])
+
+    def test_an_invisible_line_break_starts_no_new_setting(self):
+        """Tinyproxy only sees a comment here, and would admit everyone."""
+        for mark in '\u2028\u2029\x85':
+            hidden = f'Port 3128\n# Office{mark}Allow 10.0.0.0/8\n'
+            with self.subTest(mark=ascii(mark)):
+                self.assertFalse(validate(hidden)['valid'])
+                self.assertEqual([row['name'] for row in parse(hidden)], ['Port'])
+                self.assertFalse(validate(f'Port 3128\nAllow 10.0.0.0/8{mark}Timeout 60\n')['valid'])
+                config = f'Port 3128\n# Office{mark}Allow 10.0.0.0/8\nAllow 192.0.2.0/24\nTimeout 60\n'
+                self.assertEqual(portable_config(config), 'Allow 192.0.2.0/24\nTimeout 60')
+                self.assertEqual(merge_policy(config, 'Allow 192.0.2.9\nTimeout 60'), config.replace('0/24', '9'))
+                self.assertEqual(without_safety(config), config)
 
     def test_empty_or_malformed_content_never_crashes(self):
         for content in ('', 'Port\nAllow\nFilterDefaultDeny\n', 'Port "oops', '\x00'):

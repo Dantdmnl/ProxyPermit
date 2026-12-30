@@ -19,8 +19,8 @@
         action = button.dataset.action;
         target = button.dataset.username;
         $('accountRoleGroup').hidden = !['create', 'role'].includes(action);
-        $('accountRole').value = button.dataset.role || 'monitor';
         form.reset();
+        $('accountRole').value = button.dataset.role || 'monitor'; // The present role; reset chooses the first one.
         $('accountError').textContent = '';
         $('accountDialogTitle').textContent = button.textContent.trim();
         $('accountTarget').hidden = !target;

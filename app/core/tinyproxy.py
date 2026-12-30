@@ -91,6 +91,16 @@ def revision(content):
     return hashlib.sha256(content.encode('utf-8')).hexdigest()
 
 
+def config_lines(content, keepends=False):
+    """The lines as Tinyproxy reads them.
+
+    str.splitlines() also ends a line at characters such as U+2028, which text from a word processor can contain.
+    An Allow rule after one in a comment would then count here, while Tinyproxy admits everyone.
+    """
+    lines = re.findall(r'[^\n]*\n|[^\n]+', content)
+    return lines if keepends else [line.removesuffix('\n').removesuffix('\r') for line in lines]
+
+
 def parse(content):
     """Parse without rewriting: quotes, comments, ordering and blank lines survive."""
     if not isinstance(content, str) or len(content.encode('utf-8')) > 1024 * 1024:
@@ -98,7 +108,7 @@ def parse(content):
     if any(ord(c) < 32 and c not in '\n\r\t' for c in content):
         raise ConfigError('Configuration contains invalid control characters.')
     rows = []
-    for number, raw in enumerate(content.splitlines(), 1):
+    for number, raw in enumerate(config_lines(content), 1):
         if raw.lstrip().startswith('#'):
             continue
         # As in Tinyproxy itself: only double quotes count, and # is an ordinary character further on in a line.
@@ -142,7 +152,7 @@ def validate(content):
         rows = parse(content)
     except ConfigError as exc:
         return dict(valid=False, errors=[str(exc)], warnings=[])
-    lines = content.splitlines()
+    lines = config_lines(content)
     if '\r' in content:
         errors.append('The configuration has Windows line endings, and Tinyproxy does not accept them. Save the file with Unix line endings (LF).')
     errors.extend(f'Line {number}: start the comment at the beginning of the line.' for number, raw in enumerate(lines, 1)

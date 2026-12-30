@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from . import api_tokens, audit_forward, branding, console_settings, device_setup, filter_sources, metrics, notifications, oidc, radius
 from .accounts import ROLES, account_role, is_company, is_shared
 from .ha_policy import POLICY, portable_config
-from .tinyproxy import ConfigError, parse, summary, validate
+from .tinyproxy import ConfigError, config_lines, parse, summary, validate
 
 FORMAT, SCHEMA = 'proxypermit-backup', 1
 PARTS = ('rules', 'lists', 'proxy', 'settings', 'branding', 'notifications', 'connections', 'accounts')
@@ -50,8 +50,8 @@ def policy_lines(config, secret):
     text = portable_config(config, POLICY)
     if secret:
         return text, []
-    found = {next(filter(None, match.groups())).lower() for match in map(SECRET_DIRECTIVE.match, text.splitlines()) if match}
-    kept = [line for line in text.splitlines() if (line.split() or [''])[0].lower() not in found]
+    found = {next(filter(None, match.groups())).lower() for match in map(SECRET_DIRECTIVE.match, config_lines(text)) if match}
+    kept = [line for line in config_lines(text) if (line.split() or [''])[0].lower() not in found]
     return '\n'.join(kept), sorted(found)
 
 

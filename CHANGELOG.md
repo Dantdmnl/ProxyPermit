@@ -57,6 +57,10 @@ tablet, and fencing on a real vCenter or on real physical servers. Protected HA 
 
 - Keep the proxy running after a rule change with `LogLevel Notice` or `Connect`. Tinyproxy could crash while it reloaded its rules. It now also starts again by itself after a crash.
 - Refuse rules and proxy settings that Tinyproxy cannot read, before they are published.
+- Show the present role when you change someone's role. The window always started with Monitor, so saving it could take away access.
+- Start HA setup again after it could not be started. The console kept saying that it was already running.
+- Refuse a proxy configuration in which an `Allow` rule only seems to exist. After an invisible line break in a comment, for example from a word processor, the console read the rest as a setting. Tinyproxy does not, and lets everyone in when there is no other `Allow` rule.
+- Restart the proxy once when many changes arrive together, for example from scripts. It could restart for every waiting change, and after 30 restarts in 10 seconds the server refused to start it again.
 - Bring ProxyPermit back from the backup of a removal. This stopped with `No such file or directory`.
 - Never offer a test version to a stable installation.
 
@@ -79,6 +83,7 @@ All changes are listed under 1.5.0-dev.1 to 1.5.0-dev.5 in the [changelog](https
 - Save a change to a filter list while another list is being refreshed. The console showed an error, although it had saved the change.
 - Switch off only the rules you selected. If someone else changed the list while the question "Switch off the selected rules?" was open, other rules could be switched off. The console now refuses this and shows the new list. It also reads the list again if it changes while an older answer is still on its way.
 - Make one automatic backup in the night that the clock goes back, instead of two.
+- Keep at least one local system administrator when someone with a company or RADIUS account restores the accounts of a backup.
 - On an HA pair, a screen reader could read the unchanged state of the cluster again every ten seconds.
 
 ## [1.5.0-dev.5] - 2026-12-29

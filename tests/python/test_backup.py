@@ -219,6 +219,19 @@ class BackupApiTests(unittest.TestCase):
         self.assertEqual(json.loads(self.accounts.read_text()), accounts)
         self.assertFalse((self.accounts.parent / 'radius.json').exists())
 
+    def test_a_restore_keeps_a_local_administrator(self):
+        saved, present = document(), self.accounts.read_text()
+        saved['parts']['accounts'] = dict(old=dict(password_hash=HASH, role='monitor'))
+        content = backup.seal(saved, PASSPHRASE)
+        self.assertIsNone(self.post('/inspect', content=content, passphrase=PASSPHRASE).json['parts']['accounts']['blocked'])
+        # The account that restores can come from the directory, which may be out of reach tomorrow.
+        with patch.object(account_store, 'is_company', side_effect=lambda account: account.get('revision') == 'mine'):
+            blocked = self.post('/inspect', content=content, passphrase=PASSPHRASE).json['parts']['accounts']['blocked']
+            self.assertEqual(blocked, 'Keep at least one system administrator.')
+        with patch('app.web.backup.admin_count', return_value=0):
+            self.restore(content, ['accounts'], 409)
+        self.assertEqual(self.accounts.read_text(), present)
+
     def test_restore_replaces_the_chosen_parts_and_keeps_the_host(self):
         content = backup.seal(document(extra='BasicAuth client hunter2\n'), PASSPHRASE)
         review = self.post('/inspect', content=content, passphrase=PASSPHRASE)

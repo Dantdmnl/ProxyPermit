@@ -290,6 +290,14 @@ class SignInTests(RadiusCase):
         self.assertEqual(self.call(client, '/api/settings/accounts', create, password=PASSWORD, username='other').status_code, 401)
         self.assertNotIn('other', accounts.load_accounts(self.accounts))
 
+    def test_the_console_does_not_change_the_role_that_the_directory_gives(self):
+        self.login()
+        admin, _ = self.login('admin', LOCAL)
+        before = accounts.load_accounts(self.accounts)
+        answer = self.call(admin, '/api/settings/accounts', action='role', username='ada', role='monitor', password=LOCAL)
+        self.assertEqual((answer.status_code, answer.get_json()['error']), (409, 'Your organization manages this account.'))
+        self.assertEqual(accounts.load_accounts(self.accounts), before)
+
     def test_only_a_local_administrator_changes_or_tests_radius(self):
         body = dict(self.settings(self.server), enabled=True, testName='Ada', testPassword=PASSWORD)
         client, _ = self.login()

@@ -4,7 +4,7 @@ import re
 import hashlib
 from pathlib import Path
 
-from .tinyproxy import ConfigError, parse, validate
+from .tinyproxy import ConfigError, config_lines, parse, validate
 from .access_safety import read_profile, protect_configuration, ensure_access
 
 HA_SETUP_REQUEST = Path('/var/lib/proxypermit/ha-setup-request.json')
@@ -28,7 +28,7 @@ def ha_proxy_config(content, topology):
     if ports != [['3128']]:
         raise ConfigError('HA conversion requires Tinyproxy port 3128.')
     remove = {row['line'] for row in rows if row['name'].lower() == 'listen'}
-    lines = [line for number, line in enumerate(content.splitlines(), 1) if number not in remove]
+    lines = [line for number, line in enumerate(config_lines(content), 1) if number not in remove]
     # The new client ACL is deliberately before existing ACLs, whose relative order is preserved.
     updated = f"Listen 0.0.0.0\nAllow {topology['clients']}\n" + '\n'.join(lines) + '\n'
     checks = validate(updated)
