@@ -42,27 +42,31 @@ The published 1.4.4 was installed first, in containers.
 
 | System | New version active after | Failed proxy requests |
 | --- | --- | --- |
-| Debian 12 | 3 min 9 s | 0 of 312 |
-| Debian 13 | 2 min 21 s | 0 of 240 |
-| Ubuntu 24.04 | 3 min 16 s | 0 of 332 |
+| Debian 12 | 2 min 38 s | 0 of 234 |
+| Debian 13 | 2 min 3 s | 0 of 185 |
+| Ubuntu 24.04 | 2 min 40 s | 0 of 244 |
 
 The rules, the proxy configuration, file permissions and the firewall stayed the same. A rule with a space, `^intern portal$`, stayed in the list with a warning.
 Several systems were tested at the same time on one computer, so the times say little about a server.
 
-**With the installer** on the same systems: install 1.4.4, upgrade, go back to 1.4.4, upgrade again, remove and keep the data, install again over that data, and remove everything.
+**With the installer** on the same systems, with the code from before the last corrections: install 1.4.4, upgrade, go back to 1.4.4, upgrade again, remove and keep the data, install again over that data, and remove everything.
 Every step passed, and the rules were the same each time. Ubuntu 22.04 and 26.04 passed the same steps from 1.5.0-dev.5, because 1.4.4 cannot be installed there.
 
 **An HA pair without fencing** went from 1.4.4 to this version, first B and then A, while a client sent requests through the virtual IP all the time:
 
 | System | Failed requests during both upgrades |
 | --- | --- |
-| Debian 13 | 0 of 590 |
-| Ubuntu 24.04 | 0 of 784 |
+| Debian 13 | 0 of 512 |
+| Ubuntu 24.04 | 0 of 673 |
 
-The nodes had different versions for a few minutes, and the proxy kept working. Afterwards B took over when A lost power, and new rules reached both nodes.
+The nodes had different versions for a few minutes, and the proxy kept working. When A lost power afterwards, B served clients after 3 seconds.
 
 **Protected HA** was set up from the beginning with this code on Debian 12 and Ubuntu 26.04. When A lost power, B served clients after 9 seconds.
-When B then lost its network, A did so after 13 to 15 seconds. Both times, the cluster was fully protected again within 40 seconds.
+When B then lost its network, A did so after 15 seconds. Both times, the cluster was fully protected again within 40 seconds.
+
+**Many changes at once:** three administrators and two scripts changed rules on a new installation, while a client used the proxy. At first, Tinyproxy restarted
+again for each waiting change, until systemd refused to start it: 480 of 982 requests got no answer. Now one restart covers all changes that wait.
+With the same load, 24 of 989 requests got no answer, and no rule was lost.
 
 ## 30 December 2026: a day with stalls on protected HA
 
@@ -84,6 +88,8 @@ was still protected. When B was started again three hours later, the cluster was
 
 Three hours later, both nodes were upgraded to the code of 1.5.0, except for the correction of the session cookie. Installing took 7 minutes on A and 6 minutes on B. Clients had no proxy for 2 seconds during the
 upgrade of B. During that of A, everything on the hypervisor stalled again, and the interruption was 25 seconds.
+
+That evening, both nodes were upgraded to the final code of 1.5.0, again in about 7 minutes each. One of 3128 requests through the virtual IP got no answer.
 
 At 04:41, the console on A warned for 22 seconds that both nodes might have the virtual IP. That was not so: Pacemaker had just restarted and did not know
 yet that A had it. The warning stays, because in that state the console cannot tell the difference. The guide now
