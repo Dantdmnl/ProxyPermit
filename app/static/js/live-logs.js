@@ -339,7 +339,7 @@ function startLogs(view) {
     applyLogCompactMode();
     updateLogTimeZoneBadge();
     // Herstel opgeslagen refresh interval
-    logRefreshIntervalMs = parseInt(localStorage.getItem('logRefreshInterval') || '5000', 10);
+    logRefreshIntervalMs = parseInt(localStorage.getItem('logRefreshInterval'), 10) || 5000;
     const intervalSelect = document.getElementById('logRefreshInterval');
     if (intervalSelect) intervalSelect.value = String(logRefreshIntervalMs);
     updateLogPaginationUI();
