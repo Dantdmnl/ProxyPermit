@@ -6,10 +6,25 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+
+def build(command, attempts=3, wait=10):
+    """Build the pages. The build downloads a few files from a CDN; only when that fails it is worth another try."""
+    for attempt in range(1, attempts + 1):
+        result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace')
+        print(result.stdout, end='', flush=True)
+        if result.returncode == 0:
+            return
+        if attempt == attempts or "Couldn't retrieve" not in result.stdout:
+            result.check_returncode()
+        print(f'An external file could not be downloaded. Trying again (attempt {attempt + 1} of {attempts}).', flush=True)
+        time.sleep(wait)
 
 
 def main():
@@ -23,7 +38,7 @@ def main():
     executable = str(zensical) if zensical.is_file() else shutil.which('zensical')
     if not executable or not shutil.which('node') or not (ROOT / 'scripts/docs/node_modules/shiki').is_dir():
         parser.error('Install requirements/docs.txt and run npm ci --prefix scripts/docs --ignore-scripts with Node 20+.')
-    subprocess.run([executable, 'build', '--clean', '--strict'], cwd=ROOT, check=True)
+    build([executable, 'build', '--clean', '--strict'])
     subprocess.run(['node', str(ROOT / 'scripts/docs/highlight.mjs'), str(site)], cwd=ROOT, check=True)
     if args.action == 'serve':
         prefix = urlsplit(config['site_url']).path.rstrip('/')
