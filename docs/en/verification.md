@@ -12,6 +12,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 | Update from the console to the published 1.4.4, and removal of old versions | Ubuntu server | [Passed](#25-december-2026-the-published-144-and-old-versions) |
 | Settings, update server and address check | Ubuntu server with two web workers | [Passed](#24-december-2026-settings-and-address-check-on-a-standalone-server) |
 | Backup and restore | Ubuntu server | [Passed](#23-december-2026-backup-and-restore-of-a-node) |
+| From 1.4.4 to 1.5: from the console, with the installer, and an HA pair in use | Debian 12 and 13, Ubuntu 24.04 in containers | [Passed](#30-december-2026-rehearsal-of-the-upgrade-from-144) |
 | Console with a screen reader | NVDA with Chrome on Windows, operated by a script | [Passed after corrections](#29-december-2026-the-console-with-a-screen-reader) |
 | Console on phones and tablets | Simulated iPhone, iPad and Android devices | [Passed](#24-december-2026-the-console-on-phones-and-tablets) |
 | Protected HA: rule changes while the proxy is in use | Two nodes and a witness on Proxmox | [Passed after a correction](#25-december-2026-rule-changes-on-a-protected-ha-pair) |
@@ -31,6 +32,37 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 
 **Not tested:** fencing on a real vCenter and on real physical servers, nodes on separate hypervisors, the console on a physical phone or tablet, and the console by someone who uses a screen reader every day. The
 [requirements](requirements.md#what-has-been-tested) list every tested system.
+
+## 30 December 2026: rehearsal of the upgrade from 1.4.4
+
+Version 1.5.0 has not been published yet. For this rehearsal, the current code got that number, a signature with a temporary key and a release server of our own.
+The published 1.4.4 was installed first, in containers.
+
+**From the console of 1.4.4**, with UFW closed in both directions:
+
+| System | New version active after | Failed proxy requests |
+| --- | --- | --- |
+| Debian 12 | 3 min 9 s | 0 of 312 |
+| Debian 13 | 2 min 21 s | 0 of 240 |
+| Ubuntu 24.04 | 3 min 16 s | 0 of 332 |
+
+The rules, the proxy configuration, file permissions and the firewall stayed the same. A rule with a space, `^intern portal$`, stayed in the list with a warning.
+Several systems were tested at the same time on one computer, so the times say little about a server.
+
+**With the installer** on the same systems: install 1.4.4, upgrade, go back to 1.4.4, upgrade again, remove and keep the data, install again over that data, and remove everything.
+Every step passed, and the rules were the same each time. Ubuntu 22.04 and 26.04 passed the same steps from 1.5.0-dev.5, because 1.4.4 cannot be installed there.
+
+**An HA pair without fencing** went from 1.4.4 to this version, first B and then A, while a client sent requests through the virtual IP all the time:
+
+| System | Failed requests during both upgrades |
+| --- | --- |
+| Debian 13 | 0 of 590 |
+| Ubuntu 24.04 | 0 of 784 |
+
+The nodes had different versions for a few minutes, and the proxy kept working. Afterwards B took over when A lost power, and new rules reached both nodes.
+
+**Protected HA** was set up from the beginning with this code on Debian 12 and Ubuntu 26.04. When A lost power, B served clients after 9 seconds.
+When B then lost its network, A did so after 13 to 15 seconds. Both times, the cluster was fully protected again within 40 seconds.
 
 ## 30 December 2026: a day with stalls on protected HA
 

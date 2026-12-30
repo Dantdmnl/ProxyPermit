@@ -12,6 +12,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 | Vanuit de console bijwerken naar de gepubliceerde 1.4.4, en oude versies opruimen | Ubuntu-server | [Geslaagd](#25-december-2026-de-gepubliceerde-144-en-oude-versies) |
 | Instellingen, updateserver en adrescontrole | Ubuntu-server met twee webworkers | [Geslaagd](#24-december-2026-instellingen-en-adrescontrole-op-een-zelfstandige-server) |
 | Back-up en terugzetten | Ubuntu-server | [Geslaagd](#23-december-2026-een-node-back-uppen-en-terugzetten) |
+| Van 1.4.4 naar 1.5: vanuit de console, met de installer, en een HA-paar dat in gebruik is | Debian 12 en 13, Ubuntu 24.04 in containers | [Geslaagd](#30-december-2026-oefening-van-de-upgrade-vanaf-144) |
 | Console met een schermlezer | NVDA met Chrome op Windows, bediend door een script | [Geslaagd na verbeteringen](#29-december-2026-de-console-met-een-schermlezer) |
 | Console op telefoons en tablets | Nagebootste iPhones, iPad en Android-toestellen | [Geslaagd](#24-december-2026-de-console-op-telefoons-en-tablets) |
 | Beveiligde HA: regelwijzigingen terwijl de proxy in gebruik is | Twee nodes en een witness op Proxmox | [Geslaagd na een correctie](#25-december-2026-regelwijzigingen-op-een-beveiligd-ha-paar) |
@@ -31,6 +32,37 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 
 **Niet getest:** fencing op een echte vCenter en op echte fysieke servers, nodes op aparte hypervisors, de console op een echte telefoon of tablet, en de console door iemand die elke dag een schermlezer gebruikt. Bij de
 [vereisten](vereisten.md) staan alle geteste systemen.
+
+## 30 december 2026: oefening van de upgrade vanaf 1.4.4
+
+Versie 1.5.0 is nog niet gepubliceerd. Voor deze oefening kreeg de huidige code dat nummer, een handtekening met een tijdelijke sleutel en een eigen releaseserver.
+Eerst werd de gepubliceerde 1.4.4 geïnstalleerd, in containers.
+
+**Vanuit de console van 1.4.4**, met UFW dicht in beide richtingen:
+
+| Systeem | Nieuwe versie actief na | Mislukte proxyverzoeken |
+| --- | --- | --- |
+| Debian 12 | 3 min 9 s | 0 van 312 |
+| Debian 13 | 2 min 21 s | 0 van 240 |
+| Ubuntu 24.04 | 3 min 16 s | 0 van 332 |
+
+De regels, de proxyconfiguratie, de bestandsrechten en de firewall bleven gelijk. Een regel met een spatie, `^intern portal$`, bleef in de lijst staan met een waarschuwing.
+Er werden meerdere systemen tegelijk op één computer getest, dus de tijden zeggen weinig over een server.
+
+**Met de installer** op dezelfde systemen: 1.4.4 installeren, bijwerken, terug naar 1.4.4, opnieuw bijwerken, verwijderen met behoud van gegevens, over die gegevens heen installeren, en alles verwijderen.
+Elke stap slaagde en de regels waren steeds gelijk. Ubuntu 22.04 en 26.04 slaagden met dezelfde stappen vanaf 1.5.0-dev.5, omdat 1.4.4 daar niet geïnstalleerd kan worden.
+
+**Een HA-paar zonder fencing** ging van 1.4.4 naar deze versie, eerst B en dan A, terwijl een client steeds verzoeken stuurde via het virtuele IP:
+
+| Systeem | Mislukte verzoeken tijdens beide upgrades |
+| --- | --- |
+| Debian 13 | 0 van 590 |
+| Ubuntu 24.04 | 0 van 784 |
+
+De nodes hadden een paar minuten verschillende versies en de proxy bleef werken. Daarna nam B over toen A zijn stroom verloor, en kwamen nieuwe regels op beide nodes aan.
+
+**Beveiligde HA** is met deze code vanaf het begin ingericht op Debian 12 en Ubuntu 26.04. Toen A zijn stroom verloor, bediende B de clients na 9 seconden.
+Toen B daarna zijn netwerk verloor, deed A dat na 13 tot 15 seconden. Beide keren was het cluster binnen 40 seconden weer volledig beschermd.
 
 ## 30 december 2026: een dag met haperingen op beveiligde HA
 
