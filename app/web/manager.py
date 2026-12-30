@@ -184,7 +184,26 @@ app.config['SESSION_COOKIE_SECURE'] = os.getenv('SESSION_COOKIE_SECURE', '').low
 app.permanent_session_lifetime = timedelta(hours=8)
 
 
+SESSION_RENEWAL = 15 * 60
+
+
 class SessionCookies(SecureCookieSessionInterface):
+    """Write the cookie when the session changes, and otherwise only to keep an active session open.
+
+    The cookie holds the whole session. Written with every answer, a late answer to a status request
+    would bring back the session from before a sign-out, a new password or a company sign-in.
+    """
+    def open_session(self, app, request):
+        opened = super().open_session(app, request)
+        if opened:
+            value = request.cookies.get(self.get_cookie_name(app), '')
+            issued = self.get_signing_serializer(app).loads(value, return_timestamp=True)[1]
+            opened.renew = time.time() - issued.timestamp() >= SESSION_RENEWAL
+        return opened
+
+    def should_set_cookie(self, app, session):
+        return session.modified or (session.permanent and getattr(session, 'renew', False))
+
     def get_cookie_secure(self, app):
         """Also protect the cookie when only the trusted reverse proxy speaks HTTPS."""
         return super().get_cookie_secure(app) or (has_request_context() and request.is_secure)
@@ -1387,7 +1406,9 @@ def start_session(username, account, auth_method):
     session['session_version'] = _get_session_version()
     # Present from the start: a late answer to an earlier page would otherwise replace
     # the cookie of the page that made them, and its first form would have expired.
-    session['settings_csrf'], session['proxy_csrf'] = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    for name in ('settings_csrf', 'proxy_csrf', 'lists_csrf'):
+        session[name] = secrets.token_urlsafe(32)
+    session['secure'] = app.session_interface.get_cookie_secure(app)
     session.permanent = True
     _auth_audit('login_success', username=username, auth_method=auth_method)
 

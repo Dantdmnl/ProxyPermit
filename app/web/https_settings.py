@@ -36,8 +36,8 @@ def register_https_settings(app, requires_auth, paths, audit):
             job = control.result()
             if job and job['phase'] == 'running' and time.time() - job['created'] > 210:
                 job = {**job, 'phase': 'failed', 'error': 'HTTPS maintenance did not finish. Review OS recovery before retrying.'}
-            if request.is_secure:
-                session.modified = True  # Reissue the cookie with Secure after HTTP migration.
+            if request.is_secure and not session.get('secure'):
+                session['secure'] = True  # Reissue the cookie with Secure after HTTP migration.
             return jsonify(**value, job=job)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError):
             return jsonify(error='Cannot read HTTPS maintenance state. Review the node configuration.'), 503
