@@ -104,6 +104,26 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(self.manager.merge_rules([], [pattern]), (None, ['removed']))
         self.assertEqual(self.path.read_text(), KEPT)
 
+    def test_a_change_leaves_no_second_copy_of_the_rule_at_work(self):
+        self.path.write_text('^printer\\.example$ # Old\n' + KEPT + '^printer\\.example(:[0-9]+)?$\n', newline='')
+        pattern = self.manager.rule_pattern('printer.example')[0]
+        self.assertEqual(self.manager.merge_rules([dict(pattern=pattern, enabled=False)], []), (None, ['changed']))
+        self.assertEqual(self.path.read_text(), '#[off] ^printer\\.example$  # Old\n' + KEPT)
+        # Also when only the second copy differs from what was asked for.
+        self.path.write_text('#[off] ^printer\\.example$  # Old\n' + KEPT + '^printer\\.example(:[0-9]+)?$  # Old\n', newline='')
+        self.assertEqual(self.manager.merge_rules([dict(pattern=pattern, enabled=False)], []), (None, ['changed']))
+        self.assertEqual(self.path.read_text(), '#[off] ^printer\\.example$  # Old\n' + KEPT)
+
+    def test_editing_does_not_make_a_second_copy_of_another_rule(self):
+        self.path.write_text('^portal\\.example$\n^printer\\.example$\n^printer\\.example(:[0-9]+)?$\n', newline='')
+        self.assertEqual(self.manager.update_entry(0, 'printer.example'), (False, 'This rule is already in the filter list.'))
+        # A copy that is already there does not stop a change of its description.
+        self.assertEqual(self.manager.update_entry(2, 'printer.example', 'Copy'), (True, None))
+
+    def test_an_invisible_line_break_becomes_a_space(self):
+        self.manager.add_entry('printer.example', description='Office\u2028bank\x85second\u2029floor')
+        self.assertEqual(self.manager.read_whitelist()[-1]['description'], 'Office bank second floor')
+
 
 class ApiTests(unittest.TestCase):
     def setUp(self):

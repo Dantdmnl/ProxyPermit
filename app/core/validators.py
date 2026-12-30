@@ -346,5 +346,7 @@ class WhitelistValidator:
         
         # Normaliseer newlines
         sanitized = sanitized.replace('\r\n', '\n').replace('\r', '\n')
+        # Invisible line breaks, for example from a word processor, are no reason to end a rule.
+        sanitized = re.sub('[\x85\u2028\u2029]', ' ', sanitized)
         
         return sanitized

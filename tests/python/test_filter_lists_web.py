@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.core import filter_lists as lists
+from app.core.files import LockTimeout
 from app.core.filter_sources import FilterSources, ListError
 from app.web import filter_lists as web
 from app.web import manager as main
@@ -107,6 +108,16 @@ class ListsWebTests(unittest.TestCase):
         self.post('/sources', action='remove', id=shown['sources'][0]['id'], revision=shown['revision'])
         self.assertEqual(self.content(), OWN)
         self.assertFalse(list((self.folder / 'filter-lists').glob('*.json')))
+
+    def test_a_change_during_a_refresh_is_saved_and_applied(self):
+        """The timer can be busy with other lists for minutes. The change itself does not depend on that."""
+        shown = self.add()
+        source = dict(next(item for item in shown['sources']), enabled=True, name='Advertising')
+        source = {key: source[key] for key in ('name', 'url', 'kind', 'hours', 'enabled', 'subdomains', 'automatic')}
+        with patch('app.web.filter_lists.REFRESH_WAIT', 0), patch.object(FilterSources, 'refreshing', side_effect=LockTimeout('busy')):
+            shown = self.post('/sources', action='change', id=shown['sources'][0]['id'], source=source, revision=shown['revision'])
+        self.assertEqual(shown['sources'][0]['name'], 'Advertising')
+        self.assertIn('was saved', shown['failed'])
 
     def test_changes_to_own_rules_leave_the_lists_alone(self):
         self.add()

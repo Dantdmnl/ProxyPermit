@@ -2149,6 +2149,31 @@ async function checkRuleHours(page, base, filterPath) {
         await page.locator('#selectionAll').click();
         await page.locator('#selectionOff').click();
         assert.match(await page.locator('#confirmMessage').textContent(), words.question);
+        // Someone else adds a rule while the question is open, so the numbers of the chosen rules now mean other rules.
+        const before = stored(), requests = [];
+        let release;
+        await page.route('**/api/entries', async route => {
+            requests.push(route);
+            const response = await route.fetch();
+            if (requests.length === 1) await new Promise(resolve => { release = resolve; });
+            return route.fulfill({ response });
+        });
+        await page.evaluate(() => { loadEntries(); });
+        while (!release) await wait(20);
+        writeFileSync(filterPath, '^someone\\.example(:[0-9]+)?$\n' + before);
+        // The first answer is older than this change, so the list is read once more.
+        await page.evaluate(() => loadEntries());
+        release();
+        await card('someone.example').waitFor();
+        const refused = page.waitForResponse(response => response.url().includes('/api/entries/switch'));
+        await page.locator('#confirmOk').click();
+        assert.equal((await refused).status(), 409);
+        assert.equal(stored(), '^someone\\.example(:[0-9]+)?$\n' + before);
+        writeFileSync(filterPath, before);
+        await card('someone.example').waitFor({ state: 'detached' });
+        await page.unroute('**/api/entries');
+        await page.locator('#selectionAll').click();
+        await page.locator('#selectionOff').click();
         await changed('/api/entries/switch', () => page.locator('#confirmOk').click());
         await page.waitForFunction(() => document.querySelectorAll('.rule-card .entry-type.idle').length === 3);
         await page.locator('#openSelection').click();

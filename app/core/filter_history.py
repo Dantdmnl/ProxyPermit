@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import rule_state
 from .files import sync_directory
+from .filter_lists import file_lines
 from .tinyproxy import atomic_write
 
 KEEP = 50
@@ -25,7 +26,7 @@ def digest(content):
 
 
 def rule_lines(content):
-    return [line.strip() for line in rule_state.steady(content.lstrip('\ufeff')).splitlines() if line.strip()]
+    return [line.strip() for line in file_lines(rule_state.steady(content.lstrip('\ufeff'))) if line.strip()]
 
 
 def differences(before, after):

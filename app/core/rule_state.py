@@ -117,7 +117,7 @@ def settle(content, now):
     if not HOURS.search(own):
         return content, []
     result, changed = [], []
-    for line in own.splitlines(keepends=True):
+    for line in filter_lists.file_lines(own):
         text = line.rstrip('\r\n')
         new = wanted(text, now)
         if new != text:
@@ -131,7 +131,7 @@ def late(content, now, grace=120):
     own = filter_lists.own_part(content)
     if not HOURS.search(own):
         return 0
-    return sum(wanted(line, now) != line and wanted(line, now - grace) == wanted(line, now) for line in own.splitlines())
+    return sum(wanted(line, now) != line and wanted(line, now - grace) == wanted(line, now) for line in map(str.strip, filter_lists.file_lines(own)))
 
 
 def steady(content):

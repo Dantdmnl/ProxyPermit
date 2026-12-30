@@ -31,8 +31,8 @@ def translate(line, allowlist=False):
         return ['# ' + line[1:].strip()] if line[1:].strip() else []
     if re.fullmatch(r'\[Adblock[^\]]*\]', line, re.IGNORECASE):
         return []
-    text, mark, description = line.partition(' #')
-    description = mark + description
+    mark = re.search(r'\s#', line)  # A hosts file often has a tab before the comment.
+    text, description = (line[:mark.start()], ' #' + line[mark.end():]) if mark else (line, '')
     match = ADBLOCK.fullmatch(text.strip())
     if match:
         if not match[1]:
@@ -72,7 +72,7 @@ def read(manager, content, mode, allowlist=False):
     current = [entry['original'].strip() for entry in manager.read_whitelist()]
     known = {key(manager, split(line)[1]) for line in current if not rule_state.split(line)[1].startswith('#')}
     entries, seen, errors, total, expressions = [], set(), [], 0, {}
-    for number, raw in enumerate(content.lstrip('\ufeff').splitlines(), 1):
+    for number, raw in enumerate(re.split(r'\r\n|\r|\n', content.lstrip('\ufeff')), 1):
         if not raw.strip():
             continue
         total += 1

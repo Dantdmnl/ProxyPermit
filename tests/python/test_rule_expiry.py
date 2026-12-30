@@ -42,6 +42,13 @@ class NotationTests(unittest.TestCase):
             self.assertEqual(rule_expiry.without_ended(content, NOON), (content, []))
         self.assertEqual(rule_expiry.without_ended(OVER.strip(), NOON), ('', [OVER.strip()]))
 
+    def test_a_description_with_an_invisible_line_break_leaves_nothing_behind(self):
+        """Tinyproxy would use what stays behind as a rule, and an allowlist would then permit more."""
+        for mark in ('\u2028', '\u2029', '\x85', '\x0b', '\x0c', '\x1c', '\r'):
+            with self.subTest(mark=mark):
+                line = OVER.replace('Printer', f'Office{mark}bank')
+                self.assertEqual(rule_expiry.without_ended(KEPT + line, NOON), (KEPT, [line.strip()]))
+
     def test_a_period_and_a_moment_have_limits(self):
         ask = lambda **data: rule_expiry.requested(data, NOON)
         self.assertEqual([ask(expires_in=3600), ask(expires_at=NOON + 60), ask(), ask(expires_in=None)], [NOON + 3600, NOON + 60, None, None])
