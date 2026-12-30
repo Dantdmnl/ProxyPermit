@@ -54,7 +54,7 @@ Het staat nog niet vast of en hoe deze er komen.
 ### Veel grotere filterlijsten
 
 Lijsten mogen samen hoogstens 150.000 domeinen hebben, en hebben dan [enkele honderden MB geheugen](filterlijsten.md#hoe-groot-mag-een-lijst-zijn) nodig.
-Een tweede engine op basis van [Squid](filterlijsten.md#squid-als-optionele-engine) zou er meer aankunnen met minder geheugen.
+Een tweede engine op basis van [Squid](architecture.md#waarom-tinyproxy) zou er meer aankunnen met minder geheugen.
 
 ### Bescherming tegen quantumcomputers
 

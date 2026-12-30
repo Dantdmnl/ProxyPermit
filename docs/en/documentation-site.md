@@ -102,14 +102,11 @@ appears as a short footer after the page content.
 This follows [Zensical's image guidance](https://zensical.org/docs/authoring/images/)
 and [Google's screenshot guidance](https://developers.google.com/style/images).
 
-To regenerate the example screenshots, run `tests/browser/settings.cjs` with
-`PP_DOC_SCREENSHOTS=1`, Playwright on `NODE_PATH`, and the development virtual
-environment ready. The test creates isolated accounts and synthetic log data.
-Review the images before committing them; never publish credentials or a 2FA QR code.
+[Make the screenshots again](maintenance.md#make-the-screenshots-again) with one command. It creates isolated accounts and example log
+data. Review the images before you commit them; never publish credentials or a 2FA QR code.
 
-With the built site served locally, run `tests/browser/docs.cjs` to check the
-image viewer in both languages, themes and screen sizes. Set `PP_DOCS_URL` to
-the preview address and `PLAYWRIGHT_CHANNEL` if needed.
+Keep the [preview](#preview-locally) running and use a second terminal to check the image viewer in both languages, themes and
+screen sizes: `python scripts/dev/browser.py website`.
 
 The privacy build copies the viewer's runtime assets into the generated site.
 A first build needs network access; subsequent builds can reuse the download

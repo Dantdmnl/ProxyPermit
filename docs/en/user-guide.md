@@ -29,7 +29,7 @@ something else than the proxy that devices use, usually on port 3128. If your br
 the certificate, do not continue, but ask your administrator.
 
 Your account has a [role](roles.md): monitor, proxy manager or system administrator. The role
-decides which actions you can use. With two servers, each node has its own accounts and passwords.
+decides which actions you can use. With two servers, your account can be different on each node; ask your administrator.
 
 ## Sign in and find your way
 
@@ -73,7 +73,7 @@ do, what you can use now and where it stands on the [roadmap](planned-work.md).
 | Edit, delete or reorder shared rules | Yes | Read only |
 | Publish shared Tinyproxy settings | Yes | Applied automatically from A |
 | Serve clients through the VIP | When it owns the VIP | After failover, when it owns the VIP |
-| Manage accounts and 2FA | Local accounts | Separate local accounts |
+| Manage accounts and 2FA | Local accounts | Its own accounts, and [those of A if that is on](high-availability.md#use-the-same-accounts-on-both-nodes) |
 
 The shared address (VIP) can move to B when A fails. B then handles the traffic with the rules it
 last received, but you still change rules on A. The notice on B reminds you of this.
@@ -165,7 +165,7 @@ window: `LogLevel Notice` is then ready in your draft under **Proxy configuratio
 3. Add a description if you like, so that others understand the reason.
    Use **Comment** for a heading in the list. Use regex only if you know how it works.
 4. Wait for the validation result next to the input. Correct errors before saving.
-5. Leave **Restart Tinyproxy after saving** selected to apply the change. Choose
+5. Leave **Apply changes after saving** selected to apply the change. Choose
    **Save rule** and wait for the save and service result.
 6. On HA, check **Settings → High availability → Policy synchronization** on
    both nodes. After a moment, both show the same revision. A rule list that is open
@@ -176,7 +176,7 @@ window: `LogLevel Notice` is then ready in your draft under **Proxy configuratio
 <figcaption>Add a domain, a description if you like, and how long the rule stays.</figcaption>
 </figure>
 
-If you turn off the restart, the rule is saved but not yet active, and B does not receive it.
+If you clear this option, the rule is saved but not yet active, and B does not receive it.
 Restart Tinyproxy in the console when you are ready.
 
 ### Let a rule end by itself

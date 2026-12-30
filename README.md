@@ -88,8 +88,7 @@ The [release notes](CHANGELOG.md) list every change and the earlier versions.
 You need a **Debian or Ubuntu** server with systemd, Python 3.10 or later, and root or
 sudo access.
 
-1. Download and extract an archive from
-   [Releases](https://github.com/Dantdmnl/ProxyPermit/releases).
+1. [Download, check and extract a release](docs/en/installation.md#download-and-check-a-release).
 2. Run the installer in the extracted folder. It asks a few questions and shows the plan
    before it changes anything.
 
@@ -111,6 +110,9 @@ To see the plan without installing, run `sudo bash install.sh --plan`. The
 [installation guide](docs/en/installation.md) covers HTTPS, two servers, unattended
 installation, upgrades and removal.
 
+**Do you want to look around first?** The [demo](docs/en/layout.md#try-the-console-without-a-server) runs the
+console on your own computer, without a proxy or a server. It also works on Windows.
+
 ## Documentation
 
 | Topic | English | Nederlands |
@@ -128,6 +130,7 @@ installation, upgrades and removal.
 | Logs and privacy | [Logging](docs/en/logging.md) | [Logging](docs/nl/logging.md) |
 | Two servers | [High availability](docs/en/high-availability.md) | [Hoge beschikbaarheid](docs/nl/hoge-beschikbaarheid.md) |
 | Solve a problem | [Troubleshooting](docs/en/troubleshooting.md) | [Problemen oplossen](docs/nl/problemen-oplossen.md) |
+| Maintain the project | [Maintenance](docs/en/maintenance.md) | [Onderhoud](docs/nl/onderhoud.md) |
 | What is coming | [Roadmap](docs/en/planned-work.md) | [Roadmap](docs/nl/vervolgwerk.md) |
 
 The website follows the `main` branch and can describe work that is not released yet.
@@ -142,8 +145,9 @@ python -m pip install -r requirements/dev.txt
 python scripts/check.py
 ```
 
-This runs the same checks as CI. On Windows, tests that need Linux are skipped; use WSL for
-those. [AGENTS.md](AGENTS.md) describes the browser tests and working agreements, and the
+On Windows, tests that need Linux are skipped; use WSL for those.
+[Maintain the project](docs/en/maintenance.md) explains the browser tests, dependencies and releases,
+[AGENTS.md](AGENTS.md) lists the working agreements, and the
 [test lab](docs/en/vm-lab.md) helps you try installations on disposable servers. The
 [verification report](docs/en/verification.md) shows what has been tested and what has not.
 

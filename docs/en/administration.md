@@ -573,7 +573,7 @@ A system administrator can install a release that the maintainer has signed:
 
 The console runs the regular installer, with the same tests, backup and
 automatic restore when the installation fails. The backup name is in the system
-log, for a later [rollback](recovery.md). The audit log records who
+log, for a later [rollback](installation.md#restore-from-a-backup). The audit log records who
 verified and installed which version, and how it ended.
 
 This does not work when:

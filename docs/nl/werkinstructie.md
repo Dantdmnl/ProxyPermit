@@ -30,7 +30,7 @@ proxy die apparaten gebruiken, meestal op poort 3128. Waarschuwt je browser voor
 niet verder maar vraag het je beheerder.
 
 Je account heeft een [rol](rollen.md): monitor, proxybeheerder of systeembeheerder. De rol bepaalt welke
-acties je kunt gebruiken. Bij twee servers heeft elke node eigen accounts en wachtwoorden.
+acties je kunt gebruiken. Bij twee servers kan je account per node verschillen; vraag het je beheerder.
 
 ## Inloggen en de weg vinden
 
@@ -76,7 +76,7 @@ de functie gaat doen, wat je nu kunt gebruiken en wat de status is op de
 | Gedeelde regels wijzigen, verwijderen of verplaatsen | Ja | Alleen lezen |
 | Gedeelde Tinyproxy-instellingen publiceren | Ja | Worden automatisch van A overgenomen |
 | Clients via het VIP bedienen | Wanneer deze node het VIP heeft | Na overname, wanneer deze node het VIP heeft |
-| Accounts en 2FA beheren | Lokale accounts | Afzonderlijke lokale accounts |
+| Accounts en 2FA beheren | Lokale accounts | Eigen accounts, en [die van A als dat aanstaat](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken) |
 
 Het gedeelde adres (VIP) kan naar B verhuizen als A uitvalt. B handelt het verkeer dan af met de laatst
 ontvangen regels, maar regels wijzigen doe je nog steeds op A. De melding op B herinnert je daaraan.
@@ -168,7 +168,7 @@ toestaat: `LogLevel Notice` staat dan klaar in je concept onder **Proxyconfigura
 3. Voeg eventueel een omschrijving toe, zodat anderen de reden begrijpen. Gebruik
    **Opmerking** voor een tussenkop in de lijst. Gebruik regex alleen als je weet hoe dat werkt.
 4. Wacht op de controle naast de invoer en los fouten op voordat je opslaat.
-5. Laat **Tinyproxy herstarten na opslaan** aangevinkt om de wijziging toe te
+5. Laat **Wijzigingen na het opslaan toepassen** aangevinkt om de wijziging toe te
    passen. Kies **Regel opslaan** en wacht op het resultaat van opslaan en herstarten.
 6. Controleer bij HA op beide nodes **Instellingen → Hoge beschikbaarheid →
    Beleid synchroniseren**. Na een moment tonen beide dezelfde revisie. Een regellijst
@@ -179,7 +179,7 @@ toestaat: `LogLevel Notice` staat dan klaar in je concept onder **Proxyconfigura
 <figcaption>Voeg een domein toe, eventueel een omschrijving, en hoelang de regel blijft.</figcaption>
 </figure>
 
-Zet je de herstart uit, dan is de regel wel opgeslagen maar nog niet actief, en ontvangt B hem niet.
+Zet je deze keuze uit, dan is de regel wel opgeslagen maar nog niet actief, en ontvangt B hem niet.
 Herstart Tinyproxy in de console als je klaar bent.
 
 ### Een regel vanzelf laten aflopen

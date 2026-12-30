@@ -67,6 +67,27 @@ See [High availability](high-availability.md) and [Protected HA](protected-ha.md
 the proxy works. A load balancer such as HAProxy is useful only if one server cannot handle the traffic. Older installations
 can still use the earlier synchronization, in which both nodes could change rules; new ones do not.
 
+## Why Tinyproxy
+
+Tinyproxy is small and does one thing. Its limit is large lists: it compares every request with every rule, and each rule uses memory.
+Squid stores a list of domains as a search tree. We measured Squid 7.7 on the computer that also gave the
+[numbers for Tinyproxy](filter-lists.md#how-large-can-a-list-be):
+
+| Domains | Extra time per request | Memory | Start time | Time to load a new list |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | not measurable | 27 MB | 0.1 s | 0.2 s |
+| 100,000 | not measurable | 35 MB | 0.9 s | 1.6 s |
+| 300,000 | not measurable | 54 MB | 2.9 s | 5.5 s |
+
+Squid can also make an exception inside a list. Against that, it is much larger: a
+[study from 2023](https://joshua.hu/squid-security-audit-35-0days-45-exploits) found 55 vulnerabilities, and
+[new ones followed in 2026](https://ml-archives.squid-cache.org/squid-announce/2026-March/000179.html), mostly in functions that a
+filtering proxy does not need.
+
+**Not decided:** Squid as an optional second engine for very large lists. Tinyproxy then stays the default. Such an engine would have to
+switch off caching, ICP, HTCP and cache digests. It affects the configuration, regular expressions, logs, installation, rollback and the
+synchronization between two nodes, so all of those need tests.
+
 ## Web server
 
 The console runs on Gunicorn. Granian, written in Rust, is an optional alternative for the same application. Both support
@@ -92,4 +113,4 @@ on a Unix socket, give the reverse proxy access through its group, with mode `06
 | `scripts/deploy` | Installation, upgrades and the helpers with root rights |
 | `tests` | Tests for Python, JavaScript and the browser |
 
-The [verification report](verification.md#reproduce-the-checks) shows how to run the tests.
+[Project layout](layout.md) has the complete list, and [Maintain the project](maintenance.md) shows how to run the tests.

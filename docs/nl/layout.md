@@ -2,75 +2,63 @@
 
 [English](../en/layout.md) · [Documentatie](README.md)
 
-```text
-app/
-  core/              Bestandsvergrendeling, validatie, filter- en configuratielogica
-  web/               Flask-manager, API-routes en webintegratie
-  runtime/           Gunicorn/Granian-entrypoint
-  i18n/catalogs/     Nederlandse en Engelse teksten
-  templates/         Pagina's en gedeelde navigatie
-  static/css/        Vormgeving
-  static/js/         Browsercode; rules.js rendert regelkaarten
-deploy/
-  systemd/           Service- en timerbestanden
-  nginx/             Reverse-proxyvoorbeelden
-  logrotate/         Logrotatie
-  gunicorn.conf.py   Gunicorn-configuratie
-scripts/
-  deploy/            Installer en infrastructuurhulpmiddelen
-  dev/               Geïsoleerde tests, echte HTTP-checks en Windows-demo
-  tools/             Kleine beheerhulpmiddelen
-  check.py           Gedeelde lokale/CI-checks
-  release.py         Versiebeheer en lokale releasevoorbereiding
-requirements/        Productie-, Granian- en ontwikkeldependencies
-tests/
-  python/            Backend-, installer-, locale- en releasetests
-  js/                Browseronafhankelijke locale- en rendercontracten
-  browser/           Playwright-tests voor de webinterface
-  fixtures/          Testgegevens
-legacy/              Synchronisatie en herstelhulpmiddelen voor bestaande HA-clusters
-docs/                Ingang voor beide talen
-  nl/                Nederlandse documentatie
-  en/                Engelse documentatie
-```
+| Pad | Inhoud |
+| --- | --- |
+| `app/core/` | Bestandsvergrendeling, validatie, accounts, filters en configuratie |
+| `app/web/` | Flask-pagina's en API-routes |
+| `app/runtime/` | Start Gunicorn of Granian |
+| `app/i18n/catalogs/` | Nederlandse en Engelse teksten voor pagina's, API-meldingen en browsercode |
+| `app/templates/`, `app/static/` | Pagina's, CSS, JavaScript en afbeeldingen |
+| `deploy/` | systemd-units, Nginx-voorbeelden, logrotatie en Gunicorn-configuratie |
+| `scripts/deploy/`, `scripts/tools/` | Installer en beheerhulpmiddelen |
+| `scripts/dev/` | Demo, testprogramma's en het testlab |
+| `scripts/docs/` | Bouwt de documentatiewebsite |
+| `scripts/check.py`, `scripts/release.py` | Controles voor lokaal en CI, versiebeheer en releasevoorbereiding |
+| `requirements/` | Pakketten voor gebruik, Granian, ontwikkeling en documentatie |
+| `tests/` | Python, JavaScript, Playwright en testgegevens |
+| `docs/nl/`, `docs/en/` | Nederlandse en Engelse documentatie |
+| `legacy/` | Synchronisatie en herstelhulpmiddelen voor bestaande HA-installaties |
 
-De root bevat alleen documentatie/metadata, versie/changelog, de Makefile en de
-twee startpunten `install.sh` en `wsgi.py`. Voer commando's uit vanuit deze root.
-`bash install.sh` opent de interactieve installer. Gebruik `--plan` voor JSON.
-Gebruik `sudo bash install.sh --plan` voor een plan van een bestaande installatie als
-de configuratiemap alleen voor het serviceaccount/root toegankelijk is.
+Voer opdrachten uit vanuit de hoofdmap van de repository. In [Het project onderhouden](onderhoud.md) staat hoe je je computer inricht en welke
+tests je uitvoert.
 
-Gebruik [het huidige installatieprogramma](installatie.md) voor nieuwe
-installaties, upgrades en herstel. Voor bestaande HA-clusters met
-filtersynchronisatie bevat `legacy/` de synchronisatiecode en de
-hulpmiddelen voor herstel. De bijbehorende units staan in `deploy/systemd/`.
+## De console proberen zonder server
 
-## Ontwikkelen
-
-Maak een virtuele omgeving met Python 3.11 of hoger en activeer die voordat
-je de ontwikkelafhankelijkheden installeert.
+De demo draait de console op Windows, Linux of macOS. Je hebt Python 3.10 of hoger nodig, maar geen Tinyproxy, systemd of rootrechten:
 
 ```bash
 python -m venv .venv
-python -m pip install -r requirements/dev.txt
-python scripts/check.py
+.venv/bin/python -m pip install -r requirements/base.txt
+.venv/bin/python scripts/dev/demo.py
 ```
 
-Voor een rechtstreekse import van de webapp zijn `FLASK_SECRET_KEY`,
-`WHITELIST_PATH`, `AUDIT_LOG_PATH` en `SESSION_STATE_FILE` nodig.
-`TINYPROXY_CONFIG_PATH` kiest het configuratiebestand. Met
-`DEPLOYMENT_MODE=standalone` staan peerstatus en synchronisatie-API's uit.
-Zonder die instelling blijven bestaande installaties met twee node-adressen
-in HA-modus werken.
-
-Start de Windows-demo vanuit PowerShell. De demo gebruikt lokale bestanden en
-start geen Tinyproxy-service.
+Op Windows, in PowerShell:
 
 ```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements\base.txt
 powershell -ExecutionPolicy Bypass -File .\scripts\dev\run-demo-windows.ps1
 ```
 
-ProxyPermit gebruikt bij het eerste bezoek de browsertaal, met Nederlands
-als standaard. De keuze via **NL / EN** wordt één jaar in een cookie
-onthouden. Ingevoerde beschrijvingen, configuratiebestanden en originele
-logberichten behouden hun oorspronkelijke taal.
+Open het adres dat verschijnt en log in met de gebruikersnaam en het wachtwoord die erbij staan. Je bent dan systeembeheerder, met een paar
+voorbeeldregels. Stop de demo met Ctrl+C.
+
+| Goed om te weten | |
+| --- | --- |
+| Je wijzigingen | Ze blijven bewaard in `.demo/console`. Met `--reset`, of `-Reset` in PowerShell, begin je opnieuw met het voorbeeld. |
+| Het wachtwoord | Na elke start een nieuw wachtwoord. |
+| Een andere poort | `--port 8090`, of `-Port 8090`. |
+| Op een telefoon in hetzelfde netwerk | `--host 0.0.0.0`, of `-HostAddress 0.0.0.0`. Open op de telefoon het IP-adres van je computer en sta Python toe in de firewall van je computer. Doe dit alleen op een netwerk dat je vertrouwt: de demo heeft geen HTTPS. |
+| Wat niet werkt | Alles waar een server voor nodig is: publiceren naar Tinyproxy, systeemlogs, HTTPS, updates en twee servers. Meldingen, automatische back-ups en filterlijsten worden bewaard, maar er draait geen timer die ze uitvoert. |
+
+De demo weigert te starten op een computer waarop ProxyPermit is geïnstalleerd.
+
+## De webapplicatie zelf starten
+
+Voor een rechtstreekse import van de webapplicatie stel je `FLASK_SECRET_KEY`, `WHITELIST_PATH`, `AUDIT_LOG_PATH` en `SESSION_STATE_FILE` in.
+`TINYPROXY_CONFIG_PATH` kiest het configuratiebestand. Met `DEPLOYMENT_MODE=standalone` staan de status van de andere node en de
+synchronisatie-API's uit. Zonder die instelling blijven bestaande installaties met twee node-adressen in HA-modus werken. In
+`scripts/dev/demo.py` staat een volledig voorbeeld.
+
+De console gebruikt eerst de taal van de browser, met Nederlands als standaard. De keuze via **NL / EN** staat één jaar in een cookie.
+Beschrijvingen die mensen invoeren, de configuratie en originele logberichten houden hun eigen taal.

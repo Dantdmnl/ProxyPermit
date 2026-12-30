@@ -844,8 +844,8 @@ Eén VIP-fout sluit die node uit van het VIP (`migration-threshold=1`). Die fout
 verloopt na 1 minuut (`failure-timeout=1min`). Staat de andere node uit, dan bepaalt dit
 hoelang apparaten geen proxy hebben na een fout op de node die overblijft.
 
-**Clusters die vóór 1.5.0-dev.5 zijn ingericht** gebruiken 10 minuten, of helemaal geen
-grens. Verkort dit eenmalig. Werk eerst beide nodes bij naar 1.5.0-dev.5 of nieuwer en voer
+**Clusters die vóór 1.5.0 zijn ingericht** gebruiken 10 minuten, of helemaal geen
+grens. Verkort dit eenmalig. Werk eerst beide nodes bij naar 1.5.0 of nieuwer en voer
 dit dan op één ervan uit. Gebruik de namen precies zoals hier, zodat ProxyPermit zijn eigen
 configuratie blijft herkennen:
 

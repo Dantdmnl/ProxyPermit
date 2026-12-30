@@ -18,7 +18,7 @@
 | VIP | Virtueel IP: het gedeelde proxyadres dat op één HA-node tegelijk actief is. Apparaten blijven dat adres gebruiken bij overname. |
 | Keepalived / VRRP | De dienst en het netwerkprotocol waarmee het VIP tussen de nodes verplaatst. |
 | Beleid / revisie | De gedeelde regels en ondersteunde Tinyproxy-instellingen / een kenmerk waarmee je versies van dat beleid vergelijkt. |
-| Synchronisatie | B haalt gepubliceerd beleid van A op en past het automatisch toe. Dit kopieert geen lokale accounts. |
+| Synchronisatie | B haalt gepubliceerd beleid van A op en past het automatisch toe. Accounts worden alleen gekopieerd als je [dat aanzet](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken). |
 | CIDR / prefix | Een netwerkadres met de grootte erbij, zoals `192.0.2.0/24`. Eén IPv4-host gebruikt `/32`. Vul je echte vertrouwde netwerk in, niet een voorbeeld. |
 | UFW | De firewall op de host, gebruikt voor beheerde netwerkregels. |
 | Anti-lockout | Een profiel dat de OS-beheerder vastzet om ingestelde beheer- en proxynetwerktoegang te behouden. Bestemmingsfilters blijven gelden. |

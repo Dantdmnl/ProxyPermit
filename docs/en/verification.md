@@ -1013,23 +1013,5 @@ configuration, 3 votes and the VIP on A.
 
 ## Reproduce the checks
 
-```bash
-python scripts/dev/test.py
-python scripts/dev/check_server.py --backend gunicorn
-python scripts/dev/check_server.py --backend granian
-```
-
-The HA lab requires a Linux test host with Tinyproxy, Keepalived, iproute2, and
-the dependencies in `requirements/granian.txt`. Start it from the repository
-root with the virtual environment in `.venv`.
-
-```bash
-sudo unshare --mount --propagation private .venv/bin/python scripts/dev/ha_lab.py --hold
-```
-
-Two isolated network namespaces use a dedicated bridge. The consoles listen on
-loopback ports 8101 and 8102 and the proxy on port 8130. The startup test covers
-2FA sign-in, replay rejection, and new HTTP traffic after failover. The lab
-prints paths to root-only credential files. The management consoles use demo
-mode to avoid restarting host services. Tinyproxy and Keepalived run as real
-processes. The lab does not exercise automatic policy synchronization.
+[Maintain the project](maintenance.md#which-tests-do-i-run) shows which tests exist and how to run them. The [test lab](vm-lab.md) describes the
+tests with servers.

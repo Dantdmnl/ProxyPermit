@@ -125,7 +125,7 @@ def archive(root=ROOT, output=None):
             relative = path.relative_to(root)
             if not path.is_file() or path.is_symlink() or '__pycache__' in relative.parts or path.suffix in ('.pyc', '.log', '.key', '.pem', '.crt', '.p12', '.pfx'):
                 continue
-            if any(part in ('.test-data', '.demo', '.venv', '.cache', 'node_modules', 'backups',
+            if any(part in ('.test-data', '.demo', '.venv', '.cache', '.browser', 'node_modules', 'backups',
                             'manual_backups', '.backups', '.proxypermit-config-backups', 'ha-tls', 'nssdb', 'proxypermit-cluster-bootstrap') for part in relative.parts):
                 continue
             if '.log.' in path.name or path.suffix in ('.jsonl', '.journal') or path.name.endswith('.journal~'):

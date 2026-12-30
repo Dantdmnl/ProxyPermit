@@ -4,6 +4,10 @@ Historical deployments are not assigned retrospective release tags.
 
 ## [Unreleased]
 
+- Try the console on your own computer with the new demo, `scripts/dev/demo.py`. The Windows demo now shows every function: you sign in as a
+  system administrator, and all data stays in the folder of the demo.
+- The guides explain how to check a download with its signature, and how to maintain the project.
+
 ## [1.5.0] - 2026-12-30
 
 This release connects ProxyPermit to the systems your organization already uses, gives you more control over filter rules, and keeps

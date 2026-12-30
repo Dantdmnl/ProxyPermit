@@ -988,7 +988,7 @@ PRIVATE_OR_LOCAL_FILES = shutil.ignore_patterns(
     'cluster-plan-web-request.json', 'qdevice-ready.json', 'fencing-tested.json',
     'fencing-off-observed.json', 'preflight-current.json', 'nssdb', 'proxypermit-cluster-bootstrap',
     '*.log', '*.log.*', '*.jsonl', '*.journal*', 'ha-*.json',
-    'session-state.json', 'nonce-store.json', 'nonces.json', 'whitelist_entry_log.json', 'releases', 'backups', 'current', 'dist', '.cache', '.agents', '.codex')
+    'session-state.json', 'nonce-store.json', 'nonces.json', 'whitelist_entry_log.json', 'releases', 'backups', 'current', 'dist', '.cache', '.browser', '.agents', '.codex')
 
 
 def release_ignore(directory, names):
