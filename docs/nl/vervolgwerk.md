@@ -6,66 +6,28 @@ Wat komt eraan, en wat heb je eraan? In de
 [release notes](https://github.com/Dantdmnl/ProxyPermit/releases) staat wat er al in elke
 versie zit, en in het [verificatierapport](verification.md) wat er is getest.
 
-Bijgewerkt op 29 december 2026, met **v1.4.4** als nieuwste stabiele versie. Er zijn geen toegezegde
+Bijgewerkt op 30 december 2026, met **v1.5.0** als nieuwste stabiele versie. Er zijn geen toegezegde
 datums en de volgorde kan veranderen.
 
 | Onderwerp | Status |
 | --- | --- |
-| [Versie 1.5: aansluiten op je organisatie](#versie-15-aansluiten-op-je-organisatie) | Gebouwd. Je kunt het proberen in een testversie |
+| [Tests met systemen die wij niet hebben](#tests-met-systemen-die-wij-niet-hebben) | Jouw ervaring helpt |
 | [Beveiligde HA](#beveiligde-ha) | Werkt, nog experimenteel |
 | [Veel grotere filterlijsten](#veel-grotere-filterlijsten) | In overweging |
 | [Bescherming tegen quantumcomputers](#bescherming-tegen-quantumcomputers) | Deels aanwezig, wacht op andere software |
 
-## Versie 1.5: aansluiten op je organisatie
+## Tests met systemen die wij niet hebben
 
-**Wat heb je eraan?** ProxyPermit past bij de systemen die je organisatie al gebruikt, en je hoeft minder vaak op de server
-zelf in te loggen. Alles hieronder is gebouwd.
+[Versie 1.5](https://github.com/Dantdmnl/ProxyPermit/releases) sluit ProxyPermit aan op de systemen die je organisatie al gebruikt.
+Wij hebben dat getest met software die we zelf konden installeren. Deze onderdelen zijn niet getest:
 
-**Inloggen en accounts**
-
-- [Bedrijfsaccount](beheer.md#aanmelden-met-een-bedrijfsaccount): log in via OpenID Connect, bijvoorbeeld met Microsoft
-  Entra ID. Groepen bepalen wie welke rol krijgt.
-- [RADIUS](beheer.md#aanmelden-via-radius): log in via je eigen server, met een tweede als reserve.
-- [Dezelfde accounts op twee nodes](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken): node B gebruikt die van node A.
-
-Lokale accounts blijven altijd werken, zodat je ook kunt inloggen als een ander systeem niet bereikbaar is.
-
-**Weten wat er gebeurt**
-
-- [Meldingen](beheer.md#meldingen-ontvangen): een e-mail of chatbericht als iets aandacht vraagt, zoals een certificaat dat
-  verloopt of een proxy die is gestopt. Als je wilt ook een [weekoverzicht](beheer.md#een-weekoverzicht-ontvangen).
-- [Bewaking](beheer.md#bewaken-met-prometheus): laat Prometheus de status van de proxy, certificaten en HA uitlezen.
-- [Auditlog elders](logging.md#het-auditlog-naar-een-logserver-sturen): stuur het naar een centrale logserver of SIEM.
-
-**Dagelijks beheer**
-
-- [Tijdelijke regels](werkinstructie.md#een-regel-vanzelf-laten-aflopen): sta een website toe voor een uur, een week of tot een datum.
-- [Regels met tijden](werkinstructie.md#een-regel-alleen-op-bepaalde-tijden-laten-werken): sta een website alleen op bepaalde dagen en tijden toe, of blokkeer die dan juist.
-- [Regels uitzetten](werkinstructie.md#een-regel-tijdelijk-uitzetten): gebruik een regel even niet, zonder hem kwijt te raken.
-- [Geblokkeerde bestemmingen](werkinstructie.md#bekijken-wat-is-geblokkeerd): zie wat het filter weigerde, en maak van daaruit een regel.
-- [Ongebruikte regels](werkinstructie.md#regels-vinden-die-niemand-gebruikt): vind en verwijder regels die niemand meer nodig heeft.
-- [Importeren uit andere programma's](werkinstructie.md#regels-importeren-of-exporteren): zet regels van Squid, een hosts-bestand of een adblocker om.
-- [Filterlijsten](filterlijsten.md): abonneer je op domeinlijsten die anderen bijhouden, ook tegen malware en phishing.
-- [Proxyinstellingen in gewone taal](beheer.md#de-proxyconfiguratie-wijzigen): bekijken, wijzigen en verwijderen zonder het configuratiebestand.
-- [Apparaten automatisch instellen](apparaten-instellen.md): browsers en apparaten halen het adres van de proxy zelf op.
-- [Toegang voor scripts](scripts.md): Ansible, een ticketsysteem of je eigen script leest en wijzigt regels.
-- [Automatische back-ups](beheer.md#automatisch-back-ups-maken): versleuteld, en als je wilt op een ander systeem bewaard.
-- [Bewaartermijnen](beheer.md#inlogbeveiliging-logs-en-privacy): kies in de console hoelang logs blijven staan.
-- [Duidelijkere instellingen](beheer.md#de-weg-vinden-in-instellingen): aanbevolen stappen laten zien wat je eerst doet.
-- [Van http:// naar https://](beheer-https.md#van-http-naar-https): stuur bezoekers door naar het beveiligde adres.
-
-### Voordat 1.5 stabiel wordt
-
-Je kunt dit allemaal proberen in de [testversies](https://github.com/Dantdmnl/ProxyPermit/releases). Voor sommige onderdelen
-is een systeem nodig dat wij niet hebben. Heb jij dat wel, dan helpt jouw ervaring:
-
-- [ ] inloggen met een bedrijfsaccount van Microsoft Entra ID, en RADIUS met Microsoft NPS;
-- [ ] meldingen in Microsoft Teams, Slack of Discord;
-- [ ] het auditlog in Splunk of Microsoft Sentinel. [Graylog is getest](verification.md#25-december-2026-het-auditlog-op-een-centrale-logserver);
+- [ ] [inloggen met een bedrijfsaccount](beheer.md#aanmelden-met-een-bedrijfsaccount) van Microsoft Entra ID, en [RADIUS](beheer.md#aanmelden-via-radius) met Microsoft NPS. Keycloak en FreeRADIUS zijn wel getest;
+- [ ] [meldingen](beheer.md#meldingen-ontvangen) in Microsoft Teams, Slack of Discord. E-mail is wel getest;
+- [ ] het [auditlog](logging.md#het-auditlog-naar-een-logserver-sturen) in Splunk of Microsoft Sentinel. [Graylog is getest](verification.md#25-december-2026-het-auditlog-op-een-centrale-logserver);
 - [ ] de console op een echte telefoon of tablet;
 - [ ] de console door iemand die elke dag een schermlezer gebruikt, zoals NVDA of VoiceOver. [Een proef met NVDA is geslaagd na verbeteringen](verification.md#29-december-2026-de-console-met-een-schermlezer).
 
-Lukt zo'n test niet op tijd, dan staat dat bij dat onderdeel in de release notes.
+Gebruik je een van deze systemen? [Laat ons weten](https://github.com/Dantdmnl/ProxyPermit/issues) wat werkt en wat niet.
 
 ## Beveiligde HA
 

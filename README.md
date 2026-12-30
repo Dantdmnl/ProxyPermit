@@ -72,14 +72,14 @@ Each node has its own accounts, unless you let node B
 > the shared address at the same time. [Protected HA](docs/en/protected-ha.md) prevents
 > this with quorum and fencing, but is still experimental and needs separate preparation.
 
-## New in version 1.4.4
+## New in version 1.5
 
-- Install signed updates from the console.
-- Back up a node to one file and restore the parts you choose.
-- See what changed in the filter rules and undo it.
-- Check whether an address is allowed, and by which rule.
-- Change sign-in protection, privacy and the update server without editing files.
-- See who signed in, and use your own name, logo and colour.
+- Subscribe to filter lists that others keep up to date, also against malware and phishing.
+- Let a rule end by itself, work only at certain hours, or switch it off for a while.
+- See what the filter blocked, and which rules nobody uses.
+- Sign in with a company account or through RADIUS.
+- Receive notifications, make automatic backups, and connect Prometheus and a log server.
+- Let scripts manage rules, and let devices fetch the proxy settings themselves.
 
 The [release notes](CHANGELOG.md) list every change and the earlier versions.
 

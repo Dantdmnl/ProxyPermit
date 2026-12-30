@@ -35,7 +35,7 @@ automated tests on Linux and Windows. Results up to version 1.4.3 are in [Earlie
 
 ## 30 December 2026: rehearsal of the upgrade from 1.4.4
 
-Version 1.5.0 has not been published yet. For this rehearsal, the current code got that number, a signature with a temporary key and a release server of our own.
+Before 1.5.0 was published, its code was signed with a temporary key and offered by a release server of our own.
 The published 1.4.4 was installed first, in containers.
 
 **From the console of 1.4.4**, with UFW closed in both directions:
@@ -67,7 +67,7 @@ When B then lost its network, A did so after 13 to 15 seconds. Both times, the c
 ## 30 December 2026: a day with stalls on protected HA
 
 The machine underneath Proxmox stalled at least eight times, sometimes for minutes. Nobody touched the cluster, which ran a build of 1.5.0-dev.5.
-The log of node A shows what it did:
+The logs show what it did:
 
 | Time (UTC) | What happened |
 | --- | --- |
@@ -79,8 +79,8 @@ The log of node A shows what it did:
 | 12:36 | From B to A, after B failed its checks |
 | 14:57 | B stopped answering. A switched it off, and had the virtual IP again after 21 seconds |
 
-In this log, never more than one node had the virtual IP. After the last failure, A ran alone with the witness and was still protected. B stays off until
-someone starts it. Its own log has therefore not been checked, and nobody measured how long clients had no proxy.
+The logs of both nodes show that one node always stopped before the other started, 1 or 2 seconds later. After the last failure, A ran alone with the witness and
+was still protected. When B was started again three hours later, the cluster was complete within a minute. Nobody measured how long clients had no proxy.
 
 At 04:41, the console on A warned for 22 seconds that both nodes might have the virtual IP. That was not so: Pacemaker had just restarted and did not know
 yet that A had it. The warning stays, because in that state the console cannot tell the difference. The guide now

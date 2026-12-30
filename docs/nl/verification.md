@@ -35,7 +35,7 @@ automatische tests op Linux en Windows. Resultaten tot en met versie 1.4.3 staan
 
 ## 30 december 2026: oefening van de upgrade vanaf 1.4.4
 
-Versie 1.5.0 is nog niet gepubliceerd. Voor deze oefening kreeg de huidige code dat nummer, een handtekening met een tijdelijke sleutel en een eigen releaseserver.
+Voordat 1.5.0 werd gepubliceerd, is de code ondertekend met een tijdelijke sleutel en aangeboden door een eigen releaseserver.
 Eerst werd de gepubliceerde 1.4.4 geïnstalleerd, in containers.
 
 **Vanuit de console van 1.4.4**, met UFW dicht in beide richtingen:
@@ -67,7 +67,7 @@ Toen B daarna zijn netwerk verloor, deed A dat na 13 tot 15 seconden. Beide kere
 ## 30 december 2026: een dag met haperingen op beveiligde HA
 
 De machine onder Proxmox liep minstens acht keer vast, soms minutenlang. Niemand zat aan het cluster, dat een build van 1.5.0-dev.5 draaide.
-Het log van node A laat zien wat het deed:
+De logs laten zien wat het deed:
 
 | Tijd (UTC) | Wat er gebeurde |
 | --- | --- |
@@ -79,8 +79,8 @@ Het log van node A laat zien wat het deed:
 | 12:36 | Van B naar A, nadat de controles op B mislukten |
 | 14:57 | B antwoordde niet meer. A zette hem uit en had het virtuele IP na 21 seconden weer |
 
-In dit log had nooit meer dan één node het virtuele IP. Na de laatste storing draaide A alleen met de witness, en was nog steeds beschermd. B blijft uit
-totdat iemand hem start. Het log van B is daarom niet bekeken, en niemand heeft gemeten hoelang clients geen proxy hadden.
+Uit de logs van beide nodes blijkt dat de ene node steeds stopte voordat de andere startte, 1 of 2 seconden later. Na de laatste storing draaide A alleen met de
+witness, en was nog steeds beschermd. Toen B drie uur later weer werd gestart, was het cluster binnen een minuut compleet. Niemand heeft gemeten hoelang clients geen proxy hadden.
 
 Om 04:41 waarschuwde de console op A 22 seconden lang dat beide nodes misschien het virtuele IP hadden. Dat was niet zo: Pacemaker was net opnieuw gestart en
 wist nog niet dat A het had. De waarschuwing blijft, omdat de console het verschil op dat moment niet kan zien. De handleiding
