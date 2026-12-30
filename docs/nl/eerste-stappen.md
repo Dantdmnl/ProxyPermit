@@ -53,8 +53,8 @@ blocklist**:
 1. Kies **Nieuwe regel** op de pagina Overzicht.
 2. Laat **Domeinnaam** staan en vul een website in, bijvoorbeeld `www.example.com`.
 3. Voeg een omschrijving toe, zodat anderen weten waarom de regel er is.
-4. Laat **Tinyproxy na het opslaan herstarten** aangevinkt en kies **Regel opslaan**. Wacht
-   op de melding dat de regel actief is. De herstart kan verbindingen kort onderbreken.
+4. Laat **Wijzigingen na het opslaan toepassen** aangevinkt en kies **Regel opslaan**. Wacht
+   op de melding dat de regel actief is. Tinyproxy herstart hiervoor; dat kan verbindingen kort onderbreken.
 5. Test op een apparaat dat de proxy gebruikt: open een website die moet werken en een die
    niet mag werken.
 
@@ -76,7 +76,7 @@ en [terug te draaien](werkinstructie.md#regelwijzigingen-bekijken-en-terugdraaie
 | Een configuratieconcept opslaan | De server bewaart het, maar Tinyproxy gebruikt nog de actieve versie |
 | Publiceren en activeren | De gecontroleerde configuratie wordt toegepast en Tinyproxy herstart |
 
-Een regel die je zonder herstart opslaat, is bewaard maar nog niet actief.
+Een regel die je zonder **Wijzigingen na het opslaan toepassen** opslaat, is bewaard maar nog niet actief.
 
 Lees daarna de [werkinstructie](werkinstructie.md) voor importeren, filtermodi,
 logs en accountinstellingen. Is het resultaat anders dan verwacht? Begin bij

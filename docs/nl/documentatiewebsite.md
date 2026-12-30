@@ -104,14 +104,11 @@ nodig. De uitnodiging om een GitHub-ster te geven staat kort onder de paginateks
 Deze aanpak volgt de [afbeeldingsrichtlijnen van Zensical](https://zensical.org/docs/authoring/images/)
 en [Googles richtlijnen voor screenshots](https://developers.google.com/style/images).
 
-Maak de voorbeeldafbeeldingen opnieuw met `tests/browser/settings.cjs`, met
-`PP_DOC_SCREENSHOTS=1`, Playwright op `NODE_PATH` en de ontwikkelomgeving gereed.
-De test gebruikt afzonderlijke accounts en verzonnen loggegevens. Controleer de
-afbeeldingen voor je ze commit; publiceer nooit inloggegevens of een 2FA-QR-code.
+[Maak de schermafbeeldingen opnieuw](onderhoud.md#de-schermafbeeldingen-opnieuw-maken) met één opdracht. Die maakt afzonderlijke accounts en
+voorbeeldlogs aan. Controleer de afbeeldingen voordat je ze commit; publiceer nooit inloggegevens of een 2FA-QR-code.
 
-Draait de gebouwde site lokaal? Voer dan `tests/browser/docs.cjs` uit om de
-viewer in beide talen, thema’s en schermformaten te controleren. Stel
-`PP_DOCS_URL` in op het previewadres en zo nodig `PLAYWRIGHT_CHANNEL`.
+Laat de [lokale weergave](#lokaal-bekijken) draaien en controleer in een tweede terminal de viewer in beide talen, thema’s en
+schermformaten: `python scripts/dev/browser.py website`.
 
 De privacyfunctie kopieert de viewerbestanden tijdens de build naar de gegenereerde
 site. Een eerste build heeft netwerktoegang nodig; volgende builds kunnen de

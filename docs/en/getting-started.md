@@ -53,8 +53,8 @@ blocklist**:
 1. Choose **New rule** on the Overview page.
 2. Keep **Domain name** and enter a website, for example `www.example.com`.
 3. Add a description, so that others know why the rule exists.
-4. Leave **Restart Tinyproxy after saving** selected and choose **Save rule**. Wait for the
-   message that the rule is active. The restart can briefly interrupt connections.
+4. Leave **Apply changes after saving** selected and choose **Save rule**. Wait for the
+   message that the rule is active. Tinyproxy restarts for this, which can briefly interrupt connections.
 5. Test it on a device that uses the proxy: open one website that should work and one that
    should not.
 
@@ -75,7 +75,7 @@ Made a mistake? Choose **History** above the rules to see each change and
 | Save a configuration draft | The server stores it, but Tinyproxy keeps using the active version |
 | Publish and activate | The reviewed configuration is applied and Tinyproxy restarts |
 
-A rule that you save without the restart is stored, but not active yet.
+A rule that you save without **Apply changes after saving** is stored, but not active yet.
 
 Does your browser not use the proxy yet? See [Set up devices](device-setup.md).
 

@@ -6,6 +6,15 @@
 of bijwerken staat bij [Installeren](installatie.md). Bestanden voorbereiden,
 code pushen, een release publiceren en een server bijwerken zijn aparte acties.
 
+In het kort, voor een stabiele release:
+
+1. [Controleer de handleidingen en de upgrade](#1-controleer-documentatie-en-upgradegedrag), en maak de
+   [schermafbeeldingen](onderhoud.md#de-schermafbeeldingen-opnieuw-maken) opnieuw.
+2. [Bereid de versie voor](#2-bereid-het-versienummer-voor) en [controleer die](#3-controleer-de-kandidaat).
+3. Voeg hem samen via een pull request, wacht op CI op `main` en [push de tag](#4-push-controleer-ci-en-tag-de-geteste-commit).
+4. [Onderteken de release](#de-release-ondertekenen) nadat GitHub hem heeft gepubliceerd. Eerder kunnen consoles hem niet installeren.
+5. [Controleer de gepubliceerde release en begin aan de volgende versie](#6-na-de-publicatie).
+
 ## 1. Controleer documentatie en upgradegedrag
 
 Voordat je een versienummer kiest:
@@ -13,7 +22,8 @@ Voordat je een versienummer kiest:
 - Werk beide talen bij voor gewijzigde handelingen, rechten en installeropties.
 - Controleer de [rollen](rollen.md): bestaande accounts zonder rol blijven
   systeembeheerder; nieuwe accounts krijgen standaard de monitorrol. Monitors
-  mogen geen filterregels exporteren. Rollen, wachtwoorden en 2FA blijven lokaal.
+  mogen geen filterregels exporteren. Accounts blijven op hun eigen node, tenzij een
+  beheerder [die van A deelt](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken).
 - Controleer [anti-lockout](beheer.md#anti-lockoutprofiel) met de echte beheerbron
   en poorten op de host. Een NAT-bronadres is niet het eigen adres van de node.
 - Controleer de zelfstandige installatie en gekoppelde HA-nodes. Vergelijk de
@@ -21,6 +31,8 @@ Voordat je een versienummer kiest:
 - Lees [Verificatie](verification.md) en [Vervolgwerk](vervolgwerk.md).
   Beschrijf een geplande functie niet als onderdeel van de release.
 - Controleer de back-up- en herstelinstructies voordat beheerders gaan bijwerken.
+- Werk de versie bij onder **New in version …** in `README.md`, in de [roadmap](vervolgwerk.md) en bij
+  [Een release downloaden en controleren](installatie.md#een-release-downloaden-en-controleren).
 
 CI controleert de checksum en het volledige bestandsmanifest. Daarna draait
 CI vanuit het archief de installatieplannen voor standalone HTTP, standalone
@@ -80,15 +92,6 @@ uitdrukkelijk ongewijzigd. Beschrijf de geteste functies, bekende beperkingen en
 het bedoelde testgebruik in de notities. Een prerelease is geen advies om
 productie-installaties bij te werken.
 
-### Begin aan de volgende versie
-
-Zet `VERSION` na een stabiele release op het volgende patchnummer met `-dev.1`
-en voer `python scripts/release.py sync` uit. De console en
-testinstallaties laten dan zien dat ze nog niet uitgebrachte code bevatten; de
-screenshots tonen het nummer zonder `-dev`, omdat de documentatie over de release gaat. Dit
-nummer wordt niet vanzelf gepubliceerd. Maak de screenshots vóór een stabiele
-release opnieuw met `PP_DOC_SCREENSHOTS=1`, zodat ze de uitgebrachte versie tonen.
-
 ## 3. Controleer de kandidaat
 
 Vanuit een virtuele Python-omgeving met `requirements/dev.txt` geïnstalleerd:
@@ -100,9 +103,8 @@ python scripts/release.py verify-archive
 ```
 
 Gebruik Linux/WSL voor shellcontroles en Gunicorn. De Windows-controle gebruikt
-Granian en vermeldt platformgebonden overgeslagen tests. Draai bij gewijzigde browserfuncties
-`tests/browser/settings.cjs`, met Playwright beschikbaar voor Node. Controleer
-NL/EN, beide thema's en kleine schermen.
+Granian en vermeldt platformgebonden overgeslagen tests. Voer ook de [browsertests](onderhoud.md#welke-tests-voer-ik-uit) uit; die omvatten
+beide talen, beide thema's en kleine schermen.
 
 Bouw de documentatie met de vastgelegde tools uit `requirements/docs.txt` en
 `python scripts/docs/site.py build`. De
@@ -178,17 +180,34 @@ ondertekenen. Met `--dry-run` wordt de handtekening niet gepubliceerd. Het
 commando heeft de GitHub CLI en OpenSSH nodig. Laat onveranderlijke releases
 (immutable releases) in GitHub uit: die accepteren achteraf geen handtekening.
 
-De sleutel vervangen? Publiceer één release waar beide publieke sleutels in
+### De sleutel vervangen of intrekken
+
+Wil je de sleutel vervangen, publiceer dan één release waar beide publieke sleutels in
 zitten, ondertekend met de oude. Verwijder de oude sleutel in een latere release.
 Is de privésleutel kwijt of gestolen, verwijder dan de publieke sleutel en laat
 beheerders één keer bijwerken met de installer: tot dan blijven installaties de
-oude sleutel vertrouwen.
+oude sleutel vertrouwen. Ook de vingerafdruk bij
+[Een release downloaden en controleren](installatie.md#een-release-downloaden-en-controleren) verandert dan.
+
+### De website publiceren
 
 Pages staat hier los van. De workflow **Documentation** controleert
 pull requests en kan `main` publiceren zodra Pages op GitHub Actions is ingesteld.
 Zie [GitHub Pages inschakelen](documentatiewebsite.md#github-pages-inschakelen).
 Controleer daarna navigatie, zoeken, afbeeldingen en taalverwijzingen op het
 gepubliceerde projectadres.
+
+## 6. Na de publicatie
+
+1. [Download en controleer de release](installatie.md#een-release-downloaden-en-controleren) zoals een gebruiker dat doet.
+2. Werk een testserver bij [vanuit de console](beheer.md#bijwerken-vanuit-de-console), vanaf de vorige stabiele release. Test een toegestaan en
+   een geblokkeerd adres.
+3. Leg het resultaat vast in het [verificatierapport](verification.md).
+4. Begin aan de volgende versie: zet `VERSION` op het volgende patchnummer met `-dev.1` en voer `python scripts/release.py sync` uit. De console en
+   testinstallaties laten dan zien dat ze nog niet uitgebrachte code bevatten. Dit nummer wordt niet vanzelf gepubliceerd.
+
+**Is er iets mis met een gepubliceerde release?** Laat de tag en de bestanden zoals ze zijn. Los het probleem op en breng een nieuwe patchversie
+uit. Moeten mensen de oude versie niet meer installeren, zet dat dan boven aan de releaseopmerkingen op GitHub.
 
 ## Wat CI controleert
 
@@ -217,18 +236,3 @@ gebaseerd op de eerste bredere meting van ongeveer 49%. Dit is een ondergrens
 tegen terugval, geen bewijs van voldoende testdekking. Het artefact
 `proxypermit-coverage` bevat XML, JSON en ruwe meetgegevens, zodat ontbrekende
 dekking van deploymenthelpers zichtbaar blijft.
-
-## Oude workflowruns en broncodegeschiedenis
-
-De vervallen `.github/workflows/pylint.yml` hoort bij het eerdere project.
-Die historische uitvoeringen staan los van de huidige CI en releasebestanden.
-Een oude run verwijderen haalt de Actions-vermelding en bijbehorende logs en
-artefacten weg. Het herschrijft geen commits en trekt een eerder gedownloade
-kopie niet in.
-
-Ook een force push garandeert niet dat oude commits bij GitHub verdwijnen.
-Directe SHA-links, andere verwijzingen, forks of gecachte weergaven kunnen blijven
-bestaan. Beloof daarom niet dat Actions opruimen historische broncode wist.
-GitHub licht dit toe in de
-[uitleg over repositorygeschiedenis](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
-Houd bewijs voor huidige releases apart van het opruimen van vervallen workflows.

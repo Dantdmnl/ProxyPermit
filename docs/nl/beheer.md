@@ -586,7 +586,7 @@ Een systeembeheerder kan een release installeren die de maker heeft ondertekend:
 
 De console voert de gewone installer uit, met dezelfde tests, back-up en
 automatisch herstel als de installatie mislukt. De naam van de back-up staat in
-het systeemlog, om later te kunnen [terugdraaien](noodprocedures.md). Het
+het systeemlog, om later te kunnen [terugdraaien](installatie.md#terugzetten-vanuit-een-back-up). Het
 auditlogboek legt vast wie welke versie controleerde en installeerde, en hoe dat
 afliep.
 

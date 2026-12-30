@@ -18,10 +18,48 @@ already runs, start with [First steps](getting-started.md).
 - a server with Debian or Ubuntu, systemd and Python 3.10 or later; see
   [requirements and tested platforms](requirements.md);
 - root or sudo access, and a second way into the server, such as the console of the hypervisor;
-- the release you want to install, extracted on the server. See
-  [how to download and check a release](releases.md).
+- the release you want to install; see [Download and check a release](#download-and-check-a-release).
 
 Run the commands in the folder with `install.sh`. Replace the example addresses with your own.
+
+## Download and check a release
+
+Run this on the server, or on another computer and copy the folder. Use the number of the
+[latest release](https://github.com/Dantdmnl/ProxyPermit/releases/latest):
+
+```bash
+version=1.5.0
+base="https://github.com/Dantdmnl/ProxyPermit/releases/download/v$version"
+curl -fLO "$base/proxypermit-$version.tar.gz"
+curl -fLO "$base/proxypermit-$version.tar.gz.sha256"
+curl -fLO "$base/proxypermit-$version.tar.gz.sig"
+sha256sum -c "proxypermit-$version.tar.gz.sha256"
+```
+
+`OK` means that the download is complete. The signature also proves that the maintainer released this file:
+
+```bash
+curl -fLO https://raw.githubusercontent.com/Dantdmnl/ProxyPermit/main/deploy/release-signers
+ssh-keygen -Y verify -f release-signers -I release -n proxypermit-release \
+  -s "proxypermit-$version.tar.gz.sig" < "proxypermit-$version.tar.gz"
+```
+
+The answer must start with `Good "proxypermit-release" signature` and end with this fingerprint:
+
+```text
+SHA256:5BRL0tWGtbHVoXgdl7wUPmDSinj2QWU2DZsS+Nvthi8
+```
+
+Is it different? Then do not install the file, and [report it privately](https://github.com/Dantdmnl/ProxyPermit/security/policy).
+Otherwise, extract it and open the folder:
+
+```bash
+tar -xzf "proxypermit-$version.tar.gz"
+cd "proxypermit-$version"
+```
+
+Has the server no internet access? Download and check the files on another computer, and copy them.
+The console checks the signature by itself when it [installs an update](administration.md#update-from-the-console).
 
 ## Install on Debian or Ubuntu
 
@@ -198,7 +236,8 @@ For a cluster with protected HA, follow
 The installer creates the first account, a system administrator. Add other people under **Settings**,
 with a [role](roles.md) that fits their work. Everyone can turn on 2FA for their own account.
 
-With two servers, create the accounts on both: passwords and 2FA are not copied.
+With two servers, create the accounts on both, or let node B
+[use the accounts of node A](high-availability.md#use-the-same-accounts-on-both-nodes).
 
 You can also manage accounts on the server, for example if nobody can sign in any more:
 
@@ -233,7 +272,7 @@ console.
 You can also [update from the console](administration.md#update-from-the-console). On the server:
 
 1. Publish or discard drafts in the console. The installer does not overwrite them.
-2. Extract the new release and open its folder.
+2. [Download and check the new release](#download-and-check-a-release) and open its folder.
 3. Check the plan and apply it. Add `--install-dir` if you did not use the default folder:
 
     ```bash

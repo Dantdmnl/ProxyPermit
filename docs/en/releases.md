@@ -6,14 +6,23 @@
 is covered by [Installation](installation.md). Preparing files, pushing code,
 publishing a release and deploying a server are separate actions.
 
+In short, for a stable release:
+
+1. [Check the guides and the upgrade](#1-check-the-documentation-and-upgrade-behavior), and make the
+   [screenshots](maintenance.md#make-the-screenshots-again) again.
+2. [Prepare the version](#2-prepare-the-version) and [check it](#3-validate-the-candidate).
+3. Merge it through a pull request, wait for CI on `main`, and [push the tag](#4-push-check-ci-then-tag-the-tested-commit).
+4. [Sign the release](#sign-the-release) after GitHub has published it. Consoles cannot install it before that.
+5. [Check the published release and start the next version](#6-after-the-publication).
+
 ## 1. Check the documentation and upgrade behavior
 
 Before choosing the release version:
 
 - Update both languages for changed user actions, permissions and installer options.
 - Check the [roles](roles.md): existing role-less accounts remain administrators;
-  new accounts default to monitor. Monitors cannot export filter rules. Roles,
-  passwords and 2FA remain local to each node.
+  new accounts default to monitor. Monitors cannot export filter rules. Accounts stay on
+  their own node unless an administrator [shares those of A](high-availability.md#use-the-same-accounts-on-both-nodes).
 - Check [anti-lockout](administration.md#anti-lockout-profile) with the real
   management source and host-side ports. A NAT source is not the node's own address.
 - Verify standalone and paired HA behavior. Compare policy revisions and test
@@ -21,6 +30,8 @@ Before choosing the release version:
 - Review [verification](verification.md) and the [roadmap](planned-work.md).
   Do not describe a planned feature as available in the release.
 - Check backup and recovery instructions before asking operators to upgrade.
+- Update the version in **New in version …** in `README.md`, in the [roadmap](planned-work.md) and in
+  [Download and check a release](installation.md#download-and-check-a-release).
 
 CI verifies the checksum and complete file manifest, then runs the standalone
 HTTP, standalone HTTPS and two-node HA installer plans from the release
@@ -76,15 +87,6 @@ GitHub's **Pre-release** flag and explicitly leaves **Latest** unchanged for
 `-dev.N`. Include tested capabilities, known limitations and test-deployment
 advice in the notes. A prerelease is not a recommendation to upgrade production.
 
-### Start the next version
-
-After a stable release, set `VERSION` to the next patch version with `-dev.1`
-and run `python scripts/release.py sync`. The console and test
-installations then show that they contain unreleased code; the screenshots show the
-number without `-dev`, because the documentation is about the release. This number is not
-published by itself. Before a stable release, regenerate the screenshots with
-`PP_DOC_SCREENSHOTS=1` so they show the released version.
-
 ## 3. Validate the candidate
 
 From a Python virtual environment with `requirements/dev.txt` installed:
@@ -96,8 +98,7 @@ python scripts/release.py verify-archive
 ```
 
 Use Linux/WSL for shell checks and Gunicorn. Windows checks use Granian and
-report platform skips. Run `tests/browser/settings.cjs` with Playwright available
-to Node for changed browser workflows. Cover NL/EN, both themes and small screens.
+report platform skips. Run the [browser tests](maintenance.md#which-tests-do-i-run) as well; they cover both languages, both themes and small screens.
 
 Build the documentation with the pinned tools in `requirements/docs.txt` using
 `python scripts/docs/site.py build`. The
@@ -169,15 +170,32 @@ tag, signs the archive, checks the signature and adds it to the release as
 to leave the signature unpublished. The command needs the GitHub CLI and OpenSSH.
 Leave GitHub's immutable releases off: they do not accept a signature afterwards.
 
+### Replace or revoke the key
+
 To replace the key, publish one release that contains both public keys and is
 signed with the old one. Remove the old key in a later release. If the private
 key is lost or stolen, remove its public key and tell operators to upgrade
-once with the installer: installations keep trusting the old key until then.
+once with the installer: installations keep trusting the old key until then. The fingerprint in
+[Download and check a release](installation.md#download-and-check-a-release) changes too.
+
+### Publish the website
 
 Pages deployment is separate. The **Documentation** workflow validates pull
 requests and can publish `main` after Pages is configured for GitHub Actions.
 See [Enable GitHub Pages](documentation-site.md#enable-github-pages). Verify
 navigation, search, images and language links at the deployed project URL.
+
+## 6. After the publication
+
+1. [Download and check the release](installation.md#download-and-check-a-release) as a user would.
+2. Update a test server [from its console](administration.md#update-from-the-console), starting from the previous stable release. Test an
+   allowed and a blocked address.
+3. Record the result in the [verification report](verification.md).
+4. Start the next version: set `VERSION` to the next patch version with `-dev.1` and run `python scripts/release.py sync`. The console and
+   test installations then show that they contain unreleased code. This number is not published by itself.
+
+**Is something wrong with a published release?** Leave its tag and files as they are. Correct the problem and publish a new patch version. If
+people should not install the old one, say so at the top of its release notes on GitHub.
 
 ## What CI checks
 
@@ -204,16 +222,3 @@ packages. The combined line/branch score must stay at least 48%, based on the
 initial broader measurement of about 49%. This is a regression baseline, not a
 claim of sufficient coverage. The `proxypermit-coverage` artifact contains XML,
 JSON and the raw data so deployment-helper gaps remain visible.
-
-## Old workflow runs and source history
-
-The obsolete `.github/workflows/pylint.yml` belongs to the earlier project.
-Its historical runs are separate from the current CI and release artifacts.
-Deleting an old run removes its Actions entry and associated logs/artifacts;
-it does not rewrite commits or revoke access to a previously downloaded copy.
-
-A force push also does not guarantee that old commits disappear from GitHub:
-direct SHA links, other references, forks or cached views can remain. Do not
-promise that clearing Actions erases historical source. GitHub explains this
-in its [repository-history guidance](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
-Keep current release evidence separate from obsolete workflow cleanup.

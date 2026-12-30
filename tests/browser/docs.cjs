@@ -105,7 +105,7 @@ async function main() {
                     assert.equal(await frame.evaluate(element => getComputedStyle(element).paddingTop), '0px');
                     await page.goto(base + language + '/' + (language === 'nl' ? 'installatie' : 'installation') + '/');
                     await page.evaluate(value => { document.body.dataset.mdColorScheme = value; }, theme);
-                    const command = page.locator('pre.pp-code-shiki').first();
+                    const command = page.locator('pre.pp-code-shiki').filter({ hasText: /^bash install\.sh\n$/ }).first();
                     assert.equal(await command.getAttribute('data-language'), 'Bash');
                     assert.equal(await command.locator('code').textContent(), 'bash install.sh\n');
                     const colors = await command.locator('code span[style]').evaluateAll(elements => [...new Set(elements.map(element => getComputedStyle(element).color))]);

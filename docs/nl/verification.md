@@ -1027,20 +1027,5 @@ stemmen en het VIP op A.
 
 ## De controles herhalen
 
-```bash
-python scripts/dev/test.py
-python scripts/dev/check_server.py --backend gunicorn
-python scripts/dev/check_server.py --backend granian
-```
-
-Voor het HA-lab heb je een Linux-testhost nodig met Tinyproxy, Keepalived, iproute2 en de pakketten uit `requirements/granian.txt`. Start het
-vanuit de hoofdmap van de broncode, met de virtuele omgeving in `.venv`:
-
-```bash
-sudo unshare --mount --propagation private .venv/bin/python scripts/dev/ha_lab.py --hold
-```
-
-Twee gescheiden netwerkomgevingen delen een eigen bridge. De consoles luisteren op de loopbackpoorten 8101 en 8102 en de proxy op poort 8130. De
-starttest controleert inloggen met 2FA, het weigeren van een hergebruikte code en nieuw HTTP-verkeer na een overname. Het lab toont waar de
-inloggegevens staan; alleen root kan ze lezen. Tinyproxy en Keepalived draaien echt. De consoles draaien in demomodus, zodat ze geen diensten op
-de host herstarten. Het lab test de automatische synchronisatie van regels niet.
+In [Het project onderhouden](onderhoud.md#welke-tests-voer-ik-uit) staat welke tests er zijn en hoe je ze uitvoert. Het [testlab](vm-lab.md) beschrijft de
+tests met servers.

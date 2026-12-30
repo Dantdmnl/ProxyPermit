@@ -18,7 +18,7 @@
 | VIP | Virtual IP: the shared proxy address held by one HA node at a time. Clients keep using that address during takeover. |
 | Keepalived / VRRP | The service and network protocol used to move the VIP between nodes. |
 | Policy / revision | The shared rules and supported Tinyproxy settings / an identifier used to compare versions of that policy. |
-| Synchronization | B automatically fetching and applying published policy from A. This does not copy local accounts. |
+| Synchronization | B automatically fetching and applying published policy from A. Accounts are copied only if you [turn that on](high-availability.md#use-the-same-accounts-on-both-nodes). |
 | CIDR / prefix | A network address with its size, such as `192.0.2.0/24`. A single IPv4 host uses `/32`. Use the actual trusted network, not an example. |
 | UFW | The host firewall used for managed network access rules. |
 | Anti-lockout | A profile pinned by an OS administrator to preserve configured management and proxy network access. Destination filters still apply. |

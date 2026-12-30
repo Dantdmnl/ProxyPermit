@@ -21,6 +21,7 @@ happens in the logs. With two servers, one takes over when the other fails.
 | I manage a server: backups, updates, sign-in and HTTPS | [Administrator guide](administration.md) |
 | I want two servers to take over from each other | [High availability](high-availability.md) |
 | I want to prevent both servers from being active at once | [Protected HA](protected-ha.md) (experimental) |
+| I want to look around first, without a server | [Demo on your own computer](layout.md#try-the-console-without-a-server) |
 | Something is not working | [Troubleshooting](troubleshooting.md) |
 | I need to recover a server or cluster over SSH | [Recovery commands](recovery.md) |
 | I found a security problem | [Report it privately](https://github.com/Dantdmnl/ProxyPermit/security/policy) |
@@ -38,6 +39,8 @@ An account for the console does not set up the proxy on a device. See [Set up de
 
 ## For contributors
 
+- [Maintain the project](maintenance.md) covers regular work, tests, dependencies and security reports.
+- [Try the console without a server](layout.md#try-the-console-without-a-server) on your own computer.
 - [Try the VM lab](vm-lab.md) before changing a live installation.
 - [Architecture](architecture.md) and [source layout](layout.md) explain the code.
 - [Releases and CI](releases.md) covers checks and packaging.

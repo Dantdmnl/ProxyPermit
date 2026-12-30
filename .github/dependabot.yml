@@ -8,3 +8,7 @@ updates:
     directory: /requirements
     schedule:
       interval: weekly
+  - package-ecosystem: npm  # Only for building the documentation website.
+    directory: /scripts/docs
+    schedule:
+      interval: weekly

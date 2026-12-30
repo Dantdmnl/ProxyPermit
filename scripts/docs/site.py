@@ -37,7 +37,7 @@ def main():
     zensical = Path(sys.executable).with_name('zensical.exe' if sys.platform == 'win32' else 'zensical')
     executable = str(zensical) if zensical.is_file() else shutil.which('zensical')
     if not executable or not shutil.which('node') or not (ROOT / 'scripts/docs/node_modules/shiki').is_dir():
-        parser.error('Install requirements/docs.txt and run npm ci --prefix scripts/docs --ignore-scripts with Node 20+.')
+        parser.error('Install requirements/docs.txt and run npm ci --prefix scripts/docs --ignore-scripts with Node.js 24 or later.')
     build([executable, 'build', '--clean', '--strict'])
     subprocess.run(['node', str(ROOT / 'scripts/docs/highlight.mjs'), str(site)], cwd=ROOT, check=True)
     if args.action == 'serve':

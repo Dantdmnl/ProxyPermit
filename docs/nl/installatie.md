@@ -19,10 +19,48 @@ die al draait, begin dan bij [Eerste stappen](eerste-stappen.md).
   [vereisten en geteste platformen](vereisten.md);
 - root- of sudotoegang, en een tweede manier om bij de server te komen, zoals de console van de
   hypervisor;
-- de release die je wilt installeren, uitgepakt op de server. Zie
-  [een release downloaden en controleren](releases.md).
+- de release die je wilt installeren; zie [Een release downloaden en controleren](#een-release-downloaden-en-controleren).
 
 Voer de opdrachten uit in de map met `install.sh`. Vervang de voorbeeldadressen door die van jezelf.
+
+## Een release downloaden en controleren
+
+Voer dit uit op de server, of op een andere computer en kopieer daarna de map. Gebruik het nummer van de
+[nieuwste release](https://github.com/Dantdmnl/ProxyPermit/releases/latest):
+
+```bash
+version=1.5.0
+base="https://github.com/Dantdmnl/ProxyPermit/releases/download/v$version"
+curl -fLO "$base/proxypermit-$version.tar.gz"
+curl -fLO "$base/proxypermit-$version.tar.gz.sha256"
+curl -fLO "$base/proxypermit-$version.tar.gz.sig"
+sha256sum -c "proxypermit-$version.tar.gz.sha256"
+```
+
+`OK` betekent dat de download compleet is. De handtekening bewijst daarnaast dat de projectbeheerder dit bestand heeft uitgebracht:
+
+```bash
+curl -fLO https://raw.githubusercontent.com/Dantdmnl/ProxyPermit/main/deploy/release-signers
+ssh-keygen -Y verify -f release-signers -I release -n proxypermit-release \
+  -s "proxypermit-$version.tar.gz.sig" < "proxypermit-$version.tar.gz"
+```
+
+Het antwoord moet beginnen met `Good "proxypermit-release" signature` en eindigen met deze vingerafdruk:
+
+```text
+SHA256:5BRL0tWGtbHVoXgdl7wUPmDSinj2QWU2DZsS+Nvthi8
+```
+
+Is het anders? Installeer het bestand dan niet en [meld het vertrouwelijk](https://github.com/Dantdmnl/ProxyPermit/security/policy).
+Klopt het, pak het dan uit en open de map:
+
+```bash
+tar -xzf "proxypermit-$version.tar.gz"
+cd "proxypermit-$version"
+```
+
+Heeft de server geen internettoegang? Download en controleer de bestanden dan op een andere computer en kopieer ze.
+De console controleert de handtekening zelf als hij [een update installeert](beheer.md#bijwerken-vanuit-de-console).
 
 ## Nieuwe installatie op Debian of Ubuntu
 
@@ -33,7 +71,7 @@ bash install.sh
 ```
 
 De wizard stelt vragen, toont een plan en wijzigt niets totdat je bevestigt. Als gewone gebruiker
-wordt je daarna om sudotoegang gevraagd. Druk op Enter om een voorstel over te nemen. In het overzicht
+word je daarna om sudotoegang gevraagd. Druk op Enter om een voorstel over te nemen. In het overzicht
 kun je je antwoorden nog wijzigen, of **Discard plan and start over** kiezen.
 
 Daarna doet de installer dit:
@@ -202,7 +240,8 @@ De installer maakt het eerste account, een systeembeheerder. Voeg andere mensen 
 **Instellingen**, met een [rol](rollen.md) die bij hun werk past. Iedereen kan 2FA voor het eigen account
 aanzetten.
 
-Maak de accounts bij twee servers op allebei aan: wachtwoorden en 2FA worden niet gekopieerd.
+Maak de accounts bij twee servers op allebei aan, of laat node B
+[de accounts van node A gebruiken](hoge-beschikbaarheid.md#dezelfde-accounts-op-beide-nodes-gebruiken).
 
 Je kunt accounts ook op de server beheren, bijvoorbeeld als niemand meer kan inloggen:
 
@@ -236,7 +275,7 @@ Een wijziging logt die persoon overal uit. Geef een 2FA-sleutel alleen aan degen
 Je kunt ook [bijwerken vanuit de console](beheer.md#bijwerken-vanuit-de-console). Op de server:
 
 1. Publiceer of verwerp concepten in de console. De installer overschrijft ze niet.
-2. Pak de nieuwe release uit en open de map.
+2. [Download en controleer de nieuwe release](#een-release-downloaden-en-controleren) en open de map.
 3. Controleer het plan en voer het uit. Voeg `--install-dir` toe als je niet de standaardmap gebruikt:
 
     ```bash

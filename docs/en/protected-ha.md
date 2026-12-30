@@ -836,8 +836,8 @@ A single VIP failure excludes that node from the VIP (`migration-threshold=1`).
 That failure expires after 1 minute (`failure-timeout=1min`). If the other node is
 off, this decides how long clients have no proxy after an error on the node that is left.
 
-**Clusters set up before 1.5.0-dev.5** use 10 minutes, or no limit at all. Shorten this once.
-First update both nodes to 1.5.0-dev.5 or later, then run this on one of them. Use the names
+**Clusters set up before 1.5.0** use 10 minutes, or no limit at all. Shorten this once.
+First update both nodes to 1.5.0 or later, then run this on one of them. Use the names
 as shown, so that ProxyPermit still recognizes its own configuration:
 
 ```bash

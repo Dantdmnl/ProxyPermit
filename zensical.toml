@@ -32,9 +32,10 @@ nav = [
       { "Terms explained" = "en/glossary.md" },
     ] },
     { "For contributors" = [
+      { "Maintain the project" = "en/maintenance.md" },
       { "Test lab" = "en/vm-lab.md" },
       { "Architecture" = "en/architecture.md" },
-      { "Source tree and checks" = "en/layout.md" },
+      { "Source tree and demo" = "en/layout.md" },
       { "Releases and CI" = "en/releases.md" },
       { "Documentation website" = "en/documentation-site.md" },
       { "Verification" = "en/verification.md" },
@@ -63,9 +64,10 @@ nav = [
       { "Begrippen uitgelegd" = "nl/begrippen.md" },
     ] },
     { "Voor ontwikkelaars" = [
+      { "Het project onderhouden" = "nl/onderhoud.md" },
       { "Testlab" = "nl/vm-lab.md" },
       { "Architectuur" = "nl/architecture.md" },
-      { "Broncode en controles" = "nl/layout.md" },
+      { "Broncode en demo" = "nl/layout.md" },
       { "Releases en CI" = "nl/releases.md" },
       { "Documentatiewebsite" = "nl/documentatiewebsite.md" },
       { "Verificatie" = "nl/verification.md" },

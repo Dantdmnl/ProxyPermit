@@ -10,7 +10,8 @@ installation and keep the hypervisor console available for firewall testing.
 | --- | --- |
 | Installation, sign-in, proxy rules, upgrade, uninstall, and recovery | One standalone VM |
 | Virtual IP, VRRP, UFW, and node retirement | Two VMs and a client on the allowed lab network |
-| A quick proxy and failover smoke test | [Existing WSL lab](verification.md#reproduce-the-checks) |
+| A quick proxy and failover smoke test | [Two nodes on one Linux computer](#two-nodes-on-one-linux-computer) |
+| Protected HA with fencing | Two VMs, a witness and a hypervisor that can switch off VMs: follow [Protected HA](protected-ha.md) |
 
 ## Prepare the VMs
 
@@ -111,7 +112,7 @@ sudo python3 scripts/dev/vm_lab.py install --mode ha \
   --ha-vip 10.77.0.10/24 --ha-client-cidr 10.77.0.0/24 --ha-vrid 51
 ```
 
-The lab checks Keepalived and the three registered UFW rules on each node.
+The lab checks Keepalived and the UFW rules for clients and VRRP on each node.
 To test with **active** UFW, open the hypervisor console first. If needed,
 allow SSH from the management address before enabling UFW. Then check
 `sudo ufw status verbose` and `sudo ufw show added` on both VMs.
@@ -120,28 +121,15 @@ Open the network planner under **Settings → High availability → Validate
 HA settings** on a standalone node. Once HA is configured, that section
 shows synchronization and virtual IP status.
 
-### Automatic policy synchronization
+### Pair the nodes
 
-On A, configure the dedicated TLS listener from
-`deploy/nginx/proxypermit-ha.conf.example`. Use the physical HA addresses,
-bind port 8443 only on the HA interface, and allow TCP 8443 only from B in
-UFW. Provide a certificate and private key readable by the TLS server.
-Set `HA_POLICY_TLS_PIN` in `/etc/proxypermit/.env` on A to the certificate's
-SHA-256 digest in lowercase without punctuation. Restart ProxyPermit on A.
+1. On A, open **Settings → High availability → Policy synchronization** and choose **Add node**.
+2. On B, open the same page, paste the code and choose **Join cluster**.
+3. Publish a change on A. B applies it by itself within a moment.
 
-On B, install `proxypermit-ha-policy.service` and
-`proxypermit-ha-policy.timer` from `deploy/systemd` into
-`/etc/systemd/system`. If the installer used a custom directory, adjust both
-`WorkingDirectory` and `ExecStart` in the service. Run
-`sudo systemctl daemon-reload` and
-`sudo systemctl enable --now proxypermit-ha-policy.timer`.
+The installer has already prepared the encrypted connection on port 8443 between both nodes.
 
-Open **Settings → High availability → Policy synchronization**. On A
-choose **Add node**. Paste the code on B and choose **Join cluster**.
-Publish changes on A. B automatically applies the active filters and shared
-Tinyproxy settings. If A or B is unavailable, the timer retries; B continues
-to serve its last working configuration. Disconnect the pairing on both
-nodes before replacing either peer or changing the TLS certificate.
+### Test failover and retirement
 
 1. Run `python3 scripts/dev/vm_lab.py origin` in a separate terminal on each
    node. This HTTP test origin listens on loopback and returns the node hostname.
@@ -165,3 +153,16 @@ nodes before replacing either peer or changing the TLS certificate.
 
 Use separate SSH tunnels for the management consoles, such as local ports
 8101 and 8102. Test client traffic through the virtual IP on port 3128.
+
+## Two nodes on one Linux computer
+
+This test needs no VMs. It uses a Linux computer or WSL with Tinyproxy, Keepalived and iproute2, and an environment in `.venv` with
+`requirements/granian.txt`:
+
+```bash
+sudo unshare --mount --propagation private .venv/bin/python scripts/dev/ha_lab.py --hold
+```
+
+Two isolated networks share a bridge. The consoles listen on ports 8101 and 8102 of the computer itself, and the proxy on port 8130. The start tests
+signing in with 2FA and new traffic after a failover, and shows where the test passwords are. Tinyproxy and Keepalived are real; the consoles
+run in demo mode, so this does not test the synchronization of rules.

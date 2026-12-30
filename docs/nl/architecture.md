@@ -67,6 +67,27 @@ Zie [Hoge beschikbaarheid](hoge-beschikbaarheid.md) en [Beveiligde HA](beveiligd
 niet of de proxy werkt. Een load balancer zoals HAProxy is alleen nuttig als één server het verkeer niet aankan. Oudere installaties
 kunnen nog de eerdere synchronisatie gebruiken, waarbij beide nodes regels konden wijzigen; nieuwe doen dat niet.
 
+## Waarom Tinyproxy
+
+Tinyproxy is klein en doet één ding. De grens ligt bij grote lijsten: het vergelijkt elk verzoek met elke regel, en elke regel kost geheugen.
+Squid bewaart een domeinlijst als zoekboom. We hebben Squid 7.7 gemeten op dezelfde computer als de
+[cijfers voor Tinyproxy](filterlijsten.md#hoe-groot-mag-een-lijst-zijn):
+
+| Domeinen | Extra tijd per verzoek | Geheugen | Starttijd | Tijd om een nieuwe lijst te laden |
+| ---: | ---: | ---: | ---: | ---: |
+| 10.000 | niet meetbaar | 27 MB | 0,1 s | 0,2 s |
+| 100.000 | niet meetbaar | 35 MB | 0,9 s | 1,6 s |
+| 300.000 | niet meetbaar | 54 MB | 2,9 s | 5,5 s |
+
+Squid kan ook een uitzondering maken binnen een lijst. Daar staat tegenover dat het veel groter is: een
+[onderzoek uit 2023](https://joshua.hu/squid-security-audit-35-0days-45-exploits) vond 55 kwetsbaarheden, en
+[in 2026 volgden nieuwe](https://ml-archives.squid-cache.org/squid-announce/2026-March/000179.html), vooral in functies die een
+filterende proxy niet nodig heeft.
+
+**Nog niet besloten:** Squid als optionele tweede engine voor heel grote lijsten. Tinyproxy blijft dan de standaard. Zo'n engine moet
+caching, ICP, HTCP en cache digests uitschakelen. Het raakt de configuratie, reguliere expressies, logs, installatie, terugdraaien en de
+synchronisatie tussen twee nodes, dus dat moet allemaal getest worden.
+
 ## Webserver
 
 De console draait op Gunicorn. Granian, geschreven in Rust, is een optioneel alternatief voor dezelfde applicatie. Beide
@@ -92,4 +113,4 @@ een Unix-socket, geef de reverse proxy dan toegang via de groep, met rechten `06
 | `scripts/deploy` | Installatie, upgrades en de hulpprogramma's met rootrechten |
 | `tests` | Tests voor Python, JavaScript en de browser |
 
-In het [verificatierapport](verification.md#de-controles-herhalen) staat hoe je de tests uitvoert.
+In [Projectstructuur](layout.md) staat de volledige lijst, en in [Het project onderhouden](onderhoud.md) hoe je de tests uitvoert.

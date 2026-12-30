@@ -11,7 +11,8 @@ toegang te houden tijdens firewalltests.
 | --- | --- |
 | Installatie, aanmelden, proxyregels, upgrade, uninstall en herstel | Eén zelfstandige VM |
 | Virtueel IP, VRRP, UFW en het uit bedrijf nemen van een node | Twee VM’s en een client in het toegestane labnetwerk |
-| Snel proxyverkeer en failover oefenen | [Het bestaande WSL-lab](verification-history.md#herhaalbaar-ha-lab-met-lokale-beheerinterfaces) |
+| Snel proxyverkeer en failover oefenen | [Twee nodes op één Linux-computer](#twee-nodes-op-een-linux-computer) |
+| Beveiligde HA met fencing | Twee VM’s, een witness en een hypervisor die VM’s kan uitschakelen: volg [Beveiligde HA](beveiligde-ha.md) |
 
 ## VM’s voorbereiden
 
@@ -112,8 +113,8 @@ sudo python3 scripts/dev/vm_lab.py install --mode ha \
   --ha-vip 10.77.0.10/24 --ha-client-cidr 10.77.0.0/24 --ha-vrid 51
 ```
 
-De test controleert per node of Keepalived draait en of de drie UFW-regels
-zijn geregistreerd. Voor een test met **actieve** UFW open je eerst de
+De test controleert per node of Keepalived draait en of de UFW-regels voor
+clients en VRRP zijn geregistreerd. Voor een test met **actieve** UFW open je eerst de
 hypervisorconsole. Sta zo nodig SSH toe vanaf het beheeradres voordat je UFW
 inschakelt. Controleer daarna op beide VM’s `sudo ufw status verbose` en
 `sudo ufw show added`.
@@ -122,29 +123,15 @@ Open het netwerkplan vanuit **Instellingen → Hoge beschikbaarheid →
 HA-instellingen controleren** op een zelfstandige node. Zodra HA is
 ingesteld, toont die sectie de synchronisatie en status van het virtuele IP.
 
-### Automatische beleidssynchronisatie
+### De nodes koppelen
 
-Configureer op A de aparte TLS-listener uit
-`deploy/nginx/proxypermit-ha.conf.example`. Gebruik de fysieke HA-adressen,
-bind poort 8443 alleen aan de HA-interface en sta TCP 8443 in UFW alleen toe
-vanaf B. Geef de TLS-server toegang tot zijn certificaat en privésleutel.
-Zet op A `HA_POLICY_TLS_PIN` in `/etc/proxypermit/.env` op de
-SHA-256-vingerafdruk van het certificaat in kleine letters zonder leestekens.
-Herstart ProxyPermit op A.
+1. Open op A **Instellingen → Hoge beschikbaarheid → Beleid synchroniseren** en kies **Node toevoegen**.
+2. Open op B dezelfde pagina, plak de code en kies **Deelnemen aan cluster**.
+3. Publiceer een wijziging op A. B past die na een moment vanzelf toe.
 
-Installeer op B `proxypermit-ha-policy.service` en
-`proxypermit-ha-policy.timer` uit `deploy/systemd` in
-`/etc/systemd/system`. Als de installer een aangepaste map gebruikte,
-pas dan `WorkingDirectory` en `ExecStart` in de service aan. Voer
-`sudo systemctl daemon-reload` en
-`sudo systemctl enable --now proxypermit-ha-policy.timer` uit.
+De installer heeft de versleutelde verbinding op poort 8443 tussen beide nodes al klaargezet.
 
-Open **Instellingen → Hoge beschikbaarheid → Beleid synchroniseren**. Kies
-op A **Node toevoegen**. Plak de code op B en kies **Deelnemen aan cluster**.
-Publiceer wijzigingen op A. B activeert de filterregels en gedeelde
-Tinyproxy-instellingen automatisch. Als een node onbereikbaar is, blijft de
-timer proberen en blijft B zijn laatst werkende configuratie gebruiken.
-Trek de koppeling op beide nodes in voor je de andere node of een TLS-certificaat vervangt.
+### Overname en uit bedrijf nemen testen
 
 1. Start op beide nodes in een eigen terminal
    `python3 scripts/dev/vm_lab.py origin`. Die HTTP-testserver luistert alleen
@@ -170,3 +157,16 @@ Trek de koppeling op beide nodes in voor je de andere node of een TLS-certificaa
 Gebruik afzonderlijke SSH-tunnels naar beide beheerconsoles, bijvoorbeeld
 lokale poorten 8101 en 8102. Test clientverkeer via het virtuele IP op
 poort 3128.
+
+## Twee nodes op een Linux-computer
+
+Voor deze test heb je geen VM’s nodig. Je gebruikt een Linux-computer of WSL met Tinyproxy, Keepalived en iproute2, en een omgeving in
+`.venv` met `requirements/granian.txt`:
+
+```bash
+sudo unshare --mount --propagation private .venv/bin/python scripts/dev/ha_lab.py --hold
+```
+
+Twee gescheiden netwerken delen een bridge. De consoles luisteren op poort 8101 en 8102 van de computer zelf, en de proxy op poort 8130. De start test
+het inloggen met 2FA en nieuw verkeer na een overname, en toont waar de testwachtwoorden staan. Tinyproxy en Keepalived zijn echt; de consoles
+draaien in demomodus. Dit test de synchronisatie van regels dus niet.

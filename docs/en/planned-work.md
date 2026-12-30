@@ -54,7 +54,7 @@ It is not certain whether or how these will be built.
 ### Much larger filter lists
 
 All lists together may have 150,000 domains, and then need [several hundred MB of memory](filter-lists.md#how-large-can-a-list-be).
-A second engine based on [Squid](filter-lists.md#squid-as-an-optional-engine) could handle more with less memory.
+A second engine based on [Squid](architecture.md#why-tinyproxy) could handle more with less memory.
 
 ### Post-quantum protection
 
