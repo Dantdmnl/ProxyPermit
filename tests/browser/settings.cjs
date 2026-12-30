@@ -3499,7 +3499,10 @@ async function main() {
         await page.locator('#accountRole').selectOption('manager');
         await page.locator('#accountSubmit').click();
         await confirm(page, password);
-        await page.locator('[data-action=role][data-username=reviewer][data-role=manager]').waitFor();
+        await page.locator('[data-action=role][data-username=reviewer][data-role=manager]').click();
+        assert.equal(await page.locator('#accountRole').inputValue(), 'manager', 'The dialog starts with the present role');
+        await page.keyboard.press('Escape');
+        await page.locator('#accountDialog').waitFor({ state: 'hidden' });
         assert.equal((await other.request.get(base + '/api/config')).status(), 401);
         assert.equal((await other.request.post(base + '/api/auth/login', { data: { username: 'reviewer', password: secondPassword } })).status(), 200);
         await monitorPage.goto(base + '/proxy?lang=en');

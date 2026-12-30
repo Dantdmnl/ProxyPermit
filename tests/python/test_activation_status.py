@@ -91,9 +91,35 @@ class ActivationStatusTests(unittest.TestCase):
             work = self.waiting('restart', 'restart')
         with patch.object(main.whitelist_manager, 'restart_tinyproxy', return_value=(True, None)) as restart, \
                 patch.object(main, 'record_published_policy'):
-            for run in work:
+            work[0]()
+            restart.assert_called_once()
+            self.assertEqual(main.activation_status()['state'], 'queued')
+            work[1]()
+        self.assertEqual(main.activation_status()['state'], 'succeeded')
+
+    def test_one_restart_is_enough_for_every_change_that_was_waiting(self):
+        """The newest change can get its turn first; restarts for the others would only interrupt the proxy."""
+        with patch.object(main, 'ACTIVATION_LIMIT', 0):
+            work = self.waiting(*['restart'] * 40)
+            with patch.object(main.whitelist_manager, 'restart_tinyproxy', return_value=(True, None)) as restart, \
+                    patch.object(main, 'record_published_policy'):
+                for run in reversed(work):
+                    run()
+                restart.assert_called_once()
+                self.assertEqual(main.activation_status()['state'], 'succeeded')
+                for run in self.waiting('restart'):
+                    run()
+                self.assertEqual(restart.call_count, 2)
+
+    def test_a_failed_restart_or_a_reload_does_not_count_for_a_waiting_restart(self):
+        with patch.object(main, 'ACTIVATION_LIMIT', 0):
+            work = self.waiting('restart', 'restart', 'reload')
+        with patch.object(main.whitelist_manager, 'restart_tinyproxy', side_effect=[(False, 'x'), (True, None)]) as restart, \
+                patch.object(main.whitelist_manager, 'reload_tinyproxy', return_value=(True, None)) as reload, \
+                patch.object(main, 'record_published_policy'):
+            for run in reversed(work):
                 run()
-        self.assertEqual(restart.call_count, 2)
+        self.assertEqual((reload.call_count, restart.call_count), (1, 2))
 
     def test_a_change_during_a_running_activation_gets_its_own(self):
         first, = self.waiting('restart')

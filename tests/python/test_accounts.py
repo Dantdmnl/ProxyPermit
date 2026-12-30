@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import subprocess
 import time
@@ -218,6 +219,21 @@ class LocalAccountTests(unittest.TestCase):
             self.assertEqual(self.client.post('/api/settings/ha/setup', headers=headers, json=body).status_code, 409)
             self.assertEqual(command.call_count, 1)
             self.assertEqual(json.loads((folder / 'ha-request.json').read_text())['id'], request['id'])
+
+            def again():
+                with self.client.session_transaction() as session:
+                    session['ha_setup_plan'] = dict(revision='fixture-revision',
+                        fingerprint=settings.setup_fingerprint(plan), created=int(time.time()))
+                return self.client.post('/api/settings/ha/setup', headers=headers, json=body)
+
+            # A request that the helper never read may not block HA setup forever.
+            os.utime(folder / 'ha-request.json', (time.time() - 400,) * 2)
+            command.side_effect = subprocess.CalledProcessError(1, settings.HA_SETUP_COMMAND)
+            self.assertEqual((again().status_code, command.call_count), (409, 2))
+            self.assertFalse((folder / 'ha-request.json').exists())
+            command.side_effect = None
+            self.assertEqual(again().status_code, 202)
+            self.assertNotEqual(json.loads((folder / 'ha-request.json').read_text())['id'], request['id'])
 
     def test_optional_factor_challenge_and_replay(self):
         response = self.login('alice')

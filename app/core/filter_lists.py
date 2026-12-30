@@ -55,7 +55,7 @@ def parse(content, subdomains=True, wildcard=BELOW):
         previous = names.get(name)
         names[name] = shape if previous in (None, shape) else TREE
     plain = TREE if subdomains else EXACT
-    for raw in content.lstrip('\ufeff').splitlines():
+    for raw in re.split(r'\r\n|\r|\n', content.lstrip('\ufeff')):
         line = raw.strip()
         if not line or line[0] in '#!' and not line.startswith(('##', '#@')) or line.startswith('[') and line.endswith(']'):
             continue

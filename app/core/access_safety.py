@@ -5,7 +5,7 @@ import os
 import stat
 from pathlib import Path
 
-from .tinyproxy import ConfigError, parse
+from .tinyproxy import ConfigError, config_lines, parse
 
 PROFILE = Path('/etc/proxypermit/access-safety.json')
 MARKER = '# ProxyPermit anti-lockout'
@@ -50,7 +50,7 @@ def read_profile(location=None):
 
 def safety_lines(content):
     protected, inside = set(), False
-    for number, line in enumerate(content.splitlines(), 1):
+    for number, line in enumerate(config_lines(content), 1):
         if line == MARKER + ' BEGIN':
             if inside:
                 raise ConfigError('Invalid anti-lockout block.')
@@ -68,12 +68,12 @@ def safety_lines(content):
 
 def without_safety(content):
     protected = safety_lines(content)
-    return ''.join(line for number, line in enumerate(content.splitlines(keepends=True), 1) if number not in protected)
+    return ''.join(line for number, line in enumerate(config_lines(content, keepends=True), 1) if number not in protected)
 
 
 def protect_configuration(content, profile):
     """Add the fixed local exceptions before shared ACLs, preserving other text."""
-    lines = without_safety(content).splitlines(keepends=True)
+    lines = config_lines(without_safety(content), keepends=True)
     start = next((i for i, line in enumerate(lines) if line.lstrip().lower().startswith(('allow ', 'deny '))), 0)
     rules = [MARKER + ' BEGIN\n'] + [f'Allow {network}\n' for network in profile['proxyNetworks']] + [MARKER + ' END\n']
     return ''.join(lines[:start] + rules + lines[start:])

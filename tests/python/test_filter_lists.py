@@ -29,6 +29,10 @@ class FilterListTests(unittest.TestCase):
         self.assertEqual(exceptions, {'good.example.org'})
         self.assertEqual(skipped, 0)
 
+    def test_a_comment_ends_only_at_a_real_line_break(self):
+        self.assertEqual(lists.parse('# See\u2028example.com\nads.example\r\n# a\x85example.org\rtrack.example')[0],
+                         lists.parse('ads.example\ntrack.example')[0])
+
     def test_never_turns_list_text_into_an_expression(self):
         hostile = ['.*', '(^|\\.)', 'com', '||com^', '||*^', '|', 'a|b.example', 'example.com|', '/ads[0-9]+/', '||example.com^/path',
                    '||example.com^$domain=other.example', '||example.com^$third-party', 'example.com/path', 'https://example.com', '##.advert', 'example.com##.ad',

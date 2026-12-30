@@ -365,8 +365,12 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
         try:
             topology = setup_topology(data['plan'])
             with file_lock(str(HA_SETUP_REQUEST) + '.lock'):
-                if HA_SETUP_REQUEST.exists():
-                    return jsonify(error='HA setup is already running.'), 409
+                try:
+                    if time.time() - HA_SETUP_REQUEST.lstat().st_mtime <= 300:
+                        return jsonify(error='HA setup is already running.'), 409
+                    HA_SETUP_REQUEST.unlink()  # The helper never picked it up, and refuses it by now.
+                except FileNotFoundError:
+                    pass
                 if HA_SETUP_RESULT.is_file():
                     previous = json.loads(HA_SETUP_RESULT.read_text())
                     if previous.get('phase') in ('queued', 'running', 'activating') and time.time() - HA_SETUP_RESULT.stat().st_mtime < 330:
@@ -382,6 +386,10 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
                     # The service may already have been queued. Keep its request and
                     # concurrency guard intact; the status endpoint reports the outcome.
                     pass
+                except (OSError, subprocess.SubprocessError):
+                    HA_SETUP_REQUEST.unlink(missing_ok=True)
+                    HA_SETUP_RESULT.unlink(missing_ok=True)
+                    raise
             session.pop('ha_setup_plan', None)
             audit('ha_setup_requested', setup_id=identifier, node=topology['node'])
             app.extensions['track_operation'](identifier, 'ha_setup', 'setup')
@@ -477,6 +485,8 @@ def register_settings(app, requires_auth, authenticated, paths, reauthenticate, 
                     audit('permission_denied', required='admin', target_account=target)
                     return jsonify(error='Your role does not permit this action.'), 403
                 if is_company(current) and target == actor:
+                    return jsonify(error='Your organization manages this account.'), 409
+                if action == 'role' and is_company(accounts.get(target)):
                     return jsonify(error='Your organization manages this account.'), 409
                 if action != 'create' and is_shared(accounts.get(target)) and os.getenv('PROXYPERMIT_HA_NODE') == 'b':
                     return jsonify(error='Node A manages this account. Change it there.'), 409

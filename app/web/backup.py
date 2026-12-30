@@ -10,13 +10,13 @@ from flask import Blueprint, Response, jsonify, request, session
 from .. import __version__
 from ..core import backup, branding, console_settings, notifications, rule_state
 from ..core.access_safety import ensure_access
-from ..core.accounts import is_company, is_shared, load_accounts
+from ..core.accounts import admin_count, is_company, is_shared, load_accounts
 from ..core.files import file_lock
 from ..core.filter_history import MAX_LINES, differences
 from ..core.filter_lists import file_lines, generated_part, join, own_part
 from ..core.filter_sources import ListError
 from ..core.ha_policy import POLICY, merge_policy, portable_config
-from ..core.tinyproxy import ConfigError, PolicyCompletionError, atomic_write, summary
+from ..core.tinyproxy import ConfigError, PolicyCompletionError, atomic_write, config_lines, summary
 from . import proxy
 from .filter_lists import MODE_CHANGE, mode_conflict
 from .filter_lists import obstacle as lists_obstacle
@@ -131,7 +131,7 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
     def plan_proxy(config, restored, omitted, blocked):
         """The change of the shared proxy settings, and the configuration after it."""
         names = POLICY - omitted
-        shared = '\n'.join(line for line in restored.splitlines() if line.strip() and not line.lstrip().startswith('#'))
+        shared = '\n'.join(line for line in config_lines(restored) if line.strip() and not line.lstrip().startswith('#'))
         merged = config
         if not blocked and any(not portable_config(config, {name}) for name in omitted):
             blocked = 'This backup was made without the proxy passwords. Add them on this node first, or use a complete backup.'
@@ -190,7 +190,9 @@ def register_backup(app, requires_auth, manager, audit, *, accounts_path, brandi
         if 'accounts' in parts:
             merged_accounts = backup.merge_accounts(accounts, parts['accounts'], session['user'])
             listed = backup.account_changes(accounts, merged_accounts)
-            result['accounts'] = dict(listed, changed=any(listed.values()), kept=session['user'])
+            # Whoever restores can come from the directory, and is then not a way in when that does not answer.
+            blocked = None if admin_count(merged_accounts) else 'Keep at least one system administrator.'
+            result['accounts'] = dict(listed, changed=any(listed.values()), blocked=blocked, kept=session['user'])
         targets = dict(proxy=merged, rules=parts.get('rules'), branding=parts.get('branding'), accounts=merged_accounts,
                        settings={**saved, **own})
         return result, targets
